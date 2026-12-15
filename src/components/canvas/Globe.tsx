@@ -4,7 +4,7 @@ import { useTexture } from "@react-three/drei"
 import * as THREE from "three"
 import Pin from "./Pin"
 import { GLOBE_RADIUS } from "./math"
-import { useStore, type City } from "@/store/useStore"
+import { useStore } from "@/store/useStore"
 import { useCityActivity } from "@/hooks/useCityActivity"
 
 // 국가 코드 -> 한글 국가명 매핑
@@ -95,11 +95,7 @@ function PlainEarth() {
   )
 }
 
-interface GlobeProps {
-  onSelectPin?: (pos: THREE.Vector3) => void
-}
-
-export default function Globe({ onSelectPin }: GlobeProps) {
+export default function Globe() {
   const groupRef = useRef<THREE.Group>(null)
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
@@ -137,11 +133,6 @@ export default function Globe({ onSelectPin }: GlobeProps) {
       setCameraDistance(dist)
     }
   })
-
-  const handlePinClick = (city: City, pos: THREE.Vector3) => {
-    setSelectedCity(city)
-    if (onSelectPin) onSelectPin(pos)
-  }
 
   return (
     <group ref={groupRef}>
@@ -184,7 +175,7 @@ export default function Globe({ onSelectPin }: GlobeProps) {
           lng={city.lng} 
           label={cameraDistance > 25 ? (COUNTRY_NAMES[city.countryCode] || city.name) : city.name} 
           activityCount={activities[city.name.toLowerCase()] || 0}
-          onSelect={(pos) => handlePinClick(city, pos)} 
+          onSelect={() => setSelectedCity(city)} 
         />
       ))}
 

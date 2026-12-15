@@ -2,14 +2,12 @@ import { Canvas, useFrame } from "@react-three/fiber"
 import { CameraControls, Stars } from "@react-three/drei"
 import { Suspense, useRef, useEffect } from "react"
 import Globe from "./Globe"
-import * as THREE from "three"
 import { useStore } from "@/store/useStore"
 import { getPositionFromLatLon } from "./math"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
 function SceneContent() {
   const cameraControlsRef = useRef<CameraControls>(null)
-  const isAutoRotating = useStore((state) => state.isAutoRotating)
   const pauseRotation = useStore((state) => state.pauseRotation)
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const isChatOpen = useStore((state) => state.isChatOpen)
@@ -18,8 +16,11 @@ function SceneContent() {
 
   // 1. 자동 회전 (카메라가 지구 주위를 공전)
   useFrame((_, delta) => {
-    if (isAutoRotating && cameraControlsRef.current) {
-      cameraControlsRef.current.azimuthAngle += 0.05 * delta
+    const controls = cameraControlsRef.current
+    // 조작 중(currentAction !== NONE)에는 건너뜀: azimuthAngle setter가 드래그 이동량을 덮어씀
+    // store를 직접 읽음: 렌더 때 잡은 값은 멈춘 직후 한두 프레임 늦음
+    if (controls && controls.currentAction === 0 && useStore.getState().isAutoRotating) {
+      controls.azimuthAngle += 0.05 * delta
     }
   })
 
@@ -48,52 +49,28 @@ function SceneContent() {
         targetX, targetY, targetZ,   // 바라보는 지점 (약간 왼쪽)
         true                         // 부드러운 전환
       )
+      // 누적된 자동 회전 각도를 가까운 쪽으로 정리 (setLookAt 뒤에 불러야 효과 있음)
+      cameraControlsRef.current.normalizeRotations()
 
       // 포커싱 후 잠시 멈춤
       pauseRotation()
     }
   }, [selectedCity, isSidebarOpen, isChatOpen, isMobile, pauseRotation])
 
-  // 3. 사용자 조작 감지 (조작 시 자동 회전 일시정지)
+  // 3. 사용자 조작이 끝나면 자동 회전 일시정지 (코드로 움직일 때는 controlend가 안 나옴)
   useEffect(() => {
     const controls = cameraControlsRef.current
     if (!controls) return
-
-    let isInteracting = false
-    const onSelectStart = () => { isInteracting = true }
-    const onSelectEnd = () => { isInteracting = false }
-
-    const handleControlStart = () => {
-      if (isInteracting) pauseRotation()
-    }
-
-    window.addEventListener('mousedown', onSelectStart)
-    window.addEventListener('mouseup', onSelectEnd)
-    window.addEventListener('touchstart', onSelectStart)
-    window.addEventListener('touchend', onSelectEnd)
-    controls.addEventListener('controlstart', handleControlStart)
-
-    return () => {
-      window.removeEventListener('mousedown', onSelectStart)
-      window.removeEventListener('mouseup', onSelectEnd)
-      window.removeEventListener('touchstart', onSelectStart)
-      window.removeEventListener('touchend', onSelectEnd)
-      controls.removeEventListener('controlstart', handleControlStart)
-    }
+    controls.addEventListener('controlend', pauseRotation)
+    return () => controls.removeEventListener('controlend', pauseRotation)
   }, [pauseRotation])
-
-  const handleSelectPin = (position: THREE.Vector3) => {
-    const distance = 12
-    const camPos = position.clone().normalize().multiplyScalar(distance)
-    cameraControlsRef.current?.setLookAt(camPos.x, camPos.y, camPos.z, 0, 0, 0, true)
-  }
 
   return (
     <>
       <ambientLight intensity={0.5} />
       <pointLight position={[10, 10, 10]} />
       <Stars radius={100} depth={50} count={5000} factor={4} saturation={0} fade speed={1} />
-      <Globe onSelectPin={handleSelectPin} />
+      <Globe />
       <CameraControls ref={cameraControlsRef} minDistance={8} maxDistance={50} />
     </>
   )
