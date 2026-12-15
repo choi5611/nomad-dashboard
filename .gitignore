@@ -33,3 +33,4 @@ vitest.config.ts
 # Playwright
 test-results/
 playwright-report/
+CLAUDE.md
