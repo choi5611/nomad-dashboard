@@ -45,6 +45,7 @@ export default function PostHeader({
           </div>
           {isAuthor && (
             <button
+              aria-label="게시글 삭제"
               onClick={onDelete}
               className="p-1.5 text-white/30 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all opacity-0 group-hover:opacity-100"
             >

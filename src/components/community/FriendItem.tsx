@@ -51,6 +51,7 @@ export default function FriendItem({
           </div>
         )}
         <img
+          alt=""
           src={friend.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${friend.id}`}
           className="w-10 h-10 rounded-xl bg-slate-800 border border-white/10 shadow-lg shadow-black/20"
         />
@@ -87,6 +88,7 @@ export default function FriendItem({
         )}
         {onChat && (
           <button
+            aria-label={unreadCount > 0 ? `메시지 보내기 (안 읽음 ${unreadCount})` : '메시지 보내기'}
             onClick={(e) => { e.stopPropagation(); onChat(); }}
             className="p-2 bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500 hover:text-white rounded-lg transition-all relative"
           >

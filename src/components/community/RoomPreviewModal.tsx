@@ -33,7 +33,8 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
             {/* Header / Cover */}
             <div className="h-32 bg-gradient-to-br from-amber-500/20 via-slate-900 to-slate-900 relative">
               <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
-              <button 
+              <button
+                aria-label="닫기"
                 onClick={onClose}
                 className="absolute top-4 right-4 p-2 bg-black/20 hover:bg-black/40 rounded-full text-white/50 hover:text-white transition-all backdrop-blur-md"
               >

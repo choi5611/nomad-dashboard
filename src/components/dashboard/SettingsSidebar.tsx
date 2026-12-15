@@ -85,6 +85,7 @@ export default function SettingsSidebar() {
                 <h2 className="text-xl font-bold text-white">사용자 설정</h2>
               </div>
               <button
+                aria-label="설정 닫기"
                 onClick={closeSettings}
                 className="p-2 hover:bg-white/10 rounded-full transition-colors text-white/50 hover:text-white"
               >
@@ -165,6 +166,9 @@ export default function SettingsSidebar() {
                           <p className="text-[10px] text-white/30 uppercase tracking-tighter">실시간 접속자 수 집계에서 나를 제외합니다.</p>
                         </div>
                         <motion.button
+                          role="switch"
+                          aria-checked={!!profile?.is_stealth_mode}
+                          aria-label="Stealth Mode"
                           whileTap={{ scale: 0.98 }}
                           onClick={() => handleUpdatePrivacy('is_stealth_mode', !profile?.is_stealth_mode)}
                           className="w-11 h-6 rounded-full relative bg-white/10"
@@ -196,6 +200,9 @@ export default function SettingsSidebar() {
                           <p className="text-[10px] text-white/30 uppercase tracking-tighter">내 프로필에서 여행 기록 타임라인을 숨깁니다.</p>
                         </div>
                         <motion.button
+                          role="switch"
+                          aria-checked={!!profile?.is_private_log}
+                          aria-label="Hide Travel Log"
                           whileTap={{ scale: 0.98 }}
                           onClick={() => handleUpdatePrivacy('is_private_log', !profile?.is_private_log)}
                           className="w-11 h-6 rounded-full relative bg-white/10"

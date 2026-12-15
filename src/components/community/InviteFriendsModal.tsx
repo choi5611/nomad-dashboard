@@ -102,7 +102,7 @@ export default function InviteFriendsModal({
                 <p className="text-[10px] text-indigo-400/60 font-mono tracking-widest uppercase">Expand your crew</p>
               </div>
             </div>
-            <button onClick={handleClose} className="p-2 hover:bg-white/5 rounded-xl text-white/40 hover:text-white transition-colors">
+            <button aria-label="닫기" onClick={handleClose} className="p-2 hover:bg-white/5 rounded-xl text-white/40 hover:text-white transition-colors">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -138,7 +138,8 @@ export default function InviteFriendsModal({
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <img 
+                    <img
+                      alt=""
                       src={friend.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${friend.username}`} 
                       className="w-8 h-8 rounded-full bg-slate-800" 
                     />

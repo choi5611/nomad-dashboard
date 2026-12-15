@@ -178,6 +178,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
               </div>
             </div>
             <button
+              aria-label="닫기"
               onClick={handleClose}
               className="p-2 hover:bg-white/5 rounded-xl text-white/40 hover:text-white transition-colors"
             >
@@ -241,6 +242,9 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
                 </div>
               </div>
               <button
+                role="switch"
+                aria-checked={isOpenChat}
+                aria-label="Public Lounge"
                 type="button"
                 onClick={() => setIsOpenChat(!isOpenChat)}
                 className={`w-12 h-6 rounded-full transition-all relative ${isOpenChat ? "bg-amber-500" : "bg-slate-700"}`}

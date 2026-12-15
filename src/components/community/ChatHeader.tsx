@@ -18,6 +18,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
     <div className="px-4 py-3 border-b border-white/10 bg-white/5 flex items-center justify-between">
       <div className="flex items-center gap-3">
         <button
+          aria-label="뒤로 가기"
           onClick={onBack}
           className="p-1.5 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-all"
         >
@@ -35,6 +36,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
             ) : (
               <>
                 <img
+                  alt=""
                   src={chat.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${chat.id}`}
                   className="w-8 h-8 rounded-full border border-white/20 bg-slate-800"
                 />

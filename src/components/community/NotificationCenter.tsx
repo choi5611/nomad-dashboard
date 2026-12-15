@@ -190,7 +190,7 @@ export default function NotificationCenter() {
                   >
                     Clear All
                   </button>
-                  <button onClick={() => setIsOpen(false)}>
+                  <button aria-label="알림 닫기" onClick={() => setIsOpen(false)}>
                     <X className="w-4 h-4 text-white/40 hover:text-white" />
                   </button>
                 </div>
@@ -209,7 +209,8 @@ export default function NotificationCenter() {
                       className={`p-4 border-b border-white/5 cursor-pointer transition-colors hover:bg-white/5 flex gap-3 relative ${!n.is_read ? 'bg-cyan-500/5' : ''}`}
                     >
                       <div className="relative">
-                        <img 
+                        <img
+                          alt=""
                           src={n.sender_profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${n.sender_id}`} 
                           className="w-10 h-10 rounded-full border border-white/10"
                         />

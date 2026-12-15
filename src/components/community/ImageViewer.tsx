@@ -66,6 +66,7 @@ export default function ImageViewer({
         >
           {/* Close Button */}
           <button
+            aria-label="닫기"
             onClick={onClose}
             className="absolute top-4 right-4 p-2 text-white/70 hover:text-white transition-colors z-50 rounded-full hover:bg-white/10"
           >
@@ -77,6 +78,7 @@ export default function ImageViewer({
             <>
               {currentIndex > 0 && (
                 <button
+                  aria-label="이전 이미지"
                   onClick={(e) => { e.stopPropagation(); prevImage(); }}
                   className="absolute left-4 top-1/2 -translate-y-1/2 p-3 text-white/70 hover:text-white transition-colors z-50 rounded-full hover:bg-white/10"
                 >
@@ -85,6 +87,7 @@ export default function ImageViewer({
               )}
               {currentIndex < images.length - 1 && (
                 <button
+                  aria-label="다음 이미지"
                   onClick={(e) => { e.stopPropagation(); nextImage(); }}
                   className="absolute right-4 top-1/2 -translate-y-1/2 p-3 text-white/70 hover:text-white transition-colors z-50 rounded-full hover:bg-white/10"
                 >

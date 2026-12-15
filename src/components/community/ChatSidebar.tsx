@@ -122,7 +122,7 @@ export default function ChatSidebar() {
                   Terminal
                 </h2>
               </div>
-              <button onClick={closeChat} className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors">
+              <button aria-label="채팅 닫기" onClick={closeChat} className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>

@@ -142,7 +142,8 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <h3 className="text-xl font-bold text-white">새 게시글 작성</h3>
-        <button 
+        <button
+          aria-label="닫기"
           onClick={onClose} 
           className="p-2 text-white/50 hover:text-white transition-colors"
           disabled={loading}
@@ -215,6 +216,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
                     <img src={preview} alt={`preview ${index}`} className="w-full h-full object-cover" />
                   )}
                   <button
+                    aria-label="이미지 삭제"
                     type="button"
                     onClick={() => removeImage(index)}
                     className="absolute top-1 right-1 p-1 bg-black/50 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"

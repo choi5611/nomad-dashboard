@@ -143,6 +143,7 @@ export default function CommunitySidebar() {
             <MessageSquare className="w-5 h-5 " />
           </button>
         <button
+          aria-label="닫기"
           onClick={closeSidebar}
           className="p-2 hover:bg-white/10 rounded-lg transition-colors"
         >
@@ -163,7 +164,8 @@ export default function CommunitySidebar() {
             className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus:border-cyan-500/50 transition-all placeholder:text-white/20"
           />
           {searchQuery && (
-            <button 
+            <button
+              aria-label="검색어 지우기"
               onClick={() => setSearchQuery("")}
               className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-white/10 rounded-full transition-colors"
             >

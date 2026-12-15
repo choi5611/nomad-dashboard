@@ -147,7 +147,8 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <div className="relative shrink-0">
                     <div className="h-24 bg-gradient-to-br from-indigo-950 to-slate-900 relative">
                         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20" />
-                        <button 
+                        <button
+                            aria-label="닫기"
                             onClick={onClose}
                             className="absolute top-4 right-4 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white/60 hover:text-white transition-colors z-10"
                         >

@@ -41,7 +41,7 @@ export default function MessageItem({ message, isOwn, isThemeAmber }: MessageIte
       {!isOwn && (
         <div className="flex items-center gap-2 mb-1 px-1">
           {avatarUrl && (
-            <img src={avatarUrl} className="w-4 h-4 rounded-full bg-slate-800 object-cover" />
+            <img alt="" src={avatarUrl} className="w-4 h-4 rounded-full bg-slate-800 object-cover" />
           )}
           <span className="text-[9px] font-bold text-white/50 uppercase tracking-widest flex items-center gap-1">
             {countryCode && <span>{countryCode}</span>}

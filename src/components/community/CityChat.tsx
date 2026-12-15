@@ -161,6 +161,7 @@ export default function CityChat({
             disabled={disabled}
           />
           <button
+            aria-label="메시지 전송"
             type="submit"
             disabled={!inputValue.trim() || disabled}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"

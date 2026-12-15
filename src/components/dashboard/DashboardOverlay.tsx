@@ -195,7 +195,8 @@ export default function DashboardOverlay() {
               />
             </div>
             {isSearchOpen && (
-              <button 
+              <button
+                aria-label="검색 닫기"
                 onClick={() => {
                    setIsSearchOpen(false)
                    setSearchQuery("")

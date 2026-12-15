@@ -33,6 +33,8 @@ export default function PostActions({
   return (
     <div className="flex items-center gap-4 text-white/50 text-sm">
       <button
+        aria-label={`좋아요 ${likeCount}`}
+        aria-pressed={isLiked}
         onClick={onToggleLike}
         className={`flex items-center gap-1 transition-colors ${
           isLiked ? "text-pink-500" : "hover:text-pink-400"
@@ -48,6 +50,7 @@ export default function PostActions({
       </button>
       
       <button
+        aria-label={`댓글 ${commentCount}`}
         onClick={onToggleComments}
         className={`flex items-center gap-1 transition-colors ${
           showComments ? "text-cyan-400" : "hover:text-cyan-400"

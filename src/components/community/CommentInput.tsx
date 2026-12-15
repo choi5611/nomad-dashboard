@@ -27,7 +27,7 @@ export default function CommentInput({
       {replyTo && (
         <div className="flex items-center justify-between text-xs text-cyan-400 mb-2 bg-cyan-950/30 p-2 rounded-lg">
           <span>@{replyTo.author.username || "사용자"}님에게 답글 작성 중...</span>
-          <button type="button" onClick={onCancelReply}>
+          <button aria-label="답글 취소" type="button" onClick={onCancelReply}>
             <X className="w-3 h-3" />
           </button>
         </div>
@@ -43,6 +43,7 @@ export default function CommentInput({
           className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50 disabled:opacity-50"
         />
         <button
+          aria-label="댓글 등록"
           type="submit"
           disabled={!content.trim() || submitting}
           className="bg-cyan-600 hover:bg-cyan-500 text-white p-2 rounded-xl disabled:opacity-50 transition-colors"
