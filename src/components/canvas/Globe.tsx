@@ -64,7 +64,7 @@ const EARTH_TEXTURES = [
   '/textures/earth_normal_1024.webp',
   '/textures/earth_specular_1024.webp'
 ]
-// 번들이 실행되자마자 요청 시작 (React 렌더·Suspense를 기다리지 않음). index.html preload는 느린 망에서
+// 지구본 청크가 실행되자마자 요청 시작 (React 렌더·Suspense를 기다리지 않음). index.html preload는 느린 망에서
 // JS와 대역폭을 나눠 첫 화면이 1초 늦어져서(측정) 쓰지 않음
 useTexture.preload(EARTH_TEXTURES)
 

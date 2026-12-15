@@ -1,6 +1,5 @@
-import { useEffect } from "react"
+import { lazy, Suspense, useEffect } from "react"
 import DashboardOverlay from "@/components/dashboard/DashboardOverlay"
-import Scene from "@/components/canvas/Scene"
 import CommunitySidebar from "@/components/community/CommunitySidebar"
 import ChatSidebar from "@/components/community/ChatSidebar"
 import LoginModal from "@/components/auth/LoginModal"
@@ -14,6 +13,9 @@ import MobileNav from "@/components/layout/MobileNav"
 import { useInitialLocation } from "@/hooks/useInitialLocation"
 import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
+
+// three.js(지구본)를 별도 청크로 분리: 헤더·피드·채팅이 three.js 다운로드를 기다리지 않고 먼저 뜸
+const Scene = lazy(() => import("@/components/canvas/Scene"))
 
 function App() {
   const setSession = useAuth((state) => state.setSession)
@@ -57,7 +59,16 @@ function App() {
     <div className={`relative w-full h-screen overflow-hidden bg-black text-white ${isMobile ? 'pb-[72px]' : ''}`}>
       {/* 지구본(WebGL·텍스처) 오류가 피드·채팅까지 앱 전체를 내리지 않도록 따로 감쌈 */}
       <ErrorBoundary fallback={<div className="absolute inset-0 bg-black" />}>
-        <Scene />
+        {/* 지구본 청크를 받는 동안 지구본 그리드 윤곽과 같은 자리·크기의 원 (카메라 거리 20·fov 45에서 지름 ≈ 화면 높이의 62.6%) */}
+        <Suspense
+          fallback={
+            <div className="absolute inset-0 z-0 bg-black">
+              <div className="absolute left-1/2 top-1/2 h-[62.6%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-400/20" />
+            </div>
+          }
+        >
+          <Scene />
+        </Suspense>
       </ErrorBoundary>
       <DashboardOverlay />
       <CommunitySidebar />
