@@ -29,13 +29,13 @@
 - **Vite 7** - 빠른 개발 환경 및 최적화된 프로덕션 빌드
 - **Zustand** - 경량 전역 상태 관리
 - **TanStack Query v5** - 서버 상태 관리 및 캐싱
-- **React Router v7** - 클라이언트 사이드 라우팅
 
 ### 3D 그래픽스
 
 - **Three.js** - WebGL 렌더링 엔진
 - **React Three Fiber** - 선언적 3D 씬 구성
 - **@react-three/drei** - 카메라 컨트롤 및 유틸리티
+- 지구본(three.js 일체)은 `React.lazy`로 별도 청크에 분리해 첫 화면 번들에서 제외
 
 ### 실시간 & 백엔드
 
@@ -47,14 +47,16 @@
 
 - **Tailwind CSS** - 유틸리티 우선 스타일링 + 커스텀 다크 테마
 - **Framer Motion** - 부드러운 애니메이션 및 트랜지션
-- **Recharts** - 데이터 시각화 위젯
+- **shadcn/ui** + **lucide-react** - UI 프리미티브와 아이콘
+- **Sonner** - 토스트 알림
 
 ### 개발 도구
 
 - **Vitest** - 유닛 및 통합 테스트
-- **Testing Library** - 컴포넌트 테스트
+- **Testing Library** - 훅 테스트 (`renderHook`)
+- **Playwright** - E2E 스모크 테스트 (데스크톱·모바일)
 - **ESLint** - React 특화 린트 규칙
-- **GitHub Actions** - CI/CD 자동화
+- **GitHub Actions** - push·PR마다 lint·테스트·빌드·e2e, main 머지 시 DB 마이그레이션 적용
 
 ---
 
@@ -84,12 +86,11 @@
 - 방문한 도시에 대한 디지털 메달 수집
 - 실시간 XP 추적이 가능한 리더보드
 
-### 데이터 시각화
+### 대시보드 위젯
 
 - API 연동 실시간 날씨 위젯
 - 현지 시간대 표시 시계
-- 환율 정보 및 통화 변환
-- 최근 사용자 활동을 표시하는 글로벌 활동 티커
+- 선택한 도시 통화 기준 환율 (USD 대비)
 
 ### 모바일 우선 디자인
 
@@ -97,7 +98,8 @@
 - 모바일 디바이스를 위한 네이티브 스타일 하단 네비게이션 바
 - 터치 인터랙션에 최적화된 전체 화면 사이드바
 - 콘텐츠 업데이트를 위한 Pull-to-Refresh 구현
-- 서비스 워커 등록을 통한 PWA 지원
+- 서비스 워커 등록을 통한 PWA 지원 (Supabase API 응답은 캐시하지 않음)
+- 아이콘 전용 버튼에 `aria-label`, 토글에 `role="switch"`·`aria-checked`를 달아 스크린리더 지원
 
 ---
 
@@ -109,25 +111,21 @@
 
 **해결책**: TanStack Query와 Supabase Realtime을 결합한 하이브리드 캐싱 전략 구현:
 
-- 각 채팅 타입별로 별도의 실시간 버퍼를 두어 교차 오염 방지
-- 리렌더링을 줄이기 위한 200ms 배치 간격의 메시지 업데이트
+- 채팅 타입(도시·DM·그룹)별로 실시간 이벤트를 걸러 다른 방 메시지가 섞이지 않게 처리 (`useMessages.test.ts`로 검증)
+- 도시 채팅은 실시간 메시지를 버퍼에 모아 200ms 간격으로 한 번에 반영해 리렌더링 감소
 - 도시 채팅은 Set 기반, DM은 Map 기반 ID 추적을 통한 중복 제거
 - 멤버십 타임스탬프를 포함한 고유 쿼리 키로 캐시 무효화
 - 콘텐츠가 화면에 보이지 않을 때만 증가하는 지능형 안읽음 배지 추적
 
 ```typescript
-// useRealtimeSync.ts의 핵심 구현
-const channel = supabase
-  .channel("notifications")
-  .on(
-    "postgres_changes",
-    { event: "*", schema: "public", table: "messages" },
-    (payload) => {
-      if (currentlyViewingCityId !== payload.new.city_id) {
-        incrementUnreadBadge("CITY");
-      }
-    },
-  );
+// useRealtimeSync.ts — 보고 있는 도시의 남의 메시지가 왔는데 채팅 탭이 닫혀 있을 때만 배지 증가
+const cityChannel = supabase.channel('global-chat-tracker')
+  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
+    const { isChatOpen, selectedCity, activeTab } = useStore.getState()
+    if (payload.new.author_id === currentUserId || payload.new.city_id !== selectedCity?.name.toLowerCase()) return
+    if (!(isChatOpen && activeTab === 'city')) incrementUnread('city')
+  })
+  .subscribe()
 ```
 
 ### 2. 3D 렌더링 최적화
@@ -143,12 +141,11 @@ const channel = supabase
 - **60fps 목표**: requestAnimationFrame을 사용한 최적화된 렌더 루프
 
 ```typescript
-// Pin.tsx의 오클루전 컬링
-const dotProduct = cameraDirection.dot(pinWorldPosition);
-if (dotProduct < -0.2) {
-  // 핀이 지구본 뒷면에 있으므로 숨김
-  labelRef.current.style.opacity = "0";
-}
+// Pin.tsx의 오클루전 컬링 (useFrame 안, vecA·vecB·vecC는 미리 만들어 둔 Vector3)
+vecB.copy(vecA).sub(camera.position).normalize() // 카메라 → 핀 방향
+vecC.copy(vecA).normalize()                      // 지구 중심 → 핀 방향(법선)
+const isVisible = vecB.dot(vecC) < -0.15         // 핀이 카메라 쪽을 향할 때만 표시
+contentRef.current.style.visibility = isVisible ? 'visible' : 'hidden'
 ```
 
 ### 3. 상태 관리 아키텍처
@@ -171,19 +168,18 @@ if (dotProduct < -0.2) {
 - `Profile`, `City`, `DMMessage`, `ChatRoom` 등에 대한 상세한 타입
 - 채팅 타입을 위한 유니언 타입: `'city' | 'dm' | 'group' | 'open'`
 - 적절한 타입 추론을 가진 제네릭 쿼리 훅
-- 컴파일 타임 안정성을 위한 Supabase 생성 타입
+- 타입은 `src/types/`에 직접 작성 (Supabase CLI 생성 타입은 아직 쓰지 않음)
 
 ### 5. 보안 구현
 
 **과제**: 사용자 생성 콘텐츠에서 XSS 공격 및 악성 입력 방지
 
-**해결책**: 23개의 테스트 케이스를 가진 포괄적인 새니타이제이션 유틸리티:
+**해결책**: 화면 출력은 React 이스케이프에 맡기고, 권한·제한은 DB에서 강제:
 
-- `sanitizeText()`: HTML 태그 및 이벤트 핸들러 제거
-- `sanitizeSearchQuery()`: 스크립트 인젝션 방지
-- `sanitizePostContent()`: 콘텐츠 길이 제한(5000자) 및 iframe 필터링
-- http/https 프로토콜만 허용하는 URL 검증
-- 국제 사용자를 위한 영숫자 + 한글 문자 지원
+- 사용자 콘텐츠는 React 텍스트로만 출력 (`dangerouslySetInnerHTML` 사용 0곳)
+- `sanitizeSearchQuery()`: 검색어 공백 정리 + 100자 제한 (예전에 "script"를 지우던 방식은 "TypeScript"를 "Type"으로 바꿔 버려 제거)
+- `sanitizeHashtag()`: 영문·숫자·한글·밑줄만 허용, 50자 제한
+- RLS·트리거로 서버에서 강제: 친구 요청은 pending으로만 생성, 비공개 여행 기록은 읽기 정책에서 차단, 알림은 DB 트리거만 생성(클라이언트 INSERT 차단), 스토리지 버킷 용량·형식·본인 폴더 제한, 익명 라운지 작성자는 본인만 볼 수 있는 테이블로 분리
 
 ### 6. 캐시 관리를 포함한 무한 스크롤
 
@@ -191,8 +187,9 @@ if (dotProduct < -0.2) {
 
 **해결책**: 커스텀 캐시 버스팅을 포함한 TanStack Query 무한 페이지네이션:
 
-- DM은 페이지당 30개 메시지, 피드는 페이지당 10개 게시물
-- 방 변경 시 캐시 리셋을 강제하는 쿼리 키의 `mountId` 타임스탬프
+- DM·도시 채팅은 페이지당 30개 메시지, 피드는 페이지당 10개 게시물
+- 채팅 쿼리 키에 방 종류·ID·가입 시각(`joinedAt`)을 넣어 방마다 캐시를 분리
+- 피드는 `created_at` 커서 방식이라 스크롤 중 새 글이 올라와도 같은 글이 두 번 나오지 않음
 - 마지막 페이지 자동 감지(items < page size)
 - 즉각적인 UI 피드백을 위한 임시 ID를 사용한 낙관적 업데이트
 
@@ -235,11 +232,16 @@ WebSocket 이벤트
 - `posts`: city_id, 카테고리, 이미지를 포함한 커뮤니티 게시물
 - `likes`, `comments`: 소셜 참여 추적
 - `friendships`: 상태(대기중/수락됨)를 가진 친구 관계
+- `visits`: 도시 방문 인증 기록
+- `notifications`: 좋아요·댓글·친구 요청 등의 알림 (DB 트리거가 생성)
+- `anonymous_message_senders`: 익명 라운지 메시지의 실제 작성자 (본인만 조회)
 
-**주요 RPC 함수**:
+**주요 DB 트리거·뷰** (`supabase/migrations/`):
 
-- `increment_xp()`: 보너스 계산을 포함한 원자적 XP 업데이트
-- `searchable_posts` 뷰: 게시물 + 댓글을 결합한 전체 텍스트 검색
+- 알림 생성: `notify_on_like`, `notify_on_comment`, `notify_on_friend_request`
+- XP 파밍 방지: `check_visit_city`(존재하는 도시만 방문 인증), `guard_city_discovery`(도시 발견 하루 3개), `reclaim_xp_on_comment_delete`(댓글 삭제 시 XP 환수), `enforce_username_cooldown`(닉네임 변경 제한)
+- 익명 라운지: `record_anonymous_sender`, `hide_anonymous_sender`
+- `searchable_posts` 뷰: 게시물 + 댓글을 합쳐 한 번에 검색
 
 ### 컴포넌트 구조
 
@@ -250,7 +252,7 @@ src/
 │   │   ├── Globe.tsx    # 텍스처가 있는 지구 메시
 │   │   ├── Pin.tsx      # 인터랙티브 도시 마커
 │   │   └── Scene.tsx    # 카메라 및 환경
-│   ├── community/       # 소셜 기능 (57개 컴포넌트)
+│   ├── community/       # 소셜 기능 (35개 컴포넌트)
 │   ├── dashboard/       # 위젯 및 프로필
 │   ├── layout/          # 네비게이션 및 구조
 │   └── ui/              # 재사용 가능한 UI 프리미티브
@@ -261,6 +263,9 @@ src/
 ├── store/               # Zustand 상태 관리
 ├── utils/               # 새니타이제이션, 수학, 랭킹
 └── types/               # TypeScript 인터페이스
+e2e/                     # Playwright 스모크 테스트
+supabase/migrations/     # DB 변경 (main 머지 시 CI가 운영 DB에 적용)
+.github/workflows/       # ci.yml, ping-supabase.yml
 ```
 
 ---
@@ -270,7 +275,7 @@ src/
 ### 구현된 최적화
 
 1. **메시지 버퍼링**: 200ms 배칭으로 높은 활동 시 리렌더링을 ~50/sec에서 ~5/sec로 감소
-2. **캐시 버스팅**: `mountId` 전략으로 방 간 오래된 데이터 교차 오염 방지
+2. **캐시 분리**: 채팅 쿼리 키에 방 종류·ID·가입 시각을 넣어 방 간 데이터 섞임 방지
 3. **오클루전 컬링**: 내적 체크로 렌더링되는 핀을 평균 ~50% 감소
 4. **LOD 시스템**: 줌 아웃 시 20-30개 핀 표시 vs. 줌 인 시 100개 이상
 5. **중복 제거**: Set/Map 기반 ID 추적으로 중복 메시지 렌더링 방지
@@ -279,13 +284,16 @@ src/
 8. **벡터 캐싱**: 사전 할당된 Three.js 객체로 GC 일시 정지 방지
 9. **조건부 글로우**: 필요할 때만 활동 효과 렌더링
 10. **무한 페이지네이션**: 요청당 10-30개 항목 로드, 전체 데이터셋은 절대 로드 안 함
+11. **코드 스플리팅**: three.js 지구본을 `React.lazy`로 분리해 메인 JS 1,777KB → 834KB (gzip 503KB → 247KB), 지구본 청크(941KB, gzip 255KB)는 헤더·피드가 먼저 뜬 뒤 이어서 받음
+12. **지구본 텍스처**: JPG → WebP 변환 (1049KB → 259KB), React 렌더를 기다리지 않고 바로 요청 (텍스처 완료 약 0.6초 단축), 받는 동안 단색 지구본·별·핀을 먼저 표시 (지구본 표시 약 2초 단축)
+13. **backdrop-blur 제거**: 지구본 위 핀 라벨·사이드바·위젯의 블러를 없애 매 프레임 블러 재계산으로 인한 프레임 드롭 해소
 
 ### 성능 지표
 
 - **3D 지구본**: 최신 하드웨어에서 일관된 60fps
 - **메시지 전달**: 전송부터 표시까지 <100ms (같은 도시 내)
 - **초기 로드**: 빠른 연결에서 <2초
-- **번들 크기**: Vite 코드 스플리팅으로 최적화
+- **번들 크기**: 메인 JS 834KB (gzip 247KB), 지구본 청크 941KB (gzip 255KB) — `npm run build` 기준
 
 ---
 
@@ -293,7 +301,7 @@ src/
 
 ### 사전 요구사항
 
-- Node.js 18+ 및 npm 9+
+- Node.js 20.19+ 또는 22.12+ (Vite 7 요구사항, CI는 Node 24)
 - 프로젝트 설정이 완료된 Supabase 계정
 
 ### 설치
@@ -338,9 +346,11 @@ npm run preview
 ### 데이터베이스 설정
 
 1. Supabase 프로젝트 생성
-2. SQL 마이그레이션 실행 (사용 가능한 경우 `supabase/` 디렉토리의 스키마)
+2. `supabase/migrations/`의 SQL을 파일명 순서대로 적용 (2026-11 이후 변경분만 들어 있고, 기본 테이블 스키마는 저장소에 없음)
 3. 테이블에서 Realtime 활성화: `messages`, `direct_messages`, `room_members`, `chat_rooms`
 4. 보안을 위한 RLS 정책 구성
+
+운영 DB는 `supabase/migrations/`에 새 파일을 추가해 main에 머지하면 CI(`migrate` job)가 적용합니다.
 
 ---
 
@@ -352,21 +362,45 @@ npm run preview
 npm run test          # watch 모드로 테스트 실행
 npm run test:ui       # Vitest UI 열기
 npm run test:run      # 한 번 실행
-npm run test:coverage # 커버리지 리포트 생성
+npm run test:e2e      # Playwright e2e (dev 서버 자동 실행, 로그인 없이 읽기만)
 ```
 
-### 테스트 커버리지
+### 테스트 구성
 
-- **새니타이제이션**: XSS 방지를 다루는 23개의 테스트 케이스
-- **채팅 로직**: 실시간 구독 및 캐시 무효화
-- **현재 커버리지**: ~15% (중요한 보안 경로에 집중)
+Vitest 6개 파일, 37개 테스트 케이스:
+
+| 파일 | 케이스 | 내용 |
+| --- | --- | --- |
+| `utils/rankUtils.test.ts` | 13 | XP → 노마드 랭크 계산 |
+| `utils/cropImage.test.ts` | 7 | 이미지 크롭 계산 (회전 각도·크기) |
+| `utils/sanitize.test.ts` | 6 | 검색어·해시태그 정리 |
+| `utils/math.test.ts` | 5 | 위경도 → 3D 좌표 변환 |
+| `utils/nicknameUtils.test.ts` | 3 | 익명 닉네임 생성 |
+| `hooks/useMessages.test.ts` | 3 | 채팅 실시간 필터 (DM·그룹방 메시지가 섞이지 않는지) |
+
+Playwright 1개 파일, 6개 시나리오 (`e2e/smoke.e2e.ts`, Desktop Chrome·Pixel 7):
+
+- 데스크톱: 앱 로딩과 지구본·헤더 표시, 도시 검색 → 피드 열림, 로그인 모달, 로그인 전 채팅 입력 차단
+- 서비스 워커: Supabase API 응답이 캐시에 저장되지 않는지
+- 모바일: 하단 내비게이션으로 Chat / Me 화면 이동
 
 ### 테스트 전략
 
-- **유닛 테스트**: 순수 유틸리티 함수 (새니타이제이션, 계산)
-- **통합 테스트**: React Query + Supabase 모킹
-- **컴포넌트 테스트**: UI 인터랙션을 위한 Testing Library
-- **E2E**: 아직 구현 안 됨 (Playwright로 계획 중)
+- **유닛 테스트**: 순수 유틸리티 함수 (랭크, 좌표, 새니타이제이션 등)
+- **훅 테스트**: Supabase 클라이언트를 모킹하고 `renderHook`으로 실시간 필터 검증
+- **E2E**: 운영 Supabase에 붙어 로그인 없이 읽기만 (데이터를 쓰는 테스트는 넣지 않음)
+
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` — dev·main push와 PR마다:
+
+1. `npm ci`
+2. `npm run lint`
+3. `npm run test:run`
+4. `npm run build`
+5. `npx playwright install --with-deps chromium` → `npm run test:e2e` (실패 시 결과를 아티팩트로 7일 보관)
+
+main에 push되면 위 검사를 통과한 뒤 `migrate` job이 DB 접속을 확인하고, 새로 추가된 `supabase/migrations/*.sql`만 하나씩 트랜잭션으로 운영 DB에 적용합니다. `ping-supabase.yml`은 매일 한 번 Supabase에 쓰기 요청을 보내 프로젝트 휴면을 막습니다.
 
 ### 기술적 복잡성
 
@@ -379,9 +413,9 @@ npm run test:coverage # 커버리지 리포트 생성
 ### 소프트웨어 엔지니어링 실천
 
 - **클린 아키텍처**: 명확한 관심사 분리 (컴포넌트, 훅, 유틸, 스토어)
-- **테스팅**: Vitest를 사용한 보안 중심 테스트 커버리지
+- **테스팅**: Vitest 유닛·훅 테스트 + Playwright e2e를 CI에서 push·PR마다 실행
 - **코드 품질**: React 모범 사례를 포함한 ESLint 적용
-- **CI/CD**: Vercel + GitHub Actions를 통한 자동화된 배포
+- **CI/CD**: GitHub Actions(lint·유닛·빌드·e2e, DB 마이그레이션 적용) + Vercel 배포
 - **문서화**: 복잡한 로직에 대한 인라인 주석
 
 ### 문제 해결 접근 방식
@@ -389,11 +423,11 @@ npm run test:coverage # 커버리지 리포트 생성
 - 실시간 업데이트의 성능 병목 현상 파악 → 200ms 배칭 구현
 - 중복 알림 방지 → 지능형 배지 추적 시스템 생성
 - 3D 렌더링 최적화 → 오클루전 컬링 및 LOD 적용
-- 보안 보장 → 테스트 커버리지를 포함한 포괄적인 새니타이제이션
+- 보안 보장 → 출력은 React 이스케이프, 권한·제한은 RLS·DB 트리거로 서버에서 강제
 
 ### 입증된 기술
 
-- 최신 React 패턴 (훅, 컨텍스트, 에러 바운더리)
+- 최신 React 패턴 (훅, `lazy`·Suspense 코드 스플리팅, 에러 바운더리)
 - WebGL/Three.js 3D 프로그래밍
 - 실시간 시스템 아키텍처
 - PostgreSQL 데이터베이스 설계
@@ -410,7 +444,6 @@ npm run test:coverage # 커버리지 리포트 생성
 - 비디오/음성 채팅 통합
 - 고급 분석 대시보드
 - 다국어 지원 (i18n)
-- Playwright를 사용한 E2E 테스팅
 - Storybook 컴포넌트 라이브러리
 
 ---
