@@ -288,7 +288,7 @@ export default function DashboardOverlay() {
             </button>
           </div>
         )}
-        {isMobile && <div className="flex-1 basis-0 flex justify-end pointer-events-auto"><NotificationCenter /></div>}
+        {isMobile && <div className="absolute top-2 right-4 pointer-events-auto"><NotificationCenter /></div>}
       </header>
 
       {/* Footer */}
