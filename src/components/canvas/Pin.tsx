@@ -107,7 +107,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
               ? 'bg-cyan-500/30 border-cyan-400/50 shadow-cyan-500/20 scale-105' 
               : 'bg-slate-900/80 border-white/10'
           }`}>
-             <span className="text-[10px] font-bold text-white whitespace-nowrap flex items-center gap-1">
+             <span className="text-xs font-bold text-white whitespace-nowrap flex items-center gap-1">
                {label}
                {activityCount > 5 && <span className="text-xs">🔥</span>}
              </span>

@@ -44,7 +44,7 @@ export default function MobileNav() {
                 </span>
               ) : null}
             </div>
-            <span className="text-[10px] font-bold uppercase tracking-tighter">
+            <span className="text-xs font-bold uppercase tracking-tighter">
               {item.label}
             </span>
             

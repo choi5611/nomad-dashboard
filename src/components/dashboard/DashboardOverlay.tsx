@@ -167,12 +167,12 @@ export default function DashboardOverlay() {
             )}
           </div>
           <div className="flex items-center gap-3 mt-0.5">
-            <p className="text-blue-200/80 text-[10px] md:text-sm truncate uppercase tracking-widest font-mono">
+            <p className="text-blue-200/80 text-xs md:text-sm truncate uppercase tracking-wide md:tracking-widest font-mono">
               <span>{selectedCity ? `Global Command Center • ${selectedCity.countryCode}` : "Select a city to begin"}</span>
             </p>
             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
               <div className="w-1 h-1 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-[9px] md:text-[10px] font-bold text-white/40 uppercase tracking-tighter">
+              <span className="text-xs md:text-[10px] font-bold text-white/40 uppercase tracking-tighter whitespace-nowrap">
                 <AnimatedNumber value={globalOnlineCount} suffix=" nomads online" />
               </span>
             </div>
@@ -277,6 +277,7 @@ export default function DashboardOverlay() {
             <div className="shrink-0"><NotificationCenter /></div>
             <button
               onClick={toggleChat}
+              aria-label="채팅"
               className={`p-2.5 lg:p-3 rounded-xl border transition-all shadow-lg relative shrink-0 ${isChatOpen ? "bg-cyan-500 border-cyan-400 text-white" : "bg-white/5 border-white/10 text-white/50 hover:text-white"}`}
             >
               <MessageSquare className="w-4 h-4 lg:w-5 lg:h-5" />

@@ -155,6 +155,7 @@ export default function NotificationCenter() {
       {/* Trigger Button */}
       <button 
         onClick={() => setIsOpen(!isOpen)}
+        aria-label="알림"
         className="relative p-2 hover:bg-white/10 rounded-full transition-colors group"
       >
         <Bell className={`w-6 h-6 ${unreadCount > 0 ? 'text-cyan-400 animate-bounce' : 'text-white/60'}`} />

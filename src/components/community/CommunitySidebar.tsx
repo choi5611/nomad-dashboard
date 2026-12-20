@@ -180,7 +180,7 @@ export default function CommunitySidebar() {
             <button
               key={tag}
               onClick={() => setSearchQuery(`#${tag}`)}
-              className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/5 text-white/40 hover:text-cyan-400 hover:border-cyan-500/30 hover:bg-cyan-500/5 transition-all"
+              className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/5 text-white/40 hover:text-cyan-400 hover:border-cyan-500/30 hover:bg-cyan-500/5 transition-all"
             >
               #{tag}
             </button>
