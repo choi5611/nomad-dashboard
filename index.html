@@ -6,6 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Nomad Dashboard - Digital Nomad Hub</title>
 
+    <!-- 첫 화면이 기다리는 외부 API 연결을 미리 열어 둔다 (fetch는 CORS라 crossorigin 필요) -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+    <link rel="preconnect" href="https://api.open-meteo.com" crossorigin />
+    <link rel="preconnect" href="https://ipapi.co" crossorigin />
+
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json" />
 

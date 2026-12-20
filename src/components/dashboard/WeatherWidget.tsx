@@ -1,7 +1,13 @@
 import { GlassCard, CardHeader, CardTitle, CardContent } from "@/components/dashboard/GlassCard"
 import { CloudSun, Loader2 } from "lucide-react"
-import { useWeather, getWeatherIcon, getWeatherLabel } from "@/hooks/useWeather"
+import { useWeather, getWeatherIcon, getWeatherLabel, fetchWeather } from "@/hooks/useWeather"
 import AnimatedNumber from "@/components/ui/AnimatedNumber"
+import { useStore } from "@/store/useStore"
+
+// 번들이 실행되자마자 첫 도시 날씨를 요청한다 (React 렌더를 기다리지 않음).
+// open-meteo 응답이 1초 넘게 걸려 이 아이콘이 첫 화면 LCP를 늦추고 있었다(측정)
+const firstCity = useStore.getState().selectedCity
+if (firstCity) fetchWeather(firstCity.lat, firstCity.lng).catch(() => {})
 
 interface WeatherWidgetProps {
   lat: number
