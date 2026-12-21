@@ -134,3 +134,39 @@ describe('CreateChatModal 편집: 익명 여부는 못 바꾸고 라운지만 �
     expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({ name: 'Lounge', description: null, tags: [], is_open: true })
   })
 })
+
+describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom_name)은 건드리지 않는다', () => {
+  beforeEach(() => {
+    h.queries = []
+  })
+
+  const group: ChatRoom = { id: 'g1', name: 'Crew', created_by: 'me', is_open: false, is_anonymous: false, tags: [], custom_name: '우리 팀' }
+
+  it('저장하면 chat_rooms만 UPDATE하고 room_members는 UPDATE하지 않는다', async () => {
+    const { user, onSuccess } = renderModal(group)
+    const name = screen.getByPlaceholderText(/서울노마드/)
+    await user.clear(name)
+    await user.type(name, 'New Name')
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+
+    expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({ name: 'New Name', description: null, tags: [] })
+    expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
+    expect(onSuccess).toHaveBeenCalledWith('g1', 'New Name', false)
+  })
+
+  it('엣지: 이름을 안 바꾸고 저장해도 room_members는 건드리지 않는다', async () => {
+    const { user } = renderModal({ ...group, custom_name: null })
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    expect(firstOp('chat_rooms', 'update')).toBeDefined()
+    expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
+  })
+
+  it('만들기 경로는 그대로: room_members INSERT(방장 가입)는 하고 custom_name은 넣지 않는다', async () => {
+    const { user } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    const members = h.queries.filter((q) => q.table === 'room_members')
+    expect(members.map((q) => q.ops[0][0])).toEqual(['insert'])
+    expect(members[0].ops[0][1]).toEqual({ room_id: 'new-room', user_id: 'me' })
+  })
+})

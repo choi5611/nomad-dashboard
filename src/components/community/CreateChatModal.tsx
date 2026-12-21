@@ -81,20 +81,6 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
           return
         }
 
-        // 개설자의 custom_name도 업데이트 (FRIENDS 탭에서 표시되도록)
-        const { error: memberError } = await supabase
-          .from('room_members')
-          .update({ custom_name: name.trim() })
-          .eq('room_id', initialData.id)
-          .eq('user_id', user.id)
-          .select()
-
-        if (memberError) {
-          console.error('room_members update failed:', memberError)
-          throw memberError
-        }
-          
-
         toast.success("방 정보가 수정되었습니다!")
         onSuccess(initialData.id, name.trim(), isOpenChat)
       } else {
