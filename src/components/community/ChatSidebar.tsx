@@ -142,6 +142,7 @@ export default function ChatSidebar() {
           <div className="flex-1 overflow-hidden flex flex-col">
             {activeChat ? (
               <DirectMessageView
+                key={activeChat.id}
                 chat={activeChat}
                 onBack={() => setActiveChat(null)}
               />
