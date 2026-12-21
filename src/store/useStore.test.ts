@@ -16,4 +16,11 @@ describe('setSelectedCity', () => {
     useStore.getState().setSelectedCity(city('Tokyo'), false)
     expect(useStore.getState().unreadState).toEqual({ city: 0, dms: { a: 1 }, rooms: {} })
   })
+
+  it('도시를 바꿔도 방 안 읽음은 그대로, 고른 도시가 없던 상태에서 고르면 도시 안 읽음은 0', () => {
+    useStore.setState({ selectedCity: null, unreadState: { city: 2, dms: {}, rooms: { r1: 4 } } })
+
+    useStore.getState().setSelectedCity(city('Seoul'), false)
+    expect(useStore.getState().unreadState).toEqual({ city: 0, dms: {}, rooms: { r1: 4 } })
+  })
 })

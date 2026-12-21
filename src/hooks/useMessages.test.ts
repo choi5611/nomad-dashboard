@@ -2,11 +2,13 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { ChatInfo } from '@/types/message'
+import { useStore } from '@/store/useStore'
 import { useMessages } from './useMessages'
 
 // 실시간 INSERT 콜백을 잡아서 테스트에서 직접 payload를 넣는다
 const h = vi.hoisted(() => ({
   insertHandler: null as null | ((payload: { new: Record<string, unknown> }) => Promise<void>),
+  deleteError: null as null | { message: string },
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -23,10 +25,14 @@ vi.mock('@/lib/supabase', () => {
       removeChannel: vi.fn(),
       from: vi.fn(() => ({
         select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'friend', avatar_url: null } }) }) }),
+        // 방 나가기: from('room_members').delete().eq().eq()
+        delete: () => ({ eq: () => ({ eq: async () => ({ error: h.deleteError }) }) }),
       })),
     },
   }
 })
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -75,5 +81,32 @@ describe('useMessages 실시간 필터', () => {
     await receive({ id: 'stranger-dm', sender_id: 'stranger', receiver_id: 'me', room_id: null })
     await receive({ id: 'our-dm', sender_id: 'friend', receiver_id: 'me', room_id: null })
     expect(result.current.messages.map(m => m.id)).toEqual(['our-dm'])
+  })
+})
+
+describe('useMessages 방 나가기', () => {
+  beforeEach(() => {
+    h.deleteError = null
+    useStore.setState({ fetchJoinedRooms: vi.fn(), unreadState: { city: 0, dms: { friend: 2 }, rooms: { 'room-1': 4, 'room-2': 1 } } })
+  })
+
+  it('나가기에 성공하면 그 방의 안 읽음만 0 (다른 방·DM은 그대로)', async () => {
+    const onBack = vi.fn()
+    const { result } = renderHook(() => useMessages(groupChat, me))
+    await act(() => result.current.handleLeaveChat(onBack))
+
+    expect(useStore.getState().unreadState).toEqual({ city: 0, dms: { friend: 2 }, rooms: { 'room-1': 0, 'room-2': 1 } })
+    expect(useStore.getState().fetchJoinedRooms).toHaveBeenCalledWith('me')
+    expect(onBack).toHaveBeenCalled()
+  })
+
+  it('나가기에 실패하면(아직 멤버) 안 읽음을 지우지 않고 화면도 그대로', async () => {
+    h.deleteError = { message: 'denied' }
+    const onBack = vi.fn()
+    const { result } = renderHook(() => useMessages(groupChat, me))
+    await act(() => result.current.handleLeaveChat(onBack))
+
+    expect(useStore.getState().unreadState.rooms['room-1']).toBe(4)
+    expect(onBack).not.toHaveBeenCalled()
   })
 })

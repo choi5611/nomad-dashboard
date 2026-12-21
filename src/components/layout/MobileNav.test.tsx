@@ -1,0 +1,69 @@
+import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useStore } from '@/store/useStore'
+import MobileNav from './MobileNav'
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
+const button = (label: string) => screen.getByRole('button', { name: new RegExp(label) })
+// 강조된 탭은 text-cyan-400, 나머지는 text-white/40
+const activeLabels = () =>
+  ['Explore', 'Feed', 'Chat', 'Me'].filter((l) => button(l).className.includes('text-cyan-400'))
+
+const dm = { type: 'dm' as const, id: 'B', name: 'B' }
+
+beforeEach(() => {
+  useStore.setState({
+    isSidebarOpen: false,
+    isChatOpen: false,
+    isSettingsOpen: false,
+    activeChat: null,
+    unreadState: { city: 0, dms: {}, rooms: {} },
+  })
+})
+
+describe('MobileNav 강조', () => {
+  it('채팅을 닫으면 열어 둔 대화가 남아 있어도 Chat이 아니라 지구본이 강조된다', () => {
+    useStore.setState({ activeChat: dm })
+    render(<MobileNav />)
+    expect(activeLabels()).toEqual(['Explore'])
+  })
+
+  it('대화가 남아 있어도 피드를 보고 있으면 Feed가 강조된다', () => {
+    useStore.setState({ activeChat: dm, isSidebarOpen: true })
+    render(<MobileNav />)
+    expect(activeLabels()).toEqual(['Feed'])
+  })
+
+  it('채팅이 열려 있으면 Chat이 강조된다', () => {
+    useStore.setState({ isChatOpen: true, isSidebarOpen: true })
+    render(<MobileNav />)
+    expect(activeLabels()).toEqual(['Chat'])
+  })
+
+  it('설정이 열려 있으면 채팅·피드보다 Me가 우선', () => {
+    useStore.setState({ isSettingsOpen: true, isChatOpen: true, isSidebarOpen: true, activeChat: dm })
+    render(<MobileNav />)
+    expect(activeLabels()).toEqual(['Me'])
+  })
+})
+
+describe('MobileNav 안 읽음 배지', () => {
+  it('도시·DM·방 안 읽음을 모두 더해 Chat에 표시한다', () => {
+    useStore.setState({ unreadState: { city: 2, dms: { a: 3, b: 0 }, rooms: { r: 5 } } })
+    render(<MobileNav />)
+    expect(button('Chat')).toHaveTextContent('10')
+  })
+
+  it('합계가 0이면 배지를 그리지 않는다', () => {
+    useStore.setState({ unreadState: { city: 0, dms: { a: 0 }, rooms: { r: 0 } } })
+    render(<MobileNav />)
+    expect(button('Chat').textContent).toBe('Chat')
+  })
+
+  it('99를 넘으면 99+로 표시한다', () => {
+    useStore.setState({ unreadState: { city: 99, dms: { a: 1 }, rooms: {} } })
+    render(<MobileNav />)
+    expect(button('Chat')).toHaveTextContent('99+')
+  })
+})
