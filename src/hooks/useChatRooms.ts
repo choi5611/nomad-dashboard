@@ -25,7 +25,7 @@ export function useChatRooms(user: User | null) {
 
       if (error) throw error
 
-      toast.success("채팅방 이름이 변경되었습니다!")
+      toast.success("나에게만 보이는 방 이름으로 바꿨습니다! (다른 멤버에겐 그대로)")
       setEditingRoomId(null)
       setEditingName("")
       useStore.getState().fetchJoinedRooms(user.id)

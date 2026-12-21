@@ -16,6 +16,9 @@ export function useRealtimeSync(user: any) {
     // 멤버십 또는 방 정보 변경 시 동기화
     const channel = supabase.channel('joined-rooms-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `user_id=eq.${user.id}` }, () => fetchJoinedRooms(user.id))
+      // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
+      // shortcut: room_members DELETE마다 내 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'room_members' }, () => fetchJoinedRooms(user.id))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_rooms' }, () => fetchJoinedRooms(user.id))
       .subscribe()
 

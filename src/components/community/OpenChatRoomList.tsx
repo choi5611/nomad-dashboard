@@ -89,6 +89,15 @@ export default function OpenChatRoomList({
           fetchRooms();
         },
       )
+      // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
+      // shortcut: room_members DELETE마다 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "room_members" },
+        () => {
+          fetchRooms();
+        },
+      )
       .subscribe();
 
     return () => {

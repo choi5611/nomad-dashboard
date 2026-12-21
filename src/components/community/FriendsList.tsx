@@ -16,7 +16,6 @@ interface ChatRoomItemProps {
   setEditingName: (name: string) => void
   setEditingRoomId: (id: string | null) => void
   handleUpdateRoomName: (id: string) => void
-  currentUserId?: string
 }
 
 function ChatRoomItem({
@@ -26,15 +25,10 @@ function ChatRoomItem({
   editingName,
   setEditingName,
   setEditingRoomId,
-  handleUpdateRoomName,
-  currentUserId
+  handleUpdateRoomName
 }: ChatRoomItemProps) {
   const isEditing = editingRoomId === room.id
   const unreadCount = useStore.getState().unreadState.rooms[room.id] || 0
-
-  // 오픈채팅/비밀채팅의 경우 개설자만 수정 가능
-  // 일반 그룹채팅(created_by가 없는 경우)은 모두 수정 가능
-  const canEdit = !room.created_by || room.created_by === currentUserId
 
   return (
     <div
@@ -69,6 +63,8 @@ function ChatRoomItem({
                   if (e.key === 'Enter') handleUpdateRoomName(room.id)
                   if (e.key === 'Escape') setEditingRoomId(null)
                 }}
+                placeholder="나에게만 보이는 이름"
+                aria-label="나에게만 보이는 방 이름"
                 className="bg-white/10 border border-purple-500/50 rounded-lg px-2 py-1 text-sm text-white w-32 focus:outline-none focus:border-purple-400"
                 autoFocus
               />
@@ -85,19 +81,19 @@ function ChatRoomItem({
               <p className="text-sm font-bold text-white uppercase tracking-tighter truncate">
                 <span>{room.custom_name || room.name}</span>
               </p>
-              {canEdit && (
-                <button
-                  aria-label="방 이름 수정"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setEditingRoomId(room.id)
-                    setEditingName(room.custom_name || room.name)
-                  }}
-                  className="p-1 opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded text-white/40 hover:text-white transition-all"
-                >
-                  <Pencil className="w-3 h-3" />
-                </button>
-              )}
+              {/* 카카오톡처럼 멤버 누구나 자기 목록에서만 보이는 이름을 붙인다 (모두에게 보이는 이름은 방 설정 톱니에서 방장이) */}
+              <button
+                aria-label="나에게만 보이는 방 이름 수정"
+                title="나에게만 보이는 방 이름 수정"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setEditingRoomId(room.id)
+                  setEditingName(room.custom_name || room.name)
+                }}
+                className="p-1 opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded text-white/40 hover:text-white transition-all"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
             </div>
           )}
           <p className="text-[10px] text-white/30 uppercase font-mono">
@@ -206,7 +202,6 @@ export default function FriendsList() {
                     setEditingName={setEditingName}
                     setEditingRoomId={setEditingRoomId}
                     handleUpdateRoomName={handleUpdateRoomName}
-                    currentUserId={user?.id}
                   />
                 ))}
               </div>
@@ -230,7 +225,6 @@ export default function FriendsList() {
                     setEditingName={setEditingName}
                     setEditingRoomId={setEditingRoomId}
                     handleUpdateRoomName={handleUpdateRoomName}
-                    currentUserId={user?.id}
                   />
                 ))}
               </div>

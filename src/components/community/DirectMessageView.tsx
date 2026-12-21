@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react"
 import { useAuth } from "@/store/useAuth"
+import { useStore } from "@/store/useStore"
 import { useInView } from "react-intersection-observer"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { useAnonymousNickname } from "@/hooks/useAnonymousNickname"
@@ -29,13 +30,9 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const [isPreviewOpen, setIsPreviewOpen] = useState(false) // 정보 모달용
   const [roomData, setRoomData] = useState<ChatRoom | null>(null)
   const [memberIds, setMemberIds] = useState<string[]>([])
-  // 헤더에 표시할 채팅방 이름 (프롭 직접 변형 대신 로컬 상태로 관리)
-  const [displayName, setDisplayName] = useState(chat.name)
-  const [prevChatId, setPrevChatId] = useState(chat.id)
-  if (chat.id !== prevChatId) {
-    setPrevChatId(chat.id)
-    setDisplayName(chat.name)
-  }
+  // 헤더 이름은 실시간 갱신되는 내 방 목록에서 읽는다 (목록과 같은 규칙: 나에게만 보이는 이름 우선). DM이거나 목록에 아직 없으면 열 때 받은 이름
+  const joinedRoom = useStore((s) => chat.type === 'dm' ? undefined : s.joinedRooms.find((r) => r.id === chat.id))
+  const displayName = joinedRoom ? joinedRoom.custom_name || joinedRoom.name : chat.name
   const { friends } = useFriends(user, profile)
   const previousScrollHeightRef = useRef<number>(0)
   const previousScrollTopRef = useRef<number>(0)
@@ -169,8 +166,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         onClose={() => setIsEditModalOpen(false)}
         user={user}
         initialData={roomData}
-        onSuccess={async (_, name, __) => {
-          setDisplayName(name)
+        onSuccess={async () => {
+          if (user) useStore.getState().fetchJoinedRooms(user.id)
           setIsEditModalOpen(false)
           await fetchRoomInfo()
         }}
