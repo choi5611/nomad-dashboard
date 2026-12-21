@@ -1,0 +1,181 @@
+import { render, screen, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { User } from '@supabase/supabase-js'
+import { useAuth } from '@/store/useAuth'
+import { useStore } from '@/store/useStore'
+import FriendsList from './FriendsList'
+
+// supabase.from() 호출마다 체인(메서드, 인자)을 기록하고, DB 행은 테스트가 정한다
+type Op = [string, ...unknown[]]
+const h = vi.hoisted(() => ({
+  queries: [] as { table: string; ops: [string, ...unknown[]][] }[],
+  members: [] as Record<string, unknown>[],
+  rooms: [] as Record<string, unknown>[],
+}))
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => {
+      const q = { table, ops: [] as Op[] }
+      h.queries.push(q)
+      const builder: Record<string, unknown> = {}
+      for (const m of ['select', 'update', 'eq', 'in', 'order']) {
+        builder[m] = (...args: unknown[]) => {
+          q.ops.push([m, ...args])
+          return builder
+        }
+      }
+      builder.then = (resolve: (v: unknown) => void) =>
+        resolve(
+          q.ops.some(([m]) => m === 'update')
+            ? { data: [], error: null }
+            : { data: table === 'room_members' ? h.members : h.rooms, error: null },
+        )
+      return builder
+    },
+  },
+}))
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+vi.mock('@/hooks/useFriends', () => ({
+  useFriends: () => ({
+    loading: false,
+    processingId: null,
+    isSelectionMode: false,
+    setIsSelectionMode: vi.fn(),
+    selectedIds: [],
+    isCreating: false,
+    pendingRequests: [],
+    acceptedFriends: [],
+    sentRequests: [],
+    handleAction: vi.fn(),
+    handleDeleteFriend: vi.fn(),
+    toggleSelection: vi.fn(),
+    handleCreateGroup: vi.fn(),
+  }),
+}))
+
+// 실제 fetchJoinedRooms로 DB 응답 → 스토어 joinedRooms를 채운다
+async function loadRooms(rooms: Record<string, unknown>[], customNames: Record<string, string> = {}) {
+  h.rooms = rooms
+  h.members = rooms.map((r) => ({ room_id: r.id, custom_name: customNames[r.id as string] ?? null }))
+  await act(async () => {
+    await useStore.getState().fetchJoinedRooms('me')
+  })
+}
+
+const updates = () => h.queries.filter((q) => q.ops.some(([m]) => m === 'update'))
+const sectionOf = (title: string) => screen.getByText(title).closest('section') as HTMLElement
+
+// 방장이 아닌 멤버로 들어가 있는 실명 그룹
+const othersGroup = { id: 'g1', name: 'Crew', created_by: 'other', is_open: false, is_anonymous: false }
+
+describe('FriendsList 나에게만 보이는 방 이름 (연필)', () => {
+  beforeEach(() => {
+    h.queries = []
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null })
+  })
+
+  it('방장이 아닌 멤버에게도 연필이 보인다', async () => {
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+    expect(within(sectionOf('My Crews')).getByRole('button', { name: /방 이름 수정/ })).toBeInTheDocument()
+  })
+
+  it('저장하면 내 room_members.custom_name만 바꾸고 chat_rooms는 건드리지 않는다', async () => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+    h.queries = []
+
+    await user.click(screen.getByRole('button', { name: /방 이름 수정/ }))
+    const input = screen.getByRole('textbox')
+    await user.clear(input)
+    await user.type(input, '  우리 크루  ')
+    await user.click(screen.getByRole('button', { name: '방 이름 저장' }))
+
+    expect(updates()).toEqual([
+      {
+        table: 'room_members',
+        ops: [['update', { custom_name: '우리 크루' }], ['eq', 'room_id', 'g1'], ['eq', 'user_id', 'me'], ['select']],
+      },
+    ])
+  })
+
+  it.each([
+    ['빈 값', ''],
+    ['공백뿐', '   '],
+  ])('%s이면 저장하지 않고 편집만 닫는다', async (_label, typed) => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+    h.queries = []
+
+    await user.click(screen.getByRole('button', { name: /방 이름 수정/ }))
+    const input = screen.getByRole('textbox')
+    await user.clear(input)
+    if (typed) await user.type(input, typed)
+    await user.click(screen.getByRole('button', { name: '방 이름 저장' }))
+
+    expect(updates()).toEqual([])
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByText('Crew')).toBeInTheDocument()
+  })
+
+  it('목록에는 나에게만 보이는 이름이 원래 이름보다 먼저 보인다', async () => {
+    render(<FriendsList />)
+    await loadRooms([othersGroup], { g1: '내가 붙인 이름' })
+    expect(screen.getByText('내가 붙인 이름')).toBeInTheDocument()
+    expect(screen.queryByText('Crew')).not.toBeInTheDocument()
+  })
+})
+
+describe('FriendsList 방 분류 (익명 여부 기준)', () => {
+  beforeEach(() => {
+    h.queries = []
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null })
+  })
+
+  const hiddenLounge = { id: 'l-hidden', name: 'Hidden', created_by: 'other', is_open: false, is_anonymous: true }
+  const listedLounge = { id: 'l-listed', name: 'Listed', created_by: 'other', is_open: true, is_anonymous: true }
+
+  it('목록에서 숨긴 라운지(is_open=false)도 라운지로, 실명 그룹은 My Crews로', async () => {
+    render(<FriendsList />)
+    await loadRooms([othersGroup, hiddenLounge, listedLounge])
+
+    const lounges = sectionOf('Joined Lounges')
+    const crews = sectionOf('My Crews')
+    expect(within(lounges).getByText('Hidden')).toBeInTheDocument()
+    expect(within(lounges).getByText('Listed')).toBeInTheDocument()
+    expect(within(crews).queryByText('Hidden')).not.toBeInTheDocument()
+    expect(within(crews).getByText('Crew')).toBeInTheDocument()
+    expect(within(lounges).queryByText('Crew')).not.toBeInTheDocument()
+  })
+
+  it('숨긴 라운지를 열면 익명(open) 방으로, 실명 그룹은 group으로 연다', async () => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await loadRooms([othersGroup, hiddenLounge])
+
+    await user.click(screen.getByText('Hidden'))
+    expect(useStore.getState().activeChat).toEqual({ type: 'open', id: 'l-hidden', name: 'Hidden' })
+
+    await user.click(screen.getByText('Crew'))
+    expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'g1', name: 'Crew' })
+  })
+
+  it('엣지: is_anonymous 컬럼이 없는 응답(마이그레이션 전 DB)이면 is_open으로 대신 분류한다', async () => {
+    render(<FriendsList />)
+    await loadRooms([
+      { id: 'old-lounge', name: 'OldLounge', created_by: 'other', is_open: true },
+      { id: 'old-group', name: 'OldGroup', created_by: 'other', is_open: false },
+    ])
+
+    expect(within(sectionOf('Joined Lounges')).getByText('OldLounge')).toBeInTheDocument()
+    expect(within(sectionOf('My Crews')).getByText('OldGroup')).toBeInTheDocument()
+  })
+})

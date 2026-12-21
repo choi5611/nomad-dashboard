@@ -1,0 +1,109 @@
+import { createElement, type ReactNode } from 'react'
+import { renderHook, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { ChatInfo } from '@/types/message'
+import { useInfiniteMessages } from './useInfiniteMessages'
+
+// supabase.from() 체인을 기록한다. chat_rooms는 select한 컬럼만 돌려준다 (없는 컬럼을 읽으면 undefined)
+type Op = [string, ...unknown[]]
+const h = vi.hoisted(() => ({
+  queries: [] as { table: string; ops: [string, ...unknown[]][] }[],
+  room: {} as Record<string, unknown>,
+  member: null as null | Record<string, unknown>,
+}))
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => {
+      const q = { table, ops: [] as Op[] }
+      h.queries.push(q)
+      const builder: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'gte', 'or', 'order']) {
+        builder[m] = (...args: unknown[]) => {
+          q.ops.push([m, ...args])
+          return builder
+        }
+      }
+      builder.maybeSingle = async () => {
+        if (table === 'room_members') return { data: h.member, error: null }
+        const cols = String(q.ops[0][1]).split(',').map((c) => c.trim())
+        return { data: Object.fromEntries(cols.map((c) => [c, h.room[c]])), error: null }
+      }
+      builder.range = async (...args: unknown[]) => {
+        q.ops.push(['range', ...args])
+        return { data: [], error: null }
+      }
+      return builder
+    },
+  },
+}))
+
+function wrapper({ children }: { children: ReactNode }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return createElement(QueryClientProvider, { client }, children)
+}
+
+const room: ChatInfo = { type: 'group', id: 'r1', name: 'Room' }
+const EPOCH = new Date(0).toISOString()
+const JOINED = '2026-12-01T10:00:00.000Z'
+const JOINED_MINUS_1H = '2026-12-01T09:00:00.000Z'
+
+// 메시지 조회(direct_messages)가 끝날 때까지 기다린 뒤 그 쿼리를 돌려준다
+async function messagesQuery(chat: ChatInfo) {
+  const { result } = renderHook(() => useInfiniteMessages(chat, 'me'), { wrapper })
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  return h.queries.find((q) => q.table === 'direct_messages')!
+}
+const gteOf = (q: { ops: Op[] }) => q.ops.find(([m]) => m === 'gte')?.[2]
+
+describe('useInfiniteMessages 기록 범위 (익명 여부 기준)', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.member = { room_id: 'r1', user_id: 'me', created_at: JOINED }
+  })
+
+  it.each([
+    ['목록에 보이는 라운지', true],
+    ['목록에서 숨긴 라운지', false],
+  ])('%s는 입장 시점(1시간 여유)부터만 보인다', async (_label, isOpen) => {
+    h.room = { created_by: 'other', is_open: isOpen, is_anonymous: true }
+    expect(gteOf(await messagesQuery({ ...room, type: 'open' }))).toBe(JOINED_MINUS_1H)
+  })
+
+  it('막혀야 함: 숨긴 라운지에 멤버십이 없으면 과거 기록을 받지 않는다 (지금 이후만)', async () => {
+    h.room = { created_by: 'other', is_open: false, is_anonymous: true }
+    h.member = null
+    const before = Date.now()
+    const since = gteOf(await messagesQuery({ ...room, type: 'open' })) as string
+    expect(new Date(since).getTime()).toBeGreaterThanOrEqual(before)
+  })
+
+  it('실명 그룹은 늦게 들어와도 기록 전체가 보인다', async () => {
+    h.room = { created_by: 'other', is_open: false, is_anonymous: false }
+    expect(gteOf(await messagesQuery(room))).toBe(EPOCH)
+  })
+
+  it('엣지: 라운지 방장은 기록 전체가 보인다', async () => {
+    h.room = { created_by: 'me', is_open: false, is_anonymous: true }
+    expect(gteOf(await messagesQuery({ ...room, type: 'open' }))).toBe(EPOCH)
+  })
+})
+
+describe('useInfiniteMessages 보낸 사람 정보', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.member = { room_id: 'r1', user_id: 'me', created_at: JOINED }
+    h.room = { created_by: 'other', is_open: false, is_anonymous: false }
+  })
+
+  it('그룹방 기록에도 보낸 사람 국가 코드를 함께 받는다', async () => {
+    const select = (await messagesQuery(room)).ops.find(([m]) => m === 'select')?.[1]
+    expect(select).toMatch(/sender:profiles!sender_id\([^)]*country_code/)
+  })
+
+  it('DM 기록에도 국가 코드를 받는다', async () => {
+    const select = (await messagesQuery({ type: 'dm', id: 'friend', name: 'Friend' })).ops.find(([m]) => m === 'select')?.[1]
+    expect(select).toMatch(/sender:profiles!sender_id\([^)]*country_code/)
+  })
+})

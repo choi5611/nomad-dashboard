@@ -1,0 +1,136 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { User } from '@supabase/supabase-js'
+import type { ChatRoom } from '@/types/friend'
+import CreateChatModal from './CreateChatModal'
+
+// supabase.from() 호출마다 체인(메서드, 인자)을 기록한다
+type Op = [string, ...unknown[]]
+const h = vi.hoisted(() => ({ queries: [] as { table: string; ops: [string, ...unknown[]][] }[] }))
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => {
+      const q = { table, ops: [] as Op[] }
+      h.queries.push(q)
+      const builder: Record<string, unknown> = {}
+      for (const m of ['insert', 'update', 'select', 'eq']) {
+        builder[m] = (...args: unknown[]) => {
+          q.ops.push([m, ...args])
+          return builder
+        }
+      }
+      // insert(...).select().single() → 만든 행
+      builder.single = async () => ({ data: { id: 'new-room', ...(q.ops[0][1] as object) }, error: null })
+      // update(...).eq().select() → 바뀐 행 1개
+      builder.then = (resolve: (v: unknown) => void) => resolve({ data: [{ id: 'row' }], error: null })
+      return builder
+    },
+  },
+}))
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const me = { id: 'me' } as User
+const firstOp = (table: string, op: string) => h.queries.find((q) => q.table === table && q.ops[0][0] === op)
+
+function renderModal(initialData?: ChatRoom) {
+  const onSuccess = vi.fn()
+  render(<CreateChatModal isOpen onClose={vi.fn()} user={me} onSuccess={onSuccess} initialData={initialData} />)
+  return { onSuccess, user: userEvent.setup() }
+}
+
+describe('CreateChatModal 만들기: 익명 여부를 만들 때 고정', () => {
+  beforeEach(() => {
+    h.queries = []
+  })
+
+  it('라운지(기본)로 만들면 is_open·is_anonymous가 둘 다 true', async () => {
+    const { user, onSuccess } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+
+    expect(firstOp('chat_rooms', 'insert')?.ops[0][1]).toEqual({
+      name: 'Lounge',
+      description: null,
+      tags: [],
+      is_open: true,
+      is_anonymous: true,
+      created_by: 'me',
+    })
+    expect(firstOp('room_members', 'insert')?.ops[0][1]).toEqual({ room_id: 'new-room', user_id: 'me' })
+    expect(onSuccess).toHaveBeenCalledWith('new-room', 'Lounge', true)
+  })
+
+  it('비공개 그룹으로 만들면 is_open·is_anonymous가 둘 다 false (실명 그룹)', async () => {
+    const { user, onSuccess } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Crew')
+    await user.click(screen.getByRole('switch', { name: 'Public Lounge' }))
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+
+    expect(firstOp('chat_rooms', 'insert')?.ops[0][1]).toMatchObject({ is_open: false, is_anonymous: false })
+    expect(onSuccess).toHaveBeenCalledWith('new-room', 'Crew', false)
+  })
+})
+
+describe('CreateChatModal 편집: 익명 여부는 못 바꾸고 라운지만 목록 노출을 바꾼다', () => {
+  beforeEach(() => {
+    h.queries = []
+  })
+
+  const group: ChatRoom = { id: 'g1', name: 'Crew', created_by: 'me', is_open: false, is_anonymous: false, tags: [] }
+  const lounge: ChatRoom = { id: 'l1', name: 'Lounge', created_by: 'me', is_open: true, is_anonymous: true, tags: [] }
+
+  async function editFields(user: ReturnType<typeof userEvent.setup>) {
+    const name = screen.getByPlaceholderText(/서울노마드/)
+    await user.clear(name)
+    await user.type(name, 'New Name')
+    await user.type(screen.getByPlaceholderText(/어떤 이야기/), 'Desc')
+    await user.type(screen.getByPlaceholderText(/공백이나 쉼표/), '#dev, travel')
+  }
+
+  it('실명 그룹에는 공개/비공개 토글이 없다', () => {
+    renderModal(group)
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('실명 그룹 저장: UPDATE에 is_open이 없고 name·description·tags만', async () => {
+    const { user } = renderModal(group)
+    await editFields(user)
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+
+    const update = firstOp('chat_rooms', 'update')
+    expect(update?.ops[0][1]).toEqual({ name: 'New Name', description: 'Desc', tags: ['dev', 'travel'] })
+    expect(update?.ops).toContainEqual(['eq', 'id', 'g1'])
+  })
+
+  it('라운지: "목록에 보이기" 토글을 끄면 숨긴 라운지로, UPDATE에 is_open=false와 name·description·tags (익명 여부는 안 보냄)', async () => {
+    const { user } = renderModal(lounge)
+    const toggle = screen.getByRole('switch', { name: '라운지 목록에 보이기' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+    await editFields(user)
+    await user.click(toggle)
+    expect(screen.getByText('Hidden Lounge')).toBeInTheDocument()
+    expect(screen.queryByText('Private Group')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+
+    expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({
+      name: 'New Name',
+      description: 'Desc',
+      tags: ['dev', 'travel'],
+      is_open: false,
+    })
+  })
+
+  it('엣지: 숨긴 라운지(is_open=false)는 토글이 꺼진 채로 열리고, 켜면 is_open=true', async () => {
+    const { user } = renderModal({ ...lounge, is_open: false })
+    const toggle = screen.getByRole('switch', { name: '라운지 목록에 보이기' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+    await user.click(toggle)
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({ name: 'Lounge', description: null, tags: [], is_open: true })
+  })
+})
