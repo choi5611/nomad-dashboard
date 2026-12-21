@@ -75,7 +75,7 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
         data = result.data
         error = result.error
       } else {
-        const queryBuilder = supabase.from('direct_messages').select('*, sender:profiles!sender_id(username, avatar_url)')
+        const queryBuilder = supabase.from('direct_messages').select('*, sender:profiles!sender_id(username, avatar_url, country_code)')
 
         const result = await queryBuilder
           .eq('room_id', chat.id)

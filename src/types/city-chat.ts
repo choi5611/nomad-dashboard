@@ -4,6 +4,8 @@ export interface CityMessage {
   author_id: string
   city_id: string
   created_at: string
+  // 낙관적 메시지의 임시 id — 실제 id로 바뀌어도 React key를 유지해 다시 마운트(애니메이션 반복)되지 않게
+  clientKey?: string
   profiles?: {
     username: string
     avatar_url: string

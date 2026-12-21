@@ -62,7 +62,10 @@ export function useCityChat(
     const uniqueMap = new Map<string, CityMessage>()
     for (const m of [...history].reverse()) uniqueMap.set(m.id, m)
     for (const m of realtimeMessages) {
-      if (!uniqueMap.has(m.id)) uniqueMap.set(m.id, m)
+      const fromHistory = uniqueMap.get(m.id)
+      if (!fromHistory) uniqueMap.set(m.id, m)
+      // 히스토리가 다시 불러와져도 내 메시지의 key가 바뀌지 않게
+      else if (m.clientKey) uniqueMap.set(m.id, { ...fromHistory, clientKey: m.clientKey })
     }
     return Array.from(uniqueMap.values()).sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -195,7 +198,7 @@ export function useCityChat(
 
       // 임시 메시지를 실제 DB 행으로 교체 (캐시 갱신 시 중복 방지)
       setRealtimeMessages(prev =>
-        prev.map(m => m.id === tempId ? { ...inserted, profiles: senderProfile } as CityMessage : m)
+        prev.map(m => m.id === tempId ? { ...inserted, profiles: senderProfile, clientKey: tempId } as CityMessage : m)
       )
     } catch {
       setRealtimeMessages(prev => prev.filter(m => m.id !== tempId))

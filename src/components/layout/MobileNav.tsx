@@ -3,12 +3,12 @@ import { useStore } from "@/store/useStore"
 import { motion } from "framer-motion"
 
 export default function MobileNav() {
-  const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView, unreadState, activeChat } = useStore()
+  const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView, unreadState } = useStore()
   
   // 현재 어떤 뷰가 활성화되어 있는지 판단
   let activeView: 'globe' | 'community' | 'chat' | 'settings' = 'globe'
   if (isSettingsOpen) activeView = 'settings'
-  else if (isChatOpen || activeChat) activeView = 'chat'
+  else if (isChatOpen) activeView = 'chat'
   else if (isSidebarOpen) activeView = 'community'
 
   const totalUnread = unreadState.city + 

@@ -125,7 +125,7 @@ export default function CityChat({
 
             {messages.map((msg, idx) => (
               <CityMessageItem
-                key={msg.id || idx}
+                key={msg.clientKey ?? (msg.id || idx)}
                 message={msg}
                 isOwn={msg.author_id === userId}
                 onProfileClick={() => onProfileClick(msg.author_id)}
