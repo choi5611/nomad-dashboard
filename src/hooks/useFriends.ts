@@ -163,7 +163,8 @@ export function useFriends(user: User | null, profile: Profile | null) {
     fetchFriends(true)
 
     const friendsChannel = supabase
-      .channel('friendships_changes')
+      // 고유 이름: 친구 목록 ↔ DM 화면이 교체될 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
+      .channel(`friendships_changes:${crypto.randomUUID()}`)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',

@@ -55,7 +55,8 @@ export default function NotificationCenter() {
 
     // 실시간 알림 구독
     const channel = supabase
-      .channel(`notifications:${user.id}`)
+      // 고유 이름: 데스크톱·모바일 쪽이 교체될 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
+      .channel(`notifications:${user.id}:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {
