@@ -36,28 +36,29 @@ export function useRealtimeSync(user: any) {
     // City Chat Notifications
     const cityChannel = supabase.channel('global-chat-tracker')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-        const { isChatOpen, selectedCity, activeTab } = useStore.getState()
+        const { isChatOpen, selectedCity, activeTab, activeChat } = useStore.getState()
         // 내가 보고 있는 도시의 남의 메시지만 센다 (다른 도시 메시지는 City Hub에 보이지 않음)
         if (payload.new.author_id === currentUserId || payload.new.city_id !== selectedCity?.name.toLowerCase()) return
-        if (!(isChatOpen && activeTab === 'city')) incrementUnread('city')
+        // 열린 대화가 있으면 탭과 무관하게 대화 화면이 그려져 도시 채팅은 안 보인다 (ChatSidebar 리셋 effect와 같은 규칙)
+        if (!(isChatOpen && !activeChat && activeTab === 'city')) incrementUnread('city')
       })
       .subscribe()
 
     // DM Notifications
     const dmChannel = supabase.channel('global-dm-tracker')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, async (payload) => {
-        const { isChatOpen, activeChat, activeTab, joinedRooms } = useStore.getState()
+        const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
         if (payload.new.sender_id !== currentUserId) {
           if (payload.new.receiver_id === currentUserId) {
-            const isVisible = isChatOpen && activeTab === 'friends' && activeChat?.type === 'dm' && activeChat?.id === payload.new.sender_id
+            // 보이는 중 = 채팅이 열려 있고 그 대화가 activeChat (라운지는 친구 탭에서도, 프로필 DM은 어느 탭에서도 열림)
+            const isVisible = isChatOpen && activeChat?.type === 'dm' && activeChat?.id === payload.new.sender_id
             if (!isVisible) incrementUnread('dm', payload.new.sender_id)
           } else if (payload.new.room_id) {
             // 내가 실제로 가입한 방인지 엄격하게 체크
             const room = joinedRooms.find(r => r.id === payload.new.room_id)
             if (!room) return
 
-            const targetTab = room.is_anonymous ? 'open' : 'friends'
-            const isVisible = isChatOpen && activeTab === targetTab && activeChat?.id === payload.new.room_id
+            const isVisible = isChatOpen && activeChat?.id === payload.new.room_id
             if (!isVisible) incrementUnread('room', payload.new.room_id)
           }
         }
