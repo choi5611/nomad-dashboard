@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import DashboardOverlay from "@/components/dashboard/DashboardOverlay"
 import CommunitySidebar from "@/components/community/CommunitySidebar"
 import ChatSidebar from "@/components/community/ChatSidebar"
@@ -22,6 +23,7 @@ function App() {
   const { user } = useAuth()
   const isMobile = useMediaQuery("(max-width: 767px)")
   const fetchCities = useStore((state) => state.fetchCities)
+  const queryClient = useQueryClient()
 
   // 1. 초기 도시 데이터 로드
   useEffect(() => {
@@ -40,17 +42,25 @@ function App() {
     // (getSession()을 따로 부르면 인증 락을 한 번 더 기다리고, 느린 기기에서 락 대기가 10초를 넘으면
     //  잡히지 않은 AbortError가 됐음)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const prevUserId = useAuth.getState().user?.id
       setSession(session)
-      if (_event === 'SIGNED_OUT') {
-        const { closeChat, setActiveChat, setActiveTab } = useStore.getState()
-        closeChat()
-        setActiveChat(null)
-        setActiveTab('city')
+      // 로그아웃, 또는 로그아웃 없이 다른 계정으로 바뀜(다른 탭에서 로그인하면 SIGNED_IN만 옴)
+      // → 공용 기기에서 다음 사람에게 앞사람의 DM·방 목록·안 읽음이 보이지 않게 비움 (도시 선택 등 사용자 무관 상태는 유지)
+      if (_event === 'SIGNED_OUT' || (prevUserId && prevUserId !== session?.user?.id)) {
+        queryClient.clear()
+        useStore.setState({
+          isChatOpen: false,
+          activeChat: null,
+          activeTab: 'city',
+          unreadState: { city: 0, dms: {}, rooms: {} },
+          joinedRooms: [],
+          navigationTarget: null,
+        })
       }
     })
 
     return () => subscription.unsubscribe()
-  }, [setSession])
+  }, [setSession, queryClient])
 
   const isLoginModalOpen = useStore((state) => state.isLoginModalOpen)
   const closeLoginModal = useStore((state) => state.closeLoginModal)
