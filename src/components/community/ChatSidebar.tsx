@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Activity } from "lucide-react"
 import { useStore } from "@/store/useStore"
@@ -74,24 +74,26 @@ export default function ChatSidebar() {
     setIsProfileOpen(true)
   }
 
+  // 화면에 보이는 대화의 안 읽음은 0 — 탭·목록·프로필 DM·채팅 다시 열기 등 어느 경로로 보이게 됐든
+  useEffect(() => {
+    if (!isChatOpen) return
+    if (activeChat) resetUnread(activeChat.type === 'dm' ? 'dm' : 'room', activeChat.id)
+    else if (activeTab === 'city') resetUnread('city')
+  }, [isChatOpen, activeChat, activeTab, resetUnread])
+
   const handleTabChange = (tab: 'city' | 'friends' | 'open') => {
     setActiveTab(tab)
     setActiveChat(null)
-    if (tab === 'city') {
-      resetUnread('city')
-    }
   }
 
   const handleOpenRoomClick = (roomId: string, roomName: string) => {
     setActiveChat({ type: 'open', id: roomId, name: roomName })
-    resetUnread('room', roomId)
   }
 
   const handleRoomCreated = (roomId: string, roomName: string, isOpen: boolean) => {
     // 채팅방 생성 후 FRIENDS 탭으로 이동
     setActiveTab('friends')
     setActiveChat({ type: isOpen ? 'open' : 'group', id: roomId, name: roomName })
-    resetUnread('room', roomId)
   }
 
   return (

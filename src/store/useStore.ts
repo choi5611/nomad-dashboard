@@ -72,7 +72,10 @@ const INITIAL_CITY: City = {
 export const useStore = create<AppState>((set, get) => ({
   selectedCity: INITIAL_CITY,
   setSelectedCity: (city, shouldPause = true) => {
+    const cityChanged = get().selectedCity?.name !== city.name
     set({ selectedCity: city, isSidebarOpen: true })
+    // 이전 도시 채팅의 안 읽음이 새 도시 것처럼 보이지 않게
+    if (cityChanged) get().resetUnread('city')
     if (shouldPause) {
       get().pauseRotation()
     }

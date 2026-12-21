@@ -167,6 +167,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       if (deleteError) throw deleteError
 
       toast.success(chat.type === 'open' ? "라운지에서 퇴장했습니다." : "그룹에서 퇴장했습니다.")
+      // 나간 방의 안 읽음이 하단·헤더 합계에 남지 않게 (다시 열 수 없으니 여기서 지움)
+      useStore.getState().resetUnread('room', chat.id)
       useStore.getState().fetchJoinedRooms(user.id)
       onBack()
     } catch (err: any) {
