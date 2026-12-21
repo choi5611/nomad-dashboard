@@ -57,7 +57,6 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
       const roomData = {
         name: name.trim(),
         description: description.trim() || null,
-        is_open: isOpenChat,
         tags: tagArray,
       }
 
@@ -66,7 +65,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
 
         const { data: updateResult, error: updateError } = await supabase
           .from('chat_rooms')
-          .update(roomData)
+          .update(initialData.is_anonymous ? { ...roomData, is_open: isOpenChat } : roomData)
           .eq('id', initialData.id)
           .select()
 
@@ -103,6 +102,8 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
           .from('chat_rooms')
           .insert({
             ...roomData,
+            is_open: isOpenChat,
+            is_anonymous: isOpenChat,
             created_by: user.id
           })
           .select()
@@ -120,7 +121,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
 
         if (memberError) throw memberError
         toast.success("채팅방이 생성되었습니다!")
-        onSuccess(data.id, data.name, data.is_open)
+        onSuccess(data.id, data.name, data.is_anonymous)
       }
       handleClose()
     } catch (err: any) {
@@ -230,21 +231,22 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
               />
             </div>
 
-            {/* Visibility Toggle */}
+            {/* Visibility Toggle — 익명 여부는 만들 때 고정, 수정에서는 라운지의 목록 노출만 */}
+            {(!isEditMode || initialData.is_anonymous) && (
             <div className="flex items-center justify-between p-4 bg-white/5 border border-white/10 rounded-2xl">
               <div className="flex items-center gap-3">
                 <div className={`p-2 rounded-lg ${isOpenChat ? "bg-cyan-500/10 text-cyan-400" : "bg-purple-500/10 text-purple-400"}`}>
                   {isOpenChat ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">{isOpenChat ? "Public Lounge" : "Private Group"}</p>
-                  <p className="text-[9px] text-white/40 uppercase">{isOpenChat ? "Everyone can join & search" : "Invite only channel"}</p>
+                  <p className="text-xs font-bold text-white">{isEditMode ? (isOpenChat ? "Listed Lounge" : "Hidden Lounge") : (isOpenChat ? "Public Lounge" : "Private Group")}</p>
+                  <p className="text-[9px] text-white/40 uppercase">{isEditMode ? (isOpenChat ? "Anyone can find & join" : "Current members only") : (isOpenChat ? "Everyone can join & search" : "Invite only channel")}</p>
                 </div>
               </div>
               <button
                 role="switch"
                 aria-checked={isOpenChat}
-                aria-label="Public Lounge"
+                aria-label={isEditMode ? "라운지 목록에 보이기" : "Public Lounge"}
                 type="button"
                 onClick={() => setIsOpenChat(!isOpenChat)}
                 className={`w-12 h-6 rounded-full transition-all relative ${isOpenChat ? "bg-amber-500" : "bg-slate-700"}`}
@@ -252,6 +254,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
                 <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isOpenChat ? "left-7" : "left-1"}`} />
               </button>
             </div>
+            )}
 
             {/* Actions */}
             <div className="flex gap-3 pt-2">

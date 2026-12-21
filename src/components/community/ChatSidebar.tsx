@@ -57,7 +57,7 @@ export default function ChatSidebar() {
     Object.entries(unreadState.rooms).forEach(([roomId, count]) => {
       const room = joinedRooms.find(r => r.id === roomId)
       if (room) {
-        if (room.is_open) openRoomCount += count
+        if (room.is_anonymous) openRoomCount += count
         else groupRoomCount += count
       }
     })

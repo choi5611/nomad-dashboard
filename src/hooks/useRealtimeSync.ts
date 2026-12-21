@@ -56,7 +56,7 @@ export function useRealtimeSync(user: any) {
             const room = joinedRooms.find(r => r.id === payload.new.room_id)
             if (!room) return
 
-            const targetTab = room.is_open ? 'open' : 'friends'
+            const targetTab = room.is_anonymous ? 'open' : 'friends'
             const isVisible = isChatOpen && activeTab === targetTab && activeChat?.id === payload.new.room_id
             if (!isVisible) incrementUnread('room', payload.new.room_id)
           }

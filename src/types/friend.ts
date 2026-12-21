@@ -13,6 +13,7 @@ export interface ChatRoom {
   created_by: string
   description?: string | null    
   is_open?: boolean              
+  is_anonymous?: boolean
   tags?: string[]                
   member_count?: number
   custom_name?: string | null

@@ -122,7 +122,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         onBack={onBack}
         onLeave={chat.type !== 'dm' ? () => setIsLeaveModalOpen(true) : undefined}
         onEdit={canEdit ? handleEditClick : undefined}
-        onInvite={chat.type !== 'dm' ? () => setIsInviteModalOpen(true) : undefined}
+        onInvite={chat.type === 'group' ? () => setIsInviteModalOpen(true) : undefined}
         onInfo={chat.type !== 'dm' ? () => setIsPreviewOpen(true) : undefined}
       />
 

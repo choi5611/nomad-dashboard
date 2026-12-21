@@ -35,7 +35,7 @@ function ChatRoomItem({
       onClick={() => {
         if (!isEditing) {
           useStore.getState().setActiveChat({
-            type: room.is_open ? 'open' : 'group',
+            type: room.is_anonymous ? 'open' : 'group',
             id: room.id,
             name: room.custom_name || room.name
           })
@@ -187,13 +187,13 @@ export default function FriendsList() {
       {chatRooms.length > 0 && !isSelectionMode && (
         <div className="space-y-6">
           {/* Private Crews */}
-          {chatRooms.filter(r => !r.is_open).length > 0 && (
+          {chatRooms.filter(r => !r.is_anonymous).length > 0 && (
             <section>
               <h3 className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-3 flex items-center gap-2">
                 <Users className="w-3.5 h-3.5" /> <span>My Crews</span>
               </h3>
               <div className="space-y-2">
-                {chatRooms.filter(r => !r.is_open).map(room => (
+                {chatRooms.filter(r => !r.is_anonymous).map(room => (
                   <ChatRoomItem
                     key={room.id}
                     room={room}
@@ -209,13 +209,13 @@ export default function FriendsList() {
           )}
 
           {/* Joined Lounges */}
-          {chatRooms.filter(r => r.is_open).length > 0 && (
+          {chatRooms.filter(r => r.is_anonymous).length > 0 && (
             <section>
               <h3 className="text-[10px] font-bold text-amber-500/60 uppercase tracking-widest mb-3 flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5" /> <span>Joined Lounges</span>
               </h3>
               <div className="space-y-2">
-                {chatRooms.filter(r => r.is_open).map(room => (
+                {chatRooms.filter(r => r.is_anonymous).map(room => (
                   <ChatRoomItem
                     key={room.id}
                     room={room}

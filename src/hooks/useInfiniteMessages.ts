@@ -18,19 +18,19 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
 
       // 방 정보(생성자, 공개 여부)와 멤버십 정보 병렬 조회
       const [roomResult, memberResult] = await Promise.all([
-        supabase.from('chat_rooms').select('created_by, is_open').eq('id', chat.id).maybeSingle(), // single() 대신 maybeSingle()로 안전하게 조회
+        supabase.from('chat_rooms').select('created_by, is_anonymous').eq('id', chat.id).maybeSingle(), // single() 대신 maybeSingle()로 안전하게 조회
         supabase.from('room_members').select('*').eq('room_id', chat.id).eq('user_id', userId).maybeSingle()
       ])
 
       const isCreator = roomResult.data?.created_by === userId
-      const isOpenChat = roomResult.data?.is_open
+      const isAnonymousRoom = roomResult.data?.is_anonymous
       const memberInfo = memberResult.data
       
 
       let joinedAt = new Date().toISOString()
 
-      // 생성자이거나, 비밀 그룹방(is_open=false)인 경우 히스토리 전체 공개 (동기화 문제 해결을 위한 조치)
-      if (isCreator || isOpenChat === false) {
+      // 생성자이거나, 실명 그룹방(is_anonymous=false)인 경우 히스토리 전체 공개 (동기화 문제 해결을 위한 조치)
+      if (isCreator || isAnonymousRoom === false) {
         joinedAt = new Date(0).toISOString() 
       } else if (memberInfo && memberInfo.created_at) {
         const date = new Date(memberInfo.created_at)
