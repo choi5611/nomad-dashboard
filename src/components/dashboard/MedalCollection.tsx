@@ -1,37 +1,14 @@
-import { useState, useEffect } from "react"
-import { supabase } from "@/lib/supabase"
 import { Loader2, Award } from "lucide-react"
 import { motion } from "framer-motion"
+import { useVisits } from "@/hooks/useVisits"
 
 interface MedalCollectionProps {
   userId: string
 }
 
 export default function MedalCollection({ userId }: MedalCollectionProps) {
-  const [visits, setVisits] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const fetchVisits = async () => {
-      if (!userId) {
-        setLoading(false)
-        return
-      }
-      setLoading(true)
-      const { data, error } = await supabase
-        .from('visits')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-      
-      if (!error) {
-        setVisits(data || [])
-      }
-      setLoading(false)
-    }
-
-    fetchVisits()
-  }, [userId])
+  const { data: visits = [], isPending, isError } = useVisits(userId)
+  const loading = !!userId && isPending
 
   if (loading) {
     return (
@@ -40,6 +17,8 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
       </div>
     )
   }
+
+  if (isError) return <p className="py-8 text-center text-xs text-white/40">방문 기록을 불러오지 못했습니다.</p>
 
   return (
     <div className="grid grid-cols-4 gap-4" style={{ perspective: "1000px" }}>
