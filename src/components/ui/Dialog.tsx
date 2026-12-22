@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
+import { useStore } from "@/store/useStore"
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])'
@@ -22,6 +23,8 @@ interface DialogProps {
   /** 보이는 제목(DialogTitle)이 없을 때의 이름 */
   "aria-label"?: string
   "aria-describedby"?: string
+  /** 뒤 화면이 그대로 보이는 창(투명 배경 드롭다운): 열려 있어도 지구본 그리기를 멈추지 않게 세지 않는다 */
+  seeThrough?: boolean
 }
 
 // 모든 모달의 틀: body로 띄워(사이드바 transform에 갇히지 않게) dialog 역할·이름, 열면 창으로 포커스, Tab 가두기,
@@ -34,6 +37,7 @@ export default function Dialog({
   overlayClassName,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
+  seeThrough = false,
 }: DialogProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -58,6 +62,13 @@ export default function Dialog({
       ;(opener?.isConnected ? opener : openPanels.at(-1))?.focus()
     }
   }, [opener])
+
+  // 뒤를 가리는 창이 열려 있는 동안 지구본이 그리기를 멈추게 센다 (N23)
+  useEffect(() => {
+    if (seeThrough) return
+    useStore.setState((s) => ({ coveringDialogs: s.coveringDialogs + 1 }))
+    return () => useStore.setState((s) => ({ coveringDialogs: s.coveringDialogs - 1 }))
+  }, [seeThrough])
 
   // 열 때, 그리고 다시 그린 뒤 포커스가 창 밖이면(누른 버튼이 화면 전환으로 사라져 body로 빠짐 등) 창으로.
   // 입력칸이 아니라 창에 주는 건 휴대폰에서 열자마자 키보드가 올라와 내용을 가리지 않게 (창 안 autoFocus는 그대로 둠)

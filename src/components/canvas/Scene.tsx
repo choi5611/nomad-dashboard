@@ -84,11 +84,11 @@ const subscribeVisibility = (onChange: () => void) => {
 }
 
 // 지구본이 안 보이는 동안 그리기를 멈춤: 탭이 숨겨짐, 휴대폰에서 피드·채팅·설정이 전체 화면을 덮음,
-// 로그인·설정이 화면 전체를 흐린 배경으로 덮음 (데스크톱 피드·채팅은 옆에 붙어 지구본이 보이므로 계속 그림)
+// 로그인·설정·창(Dialog: 프로필·사진 보기·방 만들기 등)이 화면 전체를 흐린 배경으로 덮음 (데스크톱 피드·채팅은 옆에 붙어 지구본이 보이므로 계속 그림)
 function useGlobePaused(isMobile: boolean) {
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden)
   const covered = useStore((s) =>
-    s.isLoginModalOpen || s.isSettingsOpen || (isMobile && (s.isSidebarOpen || s.isChatOpen))
+    s.isLoginModalOpen || s.isSettingsOpen || s.coveringDialogs > 0 || (isMobile && (s.isSidebarOpen || s.isChatOpen))
   )
   const [settled, setSettled] = useState(false)
   // 덮고 1초 뒤에 멈춤: 패널이 밀려 들어오는 동안과 도시 선택 카메라 이동은 그대로 보이게. 다시 보일 때는 바로 재개

@@ -190,6 +190,7 @@ export default function NotificationCenter() {
       {anchor && (
         <Dialog
           onClose={close}
+          seeThrough
           overlayClassName="p-0 bg-transparent backdrop-blur-none"
           className="fixed w-80 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden"
           style={anchor}
