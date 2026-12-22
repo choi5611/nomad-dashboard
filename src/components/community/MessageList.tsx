@@ -50,7 +50,7 @@ export default function MessageList({
   return (
     <>
       {isReconnecting && (
-        <p role="status" className="px-4 py-1.5 text-[10px] font-mono text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
+        <p role="status" className="px-4 py-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
           연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요
         </p>
       )}
@@ -62,16 +62,16 @@ export default function MessageList({
         className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar relative"
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-white/20">
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-white/50">
             <Loader2 className="w-6 h-6 animate-spin" />
-            <p className="text-[10px] font-mono">SYNCHRONIZING SECURE STREAM...</p>
+            <p className="text-[11px] font-mono">SYNCHRONIZING SECURE STREAM...</p>
           </div>
         ) : (
           <>
             {/* Sentinel for infinite scroll (at the top) */}
             <div ref={sentinelRef} className="h-4 flex justify-center items-center">
               {isFetchingNextPage && (
-                <div className="flex items-center gap-2 text-white/30 text-xs">
+                <div className="flex items-center gap-2 text-white/50 text-xs">
                   <Loader2 className="w-3 h-3 animate-spin" />
                   <span>Loading...</span>
                 </div>

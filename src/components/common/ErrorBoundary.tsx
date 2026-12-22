@@ -76,10 +76,10 @@ export class ErrorBoundary extends Component<Props, State> {
                 </p>
                 {this.state.errorInfo && (
                   <details className="mt-2">
-                    <summary className="text-xs text-white/40 cursor-pointer hover:text-white/60">
+                    <summary className="text-xs text-white/60 cursor-pointer hover:text-white/80">
                       Stack trace
                     </summary>
-                    <pre className="text-[10px] text-white/30 mt-2 overflow-auto max-h-48">
+                    <pre className="text-[11px] text-white/50 mt-2 overflow-auto max-h-48">
                       {this.state.errorInfo.componentStack}
                     </pre>
                   </details>
@@ -102,7 +102,7 @@ export class ErrorBoundary extends Component<Props, State> {
               </button>
             </div>
 
-            <p className="text-xs text-white/30 text-center mt-6">
+            <p className="text-xs text-white/50 text-center mt-6">
               문제가 지속되면 페이지를 새로고침해주세요
             </p>
           </div>

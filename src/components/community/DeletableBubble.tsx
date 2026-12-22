@@ -70,7 +70,7 @@ export default function DeletableBubble({ createdAt, onDelete, children }: Delet
           aria-label="메시지 삭제"
           title="삭제"
           onClick={() => setConfirmOpen(true)}
-          className="absolute right-full top-1/2 -translate-y-1/2 mr-1 p-1 text-white/40 hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+          className="absolute right-full top-1/2 -translate-y-1/2 mr-1 p-1 text-white/60 hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>

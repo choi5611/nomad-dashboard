@@ -137,7 +137,7 @@ export default function DashboardOverlay() {
                 hasVisited ? (
                     <div className="flex items-center gap-1.5 px-2 py-0.5 md:px-2.5 md:py-1 bg-green-500/10 border border-green-500/30 rounded-full shrink-0">
                         <CheckCircle2 className="w-3 md:w-3.5 h-3 md:h-3.5 text-green-400" />
-                        <span className="text-[8px] md:text-[10px] font-bold text-green-400 uppercase tracking-tighter">Verified</span>
+                        <span className="text-[11px] font-bold text-green-400 uppercase tracking-tighter">Verified</span>
                     </div>
                 ) : (
                     <button 
@@ -150,7 +150,7 @@ export default function DashboardOverlay() {
                         }`}
                     >
                         <MapPin className={`w-3 md:w-3.5 h-3 md:h-3.5 ${canVerifyLocation ? "text-cyan-400 group-hover:animate-bounce" : "text-white/20"}`} />
-                        <span className={`text-[8px] md:text-[10px] font-bold uppercase tracking-tighter ${canVerifyLocation ? "text-cyan-400" : "text-white/20"}`}>
+                        <span className={`text-[11px] font-bold uppercase tracking-tighter ${canVerifyLocation ? "text-cyan-400" : "text-white/50"}`}>
                             {checkingIn ? "Wait" : canVerifyLocation ? "Verify" : "Locked"}
                         </span>
                     </button>
@@ -163,7 +163,7 @@ export default function DashboardOverlay() {
             </p>
             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
               <div className="w-1 h-1 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs md:text-[10px] font-bold text-white/40 uppercase tracking-tighter whitespace-nowrap">
+              <span className="text-xs md:text-[11px] font-bold text-white/60 uppercase tracking-tighter whitespace-nowrap">
                 <AnimatedNumber value={globalOnlineCount} suffix=" nomads online" />
               </span>
             </div>
@@ -178,7 +178,7 @@ export default function DashboardOverlay() {
               <input
                 type="text"
                 placeholder="어디로 떠날까요? (도시명 영어로 검색)"
-                className="bg-transparent border-none focus:ring-0 text-sm text-white placeholder:text-white/20 w-full ml-2 outline-none"
+                className="bg-transparent border-none focus:ring-0 text-sm text-white placeholder:text-white/50 w-full ml-2 outline-none"
                 value={searchQuery}
                 onFocus={() => setIsSearchOpen(true)}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -193,7 +193,7 @@ export default function DashboardOverlay() {
                    setSearchQuery("")
                    setGeoResults([])
                 }}
-                className="px-4 py-2 text-white/30 hover:text-white transition-colors border-l border-white/10"
+                className="px-4 py-2 text-white/50 hover:text-white transition-colors border-l border-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -218,7 +218,7 @@ export default function DashboardOverlay() {
                       >
                         <div className="flex flex-col">
                           <span className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors">{city.name}</span>
-                          <span className="text-[10px] text-white/40 uppercase">{city.countryCode} • Activated</span>
+                          <span className="text-[11px] text-white/60 uppercase">{city.countryCode} • Activated</span>
                         </div>
                         <GlobeIcon className="w-4 h-4 text-cyan-500/50 group-hover:text-cyan-400" />
                       </button>
@@ -228,7 +228,7 @@ export default function DashboardOverlay() {
                 <button
                   onClick={() => searchCity(searchQuery)}
                   disabled={geoLoading}
-                  className="w-full px-4 py-4 bg-cyan-600/10 hover:bg-cyan-600/20 text-cyan-400 text-[10px] md:text-xs font-bold flex items-center justify-center gap-2 transition-all border-b border-white/5"
+                  className="w-full px-4 py-4 bg-cyan-600/10 hover:bg-cyan-600/20 text-cyan-400 text-[11px] md:text-xs font-bold flex items-center justify-center gap-2 transition-all border-b border-white/5"
                 >
                   {geoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                   전 세계 데이터베이스 검색하기
@@ -242,7 +242,7 @@ export default function DashboardOverlay() {
                     >
                       <div className="flex flex-col">
                         <span className="text-sm font-medium text-white/80 group-hover:text-cyan-300">{res.name}</span>
-                        <span className="text-[10px] text-white/30 uppercase">{res.countryCode} • Discovery Candidate</span>
+                        <span className="text-[11px] text-white/50 uppercase">{res.countryCode} • Discovery Candidate</span>
                       </div>
                       <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
                     </button>
@@ -273,7 +273,7 @@ export default function DashboardOverlay() {
             >
               <MessageSquare className="w-4 h-4 lg:w-5 lg:h-5" />
               {unreadTotal > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 lg:w-5 lg:h-5 bg-red-500 text-white text-[8px] lg:text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-slate-900 animate-in zoom-in duration-300">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 lg:min-w-[20px] lg:h-5 bg-red-500 text-white text-[11px] leading-none font-bold flex items-center justify-center rounded-full border-2 border-slate-900 animate-in zoom-in duration-300">
                   {unreadTotal > 99 ? '99+' : unreadTotal}
                 </span>
               )}

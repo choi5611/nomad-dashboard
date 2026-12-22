@@ -39,7 +39,7 @@ export default function CommentList({
 
   if (rootComments.length === 0) {
     return (
-      <p className="text-center text-white/30 text-xs py-4">첫 번째 댓글을 남겨보세요!</p>
+      <p className="text-center text-white/50 text-xs py-4">첫 번째 댓글을 남겨보세요!</p>
     )
   }
 

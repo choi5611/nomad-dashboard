@@ -18,7 +18,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
   if (message.content.startsWith('[SYSTEM]')) {
     return (
       <div className={`flex justify-center my-4 ${animate ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2' : ''}`}>
-        <span className="px-3 py-1 bg-white/5 rounded-full text-[10px] text-white/30 font-mono tracking-tighter border border-white/5 flex items-center gap-2">
+        <span className="px-3 py-1 bg-white/5 rounded-full text-[11px] text-white/50 font-mono tracking-tighter border border-white/5 flex items-center gap-2">
           <LogOut className="w-3 h-3" />
           {message.content.replace('[SYSTEM]', '').trim()}
         </span>
@@ -46,7 +46,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
           {isAllowedAvatarUrl(avatarUrl) && (
             <img alt="" src={avatarUrl} className="w-4 h-4 rounded-full bg-slate-800 object-cover" />
           )}
-          <span className="text-[9px] font-bold text-white/50 uppercase tracking-widest flex items-center gap-1">
+          <span className="text-[11px] font-bold text-white/50 uppercase tracking-widest flex items-center gap-1">
             {countryCode && <span>{countryCode}</span>}
             {message.is_anonymous ? message.nickname : username}
           </span>
@@ -62,10 +62,10 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
                 : 'bg-gradient-to-br from-indigo-500/20 to-blue-600/20 text-indigo-50 border-indigo-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border-white/10 rounded-tl-none'
           }`}>
-            {message.deleted_at ? <span className="italic text-white/40">삭제된 메시지입니다</span> : message.content}
+            {message.deleted_at ? <span className="italic text-white/60">삭제된 메시지입니다</span> : message.content}
           </div>
         </DeletableBubble>
-        <span className="text-[8px] text-white/20 font-mono mt-1 px-1">
+        <span className="text-[11px] text-white/50 font-mono mt-1 px-1">
           {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>

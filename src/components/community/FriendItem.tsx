@@ -67,7 +67,7 @@ export default function FriendItem({
           <p className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors uppercase tracking-tighter">
             {friend.username}
           </p>
-          <p className="text-[10px] text-white/30 uppercase font-mono">
+          <p className="text-[11px] text-white/50 uppercase font-mono">
             {friend.status === 'accepted' ? 'Online' : isSent ? 'Waiting...' : 'Wants to connect'}
           </p>
         </div>
@@ -102,7 +102,7 @@ export default function FriendItem({
           >
             <MessageSquare className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 text-white text-[7px] flex items-center justify-center rounded-full border border-slate-900">
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900">
                 {unreadCount}
               </span>
             )}
@@ -112,7 +112,7 @@ export default function FriendItem({
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
             disabled={isProcessing}
-            className="p-2 bg-white/5 text-white/30 hover:bg-red-500/20 hover:text-red-400 rounded-lg transition-all disabled:opacity-50"
+            className="p-2 bg-white/5 text-white/50 hover:bg-red-500/20 hover:text-red-400 rounded-lg transition-all disabled:opacity-50"
             title="친구 삭제"
           >
             {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserMinus className="w-4 h-4" />}

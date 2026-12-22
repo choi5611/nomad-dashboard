@@ -133,7 +133,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
             <DialogTitle className="text-lg font-bold text-white uppercase tracking-tight">
               {isEditMode ? "Update Channel" : "Create Channel"}
             </DialogTitle>
-            <p className="text-[10px] text-amber-500/60 font-mono tracking-widest uppercase">
+            <p className="text-[11px] text-amber-500/80 font-mono tracking-widest uppercase">
               {isEditMode ? "Manage your community settings" : "Start a new conversation"}
             </p>
           </div>
@@ -141,7 +141,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
         <button
           aria-label="닫기"
           onClick={handleClose}
-          className="p-2 hover:bg-white/5 rounded-xl text-white/40 hover:text-white transition-colors"
+          className="p-2 hover:bg-white/5 rounded-xl text-white/60 hover:text-white transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -150,7 +150,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Room Name */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-white/40 uppercase tracking-widest ml-1">Channel Name</label>
+          <label className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">Channel Name</label>
           <div className="relative group">
             <div className="absolute inset-0 bg-amber-500/5 rounded-xl blur-sm group-focus-within:bg-amber-500/10 transition-all" />
             <input
@@ -159,7 +159,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="예: 서울노마드 (최대 10자)"
-              className="relative w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
+              className="relative w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
               autoFocus={!isEditMode}
             />
           </div>
@@ -167,19 +167,19 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
 
         {/* Description */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-white/40 uppercase tracking-widest ml-1">Mission / Description</label>
+          <label className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">Mission / Description</label>
           <textarea
             maxLength={100}
             value={description}
             onChange={e => setDescription(e.target.value)}
             placeholder="어떤 이야기를 나누는 곳인가요? (최대 100자)"
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm h-24 resize-none"
+            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm h-24 resize-none"
           />
         </div>
 
         {/* Tags */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-white/40 uppercase tracking-widest ml-1 flex items-center gap-1">
+          <label className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1 flex items-center gap-1">
             <Hash className="w-3 h-3" /> <span>Search Tags</span>
           </label>
           <input
@@ -187,7 +187,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
             value={tags}
             onChange={e => setTags(e.target.value)}
             placeholder="공백이나 쉼표로 구분 (예: 개발, 여행, 서울)"
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
+            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
           />
         </div>
 
@@ -200,7 +200,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
             </div>
             <div>
               <p className="text-xs font-bold text-white">{isEditMode ? (isOpenChat ? "Listed Lounge" : "Hidden Lounge") : (isOpenChat ? "Public Lounge" : "Private Group")}</p>
-              <p className="text-[9px] text-white/40 uppercase">{isEditMode ? (isOpenChat ? "Anyone can find & join" : "Current members only") : (isOpenChat ? "Everyone can join & search" : "Invite only channel")}</p>
+              <p className="text-[11px] text-white/60 uppercase">{isEditMode ? (isOpenChat ? "Anyone can find & join" : "Current members only") : (isOpenChat ? "Everyone can join & search" : "Invite only channel")}</p>
             </div>
           </div>
           <button

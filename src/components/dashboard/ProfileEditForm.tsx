@@ -43,10 +43,10 @@ export default function ProfileEditForm({
           className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
         />
         <div className="flex justify-between gap-3 px-1 text-xs">
-          <p id="profile-username-hint" aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/40"}>
+          <p id="profile-username-hint" aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/60"}>
             {over > 0 ? `${USERNAME_MAX}자까지 쓸 수 있어요. ${over}자를 지워 주세요` : "2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요"}
           </p>
-          <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/40"}`}>
+          <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/60"}`}>
             {name.length}/{USERNAME_MAX}
           </span>
         </div>
@@ -71,7 +71,7 @@ export default function ProfileEditForm({
         <button
           type="button"
           onClick={onSignOut}
-          className="w-full py-4 bg-white/5 hover:bg-red-500/10 border border-white/5 hover:border-red-500/30 text-white/40 hover:text-red-400 font-medium rounded-xl transition-all flex items-center justify-center gap-2"
+          className="w-full py-4 bg-white/5 hover:bg-red-500/10 border border-white/5 hover:border-red-500/30 text-white/60 hover:text-red-400 font-medium rounded-xl transition-all flex items-center justify-center gap-2"
         >
           <LogOut className="w-5 h-5" />
           로그아웃

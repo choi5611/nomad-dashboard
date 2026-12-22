@@ -111,7 +111,7 @@ export default function SettingsSidebar() {
                   </div>
                   <div className="space-y-2">
                     <p className="text-white font-bold text-lg">로그인이 필요합니다</p>
-                    <p className="text-white/40 text-sm">노마드 활동을 기록하고<br />메달을 수집하려면 로그인하세요.</p>
+                    <p className="text-white/60 text-sm">노마드 활동을 기록하고<br />메달을 수집하려면 로그인하세요.</p>
                   </div>
                   <button
                     onClick={() => {
@@ -204,7 +204,7 @@ export default function SettingsSidebar() {
 
             {/* Footer Info */}
             <div className="p-6 border-t border-white/5 text-center">
-              <p className="text-xs text-white/20">
+              <p className="text-xs text-white/50">
                 닉네임을 변경하면 작성하신 모든 게시글과 댓글에 즉시 반영됩니다.
               </p>
             </div>
@@ -229,7 +229,7 @@ function PrivacySwitch({ id, label, description, checked, onToggle }: PrivacySwi
     <div className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
       <div className="flex-1">
         <p id={`${id}-label`} className="text-sm font-bold text-white">{label}</p>
-        <p id={`${id}-desc`} className="text-[10px] text-white/30 uppercase tracking-tighter">{description}</p>
+        <p id={`${id}-desc`} className="text-[11px] text-white/50 uppercase tracking-tighter">{description}</p>
       </div>
       <motion.button
         role="switch"

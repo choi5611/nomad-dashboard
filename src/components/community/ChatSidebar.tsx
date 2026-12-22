@@ -120,7 +120,7 @@ export default function ChatSidebar() {
               unreadCounts={unreadCounts}
               onTabChange={handleTabChange}
             />
-            <p className="text-[10px] text-cyan-400/50 font-mono tracking-tighter truncate">
+            <p className="text-[11px] text-cyan-400/80 font-mono tracking-tighter truncate">
               SECURE CONNECTION TO {selectedCity?.name.toUpperCase()} TERMINAL...
             </p>
           </div>

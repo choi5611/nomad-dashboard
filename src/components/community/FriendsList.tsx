@@ -100,19 +100,19 @@ function ChatRoomItem({
                   setEditingName(room.custom_name || room.name)
                 }}
                 // 마우스가 있는 기기에서만 올렸을 때 보임 (휴대폰·태블릿은 항상, 키보드 포커스 때도)
-                className="relative z-10 p-1 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/10 rounded text-white/40 hover:text-white transition-all"
+                className="relative z-10 p-1 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/10 rounded text-white/60 hover:text-white transition-all"
               >
                 <Pencil className="w-3 h-3" />
               </button>
             </div>
           )}
-          <p className="text-[10px] text-white/30 uppercase font-mono">
+          <p className="text-[11px] text-white/50 uppercase font-mono">
             <span>{isLounge ? 'Public Lounge' : 'Private Group'}</span>
           </p>
         </div>
       </div>
       {unreadCount > 0 && (
-        <span className="w-5 h-5 bg-red-500 text-white text-[9px] flex items-center justify-center rounded-full border border-slate-900 shadow-lg font-bold">
+        <span className="min-w-[20px] h-5 px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900 shadow-lg font-bold">
           {unreadCount}
         </span>
       )}
@@ -171,13 +171,13 @@ export default function FriendsList() {
     <div className="flex-1 overflow-y-auto space-y-6 pr-2 no-scrollbar">
       {/* Header */}
       <div className="flex items-center justify-between px-1">
-        <h3 className="text-[10px] font-bold text-white/40 uppercase tracking-widest flex items-center gap-2">
+        <h3 className="text-[11px] font-bold text-white/60 uppercase tracking-widest flex items-center gap-2">
           <Heart className="w-3 h-3" /> <span>Nomads ({acceptedFriends.length})</span>
         </h3>
         {acceptedFriends.length > 0 && (
           <button
             onClick={() => setIsSelectionMode(!isSelectionMode)}
-            className={`px-3 py-1.5 rounded-lg text-[9px] font-bold transition-all border ${
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border ${
               isSelectionMode ? "bg-indigo-500 text-white border-indigo-400" : "bg-white/5 text-white/60 border-white/10"
             }`}
           >
@@ -188,11 +188,11 @@ export default function FriendsList() {
 
       {isSelectionMode && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex items-center justify-between">
-          <p className="text-[10px] text-indigo-300 font-bold uppercase">{selectedIds.length}명 선택됨</p>
+          <p className="text-[11px] text-indigo-300 font-bold uppercase">{selectedIds.length}명 선택됨</p>
           <button
             onClick={() => handleCreateGroup(() => useStore.getState().fetchJoinedRooms(user.id))}
             disabled={selectedIds.length === 0 || isCreating}
-            className="px-4 py-1.5 bg-indigo-500 text-white text-[10px] font-bold rounded-lg"
+            className="px-4 py-1.5 bg-indigo-500 text-white text-[11px] font-bold rounded-lg"
           >
             {isCreating ? <Loader2 className="w-3 h-3 animate-spin" /> : "채팅 시작"}
           </button>
@@ -205,7 +205,7 @@ export default function FriendsList() {
           {/* Private Crews */}
           {chatRooms.filter(r => !r.is_anonymous).length > 0 && (
             <section>
-              <h3 className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-3 flex items-center gap-2">
+              <h3 className="text-[11px] font-bold text-white/60 uppercase tracking-widest mb-3 flex items-center gap-2">
                 <Users className="w-3.5 h-3.5" /> <span>My Crews</span>
               </h3>
               <div className="space-y-2">
@@ -227,7 +227,7 @@ export default function FriendsList() {
           {/* Joined Lounges */}
           {chatRooms.filter(r => r.is_anonymous).length > 0 && (
             <section>
-              <h3 className="text-[10px] font-bold text-amber-500/60 uppercase tracking-widest mb-3 flex items-center gap-2">
+              <h3 className="text-[11px] font-bold text-amber-500/80 uppercase tracking-widest mb-3 flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5" /> <span>Joined Lounges</span>
               </h3>
               <div className="space-y-2">
@@ -254,7 +254,7 @@ export default function FriendsList() {
       {/* Pending Requests */}
       {pendingRequests.length > 0 && (
         <section>
-          <h3 className="text-[10px] font-bold text-cyan-400 uppercase tracking-widest mb-3">New Requests</h3>
+          <h3 className="text-[11px] font-bold text-cyan-400 uppercase tracking-widest mb-3">New Requests</h3>
           <div className="space-y-2">
             {pendingRequests.map(req => (
               <FriendItem
@@ -272,7 +272,7 @@ export default function FriendsList() {
       {/* DMs / Nomads */}
       <section>
         {!isSelectionMode && (
-          <h3 className="text-[10px] font-bold text-white/40 uppercase tracking-widest mb-3 flex items-center gap-2">
+          <h3 className="text-[11px] font-bold text-white/60 uppercase tracking-widest mb-3 flex items-center gap-2">
             <MessageSquare className="w-3 h-3" /> <span>Direct Messages</span>
           </h3>
         )}
@@ -304,7 +304,7 @@ export default function FriendsList() {
       {/* Sent Requests */}
       {sentRequests.length > 0 && (
         <section className="opacity-50">
-          <h3 className="text-[10px] font-bold text-white/20 uppercase tracking-widest mb-3">Sent Requests</h3>
+          <h3 className="text-[11px] font-bold text-white/50 uppercase tracking-widest mb-3">Sent Requests</h3>
           <div className="space-y-2">
             {sentRequests.map(req => (
               <FriendItem key={req.id} friend={req} isSent />

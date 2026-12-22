@@ -25,7 +25,7 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
     )
   }
 
-  if (isError) return <p className="py-10 text-center text-xs text-white/40">방문 기록을 불러오지 못했습니다.</p>
+  if (isError) return <p className="py-10 text-center text-xs text-white/60">방문 기록을 불러오지 못했습니다.</p>
 
   return (
     <div className="w-full">
@@ -61,11 +61,11 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
                   <h4 className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors truncate">
                     <span>{visit.city?.name || 'Unknown City'}</span>
                   </h4>
-                  <span className="text-[10px] text-white/20 font-mono shrink-0">
+                  <span className="text-[11px] text-white/50 font-mono shrink-0">
                     {formatDate(visit.created_at) || 'Unknown Date'}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 mt-1 text-[10px] text-white/40 uppercase font-bold tracking-tighter">
+                <div className="flex items-center gap-1.5 mt-1 text-[11px] text-white/60 uppercase font-bold tracking-tighter">
                   <MapPin className="w-2.5 h-2.5" />
                   <span>{visit.city?.countryCode || '??'} • CERTIFIED</span>
                 </div>
@@ -75,7 +75,7 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
         ) : (
           <div className="py-12 text-center bg-white/5 rounded-2xl border border-dashed border-white/10 flex flex-col items-center gap-3">
             <Award className="w-6 h-6 text-white/10" />
-            <p className="text-[10px] text-white/20 uppercase font-bold tracking-widest leading-relaxed">
+            <p className="text-[11px] text-white/50 uppercase font-bold tracking-widest leading-relaxed">
               No certified visits<br/>detected on this signal.
             </p>
           </div>

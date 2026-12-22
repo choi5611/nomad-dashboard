@@ -40,7 +40,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
 
   if (searchQuery.length < 2) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-white/20 text-center px-6">
+      <div className="flex flex-col items-center justify-center py-20 text-white/50 text-center px-6">
         <Search className="w-10 h-10 mb-4 opacity-20" />
         <p className="text-sm">검색어를 2글자 이상 입력해서<br/>동료 노마드를 찾아보세요.</p>
       </div>
@@ -49,7 +49,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-white/30 gap-3">
+      <div className="flex flex-col items-center justify-center py-20 text-white/50 gap-3">
         <Loader2 className="w-8 h-8 animate-spin" />
         <p className="text-sm">노마드 검색 중...</p>
       </div>
@@ -62,7 +62,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
 
   if (!users || users.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-white/30 text-center px-6">
+      <div className="flex flex-col items-center justify-center py-20 text-white/50 text-center px-6">
         <Users className="w-10 h-10 mb-4 opacity-20" />
         <p className="text-sm">일치하는 노마드가 없습니다.</p>
       </div>
@@ -89,7 +89,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
                 className="w-12 h-12 rounded-xl object-cover border border-white/10"
               />
               <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-slate-900 rounded-full flex items-center justify-center border border-white/10">
-                <span className="text-[10px]">{user.country_code || '🌐'}</span>
+                <span className="text-[11px]">{user.country_code || '🌐'}</span>
               </span>
             </span>
 
@@ -97,12 +97,12 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
               <span className="block text-sm font-bold text-white truncate group-hover:text-cyan-400 transition-colors">
                 {user.username}
               </span>
-              <span className="block text-[10px] text-white/40 font-mono uppercase tracking-widest mt-0.5">
+              <span className="block text-[11px] text-white/60 font-mono uppercase tracking-widest mt-0.5">
                 XP {user.xp?.toLocaleString() || 0} • NOMAD LEVEL {Math.floor((user.xp || 0) / 1000) + 1}
               </span>
             </span>
 
-            <span className="p-2 bg-white/5 rounded-lg text-white/20 group-hover:text-cyan-400 transition-colors">
+            <span className="p-2 bg-white/5 rounded-lg text-white/50 group-hover:text-cyan-400 transition-colors">
               <MapPin className="w-4 h-4" />
             </span>
           </motion.button>

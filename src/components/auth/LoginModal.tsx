@@ -77,7 +77,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     if (error) toast.error(authErrorMessage(error))
   }
 
-  const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all text-sm"
+  const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all text-sm"
 
   return (
     <AuthDialog title={HEADINGS[view][0]} description={HEADINGS[view][1]} onClose={onClose}>
@@ -114,7 +114,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 <div className="w-full border-t border-white/5"></div>
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-slate-900 px-2 text-white/30 font-medium">또는 이메일로 계속하기</span>
+                <span className="bg-slate-900 px-2 text-white/50 font-medium">또는 이메일로 계속하기</span>
               </div>
             </div>
           </>
@@ -178,13 +178,13 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           <button
             type="button"
             onClick={() => setView('forgot')}
-            className="block mx-auto text-sm text-white/40 hover:text-white/70 transition-colors"
+            className="block mx-auto text-sm text-white/60 hover:text-white/70 transition-colors"
           >
             비밀번호를 잊으셨나요?
           </button>
         )}
 
-        <p className="text-center text-sm text-white/40 mt-6">
+        <p className="text-center text-sm text-white/60 mt-6">
           {view === 'signin' ? "아직 계정이 없으신가요?" : view === 'signup' ? "이미 계정이 있으신가요?" : "비밀번호가 생각나셨나요?"}
           <button
             type="button"

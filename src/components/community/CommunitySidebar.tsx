@@ -180,7 +180,7 @@ export default function CommunitySidebar() {
           <button 
             onClick={toggleChat} 
             className={`p-2 rounded-lg transition-colors  ${
-              isChatOpen ? "bg-cyan-500/20 text-cyan-400 " : "hover:bg-white/10 text-cyan-400/60 hover:text-cyan-400 "
+              isChatOpen ? "bg-cyan-500/20 text-cyan-400 " : "hover:bg-white/10 text-cyan-400/80 hover:text-cyan-400 "
             }`}
             title="실시간 채팅"
           >
@@ -205,7 +205,7 @@ export default function CommunitySidebar() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search posts, users, tags..."
-            className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all placeholder:text-white/20"
+            className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all placeholder:text-white/50"
           />
           {searchQuery && (
             <button
@@ -224,7 +224,7 @@ export default function CommunitySidebar() {
             <button
               key={tag}
               onClick={() => setSelectedTag(tag)}
-              className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/5 text-white/40 hover:text-cyan-400 hover:border-cyan-500/30 hover:bg-cyan-500/5 transition-all"
+              className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/5 text-white/60 hover:text-cyan-400 hover:border-cyan-500/30 hover:bg-cyan-500/5 transition-all"
             >
               #{tag}
             </button>
@@ -261,7 +261,7 @@ export default function CommunitySidebar() {
           </div>
           <button 
             onClick={() => setSelectedTag(null)}
-            className="text-xs text-white/40 hover:text-white transition-colors"
+            className="text-xs text-white/60 hover:text-white transition-colors"
           >
             필터 초기화
           </button>
@@ -281,7 +281,7 @@ export default function CommunitySidebar() {
           {activeTab === "users" ? (
             <UserSearchList searchQuery={debouncedSearchQuery} />
           ) : status === 'pending' ? (
-            <div className="flex flex-col items-center justify-center h-40 text-white/30 gap-3">
+            <div className="flex flex-col items-center justify-center h-40 text-white/50 gap-3">
               <Loader2 className="w-8 h-8 animate-spin" />
               <p className="text-sm">게시글을 불러오는 중...</p>
             </div>
@@ -302,7 +302,7 @@ export default function CommunitySidebar() {
             // 조회 실패를 '글 없음'으로 보이지 않게
             <ErrorState message="글을 불러오지 못했어요." onRetry={() => refetch()} />
           ) : (
-            <div className="flex flex-col items-center justify-center h-40 text-white/30 text-center px-6">
+            <div className="flex flex-col items-center justify-center h-40 text-white/50 text-center px-6">
               <p className="text-sm">
                 {emptyMessage ?? <>아직 게시글이 없습니다.<br/>첫 번째 소식을 들려주세요!</>}
               </p>

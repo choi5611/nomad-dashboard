@@ -177,7 +177,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 </DialogTitle>
                 <div className="flex items-center gap-2 mt-1 px-3 py-1 bg-white/5 rounded-full border border-white/5">
                    <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                   <span className="text-[10px] text-white/40 font-bold tracking-widest uppercase">Nomad Authenticated</span>
+                   <span className="text-[11px] text-white/60 font-bold tracking-widest uppercase">Nomad Authenticated</span>
                 </div>
             </div>
         </div>
@@ -191,13 +191,13 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                      onClick={() => setActiveTab(tab)}
                      aria-pressed={activeTab === tab}
                      className={`flex-1 flex flex-col items-center py-2 rounded-xl transition-all ${
-                       activeTab === tab ? "bg-white/10 text-cyan-400 shadow-inner" : "text-white/20 hover:text-white/40"
+                       activeTab === tab ? "bg-white/10 text-cyan-400 shadow-inner" : "text-white/50 hover:text-white/70"
                      }`}
                    >
                      {tab === 'bio' && <Award className="w-4 h-4 mb-1" />}
                      {tab === 'travel' && <Calendar className="w-4 h-4 mb-1" />}
                      {tab === 'activity' && <FileText className="w-4 h-4 mb-1" />}
-                     <span className="text-[9px] font-bold uppercase tracking-tighter">{tab}</span>
+                     <span className="text-[11px] font-bold uppercase tracking-tighter">{tab}</span>
                    </button>
                 ))}
             </div>
@@ -235,18 +235,18 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                                     {RankIcon && <RankIcon className="w-6 h-6" />}
                                 </div>
                                 <div>
-                                    <p className="text-[10px] opacity-60 uppercase font-extrabold tracking-widest">Global Rank</p>
+                                    <p className="text-[11px] opacity-60 uppercase font-extrabold tracking-widest">Global Rank</p>
                                     <p className="text-lg font-bold leading-tight">{rank?.name}</p>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
-                                    <p className="text-[10px] text-white/40 mb-1 font-extrabold tracking-widest uppercase">XP Score</p>
+                                    <p className="text-[11px] text-white/60 mb-1 font-extrabold tracking-widest uppercase">XP Score</p>
                                     <p className="text-xl font-bold text-cyan-400">{profile?.xp?.toLocaleString() || 0}</p>
                                 </div>
                                 <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
-                                    <p className="text-[10px] text-white/40 mb-1 font-extrabold tracking-widest uppercase">Verified Since</p>
+                                    <p className="text-[11px] text-white/60 mb-1 font-extrabold tracking-widest uppercase">Verified Since</p>
                                     <p className="text-sm font-bold text-white mt-1">{formatDate(profile?.created_at) || '—'}</p>
                                 </div>
                             </div>
@@ -270,7 +270,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                                                 title={badge.description}
                                             >
                                                 <span className="text-2xl">{badge.icon}</span>
-                                                <span className="text-[10px] font-bold whitespace-nowrap">{badge.name}</span>
+                                                <span className="text-[11px] font-bold whitespace-nowrap">{badge.name}</span>
                                                 
                                                 {!hasBadge && (
                                                     <div className="absolute inset-0 bg-black/50 rounded-xl" />
@@ -288,7 +288,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                                 </div>
                                 {/* 메달 = 방문 도시 목록이므로 여행 기록 비공개 설정을 똑같이 따른다 */}
                                 {profile?.is_private_log && currentUser?.id !== userId ? (
-                                    <p className="text-xs text-white/20 italic">This nomad's travel log is private.</p>
+                                    <p className="text-xs text-white/50 italic">This nomad's travel log is private.</p>
                                 ) : (
                                     <MedalCollection userId={userId} />
                                 )}
@@ -310,7 +310,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                                     </div>
                                     <div className="space-y-1">
                                         <p className="text-sm font-bold text-white/60">Signal Encrypted</p>
-                                        <p className="text-[10px] text-white/20 uppercase tracking-widest">This nomad's travel log is private.</p>
+                                        <p className="text-[11px] text-white/50 uppercase tracking-widest">This nomad's travel log is private.</p>
                                     </div>
                                 </div>
                             ) : (
@@ -346,7 +346,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
         {profile && isOther && friendshipQuery.isError && (
            <button
                onClick={() => friendshipQuery.refetch()}
-               className="px-6 pb-6 text-xs text-white/40 hover:text-white/70"
+               className="px-6 pb-6 text-xs text-white/60 hover:text-white/70"
            >
                친구 상태를 불러오지 못했습니다 · 다시 시도
            </button>
@@ -364,7 +364,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                   </button>
               )}
               {friendStatus === 'pending_sent' && (
-                  <div className="w-full py-4 bg-white/5 border border-white/10 text-white/30 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-default uppercase text-xs tracking-widest">
+                  <div className="w-full py-4 bg-white/5 border border-white/10 text-white/50 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-default uppercase text-xs tracking-widest">
                       <Loader2 className="w-4 h-4 animate-spin opacity-20" />
                       <span>Signal Pending</span>
                   </div>
@@ -434,10 +434,10 @@ function ActivityWrapper({ userId }: { userId: string }) {
        </div>
      )
    }
-   if (status === 'error') return <p className="text-xs text-white/40">글을 불러오지 못했습니다.</p>
+   if (status === 'error') return <p className="text-xs text-white/60">글을 불러오지 못했습니다.</p>
 
    const posts = data.pages.flat()
-   if (posts.length === 0) return <p className="text-xs text-white/20 italic">No public logs found.</p>
+   if (posts.length === 0) return <p className="text-xs text-white/50 italic">No public logs found.</p>
 
    return (
      <div className="space-y-4">

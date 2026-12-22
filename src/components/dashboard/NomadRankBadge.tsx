@@ -21,14 +21,14 @@ export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
           <Icon className="w-5 h-5" />
         </div>
         <div>
-          <p className="text-[10px] text-white/40 uppercase tracking-widest font-bold">Nomad Standing</p>
+          <p className="text-[11px] text-white/60 uppercase tracking-widest font-bold">Nomad Standing</p>
           <p className={`text-sm font-bold tracking-tight ${rank.color}`}>{rank.name}</p>
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <div className="flex justify-between text-[10px] uppercase font-mono tracking-tighter">
-          <span className="text-white/40">Knowledge (XP)</span>
+        <div className="flex justify-between text-[11px] uppercase font-mono tracking-tighter">
+          <span className="text-white/60">Knowledge (XP)</span>
           <span className="text-white/60">
             <AnimatedNumber value={xp} /> / {rank.nextLevelXp === 99999 ? 'MAX' : rank.nextLevelXp}
           </span>

@@ -19,14 +19,14 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
     )
   }
 
-  if (isError) return <p className="py-8 text-center text-xs text-white/40">방문 기록을 불러오지 못했습니다.</p>
+  if (isError) return <p className="py-8 text-center text-xs text-white/60">방문 기록을 불러오지 못했습니다.</p>
 
   return (
     <div className="grid grid-cols-4 gap-4" style={{ perspective: "1000px" }}>
       {visits.length === 0 ? (
         <div className="col-span-4 py-8 text-center border border-dashed border-white/5 rounded-2xl bg-white/5">
-          <p className="text-xs text-white/20 uppercase tracking-widest font-bold mb-1">No Certification Found</p>
-          <p className="text-[10px] text-white/10">Authorized visits will appear as encrypted medals</p>
+          <p className="text-xs text-white/50 uppercase tracking-widest font-bold mb-1">No Certification Found</p>
+          <p className="text-[11px] text-white/50">Authorized visits will appear as encrypted medals</p>
         </div>
       ) : (
         visits.map((visit, index) => (
@@ -53,7 +53,8 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
               <div className="absolute inset-[1.5px] rounded-full bg-slate-900/90 backdrop-blur-md z-10 flex items-center justify-center">
                 <div className="relative z-20 flex flex-col items-center">
                   <Award className="w-6 h-6 text-cyan-400 group-hover/medal:text-cyan-300 transition-colors" />
-                  <span className="text-[7px] text-cyan-400/50 font-mono font-bold mt-0.5 tracking-tighter">CERTIFIED</span>
+                  {/* 모든 메달에 같은 도장 글자 — 장식이라 크기 예외 (A11Y-06) */}
+                  <span aria-hidden="true" className="text-[7px] text-cyan-400/50 font-mono font-bold mt-0.5 tracking-tighter">CERTIFIED</span>
                 </div>
               </div>
               
@@ -62,7 +63,7 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
             </div>
 
             <div className="flex flex-col items-center gap-0.5 px-1 max-w-full">
-               <span className="text-[10px] font-bold text-white/40 group-hover/medal:text-cyan-400 uppercase tracking-widest truncate w-full text-center transition-colors">
+               <span className="text-[11px] font-bold text-white/60 group-hover/medal:text-cyan-400 uppercase tracking-widest truncate w-full text-center transition-colors">
                  {visit.city_id}
                </span>
                <div className="h-0.5 w-4 bg-white/10 group-hover/medal:w-full group-hover/medal:bg-cyan-500/50 transition-all duration-300" />
@@ -71,11 +72,11 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
             {/* Tooltip - Increased height to avoid overlapping */}
             <div className="absolute bottom-[100%] left-1/2 -translate-x-1/2 mb-4 opacity-0 pointer-events-none z-[100] transform translate-y-2 group-hover/medal:opacity-100 group-hover/medal:translate-y-0 transition-all duration-300">
               <div className="bg-slate-900 border border-cyan-500/30 px-3 py-1.5 rounded-lg shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-                 <p className="text-[8px] text-cyan-400 font-mono uppercase tracking-tighter mb-0.5">Verification Signal</p>
-                 <p className="text-[10px] text-white font-bold whitespace-nowrap">
+                 <p className="text-[11px] text-cyan-400 font-mono uppercase tracking-tighter mb-0.5">Verification Signal</p>
+                 <p className="text-[11px] text-white font-bold whitespace-nowrap">
                    Base: {visit.city_id.toUpperCase()}
                  </p>
-                 <p className="text-[9px] text-white/40 font-mono mt-1">
+                 <p className="text-[11px] text-white/60 font-mono mt-1">
                    Lat-Trace: {formatDate(visit.created_at) || 'Unknown Date'}
                  </p>
               </div>

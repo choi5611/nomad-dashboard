@@ -49,7 +49,7 @@ export default function AvatarCropModal({
 
       <div className="mt-8 w-full space-y-6">
         <div className="space-y-2">
-          <div className="flex justify-between text-xs text-white/40 px-1">
+          <div className="flex justify-between text-xs text-white/60 px-1">
             <span>확대/축소</span>
             <span>{Math.round(zoom * 100)}%</span>
           </div>

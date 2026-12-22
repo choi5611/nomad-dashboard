@@ -48,7 +48,7 @@ export default function ProfileImageSection({
           disabled={uploading}
         />
       </div>
-      <p className="mt-4 text-sm text-white/40">{email}</p>
+      <p className="mt-4 text-sm text-white/60">{email}</p>
 
       {/* Nomad Rank Badge */}
       <NomadRankBadge xp={xp} />

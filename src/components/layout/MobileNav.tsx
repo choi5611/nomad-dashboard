@@ -35,13 +35,13 @@ export default function MobileNav() {
             key={item.id}
             onClick={() => setActiveView(item.id)}
             className={`relative flex flex-col items-center gap-1 p-2 transition-all ${
-              isActive ? "text-cyan-400" : "text-white/40"
+              isActive ? "text-cyan-400" : "text-white/60"
             }`}
           >
             <div className="relative">
               <Icon className={`w-6 h-6 ${isActive ? "drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]" : ""}`} />
               {item.badge && item.badge > 0 ? (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full px-1 border border-slate-900">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] bg-red-500 text-white text-[11px] leading-none font-bold flex items-center justify-center rounded-full px-1 border border-slate-900">
                   {item.badge > 99 ? '99+' : item.badge}
                 </span>
               ) : null}

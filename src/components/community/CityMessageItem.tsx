@@ -34,13 +34,13 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
       />
       <div className={`max-w-[75%] flex flex-col ${isOwn ? 'items-end' : ''}`}>
         <div className="flex items-center gap-1.5 mb-1">
-          <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 rounded text-[9px] group relative">
+          <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 rounded text-[11px] group relative">
             {flag && <span className="drop-shadow-sm">{flag}</span>}
             <span className="text-cyan-400/80 font-mono font-bold tracking-tighter uppercase">
               Signal
             </span>
             {/* Tooltip */}
-            <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block bg-slate-800 text-[8px] text-cyan-300 px-2 py-1 rounded border border-cyan-500/30 whitespace-nowrap z-50">
+            <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block bg-slate-800 text-[11px] text-cyan-300 px-2 py-1 rounded border border-cyan-500/30 whitespace-nowrap z-50">
               Location Verified via IP-Trace
             </div>
           </div>
@@ -48,11 +48,11 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
           <button
             type="button"
             onClick={openProfile}
-            className="text-[10px] font-bold text-white/50 hover:text-white uppercase tracking-widest pl-1 transition-colors"
+            className="text-[11px] font-bold text-white/50 hover:text-white uppercase tracking-widest pl-1 transition-colors"
           >
             {message.profiles?.username || 'Unknown'}
           </button>
-          <span className="text-[8px] text-white/20 font-mono">
+          <span className="text-[11px] text-white/50 font-mono">
             {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         </div>
@@ -63,7 +63,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
               ? 'bg-cyan-500/20 text-cyan-50 border border-cyan-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border border-white/10 rounded-tl-none'
           }`}>
-            {message.deleted_at ? <span className="italic text-white/40">삭제된 메시지입니다</span> : message.content}
+            {message.deleted_at ? <span className="italic text-white/60">삭제된 메시지입니다</span> : message.content}
           </div>
         </DeletableBubble>
       </div>

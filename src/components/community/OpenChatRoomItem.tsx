@@ -24,14 +24,14 @@ export default function OpenChatRoomItem({ name, description, tags, onClick, unr
           </span>
         </div>
         {unreadCount !== undefined && unreadCount > 0 && (
-          <span className="w-5 h-5 bg-red-500 text-white text-[9px] flex items-center justify-center rounded-full border border-slate-900 shadow-lg font-bold">
+          <span className="min-w-[20px] h-5 px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900 shadow-lg font-bold">
             {unreadCount}
           </span>
         )}
       </div>
 
       {description && (
-        <p className="text-[10px] text-white/40 line-clamp-1 font-medium leading-relaxed">
+        <p className="text-[11px] text-white/60 line-clamp-1 font-medium leading-relaxed">
           {description}
         </p>
       )}
@@ -39,7 +39,7 @@ export default function OpenChatRoomItem({ name, description, tags, onClick, unr
       {tags && tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-1">
           {tags.map((tag, i) => (
-            <span key={i} className="text-[9px] text-amber-500/60 font-mono bg-amber-500/5 px-1.5 py-0.5 rounded border border-amber-500/10">
+            <span key={i} className="text-[11px] text-amber-500/80 font-mono bg-amber-500/5 px-1.5 py-0.5 rounded border border-amber-500/10">
               #{tag}
             </span>
           ))}

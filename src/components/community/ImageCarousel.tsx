@@ -116,7 +116,7 @@ export default function ImageCarousel({
                   )
                 }
                 // 이 앱 저장소 주소가 아니면 띄우지 않음 (보는 사람 IP가 외부로 새지 않게)
-                return <div className="w-full h-full flex items-center justify-center text-xs text-white/40">표시할 수 없는 첨부</div>
+                return <div className="w-full h-full flex items-center justify-center text-xs text-white/60">표시할 수 없는 첨부</div>
               })()}
             </motion.div>
           </AnimatePresence>

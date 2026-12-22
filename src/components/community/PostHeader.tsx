@@ -50,7 +50,7 @@ export default function PostHeader({
             <button
               aria-label="게시글 삭제"
               onClick={onDelete}
-              className="p-1.5 text-white/30 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
+              className="p-1.5 text-white/50 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             >
               <Trash2 className="w-4 h-4" />
             </button>

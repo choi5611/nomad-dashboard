@@ -62,7 +62,7 @@ export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds,
             </div>
             <DialogTitle className="text-lg font-bold text-white">방장 넘기기</DialogTitle>
           </div>
-          <button aria-label="닫기" onClick={onClose} className="p-2 hover:bg-white/5 rounded-xl text-white/40 hover:text-white transition-colors">
+          <button aria-label="닫기" onClick={onClose} className="p-2 hover:bg-white/5 rounded-xl text-white/60 hover:text-white transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -71,9 +71,9 @@ export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds,
           {isLoading ? (
             <Loader2 className="w-5 h-5 mx-auto mt-10 animate-spin text-white/40" />
           ) : isError ? (
-            <p className="py-10 text-center text-xs text-white/40">멤버를 불러오지 못했어요.</p>
+            <p className="py-10 text-center text-xs text-white/60">멤버를 불러오지 못했어요.</p>
           ) : members.length === 0 ? (
-            <p className="py-10 text-center text-xs text-white/40">넘겨받을 멤버가 없어요.</p>
+            <p className="py-10 text-center text-xs text-white/60">넘겨받을 멤버가 없어요.</p>
           ) : (
             members.map((member) => (
               <button

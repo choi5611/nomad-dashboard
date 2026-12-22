@@ -59,9 +59,9 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
                 </button>
               ) : title}
             </h3>
-            <p className={`text-[10px] font-mono tracking-tighter uppercase flex items-center gap-1 ${isThemeAmber ? 'text-amber-500/70' : 'text-green-400'}`}>
+            <p className={`text-[11px] font-mono tracking-tighter uppercase flex items-center gap-1 ${isThemeAmber ? 'text-amber-500/70' : 'text-green-400'}`}>
               <Sparkles className="w-2 h-2" /> {chat.type === 'open' ? 'Anonymous Session' : 'Encrypted Link'}
-              {chat.type === 'open' && <span className="ml-2 text-white/40">as {anonNickname}</span>}
+              {chat.type === 'open' && <span className="ml-2 text-white/60">as {anonNickname}</span>}
             </p>
           </div>
         </div>
@@ -72,7 +72,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
         {onInvite && (
           <button
             onClick={onInvite}
-            className="p-2 hover:bg-white/10 rounded-lg text-white/30 hover:text-indigo-400 transition-all group relative"
+            className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-indigo-400 transition-all group relative"
             title="Invite Nomads"
           >
             <UserPlus className="w-4 h-4" />
@@ -83,7 +83,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
         {onEdit && (
           <button
             onClick={onEdit}
-            className="p-2 hover:bg-white/10 rounded-lg text-white/30 hover:text-amber-400 transition-all"
+            className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-amber-400 transition-all"
             title="Room Settings"
           >
             <Settings className="w-4 h-4" />
@@ -94,7 +94,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
         {onTransfer && (
           <button
             onClick={onTransfer}
-            className="p-2 hover:bg-white/10 rounded-lg text-white/30 hover:text-amber-400 transition-all"
+            className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-amber-400 transition-all"
             title="방장 넘기기"
           >
             <Crown className="w-4 h-4" />
@@ -105,7 +105,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
         {(chat.type === 'group' || chat.type === 'open') && onLeave && (
           <button
             onClick={onLeave}
-            className="p-2 hover:bg-red-500/10 rounded-lg text-white/30 hover:text-red-400 transition-all group relative"
+            className="p-2 hover:bg-red-500/10 rounded-lg text-white/50 hover:text-red-400 transition-all group relative"
             title={chat.type === 'open' ? 'Exit Lounge' : 'Leave Group'}
           >
             <LogOut className="w-4 h-4" />

@@ -78,7 +78,7 @@ export default function CommentItem({
           <button type="button" onClick={onAvatarClick} className="text-sm font-medium text-white hover:text-cyan-400 transition-colors">
             {displayName}
           </button>
-          <span className="text-xs text-white/40">{formatDate(comment.created_at)}</span>
+          <span className="text-xs text-white/60">{formatDate(comment.created_at)}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">
           {formatContent(comment.content)}
@@ -87,11 +87,11 @@ export default function CommentItem({
         {/* 답글·삭제: 마우스가 있는 기기에서만 이 댓글에 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04)
             group/comment: 글 카드도 group이라, 이름 없이 쓰면 글 아무 데나 올려도 모든 댓글의 버튼이 보였음 */}
         <div className="flex items-center gap-3 mt-1.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/comment:opacity-100 focus-within:opacity-100">
-          <button type="button" onClick={onReply} className="flex items-center gap-1 text-xs text-white/40 hover:text-cyan-400">
+          <button type="button" onClick={onReply} className="flex items-center gap-1 text-xs text-white/60 hover:text-cyan-400">
             <Reply className="w-3 h-3" /> <span>답글</span>
           </button>
           {isAuthor && (
-            <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs text-white/40 hover:text-red-400">
+            <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
               <Trash2 className="w-3 h-3" /> <span>삭제</span>
             </button>
           )}

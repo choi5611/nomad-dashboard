@@ -81,12 +81,12 @@ export default function OpenChatRoomList({
       {/* Header & Actions */}
       <div className="p-4 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-bold text-amber-500 uppercase tracking-widest flex items-center gap-2">
+          <h3 className="text-[11px] font-bold text-amber-500 uppercase tracking-widest flex items-center gap-2">
             <Sparkles className="w-3 h-3" /> <span>Anonymous Lounges</span>
           </h3>
           <button
             onClick={() => (user ? setIsModalOpen(true) : openLoginModal())}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 rounded-xl text-[10px] font-bold transition-all group"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 rounded-xl text-[11px] font-bold transition-all group"
           >
             <Plus className="w-3 h-3 group-hover:rotate-90 transition-transform" />
             CREATE LOUNGE
@@ -103,7 +103,7 @@ export default function OpenChatRoomList({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by name, description, tags..."
-            className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-[11px] text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all font-mono"
+            className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-[11px] text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all font-mono"
           />
         </div>
       </div>
@@ -113,7 +113,7 @@ export default function OpenChatRoomList({
         {isPending ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 grayscale opacity-50">
             <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
-            <p className="text-[10px] text-white font-mono tracking-widest uppercase">
+            <p className="text-[11px] text-white font-mono tracking-widest uppercase">
               Syncing Lounges...
             </p>
           </div>
@@ -125,11 +125,11 @@ export default function OpenChatRoomList({
               <Sparkles className="w-6 h-6 text-white/10" />
             </div>
             <div>
-              <p className="text-xs text-white/40 font-bold">
+              <p className="text-xs text-white/60 font-bold">
                 {searched ? "검색 결과가 없습니다." : "아직 라운지가 없습니다."}
               </p>
               {!searched && (
-                <p className="text-[9px] text-white/20 uppercase mt-1">
+                <p className="text-[11px] text-white/50 uppercase mt-1">
                   Be the first to create a lounge!
                 </p>
               )}

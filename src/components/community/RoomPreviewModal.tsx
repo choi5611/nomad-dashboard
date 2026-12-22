@@ -47,19 +47,19 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
             </DialogTitle>
             <div className="flex items-center gap-1.5 px-2 py-1 bg-amber-500/10 text-amber-500 rounded-lg border border-amber-500/20">
               <Users className="w-3 h-3" />
-              <span className="text-[10px] font-bold font-mono">ACTIVE</span>
+              <span className="text-[11px] font-bold font-mono">ACTIVE</span>
             </div>
           </div>
-          <p className="text-xs text-white/40 font-medium">
+          <p className="text-xs text-white/60 font-medium">
             {room.is_anonymous ? "Anonymous " : ""}{room.is_open ? "Public Lounge" : "Private Group"}
           </p>
         </div>
 
         {/* Description */}
         <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
-          <div className="flex items-center gap-2 mb-2 text-amber-500/50">
+          <div className="flex items-center gap-2 mb-2 text-amber-500/80">
             <Info className="w-3 h-3" />
-            <span className="text-[10px] font-bold uppercase tracking-widest">About this {kind}</span>
+            <span className="text-[11px] font-bold uppercase tracking-widest">About this {kind}</span>
           </div>
           <p className="text-sm text-white/70 leading-relaxed font-medium">
             {room.description || `No mission statement provided for this ${kind}.`}
@@ -70,7 +70,7 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
         {room.tags && room.tags.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {room.tags.map((tag, i) => (
-              <span key={i} className="flex items-center gap-1 px-2.5 py-1 bg-white/5 text-[10px] text-white/40 font-bold rounded-full border border-white/10">
+              <span key={i} className="flex items-center gap-1 px-2.5 py-1 bg-white/5 text-[11px] text-white/60 font-bold rounded-full border border-white/10">
                 <Hash className="w-2.5 h-2.5" /> {tag}
               </span>
             ))}

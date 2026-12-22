@@ -181,7 +181,7 @@ export default function NotificationCenter() {
       >
         <Bell className={`w-6 h-6 ${unreadCount > 0 ? 'text-cyan-400 animate-bounce' : 'text-white/60'}`} />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-slate-900">
+          <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] leading-none font-bold flex items-center justify-center rounded-full border-2 border-slate-900">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -206,7 +206,7 @@ export default function NotificationCenter() {
             <div className="flex gap-2">
               <button 
                 onClick={() => markAsRead()}
-                className="text-[10px] text-white/40 hover:text-white uppercase tracking-tighter"
+                className="text-[11px] text-white/60 hover:text-white uppercase tracking-tighter"
               >
                 Clear All
               </button>
@@ -221,7 +221,7 @@ export default function NotificationCenter() {
               <ErrorState message="알림을 불러오지 못했어요" onRetry={() => listQuery.refetch()} />
             ) : notifications.length === 0 ? (
               <div className="p-8 text-center">
-                <p className="text-xs text-white/20 italic">No incoming signals detected.</p>
+                <p className="text-xs text-white/50 italic">No incoming signals detected.</p>
               </div>
             ) : (
               notifications.map((n) => (
@@ -261,7 +261,7 @@ export default function NotificationCenter() {
                        n.type === 'mention' ? <span> 댓글에서 나를 언급했습니다.</span> : 
                        <span> 친구 요청을 보냈습니다.</span>}
                     </span>
-                    <span className="block text-[10px] text-white/30 mt-1 font-mono">
+                    <span className="block text-[11px] text-white/50 mt-1 font-mono">
                       {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: ko })}
                     </span>
                   </span>
@@ -281,7 +281,7 @@ export default function NotificationCenter() {
             )}
           </div>
         
-          <div className="p-3 bg-white/5 text-center text-[10px] text-white/20 font-mono tracking-widest border-t border-white/10">
+          <div className="p-3 bg-white/5 text-center text-[11px] text-white/50 font-mono tracking-widest border-t border-white/10">
             END OF SIGNAL LOG
           </div>
         </Dialog>

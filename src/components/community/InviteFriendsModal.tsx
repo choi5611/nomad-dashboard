@@ -91,10 +91,10 @@ export default function InviteFriendsModal({
           </div>
           <div>
             <DialogTitle className="text-lg font-bold text-white uppercase tracking-tight">Invite Nomads</DialogTitle>
-            <p className="text-[10px] text-indigo-400/60 font-mono tracking-widest uppercase">Expand your crew</p>
+            <p className="text-[11px] text-indigo-400 font-mono tracking-widest uppercase">Expand your crew</p>
           </div>
         </div>
-        <button aria-label="닫기" onClick={handleClose} className="p-2 hover:bg-white/5 rounded-xl text-white/40 hover:text-white transition-colors">
+        <button aria-label="닫기" onClick={handleClose} className="p-2 hover:bg-white/5 rounded-xl text-white/60 hover:text-white transition-colors">
           <X className="w-5 h-5" />
         </button>
       </div>
