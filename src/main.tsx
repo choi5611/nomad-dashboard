@@ -30,15 +30,11 @@ createRoot(document.getElementById('root')!).render(
   ),
 )
 
-// PWA Service Worker 등록
-if ('serviceWorker' in navigator) {
+// PWA 서비스 워커는 운영 빌드에서만 등록 (개발 서버에선 HMR 응답과 섞여 혼란. e2e는 vite preview로 운영 빌드를 검사)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/service-worker.js')
-      .then(() => {
-      })
-      .catch((error) => {
-        console.error('Service Worker registration failed:', error)
-      })
+    navigator.serviceWorker.register('/service-worker.js').catch((error) => {
+      console.error('Service Worker registration failed:', error)
+    })
   })
 }
