@@ -189,6 +189,33 @@ describe('FriendsList 방 분류 (익명 여부 기준)', () => {
   })
 })
 
+describe('FriendsList 안 읽음 배지는 스토어를 구독한다 (부모가 다시 그리지 않아도)', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.acceptedFriends = [{ id: 'bob', friendship_id: 'f1', username: 'bob', avatar_url: null, status: 'accepted', isRequester: true }]
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null, unreadState: { city: 0, rooms: {}, dms: {} } })
+  })
+
+  it('방·DM 안 읽음이 바뀌면 바로 보인다', async () => {
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+    expect(screen.getByRole('button', { name: '메시지 보내기' })).toBeInTheDocument()
+
+    // 방 수만 바뀜 (DM 객체는 그대로라 목록 전체는 다시 그려지지 않음)
+    const { dms } = useStore.getState().unreadState
+    act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms } }))
+    expect(within(sectionOf('My Crews')).getByText('3')).toBeInTheDocument()
+
+    act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms: { bob: 2 } } }))
+    expect(screen.getByRole('button', { name: '메시지 보내기 (안 읽음 2)' })).toBeInTheDocument()
+
+    act(() => useStore.setState({ unreadState: { city: 0, rooms: {}, dms: {} } }))
+    expect(within(sectionOf('My Crews')).queryByText('3')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '메시지 보내기' })).toBeInTheDocument()
+  })
+})
+
 describe('FriendsList 친구 목록 조회 실패', () => {
   beforeEach(() => {
     h.queries = []
@@ -215,5 +242,18 @@ describe('FriendsList 친구 목록 조회 실패', () => {
   it('성공하면 오류 카드가 없다', async () => {
     render(<FriendsList />)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('FriendsList 터치 기기에서도 연필이 보인다', () => {
+  it('항상 숨기지 않고, 마우스가 있는 기기에서만 올렸을 때 보이게 한다', async () => {
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+    const pencil = screen.getByRole('button', { name: /방 이름 수정/ })
+    // jsdom은 미디어 쿼리를 계산하지 않아 클래스로 확인: 맨 opacity-0(모든 기기에서 숨김)이 없어야 함
+    expect(pencil.className.split(/\s+/)).not.toContain('opacity-0')
+    expect(pencil.className).toContain('[@media(hover:hover)]:opacity-0')
+    expect(pencil.className).toContain('focus-visible:opacity-100')
   })
 })

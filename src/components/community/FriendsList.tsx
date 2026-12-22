@@ -29,7 +29,8 @@ function ChatRoomItem({
   handleUpdateRoomName
 }: ChatRoomItemProps) {
   const isEditing = editingRoomId === room.id
-  const unreadCount = useStore.getState().unreadState.rooms[room.id] || 0
+  // 셀렉터로 구독해야 부모가 다시 그리지 않아도 배지가 바뀐다
+  const unreadCount = useStore((s) => s.unreadState.rooms[room.id] || 0)
 
   return (
     <div
@@ -91,7 +92,8 @@ function ChatRoomItem({
                   setEditingRoomId(room.id)
                   setEditingName(room.custom_name || room.name)
                 }}
-                className="p-1 opacity-0 group-hover:opacity-100 hover:bg-white/10 rounded text-white/40 hover:text-white transition-all"
+                // 마우스가 있는 기기에서만 올렸을 때 보임 (휴대폰·태블릿은 항상, 키보드 포커스 때도)
+                className="p-1 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white/10 rounded text-white/40 hover:text-white transition-all"
               >
                 <Pencil className="w-3 h-3" />
               </button>
@@ -133,6 +135,7 @@ export default function FriendsList() {
   } = useFriends(user, profile)
 
   const chatRooms = useStore((state) => state.joinedRooms)
+  const dmUnread = useStore((state) => state.unreadState.dms)
   const {
     editingRoomId,
     setEditingRoomId,
@@ -282,7 +285,7 @@ export default function FriendsList() {
                 })
                 useStore.getState().resetUnread('dm', friend.id)
               }}
-              unreadCount={useStore.getState().unreadState.dms[friend.id] || 0}
+              unreadCount={dmUnread[friend.id] || 0}
             />
           ))}
         </div>
