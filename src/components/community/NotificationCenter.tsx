@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { Bell, Heart, MessageCircle, X, Circle, UserPlus, Reply, AtSign } from "lucide-react"
 import { supabase } from "@/lib/supabase"
@@ -8,6 +9,7 @@ import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
 import { ko } from "date-fns/locale"
 import { avatarSrc } from "@/utils/media"
+import ErrorState from "@/components/common/ErrorState"
 
 interface Notification {
   id: string
@@ -25,105 +27,105 @@ interface Notification {
 
 export default function NotificationCenter() {
   const { user } = useAuth()
+  const userId = user?.id
+  const queryClient = useQueryClient()
   const setNavigationTarget = useStore(state => state.setNavigationTarget)
   const [isOpen, setIsOpen] = useState(false)
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
 
-  useEffect(() => {
-    if (!user) return
-
-    const fetchNotifications = async () => {
+  // 목록(최근 20개)과 안 읽음 수(전체)를 따로 센다. 캐시라 화면 폭이 바뀌어 다시 마운트돼도 0으로 깜빡이지 않음
+  const listKey = ['notifications', userId, 'list']
+  const unreadKey = ['notifications', userId, 'unread']
+  const listQuery = useQuery({
+    queryKey: listKey,
+    queryFn: async () => {
       const { data, error } = await supabase
         .from("notifications")
         .select(`
           *,
           sender_profile:profiles!notifications_sender_id_fkey(username, avatar_url)
         `)
-        .eq("receiver_id", user.id)
+        .eq("receiver_id", userId)
         .order("created_at", { ascending: false })
         .limit(20)
+      if (error) throw error
+      return (data ?? []) as Notification[]
+    },
+    enabled: !!userId,
+  })
+  const unreadQuery = useQuery({
+    queryKey: unreadKey,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("receiver_id", userId)
+        .eq("is_read", false)
+      if (error) throw error
+      return count ?? 0
+    },
+    enabled: !!userId,
+  })
+  const notifications = listQuery.data ?? []
+  const unreadCount = unreadQuery.data ?? 0
 
-      if (error) {
-        console.error("Notifications fetch error:", error)
-        return
-      }
-
-      setNotifications(data || [])
-      setUnreadCount(data?.filter(n => !n.is_read).length || 0)
-    }
-
-    fetchNotifications()
+  useEffect(() => {
+    if (!userId) return
+    // 새 알림·재연결: 목록과 수를 다시 받는다 (보낸 사람 이름·사진도 목록 조회가 같이 가져옴)
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications', userId] })
+    let joined = false
 
     // 실시간 알림 구독
     const channel = supabase
       // 고유 이름: 데스크톱·모바일 쪽이 교체될 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
-      .channel(`notifications:${user.id}:${crypto.randomUUID()}`)
+      .channel(`notifications:${userId}:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "notifications",
-          filter: `receiver_id=eq.${user.id}`,
+          filter: `receiver_id=eq.${userId}`,
         },
-        async (payload) => {
-          // 발신자 정보 가져오기
-          const { data: senderData } = await supabase
-            .from("profiles")
-            .select("username, avatar_url")
-            .eq("id", payload.new.sender_id)
-            .single()
-
-          const newNotif = {
-            ...payload.new,
-            sender_profile: senderData,
-          } as Notification
-
-          setNotifications((prev) => [newNotif, ...prev])
-          setUnreadCount((prev) => prev + 1)
-          
-          // 알림음 효과 (선택 사항)
-          // const audio = new Audio('/notification.mp3')
-          // audio.play()
-        }
+        refresh
       )
-      .subscribe()
+      // 끊겼다 다시 붙으면(화면 껐다 켬 등) 그 사이 온 알림을 받는다. 처음 붙을 때는 방금 받았으니 건너뜀
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED") return
+        if (joined) refresh()
+        joined = true
+      })
 
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [user])
+  }, [userId, queryClient])
 
   const markAsRead = async (id?: string) => {
-    if (!user) return
-    
+    if (!userId) return
+
     let query = supabase.from("notifications").update({ is_read: true })
 
     if (id) {
       query = query.eq("id", id)
     } else {
-      query = query.eq("receiver_id", user.id).eq("is_read", false)
+      query = query.eq("receiver_id", userId).eq("is_read", false)
     }
 
     const { error } = await query
-    
+
     if (error) {
       console.error("Failed to mark as read:", error)
       return
     }
 
-    if (id) {
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n))
-      setUnreadCount(prev => Math.max(0, prev - 1))
-    } else {
-      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
-      setUnreadCount(0)
-    }
+    // 바로 보이게 고치고, 그사이 받던 조회가 옛 값으로 덮지 않게 서버 값으로 다시 받는다
+    queryClient.setQueryData<Notification[]>(listKey, prev => prev?.map(n => (!id || n.id === id ? { ...n, is_read: true } : n)))
+    queryClient.setQueryData<number>(unreadKey, prev => (id ? Math.max(0, (prev ?? 0) - 1) : 0))
+    queryClient.invalidateQueries({ queryKey: ['notifications', userId] })
   }
 
   const handleNotifClick = async (n: Notification) => {
-    markAsRead(n.id)
+    if (!n.is_read) markAsRead(n.id) // 이미 읽은 알림은 요청도, 수 빼기도 하지 않음
     setIsOpen(false)
     
     if (n.post_id) {
@@ -163,7 +165,7 @@ export default function NotificationCenter() {
       {/* Trigger Button */}
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="알림"
+        aria-label={unreadCount > 0 ? `알림 (안 읽음 ${unreadCount})` : "알림"}
         className="relative p-2 hover:bg-white/10 rounded-full transition-colors group"
       >
         <Bell className={`w-6 h-6 ${unreadCount > 0 ? 'text-cyan-400 animate-bounce' : 'text-white/60'}`} />
@@ -173,6 +175,11 @@ export default function NotificationCenter() {
           </span>
         )}
       </button>
+
+      {/* 안 읽은 알림 수가 바뀌면 스크린리더가 읽어 줌 */}
+      <span role="status" className="sr-only">
+        {unreadCount > 0 ? `안 읽은 알림 ${unreadCount}개` : ""}
+      </span>
 
       {/* Notification List Panel */}
       <AnimatePresence>
@@ -206,7 +213,9 @@ export default function NotificationCenter() {
               </div>
 
               <div className="max-h-[400px] overflow-y-auto no-scrollbar">
-                {notifications.length === 0 ? (
+                {listQuery.isError ? (
+                  <ErrorState message="알림을 불러오지 못했어요" onRetry={() => listQuery.refetch()} />
+                ) : notifications.length === 0 ? (
                   <div className="p-8 text-center">
                     <p className="text-xs text-white/20 italic">No incoming signals detected.</p>
                   </div>
