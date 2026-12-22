@@ -1,11 +1,11 @@
-import { Trash2 } from "lucide-react"
+import { Trash2, type LucideIcon } from "lucide-react"
 
 interface PostHeaderProps {
   authorName: string
   avatarUrl: string
   formattedDate: string
   isAuthor: boolean
-  typeIcon: any
+  typeIcon: LucideIcon
   typeLabel: string
   onProfileClick?: () => void
   onDelete: () => void

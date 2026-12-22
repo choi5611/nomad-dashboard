@@ -25,7 +25,7 @@ export default function PostActions({
     try {
       await navigator.clipboard.writeText(content || window.location.href)
       toast.success("게시글 내용이 클립보드에 복사되었습니다!")
-    } catch (err) {
+    } catch {
       toast.error("복사에 실패했습니다.")
     }
   }

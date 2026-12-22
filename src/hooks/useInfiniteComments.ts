@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
+import type { Comment } from "@/types/comment"
 
 const PAGE_SIZE = 10
 
@@ -30,7 +31,8 @@ export function useInfiniteComments(postId: string) {
       if (error) throw error
 
       return {
-        comments: data as any[],
+        // author(profiles!author_id)는 한 명이라 객체로 오는데, DB 타입이 없어 supabase-js는 배열로 추론함
+        comments: data as unknown as Comment[],
         nextPage: data.length === PAGE_SIZE ? pageParam + 1 : undefined,
         totalCount: count || 0
       }
