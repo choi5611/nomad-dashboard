@@ -134,7 +134,10 @@ select tests.ok((select nickname from direct_messages where content = 'n3') = '�
 select tests.ok((select nickname from direct_messages where content = 'n4') = '여행자', '한 단어 닉네임은 그대로');
 
 -- 9. 닉네임 백업 테이블은 API에 노출되지 않음
-select tests.ok(not has_table_privilege('anon', 'private.direct_messages_nickname_fix_20261222', 'SELECT')
-  and not has_table_privilege('authenticated', 'private.direct_messages_nickname_fix_20261222', 'SELECT'), '백업은 anon·authenticated가 못 읽음');
+-- 운영 스키마 덤프는 public만 담으므로, 이 마이그레이션이 이미 운영에 들어간 뒤(다시 적용되지 않는 실행)에는 백업 테이블이 없다
+select tests.ok(case when to_regclass('private.direct_messages_nickname_fix_20261222') is null then true
+  else not has_table_privilege('anon', 'private.direct_messages_nickname_fix_20261222', 'SELECT')
+   and not has_table_privilege('authenticated', 'private.direct_messages_nickname_fix_20261222', 'SELECT') end,
+  '백업은 anon·authenticated가 못 읽음 (백업이 있는 실행에서만 검사)');
 
 rollback;
