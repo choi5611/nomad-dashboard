@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { AlertCircle } from "lucide-react"
 
@@ -22,17 +23,23 @@ export default function ConfirmModal({
   onClose,
   variant = "danger"
 }: ConfirmModalProps) {
+  // 배경에서 누르기 시작한 경우만 배경 클릭으로 닫는다 — 길게 눌러 연 직후 손을 떼며 생기는 click(안드로이드)이나
+  // 창 안에서 누르고 배경에서 뗀 경우에 바로 닫히지 않게
+  const pressedOn = useRef<EventTarget | null>(null)
   if (!isOpen) return null
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onPointerDown={(e) => { pressedOn.current = e.target }}>
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={(e) => {
+            if (pressedOn.current === e.currentTarget) onClose()
+            pressedOn.current = null
+          }}
           className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         />
 

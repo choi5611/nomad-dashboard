@@ -58,6 +58,42 @@ describe('메시지 삭제 메뉴', () => {
     expect(confirmText()).toBeInTheDocument()
   })
 
+  // 안드로이드: 길게 누르는 중 확인창이 뜨고, 손을 떼면 그 자리(배경·버튼)에 click이 떨어진다
+  const backdrop = () => document.querySelector('.backdrop-blur-sm') as HTMLElement
+
+  it('길게 누름 → 손 뗌(배경에 click) → 확인창 유지', () => {
+    const onDelete = renderDM(dm())
+    const bubble = screen.getByText('안녕')
+    fireEvent.pointerDown(bubble)
+    act(() => vi.advanceTimersByTime(500))
+    fireEvent.pointerUp(bubble)
+    fireEvent.click(backdrop())
+    expect(confirmText()).toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 길게 누른 손을 떼며 생긴 click이 삭제 버튼에 떨어져도 지우지 않고, 새로 눌러야 지운다', () => {
+    const onDelete = renderDM(dm())
+    fireEvent.pointerDown(screen.getByText('안녕'))
+    act(() => vi.advanceTimersByTime(500))
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(confirmText()).toBeInTheDocument()
+
+    const confirm = screen.getByRole('button', { name: '삭제' })
+    fireEvent.pointerDown(confirm)
+    fireEvent.click(confirm)
+    expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 손을 뗄 때 click이 안 오면(iOS) 다음 누르기가 그대로 동작한다 (배경을 눌러 닫기)', () => {
+    renderDM(dm())
+    fireEvent.contextMenu(screen.getByText('안녕'))
+    fireEvent.pointerDown(backdrop())
+    fireEvent.click(backdrop())
+    expect(confirmText()).not.toBeInTheDocument()
+  })
+
   it('남의 메시지에는 메뉴가 없다 (버튼·길게 누르기·우클릭 모두)', () => {
     renderDM(dm({ sender_id: 'friend' }), false)
     expect(deleteButton()).not.toBeInTheDocument()
