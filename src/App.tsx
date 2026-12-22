@@ -18,6 +18,7 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
+import ErrorState from "@/components/common/ErrorState"
 
 // three.js(지구본)를 별도 청크로 분리: 헤더·피드·채팅이 three.js 다운로드를 기다리지 않고 먼저 뜸
 const Scene = lazy(() => import("@/components/canvas/Scene"))
@@ -27,6 +28,8 @@ function App() {
   const { user } = useAuth()
   const isMobile = useMediaQuery("(max-width: 767px)")
   const fetchCities = useStore((state) => state.fetchCities)
+  // 핀을 하나도 못 받았을 때만 (이미 받은 목록이 있으면 다시 받다 실패해도 그대로 둠)
+  const citiesFailed = useStore((state) => state.citiesError && state.cities.length === 0)
   const queryClient = useQueryClient()
   // 비밀번호 재설정 메일의 링크로 들어옴 → 새 비밀번호 창
   const [isRecovering, setRecovering] = useState(false)
@@ -121,6 +124,13 @@ function App() {
           <Scene />
         </Suspense>
       </ErrorBoundary>
+      {citiesFailed && (
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-20 flex justify-center px-6 pointer-events-none">
+          <div className="pointer-events-auto w-full max-w-xs rounded-2xl border border-white/10 bg-slate-900/90 shadow-2xl">
+            <ErrorState message="도시 목록을 불러오지 못했어요" onRetry={fetchCities} />
+          </div>
+        </div>
+      )}
       <DashboardOverlay />
       <CommunitySidebar />
       <ChatSidebar />

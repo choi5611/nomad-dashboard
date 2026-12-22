@@ -1,5 +1,7 @@
 import { create } from 'zustand'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/store/useAuth'
 import type { ChatRoom } from '@/types/friend'
 
 export interface City {
@@ -46,6 +48,8 @@ interface AppState {
   // 동적 도시 데이터 관리
   cities: City[]
   fetchCities: () => Promise<void>
+  // 도시 목록 조회 실패 (핀 없는 지구본 대신 안내·다시 시도)
+  citiesError: boolean
   discoveredCity: City | null
   setDiscoveredCity: (city: City | null) => void
   registerCity: (city: City) => Promise<boolean>
@@ -58,6 +62,17 @@ interface AppState {
 }
 
 const AUTO_ROTATE_DELAY = 5000 // 5초 후 다시 회전
+const JOINED_ROOMS_ERROR_TOAST = 'joined-rooms-error'
+
+interface CityRow {
+  display_name: string
+  lat: number
+  lng: number
+  timezone: string
+  country_code: string
+  currency_code: string
+  priority?: number
+}
 
 // 초기 기본값: 서울
 const INITIAL_CITY: City = {
@@ -140,24 +155,30 @@ export const useStore = create<AppState>((set, get) => ({
     isSettingsOpen: view === 'settings',
   }),
   cities: [],
+  citiesError: false,
   fetchCities: async () => {
+    // 다시 시도를 누르면 안내가 잠깐 사라졌다 실패 시 다시 떠서 눌린 걸 알 수 있음
+    set({ citiesError: false })
     const { data, error } = await supabase
       .from('cities')
       .select('*')
       .order('priority', { ascending: true })
-    
-    if (!error && data) {
-      const mappedCities: City[] = data.map((c: any) => ({
-        name: c.display_name,
-        lat: c.lat,
-        lng: c.lng,
-        timezone: c.timezone,
-        countryCode: c.country_code,
-        currencyCode: c.currency_code,
-        priority: c.priority
-      }))
-      set({ cities: mappedCities })
+
+    if (error || !data) {
+      console.error('Error fetching cities:', error)
+      set({ citiesError: true })
+      return
     }
+    const mappedCities: City[] = (data as CityRow[]).map((c) => ({
+      name: c.display_name,
+      lat: c.lat,
+      lng: c.lng,
+      timezone: c.timezone,
+      countryCode: c.country_code,
+      currencyCode: c.currency_code,
+      priority: c.priority
+    }))
+    set({ cities: mappedCities })
   },
   discoveredCity: null,
   setDiscoveredCity: (city) => set({ discoveredCity: city }),
@@ -189,25 +210,35 @@ export const useStore = create<AppState>((set, get) => ({
   },
   joinedRooms: [],
   fetchJoinedRooms: async (userId: string) => {
+    // 실패하면 빈 목록처럼 보이지 않게 알리고 다시 시도 (같은 id라 실시간 갱신이 연달아 실패해도 한 개, 성공하면 닫음)
+    const fail = (err: unknown) => {
+      console.error('Error fetching joined rooms:', err)
+      toast.error('채팅방 목록을 불러오지 못했어요', {
+        id: JOINED_ROOMS_ERROR_TOAST,
+        duration: Infinity,
+        action: { label: '다시 시도', onClick: () => useStore.getState().fetchJoinedRooms(userId) },
+      })
+    }
+    // 기다리는 사이 로그아웃·계정 전환이 있었으면 앞사람 방 목록을 다시 넣지 않는다 (fetchProfile과 같은 경쟁)
+    const stale = () => useAuth.getState().user?.id !== userId
     try {
       const { data: memberData, error: memberError } = await supabase
         .from('room_members')
         .select('room_id')
         .eq('user_id', userId)
 
-      if (memberError) {
-        console.error('Error fetching joined rooms:', memberError)
-        return
-      }
+      if (stale()) return
+      if (memberError) return fail(memberError)
 
       if (!memberData || memberData.length === 0) {
         set({ joinedRooms: [] })
+        toast.dismiss(JOINED_ROOMS_ERROR_TOAST)
         return
       }
 
       const roomIds = memberData.map(r => r.room_id)
 
-      const [{ data: rooms }, { data: owners }, { data: names }] = await Promise.all([
+      const [{ data: rooms, error: roomsError }, { data: owners }, { data: names }] = await Promise.all([
         supabase
           .from('chat_rooms')
           .select('id, name, description, is_open, is_anonymous, tags')
@@ -218,21 +249,22 @@ export const useStore = create<AppState>((set, get) => ({
         // 나에게만 보이는 방 이름은 본인 것만 서버가 준다 (room_members.custom_name은 못 읽음). 실패하면 원래 이름
         supabase.rpc('my_room_custom_names'),
       ])
+      if (stale()) return
+      if (roomsError || !rooms) return fail(roomsError)
       const ownerOf = new Map(((owners ?? []) as { room_id: string; owner_id: string | null }[]).map((o) => [o.room_id, o.owner_id]))
       const customNames = new Map(((names ?? []) as { room_id: string; custom_name: string }[]).map((n) => [n.room_id, n.custom_name]))
 
-      if (rooms) {
-        const roomsWithCustomName = rooms.map(room => ({
-          ...room,
-          // shortcut: 마이그레이션(20261221233000) 전 DB에는 is_anonymous가 없어 is_open으로 대신함, 운영 적용 후 제거 가능
-          is_anonymous: room.is_anonymous ?? room.is_open,
-          created_by: ownerOf.get(room.id) ?? null,
-          custom_name: customNames.get(room.id) || null
-        }))
-        set({ joinedRooms: roomsWithCustomName })
-      }
+      const roomsWithCustomName = rooms.map(room => ({
+        ...room,
+        // shortcut: 마이그레이션(20261221233000) 전 DB에는 is_anonymous가 없어 is_open으로 대신함, 운영 적용 후 제거 가능
+        is_anonymous: room.is_anonymous ?? room.is_open,
+        created_by: ownerOf.get(room.id) ?? null,
+        custom_name: customNames.get(room.id) || null
+      }))
+      set({ joinedRooms: roomsWithCustomName })
+      toast.dismiss(JOINED_ROOMS_ERROR_TOAST)
     } catch (err) {
-      console.error('Error fetching joined rooms globally:', err)
+      if (!stale()) fail(err)
     }
   },
   navigationTarget: null,

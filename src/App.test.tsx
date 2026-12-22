@@ -79,7 +79,7 @@ beforeEach(() => {
   h.initError = null
   queryClient = new QueryClient()
   useAuth.setState({ session: null, user: null, profile: null })
-  useStore.setState({ fetchCities: vi.fn() })
+  useStore.setState({ fetchCities: vi.fn(), cities: [], citiesError: false })
   render(
     <QueryClientProvider client={queryClient}>
       <App />
@@ -243,5 +243,25 @@ describe('App 오프라인 안내·다시 연결 (UX-06)', () => {
     goOnline(true)
     expect(useStore.getState().fetchCities).toHaveBeenCalled()
     expect(fetchJoinedRooms).not.toHaveBeenCalled()
+  })
+})
+
+describe('App 도시 목록 조회 실패 (BUG-03)', () => {
+  it('핀을 하나도 못 받았으면 지구본 위에 안내와 다시 시도', async () => {
+    act(() => useStore.setState({ citiesError: true }))
+    expect(screen.getByRole('alert')).toHaveTextContent('도시 목록을 불러오지 못했어요')
+    const { fetchCities } = useStore.getState()
+    vi.mocked(fetchCities).mockClear()
+    await act(async () => screen.getByRole('button', { name: /다시 시도/ }).click())
+    expect(fetchCities).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 이미 받은 도시가 있으면(다시 받다 실패) 안내를 띄우지 않는다', () => {
+    act(() => useStore.setState({ citiesError: true, cities: [seoul] }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('실패가 아니면 안내 없음', () => {
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
