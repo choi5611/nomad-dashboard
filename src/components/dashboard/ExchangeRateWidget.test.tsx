@@ -1,51 +1,76 @@
+import type { ReactNode } from 'react'
 import { render, screen, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import ExchangeRateWidget from './ExchangeRateWidget'
+import { EXCHANGE_RATE_STALE_MS } from '@/hooks/useExchangeRate'
 
 // 애니메이션 없이 최종 숫자만 보이게
 vi.mock('@/components/ui/AnimatedNumber', () => ({
   default: ({ value, suffix }: { value: number; suffix?: string }) => <span>{`${value}${suffix ?? ''}`}</span>,
 }))
 
-// 통화별 응답을 테스트가 정한 순서로 돌려준다
-let pending: Record<string, (r: Response) => void>
-let failing: Record<string, (e: unknown) => void>
+// frankfurter 응답 형태 (2026-12-22 실제 GET): {"amount":1.0,"base":"USD","date":"2026-12-21","rates":{"KRW":1333.26}}
+const ok = (rates: Record<string, number>) =>
+  ({ ok: true, json: async () => ({ amount: 1, base: 'USD', date: '2026-12-21', rates }) }) as Response
+
+// 통화별 요청: always에 든 통화는 바로 그 결과, 아니면 테스트가 respond/fail로 답할 때까지 기다린다
+let always: Record<string, () => Promise<Response>>
+let pending: Record<string, { resolve: (r: Response) => void; reject: (e: unknown) => void }>
 const fetchMock = vi.fn((url: string) => {
   const currency = new URL(url).searchParams.get('to')!
+  if (always[currency]) return always[currency]()
   return new Promise<Response>((resolve, reject) => {
-    pending[currency] = resolve
-    failing[currency] = reject
+    pending[currency] = { resolve, reject }
   })
 })
+const callsFor = (currency: string) => fetchMock.mock.calls.filter(([url]) => url.endsWith(`to=${currency}`)).length
+// 응답 처리와 Query의 알림(setTimeout 0)까지 끝나게 기다린다
+const settle = () => new Promise((r) => setTimeout(r, 10))
 const respond = (currency: string, rates: Record<string, number>) =>
-  act(async () => pending[currency]({ ok: true, json: async () => ({ rates }) } as Response))
+  act(async () => {
+    pending[currency].resolve(ok(rates))
+    await settle()
+  })
+const fail = (currency: string) =>
+  act(async () => {
+    pending[currency].reject(new TypeError('Failed to fetch'))
+    await settle()
+  })
+
+let client: QueryClient
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+const show = (currency: string) => <ExchangeRateWidget targetCurrency={currency} />
 
 beforeEach(() => {
+  always = {}
   pending = {}
-  failing = {}
   fetchMock.mockClear()
+  // 다시 시도는 기다리지 않고 바로
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
   vi.stubGlobal('fetch', fetchMock)
-  vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => {
+  client.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 describe('ExchangeRateWidget', () => {
-  it('받은 환율을 보여 준다', async () => {
-    render(<ExchangeRateWidget targetCurrency="KRW" />)
+  it('받은 환율과 기준일(ECB)을 보여 준다', async () => {
+    render(show('KRW'), { wrapper })
     expect(screen.getByText('Loading...')).toBeInTheDocument()
 
     await respond('KRW', { KRW: 1400 })
 
     expect(screen.getByText('1400 KRW')).toBeInTheDocument()
-    expect(screen.getByText('Live Rate')).toBeInTheDocument()
+    expect(screen.getByText('ECB rate · 2026-12-21')).toBeInTheDocument()
+    expect(screen.queryByText('Live Rate')).not.toBeInTheDocument()
   })
 
   it('원화 → 엔화로 빨리 바꾸고 원화 응답이 나중에 와도 엔화 값만 보인다', async () => {
-    const { rerender } = render(<ExchangeRateWidget targetCurrency="KRW" />)
-    rerender(<ExchangeRateWidget targetCurrency="JPY" />)
+    const { rerender } = render(show('KRW'), { wrapper })
+    rerender(show('JPY'))
 
     await respond('JPY', { JPY: 150 })
     await respond('KRW', { KRW: 1400 })
@@ -55,8 +80,8 @@ describe('ExchangeRateWidget', () => {
   })
 
   it('늦은 원화 응답이 엔화 로딩을 먼저 끝내지 않는다', async () => {
-    const { rerender } = render(<ExchangeRateWidget targetCurrency="KRW" />)
-    rerender(<ExchangeRateWidget targetCurrency="JPY" />)
+    const { rerender } = render(show('KRW'), { wrapper })
+    rerender(show('JPY'))
 
     await respond('KRW', { KRW: 1400 })
 
@@ -65,48 +90,62 @@ describe('ExchangeRateWidget', () => {
   })
 
   it('원화 로딩 중 USD 도시로 바꾸면 로딩이 끝나고 늦은 원화 응답이 덮어쓰지 않는다', async () => {
-    const { rerender } = render(<ExchangeRateWidget targetCurrency="KRW" />)
-    rerender(<ExchangeRateWidget targetCurrency="USD" />)
+    const { rerender } = render(show('KRW'), { wrapper })
+    rerender(show('USD'))
 
     expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
     await respond('KRW', { KRW: 1400 })
 
     expect(screen.getByText('1 USD')).toBeInTheDocument()
     expect(screen.getByText('Base Currency')).toBeInTheDocument()
+    expect(callsFor('USD')).toBe(0)
   })
 
   it('늦은 실패 응답이 새 통화 값을 지우지 않는다', async () => {
-    const { rerender } = render(<ExchangeRateWidget targetCurrency="KRW" />)
-    rerender(<ExchangeRateWidget targetCurrency="JPY" />)
+    const { rerender } = render(show('KRW'), { wrapper })
+    rerender(show('JPY'))
 
     await respond('JPY', { JPY: 150 })
-    await act(async () => failing.KRW(new TypeError('Failed to fetch')))
+    await fail('KRW')
 
     expect(screen.getByText('150 JPY')).toBeInTheDocument()
     expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
   })
 
-  it('요청이 실패하면 0을 환율처럼 보이지 않고 Not Available', async () => {
-    render(<ExchangeRateWidget targetCurrency="KRW" />)
+  it('요청이 실패하면 한 번 더 시도하고, 또 실패하면 0을 환율처럼 보이지 않고 Not Available', async () => {
+    always.KRW = () => Promise.reject(new TypeError('Failed to fetch'))
+    render(show('KRW'), { wrapper })
 
-    await act(async () => failing.KRW(new TypeError('Failed to fetch')))
-
-    expect(screen.getByText('Not Available')).toBeInTheDocument()
+    expect(await screen.findByText('Not Available')).toBeInTheDocument()
     expect(screen.queryByText('0 KRW')).not.toBeInTheDocument()
+    expect(callsFor('KRW')).toBe(2)
   })
 
-  it('응답에 그 통화가 없으면 Not Available', async () => {
-    render(<ExchangeRateWidget targetCurrency="KRW" />)
+  it('첫 시도만 실패하면 다시 받은 값을 보여 준다', async () => {
+    render(show('KRW'), { wrapper })
+    await fail('KRW')
+    await respond('KRW', { KRW: 1400 })
 
-    await respond('KRW', {})
+    expect(screen.getByText('1400 KRW')).toBeInTheDocument()
+    expect(callsFor('KRW')).toBe(2)
+  })
 
-    expect(screen.getByText('Not Available')).toBeInTheDocument()
+  it('응답에 그 통화가 없으면(또는 HTTP 오류면) Not Available', async () => {
+    always.KRW = async () => ok({})
+    always.JPY = async () => ({ ok: false, status: 404 }) as Response
+    const { rerender } = render(show('KRW'), { wrapper })
+    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+
+    rerender(show('JPY'))
+    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+    expect(screen.getByText('JPY')).toBeInTheDocument()
   })
 
   it('실패 뒤 다른 통화로 바꾸면 다시 받아서 보여 준다', async () => {
-    const { rerender } = render(<ExchangeRateWidget targetCurrency="KRW" />)
-    await act(async () => failing.KRW(new TypeError('Failed to fetch')))
-    rerender(<ExchangeRateWidget targetCurrency="JPY" />)
+    always.KRW = () => Promise.reject(new TypeError('Failed to fetch'))
+    const { rerender } = render(show('KRW'), { wrapper })
+    await screen.findByText('Not Available')
+    rerender(show('JPY'))
 
     await respond('JPY', { JPY: 150 })
 
@@ -114,10 +153,57 @@ describe('ExchangeRateWidget', () => {
     expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
   })
 
-  it('지원하지 않는 통화는 요청하지 않고 Not Available', () => {
-    render(<ExchangeRateWidget targetCurrency="VND" />)
+  it('지원하지 않는 통화(유로로 바뀐 BGN 포함)는 요청하지 않고 Not Available', () => {
+    const { rerender } = render(show('VND'), { wrapper })
+    expect(screen.getByText('Not Available')).toBeInTheDocument()
 
+    rerender(show('BGN'))
     expect(screen.getByText('Not Available')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('원화 → 엔화 → 원화로 돌아오면 다시 받지 않고 바로 보여 준다 (PERF-19)', async () => {
+    const { rerender } = render(show('KRW'), { wrapper })
+    await respond('KRW', { KRW: 1400 })
+    rerender(show('JPY'))
+    await respond('JPY', { JPY: 150 })
+
+    rerender(show('KRW'))
+
+    expect(screen.getByText('1400 KRW')).toBeInTheDocument()
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    expect(callsFor('KRW')).toBe(1)
+  })
+
+  it('6시간이 지나 돌아오면 받아 둔 값을 보여 주면서 다시 받는다', async () => {
+    const { rerender } = render(show('KRW'), { wrapper })
+    await respond('KRW', { KRW: 1400 })
+    rerender(show('JPY'))
+    await respond('JPY', { JPY: 150 })
+
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + EXCHANGE_RATE_STALE_MS + 1)
+    rerender(show('KRW'))
+
+    expect(screen.getByText('1400 KRW')).toBeInTheDocument()
+    expect(callsFor('KRW')).toBe(2)
+    await respond('KRW', { KRW: 1410 })
+    expect(screen.getByText('1410 KRW')).toBeInTheDocument()
+  })
+
+  it('다시 받기가 실패해도 받아 둔 값을 Not Available로 바꾸지 않는다', async () => {
+    const { rerender } = render(show('KRW'), { wrapper })
+    await respond('KRW', { KRW: 1400 })
+    rerender(show('JPY'))
+    await respond('JPY', { JPY: 150 })
+
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + EXCHANGE_RATE_STALE_MS + 1)
+    rerender(show('KRW'))
+    await fail('KRW')
+    await fail('KRW')
+
+    expect(screen.getByText('1400 KRW')).toBeInTheDocument()
+    expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
   })
 })
