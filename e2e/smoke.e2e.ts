@@ -70,6 +70,21 @@ test.describe('desktop', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
+  // 피드 사이드바(transform이 있음) 안에서 연 창도 사이드바가 아니라 화면 기준으로 뜬다 (UX-19). 순위는 읽기만
+  test('피드의 리더보드 창은 화면 가운데에 뜨고, Esc로 닫으면 연 버튼으로 포커스가 돌아간다', async ({ page }) => {
+    await page.goto('/')
+    await selectCity(page, 'Tokyo')
+    const opener = page.getByTitle('리더보드 (Ranking)')
+    await opener.click()
+    const dialog = page.getByRole('dialog', { name: 'Nomad Leaderboard' })
+    await expect(dialog).toBeVisible()
+    const box = (await dialog.boundingBox())!
+    expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  })
+
   test('채팅 터미널이 열리고 로그인 전에는 입력창 대신 로그인 버튼이 있다', async ({ page }) => {
     await page.goto('/')
     await selectCity(page, 'Seoul')
