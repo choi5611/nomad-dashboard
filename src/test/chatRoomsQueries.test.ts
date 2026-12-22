@@ -11,7 +11,8 @@ const chains = Object.entries(sources).flatMap(([file, src]) =>
 
 describe('chat_rooms 조회는 created_by 없이 컬럼을 적는다', () => {
   it('앱의 chat_rooms 쿼리를 찾았다', () => {
-    expect(chains.length).toBeGreaterThanOrEqual(6)
+    // 라운지 만들기는 함수(create_chat_room)로 옮겨 5곳 (20261222140000)
+    expect(chains.length).toBeGreaterThanOrEqual(5)
   })
 
   it("막혀야 함: select('*'), 빈 .select(), created_by 선택", () => {

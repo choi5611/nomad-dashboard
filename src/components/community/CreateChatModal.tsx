@@ -85,30 +85,17 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
         toast.success("방 정보가 수정되었습니다!")
         onSuccess(initialData.id, name.trim(), isOpenChat)
       } else {
-        const { data, error } = await supabase
-          .from('chat_rooms')
-          .insert({
-            ...roomData,
-            is_open: isOpenChat,
-            is_anonymous: isOpenChat,
-            created_by: user.id
-          })
-          .select('id, name, is_anonymous')
-          .single()
+        // 방과 내 멤버 행을 서버가 한 트랜잭션으로 만든다 (중간에 끊겨도 멤버 0명 방이 남지 않음, 방장 = 나)
+        const { data: roomId, error } = await supabase.rpc('create_chat_room', {
+          p_name: roomData.name,
+          p_description: roomData.description,
+          p_tags: roomData.tags,
+          p_is_lounge: isOpenChat,
+        })
 
         if (error) throw error
-
-        // 멤버로 자동 추가
-        const { error: memberError } = await supabase
-          .from('room_members')
-          .insert({
-            room_id: data.id,
-            user_id: user.id
-          })
-
-        if (memberError) throw memberError
         toast.success("채팅방이 생성되었습니다!")
-        onSuccess(data.id, data.name, data.is_anonymous)
+        onSuccess(roomId as string, roomData.name, isOpenChat)
       }
       handleClose()
     } catch (err: any) {
