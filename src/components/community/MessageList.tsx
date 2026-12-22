@@ -13,7 +13,6 @@ interface MessageListProps {
   showNewMessageAlert: boolean
   onScroll: () => void
   onScrollToBottom: () => void
-  onDismissAlert: () => void
   sentinelRef: (node?: Element | null) => void
   isFetchingNextPage: boolean
   onDeleteMessage: (id: string) => void
@@ -29,7 +28,6 @@ export default function MessageList({
   showNewMessageAlert,
   onScroll,
   onScrollToBottom,
-  onDismissAlert,
   sentinelRef,
   isFetchingNextPage,
   onDeleteMessage
@@ -80,10 +78,7 @@ export default function MessageList({
       {showNewMessageAlert && (
         <div className="absolute bottom-[80px] left-0 right-0 flex justify-center z-10 pointer-events-none">
           <button
-            onClick={() => {
-              onScrollToBottom()
-              onDismissAlert()
-            }}
+            onClick={onScrollToBottom}
             className="pointer-events-auto flex items-center gap-2 px-4 py-2 bg-cyan-500 text-white rounded-full shadow-lg shadow-cyan-500/20 text-xs font-bold animate-bounce"
           >
             <ArrowDown className="w-3 h-3" />

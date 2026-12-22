@@ -1,6 +1,5 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react"
+import { useState } from "react"
 import { Send, Loader2, ArrowDown } from "lucide-react"
-import { useInView } from "react-intersection-observer"
 import { useScrollBehavior } from "@/hooks/useScrollBehavior"
 import CityMessageItem from "./CityMessageItem"
 import type { CityMessage } from "@/types/city-chat"
@@ -35,58 +34,16 @@ export default function CityChat({
   onDeleteMessage
 }: CityChatProps) {
   const [inputValue, setInputValue] = useState("")
-  const isInitialLoadDoneRef = useRef(false)
-  const previousScrollHeightRef = useRef<number>(0)
-  const previousScrollTopRef = useRef<number>(0)
 
-  // 공통 스크롤 동작 사용 및 구조 분해 할당으로 에러 방지
-  const { 
-    scrollRef, 
-    handleScroll, 
-    showNewMessageAlert, 
-    scrollToBottom, 
-    scrollToBottomInstant, 
-    restoreScroll 
-  } = useScrollBehavior(messages, userId)
-  
-  // 무한 스크롤 감지 (최상단)
-  const { ref: sentinelRef, inView } = useInView({
-    threshold: 0,
+  // 스크롤·옛 메시지 불러오기 (도시가 바뀌면 ChatSidebar가 key로 새로 그린다)
+  const { scrollRef, sentinelRef, handleScroll, showNewMessageAlert, scrollToBottom } = useScrollBehavior({
+    messages,
+    isOwn: (m) => m.author_id === userId,
+    loading,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage: onFetchNextPage,
   })
-
-  // 채팅방 변경 시 초기화
-  useEffect(() => {
-    isInitialLoadDoneRef.current = false
-  }, [cityName])
-
-  // 이전 메시지 로딩 트리거
-  useEffect(() => {
-    if (inView && hasNextPage && !isFetchingNextPage) {
-      const scrollEl = scrollRef.current
-      if (scrollEl) {
-        previousScrollHeightRef.current = scrollEl.scrollHeight
-        previousScrollTopRef.current = scrollEl.scrollTop
-      }
-      onFetchNextPage()
-    }
-  }, [inView, hasNextPage, isFetchingNextPage, onFetchNextPage, scrollRef])
-
-  // 스크롤 위치 복원
-  useLayoutEffect(() => {
-    if (!isFetchingNextPage && previousScrollHeightRef.current > 0) {
-      restoreScroll(previousScrollHeightRef.current, previousScrollTopRef.current)
-      previousScrollHeightRef.current = 0
-      previousScrollTopRef.current = 0
-    }
-  }, [isFetchingNextPage, messages.length, restoreScroll])
-
-  // 초기 로딩 시 바닥으로
-  useEffect(() => {
-    if (!loading && messages.length > 0 && !isInitialLoadDoneRef.current) {
-      scrollToBottomInstant()
-      isInitialLoadDoneRef.current = true
-    }
-  }, [loading, messages.length, scrollToBottomInstant])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()

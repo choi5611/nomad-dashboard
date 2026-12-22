@@ -46,8 +46,10 @@ vi.mock('@/hooks/useMessages', () => ({
 vi.mock('@/hooks/useScrollBehavior', () => ({
   useScrollBehavior: () => ({
     scrollRef: { current: null },
-    restoreScroll: vi.fn(),
-    scrollToBottomInstant: vi.fn(),
+    sentinelRef: vi.fn(),
+    handleScroll: vi.fn(),
+    scrollToBottom: vi.fn(),
+    showNewMessageAlert: false,
   }),
 }))
 // friends에는 수락 안 된 요청(보낸·받은)도 섞여 있다
