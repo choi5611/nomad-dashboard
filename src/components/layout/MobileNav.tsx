@@ -1,19 +1,16 @@
 import { Globe, MessageSquare, Users, Settings } from "lucide-react"
-import { useStore } from "@/store/useStore"
+import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { motion } from "framer-motion"
 
 export default function MobileNav() {
-  const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView, unreadState } = useStore()
+  const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView } = useStore()
+  const totalUnread = useStore((s) => selectUnreadCounts(s).total)
   
   // 현재 어떤 뷰가 활성화되어 있는지 판단
   let activeView: 'globe' | 'community' | 'chat' | 'settings' = 'globe'
   if (isSettingsOpen) activeView = 'settings'
   else if (isChatOpen) activeView = 'chat'
   else if (isSidebarOpen) activeView = 'community'
-
-  const totalUnread = unreadState.city + 
-    Object.values(unreadState.dms).reduce((a, b) => a + b, 0) + 
-    Object.values(unreadState.rooms).reduce((a, b) => a + b, 0)
 
   const navItems = [
     { id: 'globe', icon: Globe, label: 'Explore' },

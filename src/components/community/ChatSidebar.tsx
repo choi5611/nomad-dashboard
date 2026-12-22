@@ -1,7 +1,7 @@
-import { useState, useMemo, useEffect } from "react"
+import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Activity } from "lucide-react"
-import { useStore } from "@/store/useStore"
+import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
 import { useCityChat } from "@/hooks/useCityChat"
 import UserProfileModal from "./UserProfileModal"
@@ -47,28 +47,8 @@ export default function ChatSidebar() {
     profile
   )
 
-  // 읽지 않은 메시지 계산
-  const unreadCounts = useMemo(() => {
-    const dmCount = Object.values(unreadState.dms).reduce((a, b) => a + b, 0)
-    
-    let groupRoomCount = 0
-    let openRoomCount = 0
-
-    // 내가 참여 중인 방들에 대해서만 알림 집계
-    Object.entries(unreadState.rooms).forEach(([roomId, count]) => {
-      const room = joinedRooms.find(r => r.id === roomId)
-      if (room) {
-        if (room.is_anonymous) openRoomCount += count
-        else groupRoomCount += count
-      }
-    })
-
-    return {
-      city: unreadState.city,
-      friends: dmCount + groupRoomCount,
-      open: openRoomCount,
-    }
-  }, [unreadState, joinedRooms])
+  // 탭 배지 (헤더·하단바 합계와 같은 규칙)
+  const unreadCounts = selectUnreadCounts({ unreadState, joinedRooms })
 
   const openProfile = (id: string) => {
     setSelectedProfileId(id)

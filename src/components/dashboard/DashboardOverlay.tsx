@@ -3,7 +3,7 @@ import ClockWidget from "./ClockWidget"
 import ExchangeRateWidget from "./ExchangeRateWidget"
 import WeatherWidget from "./WeatherWidget"
 import { MessageSquare, MapPin, CheckCircle2, Search, X, Globe as GlobeIcon, Loader2 } from "lucide-react"
-import { useStore, type City } from "@/store/useStore"
+import { useStore, selectUnreadCounts, type City } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
 import NotificationCenter from "../community/NotificationCenter"
 import { useState, useEffect, useCallback } from "react"
@@ -26,7 +26,7 @@ export default function DashboardOverlay() {
   const isChatOpen = useStore((state) => state.isChatOpen)
   const toggleChat = useStore((state) => state.toggleChat)
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
-  const unreadState = useStore((state) => state.unreadState)
+  const unreadTotal = useStore((state) => selectUnreadCounts(state).total)
 
   const { user, profile, fetchProfile } = useAuth()
   // 결과에 사용자·도시 키를 붙여 두면 도시(또는 계정)를 바꾼 직후 이전 값이 보이지 않는다 (useWeather와 같은 방식)
@@ -287,9 +287,9 @@ export default function DashboardOverlay() {
               className={`p-2.5 lg:p-3 rounded-xl border transition-all shadow-lg relative shrink-0 ${isChatOpen ? "bg-cyan-500 border-cyan-400 text-white" : "bg-white/5 border-white/10 text-white/50 hover:text-white"}`}
             >
               <MessageSquare className="w-4 h-4 lg:w-5 lg:h-5" />
-              {(unreadState.city + Object.values(unreadState.dms).reduce((a: number, b: number) => a + b, 0) + Object.values(unreadState.rooms).reduce((a: number, b: number) => a + b, 0)) > 0 && (
+              {unreadTotal > 0 && (
                 <span className="absolute -top-1.5 -right-1.5 w-4 h-4 lg:w-5 lg:h-5 bg-red-500 text-white text-[8px] lg:text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-slate-900 animate-in zoom-in duration-300">
-                  {(unreadState.city + Object.values(unreadState.dms).reduce((a: number, b: number) => a + b, 0) + Object.values(unreadState.rooms).reduce((a: number, b: number) => a + b, 0)) > 99 ? '99+' : (unreadState.city + Object.values(unreadState.dms).reduce((a: number, b: number) => a + b, 0) + Object.values(unreadState.rooms).reduce((a: number, b: number) => a + b, 0))}
+                  {unreadTotal > 99 ? '99+' : unreadTotal}
                 </span>
               )}
             </button>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useStore } from '@/store/useStore'
 import MobileNav from './MobileNav'
@@ -11,6 +11,7 @@ const activeLabels = () =>
   ['Explore', 'Feed', 'Chat', 'Me'].filter((l) => button(l).className.includes('text-cyan-400'))
 
 const dm = { type: 'dm' as const, id: 'B', name: 'B' }
+const room = (id: string) => ({ id, name: id, is_open: false, is_anonymous: false })
 
 beforeEach(() => {
   useStore.setState({
@@ -19,6 +20,7 @@ beforeEach(() => {
     isSettingsOpen: false,
     activeChat: null,
     unreadState: { city: 0, dms: {}, rooms: {} },
+    joinedRooms: [],
   })
 })
 
@@ -49,10 +51,19 @@ describe('MobileNav 강조', () => {
 })
 
 describe('MobileNav 안 읽음 배지', () => {
-  it('도시·DM·방 안 읽음을 모두 더해 Chat에 표시한다', () => {
-    useStore.setState({ unreadState: { city: 2, dms: { a: 3, b: 0 }, rooms: { r: 5 } } })
+  it('도시·DM·들어가 있는 방 안 읽음을 모두 더해 Chat에 표시한다', () => {
+    useStore.setState({ unreadState: { city: 2, dms: { a: 3, b: 0 }, rooms: { r: 5 } }, joinedRooms: [room('r')] })
     render(<MobileNav />)
     expect(button('Chat')).toHaveTextContent('10')
+  })
+
+  it('막혀야 함: 나간 방(내 방 목록에 없음)의 남은 안 읽음은 세지 않는다', () => {
+    useStore.setState({ unreadState: { city: 0, dms: { a: 1 }, rooms: { left: 7, r: 2 } }, joinedRooms: [room('r')] })
+    render(<MobileNav />)
+    expect(button('Chat').textContent).toBe('3Chat')
+
+    act(() => useStore.setState({ unreadState: { city: 0, dms: {}, rooms: { left: 7 } } }))
+    expect(button('Chat').textContent).toBe('Chat')
   })
 
   it('합계가 0이면 배지를 그리지 않는다', () => {

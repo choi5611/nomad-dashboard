@@ -241,3 +241,16 @@ export const useStore = create<AppState>((set, get) => ({
     isSidebarOpen: !!target // 타겟이 설정되면 사이드바를 자동으로 엽니다.
   })
 }))
+
+// 채팅 안 읽음 수 — 헤더·모바일 하단바·채팅 탭(친구 탭 = DM + 그룹, 오픈 탭 = 라운지)이 같이 쓴다
+// 방은 지금 들어가 있는 방만 센다: 다른 기기에서 나간 방의 남은 수는 목록에 없어 열어서 지울 수 없다
+export function selectUnreadCounts({ unreadState, joinedRooms }: Pick<AppState, 'unreadState' | 'joinedRooms'>) {
+  let friends = Object.values(unreadState.dms).reduce((a, b) => a + b, 0)
+  let open = 0
+  for (const room of joinedRooms) {
+    const n = unreadState.rooms[room.id] || 0
+    if (room.is_anonymous) open += n
+    else friends += n
+  }
+  return { city: unreadState.city, friends, open, total: unreadState.city + friends + open }
+}

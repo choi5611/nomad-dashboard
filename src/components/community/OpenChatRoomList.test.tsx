@@ -51,8 +51,8 @@ vi.mock('./RoomPreviewModal', () => ({
 const joined = (id: string) => ({ id, name: id, is_open: true, is_anonymous: true }) as ChatRoom
 const onRoomClick = vi.fn()
 
-async function mount(user: User | null) {
-  const view = render(<OpenChatRoomList user={user} unreadState={{ rooms: {} }} onRoomClick={onRoomClick} />)
+async function mount(user: User | null, rooms: Record<string, number> = {}) {
+  const view = render(<OpenChatRoomList user={user} unreadState={{ rooms }} onRoomClick={onRoomClick} />)
   await screen.findByText('Joined Lounge')
   return view
 }
@@ -110,5 +110,15 @@ describe('OpenChatRoomList 참여 중인 방', () => {
     expect(onRoomClick).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(h.tables.length).toBe(reads)
+  })
+})
+
+describe('OpenChatRoomList 안 읽음 배지', () => {
+  it('들어간 방만 안 읽음을 보이고, 나간 방에 남은 수는 숨긴다 (헤더·탭 합계와 같은 규칙)', async () => {
+    useStore.setState({ joinedRooms: [joined('r1')] })
+    await mount({ id: 'u1' } as User, { r1: 2, r2: 3 })
+
+    expect(screen.getByText('Joined Lounge').closest('button')).toHaveTextContent('2')
+    expect(screen.getByText('Other Lounge').closest('button')!.textContent).toBe('Other Lounge')
   })
 })

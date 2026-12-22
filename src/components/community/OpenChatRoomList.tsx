@@ -174,7 +174,8 @@ export default function OpenChatRoomList({
               name={room.name}
               description={room.description || ""}
               tags={room.tags || []}
-              unreadCount={unreadState.rooms[room.id] || 0}
+              // 나간 방의 남은 안 읽음은 보이지 않게 (selectUnreadCounts와 같은 규칙)
+              unreadCount={joinedRooms.some((r) => r.id === room.id) ? unreadState.rooms[room.id] || 0 : 0}
               onClick={() => handleRoomClick(room)}
             />
           ))
