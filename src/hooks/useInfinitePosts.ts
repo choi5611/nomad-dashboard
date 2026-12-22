@@ -15,11 +15,17 @@ interface UseInfinitePostsProps {
 
 const POSTS_PER_PAGE = 10
 
+// 카드에 그리는 컬럼만 받는다 (search_blob은 본문+모든 댓글을 합친 검색용 긴 글이라 내려받지 않음)
+const POST_COLUMNS =
+  "id, content, category, created_at, author_id, author_username, author_avatar_url, image_urls, likes_count, comments_count, city_id"
+type PostRow = Omit<SearchablePost, "search_blob">
+
 // 뷰의 데이터를 PostCard가 기대하는 구조로 변환 (likes_count, comments_count는 뷰에서 이미 숫자로 제공됨)
-// liked_by_me: 지금 로그인한 사람이 좋아요했는지
-const toPost = (row: SearchablePost, likedIds: Set<string>) => ({
+// liked_by_me: 지금 로그인한 사람이 좋아요했는지, liked_at: '좋아요한 글' 목록의 커서
+const toPost = (row: PostRow, likedIds: Set<string>, likedAt?: string) => ({
   ...row,
   liked_by_me: likedIds.has(row.id),
+  liked_at: likedAt,
   profiles: {
     username: row.author_username,
     avatar_url: row.author_avatar_url
@@ -59,9 +65,9 @@ export function usePostById(postId: string | undefined, enabled: boolean) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("searchable_posts")
-        .select("*")
+        .select(POST_COLUMNS)
         .eq("id", postId!)
-        .maybeSingle<SearchablePost>()
+        .maybeSingle<PostRow>()
       if (error) throw error
       return data && toPost(data, await fetchLikedIds(viewerId, [data.id]))
     },
@@ -83,15 +89,31 @@ export function useInfinitePosts({
     queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, viewerId],
     queryFn: async ({ pageParam }) => {
       // 일반 posts 테이블 대신, 댓글까지 합쳐진 searchable_posts 뷰를 조회합니다.
-      // 커서 방식: 마지막 글보다 오래된 글만 가져와서, 스크롤 중 새 글이 올라와도 같은 글이 두 번 나오지 않음
-      // shortcut: created_at이 완전히 같은 두 글이 페이지 경계에 걸리면 하나가 빠짐, 문제되면 (created_at, id) 커서로 교체
       let query = supabase
         .from("searchable_posts")
-        .select("*")
+        .select(POST_COLUMNS)
         .order("created_at", { ascending: false })
         .limit(POSTS_PER_PAGE)
 
-      if (pageParam) {
+      // 좋아요한 글: likes를 좋아요한 시각 순으로 10개씩 넘기며 그 글만 가져온다
+      // (좋아요한 모든 글 id를 URL에 넣으면 수백 개에서 URL이 너무 길어 실패함)
+      let likedAt: Map<string, string> | null = null
+      if (likedByUserId) {
+        let likesQuery = supabase
+          .from("likes")
+          .select("post_id, created_at")
+          .eq("user_id", likedByUserId)
+          .order("created_at", { ascending: false })
+          .limit(POSTS_PER_PAGE)
+        if (pageParam) likesQuery = likesQuery.lt("created_at", pageParam)
+        const { data: likes, error: likesError } = await likesQuery
+        if (likesError) throw likesError
+        if (!likes?.length) return []
+        likedAt = new Map(likes.map((l: { post_id: string; created_at: string }) => [l.post_id, l.created_at]))
+        query = query.in("id", [...likedAt.keys()])
+      } else if (pageParam) {
+        // 커서 방식: 마지막 글보다 오래된 글만 가져와서, 스크롤 중 새 글이 올라와도 같은 글이 두 번 나오지 않음
+        // shortcut: created_at이 완전히 같은 두 글이 페이지 경계에 걸리면 하나가 빠짐, 문제되면 (created_at, id) 커서로 교체
         query = query.lt("created_at", pageParam)
       }
 
@@ -112,17 +134,6 @@ export function useInfinitePosts({
         query = query.eq("author_id", authorId)
       }
 
-      if (likedByUserId) {
-        // 특정 유저가 좋아요한 글을 가져오기 위한 서브쿼리 필터
-        const { data: likedPostIds } = await supabase
-          .from("likes")
-          .select("post_id")
-          .eq("user_id", likedByUserId)
-        
-        const ids = likedPostIds?.map(l => l.post_id) || []
-        query = query.in("id", ids)
-      }
-
       if (searchQuery) {
         const sanitizedQuery = sanitizeSearchQuery(searchQuery)
         const terms = sanitizedQuery.trim().split(/\s+/)
@@ -134,20 +145,27 @@ export function useInfinitePosts({
         })
       }
 
-      // 제네릭을 사용하여 반환 타입을 명시하거나, returns() 메서드를 사용할 수 있습니다.
-      // 여기서는 data를 SearchablePost[]로 캐스팅하여 안정성을 확보합니다.
-      const { data, error } = await query.returns<SearchablePost[]>()
+      const { data, error } = await query.returns<PostRow[]>()
 
       if (error) throw error
 
       const rows = data || []
+      if (likedAt) {
+        const at = likedAt
+        rows.sort((a, b) => Date.parse(at.get(b.id)!) - Date.parse(at.get(a.id)!))
+        // 내가 좋아요한 글 목록이면 모두 좋아요 상태라 다시 묻지 않는다
+        const likedIds = likedByUserId === viewerId ? new Set(at.keys()) : await fetchLikedIds(viewerId, rows.map((r) => r.id))
+        return rows.map((row) => toPost(row, likedIds, at.get(row.id)))
+      }
       const likedIds = await fetchLikedIds(viewerId, rows.map((r) => r.id))
       return rows.map((row) => toPost(row, likedIds))
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
       // 마지막 페이지가 POSTS_PER_PAGE보다 적으면 더 이상 데이터가 없는 것
-      return lastPage.length === POSTS_PER_PAGE ? lastPage[lastPage.length - 1].created_at : undefined
+      // shortcut: 좋아요한 글에 도시·카테고리 필터를 같이 걸면 걸러진 만큼 페이지가 짧아져 일찍 끝남, 같이 쓰게 되면 likes 개수로 판단
+      const last = lastPage[lastPage.length - 1]
+      return lastPage.length === POSTS_PER_PAGE ? (last.liked_at ?? last.created_at) : undefined
     },
   })
 }
