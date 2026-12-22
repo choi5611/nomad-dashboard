@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [dev, main]
 
+# 같은 브랜치·PR에 연속으로 push하면 앞 실행을 취소한다.
+# main push는 실행마다 다른 그룹이라 취소되지 않는다: migrate job이 중간에 끊기면 안 되므로 지금처럼 매번 끝까지 (migrate의 db-migrate 그룹도 그대로)
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -24,7 +30,18 @@ jobs:
       # 유닛 테스트 + 커버리지 기준선(vite.config.ts의 thresholds 아래로 떨어지면 실패)
       - run: npm run test:coverage
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # 브라우저는 Playwright 버전별로 캐시. 시스템 라이브러리(apt)는 캐시하지 않으므로 캐시가 있을 때도 따로 설치
+      - id: pw
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       # 로그인 없이 읽기만 하는 e2e (운영 Supabase에 씀 없음)
       - run: npm run test:e2e
       - if: failure()
