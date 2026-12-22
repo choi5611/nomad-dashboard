@@ -24,3 +24,11 @@ export function sanitizeHashtag(hashtag: string): string {
     .replace(/[^a-zA-Z0-9가-힣ㄱ-ㅎㅏ-ㅣ_]/g, '')
     .substring(0, 50) // 최대 50자
 }
+
+/**
+ * LIKE·ILIKE 패턴 안에 넣는 값: %, _, \ 를 와일드카드가 아닌 글자 그대로 찾게 이스케이프
+ * shortcut: PostgREST가 *를 %로 바꿔서 *는 한 글자 와일드카드(_)로 바꿈(그 자리에 아무 글자나 맞음), *까지 정확히 찾아야 하면 RPC로
+ */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_')
+}

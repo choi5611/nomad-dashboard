@@ -8,21 +8,36 @@ import type { User } from '@supabase/supabase-js'
 import CommunitySidebar from './CommunitySidebar'
 import { NAV_HIGHLIGHT_MS } from './CommentSection'
 
-// 피드 조회: from('searchable_posts')...then → 그 도시 글 / 글 하나 조회: ...eq('id').maybeSingle()
+// 피드 조회: from('searchable_posts')...then → 그 도시 글(검색·태그 ilike, 커서 lt 반영) / 글 하나 조회: ...eq('id').maybeSingle()
+// failFeed: 첫 페이지 조회 실패, failNextPage: 다음 페이지(lt) 조회 실패. tables: 보낸 요청의 테이블, ilikes: 검색 패턴
 const h = vi.hoisted(() => ({
   feed: [] as Record<string, unknown>[],
   byId: {} as Record<string, Record<string, unknown> | 'error'>,
   byIdCalls: [] as unknown[],
+  failFeed: false,
+  failNextPage: false,
+  inView: false,
+  tables: [] as string[],
+  ilikes: [] as string[],
 }))
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: vi.fn(() => {
+    from: vi.fn((table: string) => {
       const filters: Record<string, unknown> = {}
       const q: Record<string, unknown> = {}
-      for (const m of ['select', 'order', 'limit', 'lt', 'ilike', 'in', 'returns']) q[m] = () => q
+      for (const m of ['select', 'order', 'limit', 'in', 'returns']) q[m] = () => q
       q.eq = (col: string, v: unknown) => {
         filters[col] = v
+        return q
+      }
+      q.lt = (_col: string, v: unknown) => {
+        filters.lt = v
+        return q
+      }
+      q.ilike = (_col: string, pattern: string) => {
+        h.ilikes.push(pattern)
+        filters.ilike = pattern.replace(/^%|%$/g, '')
         return q
       }
       q.maybeSingle = async () => {
@@ -30,13 +45,25 @@ vi.mock('@/lib/supabase', () => ({
         const row = h.byId[filters.id as string]
         return row === 'error' ? { data: null, error: { message: 'network' } } : { data: row ?? null, error: null }
       }
-      q.then = (resolve: (v: unknown) => void) => resolve({ data: h.feed.filter((p) => p.city_id === filters.city_id), error: null })
+      q.then = (resolve: (v: unknown) => void) => {
+        h.tables.push(table)
+        if (h.failFeed || (h.failNextPage && filters.lt)) return resolve({ data: null, error: { message: 'network' } })
+        resolve({
+          data: h.feed.filter(
+            (p) =>
+              p.city_id === filters.city_id &&
+              (!filters.lt || String(p.created_at) < String(filters.lt)) &&
+              (!filters.ilike || String(p.content).includes(String(filters.ilike))),
+          ),
+          error: null,
+        })
+      }
       return q
     }),
   },
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: () => {}, inView: false }) }))
+vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: () => {}, inView: h.inView }) }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/hooks/usePostLike', () => ({ usePostLike: () => ({ isLiked: false, likeCount: 0, toggleLike: vi.fn() }) }))
 vi.mock('@/hooks/usePostDelete', () => ({
@@ -71,13 +98,18 @@ const card = (id: string) => screen.getByText(`${id} 내용`).closest('.group') 
 const shownIds = () => screen.getAllByText(/ 내용$/).map((el) => el.textContent!.replace(' 내용', ''))
 const navigate = (postId: string, commentId?: string) => act(() => useStore.getState().setNavigationTarget({ postId, commentId }))
 
-async function mount() {
+function renderSidebar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <CommunitySidebar />
     </QueryClientProvider>,
   )
+  return client
+}
+
+async function mount() {
+  const client = renderSidebar()
   await screen.findByText('s0 내용')
   return client
 }
@@ -87,6 +119,11 @@ beforeEach(() => {
   h.feed = [...seoulFeed, post('b0', 'busan', 21)]
   h.byId = { old, 'b-old': post('b-old', 'busan', 1) }
   h.byIdCalls = []
+  h.failFeed = false
+  h.failNextPage = false
+  h.inView = false
+  h.tables = []
+  h.ilikes = []
   vi.mocked(toast.error).mockClear()
   useStore.setState({ selectedCity: city('Seoul'), navigationTarget: null })
   useAuth.setState({ user: null })
@@ -324,3 +361,23 @@ describe('CommunitySidebar 알림 이동은 한 번만 (N4)', () => {
   })
 })
 
+// 글이 하나도 없는 도시에서 빈 목록 문구를 기다린다
+const emptyCity = () => useStore.setState({ selectedCity: city('Empty') })
+const empty = (text: string) => screen.findByText(text, { exact: false })
+
+describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
+  beforeEach(emptyCity)
+
+  it('노마드 탭 사용자 검색은 키 입력마다가 아니라 입력이 멈춘 뒤 한 번만 조회', async () => {
+    renderSidebar()
+    await empty('아직 게시글이 없습니다.')
+    fireEvent.click(screen.getByRole('button', { name: '노마드' }))
+    h.tables = []
+
+    const input = screen.getByPlaceholderText(/Search posts/)
+    for (const value of ['노마', '노마드', '노마드킴']) fireEvent.change(input, { target: { value } })
+    await screen.findByText('일치하는 노마드가 없습니다.')
+    expect(h.tables.filter((t) => t === 'profiles')).toHaveLength(1)
+    expect(new Set(h.ilikes)).toEqual(new Set(['%노마드킴%'])) // 중간 입력('노마', '노마드')으로는 묻지 않음
+  })
+})
