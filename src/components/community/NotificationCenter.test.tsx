@@ -1,4 +1,5 @@
-import { render, act, fireEvent, screen } from '@testing-library/react'
+import { render, act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { toast } from 'sonner'
@@ -8,9 +9,15 @@ import { useStore } from '@/store/useStore'
 import NotificationCenter from './NotificationCenter'
 
 // 채널을 호출마다 새 객체로 만들어, 어떤 이름의 채널이 정리됐는지 추적한다
+// 조회는 목록(lists)·안 읽음 수(counts)·읽음 처리(updates)로 나눠 센다
 const h = vi.hoisted(() => ({
-  channels: [] as { name: string }[],
+  channels: [] as { name: string; cb?: () => void; status?: (s: string) => void }[],
   notifications: [] as Record<string, unknown>[],
+  unread: 0,
+  listError: null as null | { message: string },
+  lists: 0,
+  counts: 0,
+  updates: [] as unknown[][],
   // 알림을 눌렀을 때 글 조회(from('posts')...maybeSingle()) 결과
   post: { data: null, error: null } as { data: { city_id: string } | null; error: { message: string } | null },
 }))
@@ -18,17 +25,45 @@ const h = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 vi.mock('@/lib/supabase', () => {
-  // 알림 목록 조회: from().select().eq().order().limit() → { data: 알림, error: null } (읽음 처리 update도 같은 체인)
-  const query: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'order', 'limit', 'update']) query[m] = () => query
-  query.then = (resolve: (v: unknown) => void) => resolve({ data: h.notifications, error: null })
-  query.maybeSingle = async () => h.post
+  // 목록: select().eq().order().limit(), 안 읽음 수: select(_, { head: true }).eq().eq(), 읽음 처리: update().eq()...
+  const query = () => {
+    const ops: unknown[][] = []
+    const q: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'order', 'limit', 'update']) {
+      q[m] = (...args: unknown[]) => {
+        ops.push([m, ...args])
+        return q
+      }
+    }
+    q.then = (resolve: (v: unknown) => void) => {
+      if (ops[0][0] === 'update') {
+        h.updates.push(ops)
+        return resolve({ data: null, error: null })
+      }
+      if ((ops[0][2] as { head?: boolean } | undefined)?.head) {
+        h.counts++
+        return resolve({ count: h.unread, error: null })
+      }
+      h.lists++
+      resolve(h.listError ? { data: null, error: h.listError } : { data: h.notifications, error: null })
+    }
+    q.maybeSingle = async () => h.post
+    return q
+  }
   return {
     supabase: {
-      from: vi.fn(() => query),
+      from: vi.fn(() => query()),
       channel: vi.fn((name: string) => {
-        const ch = { name, on: vi.fn(() => ch), subscribe: vi.fn(() => ch) }
-        h.channels.push(ch)
+        const ch: Record<string, unknown> = { name }
+        ch.on = vi.fn((_type: string, _opts: unknown, cb: () => void) => {
+          ch.cb = cb
+          return ch
+        })
+        ch.subscribe = vi.fn((status?: (s: string) => void) => {
+          ch.status = status
+          return ch
+        })
+        h.channels.push(ch as (typeof h.channels)[number])
         return ch
       }),
       removeChannel: vi.fn(),
@@ -38,14 +73,37 @@ vi.mock('@/lib/supabase', () => {
 
 const me = { id: 'u1' } as User
 
-// 첫 알림 조회의 setState까지 act 안에서 끝낸다
+// 테스트마다 새 캐시 (main.tsx와 같은 staleTime). 같은 테스트 안의 다시 마운트는 캐시를 같이 쓴다
+let client: QueryClient
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } })
+  h.unread = 0
+  h.listError = null
+  h.lists = 0
+  h.counts = 0
+  h.updates = []
+})
+
+// 첫 알림 조회가 화면에 반영될 때까지 act 안에서 끝낸다
 async function mount() {
   let r!: ReturnType<typeof render>
   await act(async () => {
-    r = render(<NotificationCenter />)
+    r = render(
+      <QueryClientProvider client={client}>
+        <NotificationCenter />
+      </QueryClientProvider>,
+    )
+    await new Promise((res) => setTimeout(res, 0))
   })
   return r
 }
+const bell = () => screen.getByRole('button', { name: /^알림( \(안 읽음 \d+\))?$/ })
+// 실시간 콜백을 부르고 다시 받은 값이 반영될 때까지 기다린다
+const tick = (fn: () => void) =>
+  act(async () => {
+    fn()
+    await new Promise((res) => setTimeout(res, 0))
+  })
 
 describe('NotificationCenter 실시간 채널', () => {
   beforeEach(() => {
@@ -101,7 +159,7 @@ describe('NotificationCenter 글 알림 누르기', () => {
 
   async function clickNotification() {
     await mount()
-    fireEvent.click(screen.getByLabelText('알림'))
+    fireEvent.click(bell())
     await act(async () => {
       fireEvent.click(screen.getByText('친구'))
     })
@@ -130,5 +188,116 @@ describe('NotificationCenter 글 알림 누르기', () => {
     await clickNotification()
     expect(toast.error).toHaveBeenCalledWith('글을 불러오지 못했어요')
     expect(useStore.getState()).toMatchObject({ navigationTarget: null, isSidebarOpen: false })
+  })
+})
+
+describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
+  const notif = (id: string, is_read = false) => ({
+    id, type: 'like', post_id: null, comment_id: null, sender_id: 's1', is_read,
+    created_at: new Date().toISOString(), sender_profile: { username: '보낸이' + id, avatar_url: '' },
+  })
+
+  beforeEach(() => {
+    h.channels = []
+    useAuth.setState({ user: me })
+  })
+
+  it('안 읽음 수는 최근 20개 안이 아니라 전체를 센다 (25개면 25)', async () => {
+    h.notifications = Array.from({ length: 20 }, (_, i) => notif('n' + i))
+    h.unread = 25
+    await mount()
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 25)'))
+    expect(bell()).toHaveTextContent('9+')
+  })
+
+  it('새 알림이 오면 목록·수를 다시 받는다 (보낸 사람 프로필을 알림마다 따로 조회하지 않음)', async () => {
+    h.notifications = [notif('n1', true)]
+    await mount()
+    expect(supabase.from).not.toHaveBeenCalledWith('profiles')
+    const before = { lists: h.lists, counts: h.counts }
+
+    h.notifications = [notif('n2'), notif('n1', true)]
+    h.unread = 1
+    await tick(() => h.channels[0].cb!())
+
+    expect(h.lists).toBe(before.lists + 1)
+    expect(h.counts).toBe(before.counts + 1)
+    expect(supabase.from).not.toHaveBeenCalledWith('profiles')
+    expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)')
+    // 스크린리더가 읽는 알림 수
+    expect(screen.getByRole('status')).toHaveTextContent('안 읽은 알림 1개')
+  })
+
+  it('처음 연결될 때는 다시 받지 않고, 끊겼다 다시 연결되면 그 사이 알림을 받는다', async () => {
+    await mount()
+    const reads = h.lists
+    await tick(() => h.channels[0].status!('SUBSCRIBED'))
+    expect(h.lists).toBe(reads)
+
+    await tick(() => h.channels[0].status!('CHANNEL_ERROR'))
+    expect(h.lists).toBe(reads)
+    h.unread = 2
+    await tick(() => h.channels[0].status!('SUBSCRIBED'))
+    expect(h.lists).toBe(reads + 1)
+    expect(bell()).toHaveAccessibleName('알림 (안 읽음 2)')
+  })
+
+  it('다시 마운트돼도(화면 폭이 바뀜) 수가 0으로 깜빡이지 않는다', async () => {
+    h.unread = 3
+    const first = await mount()
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 3)'))
+    first.unmount()
+
+    render(
+      <QueryClientProvider client={client}>
+        <NotificationCenter />
+      </QueryClientProvider>,
+    )
+    // 조회가 끝나기 전 첫 화면부터 캐시의 수
+    expect(bell()).toHaveAccessibleName('알림 (안 읽음 3)')
+  })
+
+  it('이미 읽은 알림을 누르면 읽음 요청도, 수 빼기도 하지 않는다', async () => {
+    h.notifications = [notif('n1', true)]
+    h.unread = 1
+    await mount()
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)'))
+    fireEvent.click(bell())
+    await tick(() => fireEvent.click(screen.getByText('보낸이n1')))
+    expect(h.updates).toEqual([])
+    expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)')
+  })
+
+  it('안 읽은 알림을 누르면 그 알림만 읽음으로, 수가 하나 준다', async () => {
+    h.notifications = [notif('n1')]
+    h.unread = 2
+    await mount()
+    fireEvent.click(bell())
+    h.unread = 1
+    await tick(() => fireEvent.click(screen.getByText('보낸이n1')))
+    expect(h.updates).toEqual([[['update', { is_read: true }], ['eq', 'id', 'n1']]])
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)'))
+  })
+
+  it('막혀야 함: 목록 조회가 실패하면 "없음" 문구 대신 오류 카드, 다시 시도하면 목록', async () => {
+    h.listError = { message: 'Failed to fetch' }
+    await mount()
+    fireEvent.click(bell())
+    expect(screen.getByRole('alert')).toHaveTextContent('알림을 불러오지 못했어요')
+    expect(screen.queryByText(/No incoming signals/)).not.toBeInTheDocument()
+
+    h.listError = null
+    h.notifications = [notif('n1')]
+    await tick(() => fireEvent.click(screen.getByRole('button', { name: /다시 시도/ })))
+    expect(await screen.findByText('보낸이n1')).toBeInTheDocument()
+  })
+
+  it('알림이 없으면 오류 카드 없이 빈 문구', async () => {
+    h.notifications = []
+    await mount()
+    fireEvent.click(bell())
+    expect(screen.getByText(/No incoming signals/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('')
   })
 })
