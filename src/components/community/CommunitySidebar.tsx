@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { X, MapPin, Utensils, Coffee, Building2, AlertTriangle, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
+import { X, MapPin, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -14,20 +14,8 @@ import PullToRefresh from "./PullToRefresh"
 import LeaderboardModal from "./LeaderboardModal"
 import ErrorState from "../common/ErrorState"
 import { useDebounce } from "@/hooks/useDebounce"
+import { postCategory } from "@/constants/categories"
 
-const typeIcons = {
-  experience: Building2,
-  restaurant: Utensils,
-  cafe: Coffee,
-  tip: AlertTriangle,
-}
-
-const typeLabels = {
-  experience: "경험담",
-  restaurant: "맛집",
-  cafe: "카페",
-  tip: "팁",
-}
 const TABS = [
   { id: "all", label: "전체" },
   { id: "experience", label: "경험담" },
@@ -127,15 +115,14 @@ export default function CommunitySidebar() {
         : null
 
   const renderPost = (post: (typeof posts)[number]) => {
-    const TypeIcon = typeIcons[post.category as keyof typeof typeIcons] || Building2
-    const typeLabel = typeLabels[post.category as keyof typeof typeLabels] || "기타"
+    const { icon, label } = postCategory(post.category)
 
     return (
       <PostCard 
         key={post.id} 
         post={post} 
-        typeIcon={TypeIcon} 
-        typeLabel={typeLabel} 
+        typeIcon={icon} 
+        typeLabel={label} 
         onTagClick={setSelectedTag}
       />
     )
