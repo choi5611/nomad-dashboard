@@ -1,85 +1,60 @@
-import { useState, useCallback, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
-import { useAuth } from "@/store/useAuth"
 
-export function useInitialLocation(user: any) {
-  const [hasDetectedLocation, setHasDetectedLocation] = useState(false)
+const STORAGE_KEY = "nomad_location_detected"
+
+/** 나라 코드를 추측한다. ipapi가 실패·차단되면 브라우저 언어의 지역(ko-KR → KR), 그것도 없으면 "" */
+async function detectCountry(): Promise<string> {
+  try {
+    const res = await fetch("https://ipapi.co/json/")
+    if (!res.ok) throw new Error("ip api failed")
+    const data = await res.json()
+    if (data && data.country_code) return data.country_code
+  } catch {
+    const locale = navigator.language || (navigator as any).userLanguage
+    if (locale && locale.includes("-")) return locale.split("-")[1].toUpperCase()
+  }
+  return ""
+}
+
+export function useInitialLocation(user: { id: string } | null) {
+  const appliedRef = useRef(false)
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
+  // null: 감지 중, "": 감지 실패. 새로고침하면 세션에 저장된 나라를 쓴다
+  const [country, setCountry] = useState<string | null>(() => sessionStorage.getItem(STORAGE_KEY))
 
-  const applyLocation = useCallback((countryCode: string) => {
-    // 💡 이제 DB에서 가져온 cities 배열에서 찾습니다.
-    const matchingCity = cities.find(c => c.countryCode === countryCode)
-    if (matchingCity) {
-      setSelectedCity(matchingCity, false)
+  // 1. 나라 감지는 세션당 한 번 (도시 목록·로그인과 상관없이 요청 하나)
+  useEffect(() => {
+    if (country !== null) return
+    detectCountry().then((detected) => {
+      if (detected) sessionStorage.setItem(STORAGE_KEY, detected)
+      setCountry(detected)
+    })
+  }, [country])
+
+  // 2. 도시 목록이 온 뒤에 한 번만 그 나라 도시로 이동 (맞는 도시가 없으면 기본 도시 그대로)
+  useEffect(() => {
+    if (appliedRef.current || country === null) return
+    if (country) {
+      if (cities.length === 0) return
+      const matchingCity = cities.find((c) => c.countryCode === country)
+      if (matchingCity) setSelectedCity(matchingCity, false)
     }
-    setHasDetectedLocation(true)
-  }, [setSelectedCity, cities])
+    appliedRef.current = true
+  }, [country, cities, setSelectedCity])
 
-  const detectAndSetInitialLocation = useCallback(async () => {
-    let detectedCountry = ""
-
-    try {
-      const res = await fetch("https://ipapi.co/json/")
-      if (!res.ok) throw new Error("ip api failed")
-      const data = await res.json()
-      if (data && data.country_code) {
-        detectedCountry = data.country_code
-      }
-    } catch {
-      const locale = navigator.language || (navigator as any).userLanguage
-      if (locale && locale.includes("-")) {
-        detectedCountry = locale.split("-")[1].toUpperCase()
-      }
-    }
-
-    if (detectedCountry) {
-      sessionStorage.setItem("nomad_location_detected", detectedCountry)
-      applyLocation(detectedCountry)
-
-      // 로그인 사용자는 스토어에서 읽는다 (getSession()은 인증 락을 다시 기다려 느린 기기에서 시간 초과로 실패)
-      const currentUser = useAuth.getState().user
-      if (currentUser) {
-        const { error } = await supabase
-          .from("profiles")
-          .update({ country_code: detectedCountry })
-          .eq("id", currentUser.id)
+  // 3. 로그인 사용자는 감지한 나라를 프로필에 저장 (방문 인증이 이 값으로 잠금을 푼다)
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId || !country) return
+    supabase
+      .from("profiles")
+      .update({ country_code: country })
+      .eq("id", userId)
+      .then(({ error }) => {
         if (error) console.error("Failed to update country_code:", error)
-      }
-    } else {
-      setHasDetectedLocation(true)
-    }
-  }, [applyLocation])
-
-  const updateUserLocation = useCallback(async (userId: string) => {
-    const cached = sessionStorage.getItem("nomad_location_detected")
-    if (cached) {
-      const { error } = await supabase.from("profiles").update({ country_code: cached }).eq("id", userId)
-      if (error) console.error("Failed to update country_code:", error)
-      return
-    }
-    await detectAndSetInitialLocation()
-  }, [detectAndSetInitialLocation])
-
-  // 초기 실행 로직
-  useEffect(() => {
-    const cachedLocation = sessionStorage.getItem("nomad_location_detected")
-    if (!hasDetectedLocation) {
-        if (!cachedLocation) {
-          detectAndSetInitialLocation()
-        } else {
-          applyLocation(cachedLocation)
-        }
-    }
-  }, [hasDetectedLocation, detectAndSetInitialLocation, applyLocation])
-
-  // 유저 로그인 시 위치 업데이트
-  useEffect(() => {
-    if (user) {
-      updateUserLocation(user.id)
-    }
-  }, [user, updateUserLocation])
-
-  return { hasDetectedLocation }
+      })
+  }, [userId, country])
 }
