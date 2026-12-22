@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -93,7 +93,7 @@ const heading = () => screen.getByRole('heading', { level: 3 })
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
 // 방 정보 조회(Query)까지 끝난 뒤 검사한다
 const renderView = async (chat: ChatInfo, onBack = vi.fn()) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
   const view = render(
     <QueryClientProvider client={client}>
       <DirectMessageView chat={chat} onBack={onBack} />
@@ -331,10 +331,11 @@ describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
     h.roomError = { code: '42501', message: 'permission denied' }
     await renderView(groupChat)
     await userEvent.click(infoButton())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('방 정보를 불러오지 못했어요: 이 작업을 할 권한이 없어요'))
     expect(screen.queryByText(/room-info/)).not.toBeInTheDocument()
-    expect(toast.error).toHaveBeenCalledWith('방 정보를 불러오지 못했어요: 이 작업을 할 권한이 없어요')
 
     await userEvent.click(screen.getByTitle('방 삭제'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
     expect(screen.queryByText(/방을 삭제할까요/)).not.toBeInTheDocument()
   })
 
@@ -343,7 +344,28 @@ describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
     await renderView(groupChat)
     h.roomError = null
     await userEvent.click(infoButton())
-    expect(screen.getByText('room-info:Server Name')).toBeInTheDocument()
+    expect(await screen.findByText('room-info:Server Name')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 라운지 인원을 못 세면(rpc 실패) "혼자"로 보지 않고 삭제 확인창도 열지 않는다', async () => {
+    h.memberIds = ['me'] // 라운지는 내 행만 보인다
+    h.room = { id: 'r1', name: 'Server Name', is_open: true, is_anonymous: true }
+    h.rpc = vi.fn(async () => ({ data: null, error: { message: 'boom' } }))
+    useStore.setState({ joinedRooms: [room({ created_by: 'me', is_open: true, is_anonymous: true })] })
+    await renderView({ type: 'open', id: 'r1', name: 'Lounge' })
+    expect(screen.getByTitle(/Exit Lounge/)).toBeInTheDocument()
+    expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTitle('방 삭제'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^방 정보를 불러오지 못했어요: /)))
+    expect(screen.queryByText(/라운지를 삭제할까요/)).not.toBeInTheDocument()
+  })
+
+  it('엣지: 그룹은 인원 세기가 실패해도 보이는 멤버 수로', async () => {
+    h.rpc = vi.fn(async () => ({ data: null, error: { message: 'boom' } }))
+    await renderView(groupChat)
+    await userEvent.click(screen.getByTitle('방 삭제'))
+    expect(screen.getByText(/멤버 2명 모두에게서/)).toBeInTheDocument()
   })
 
   it('엣지: 인원을 받기 전에는 방장을 "혼자"로 보지 않는다 (나가기·넘기기가 삭제로 바뀌지 않음)', async () => {
