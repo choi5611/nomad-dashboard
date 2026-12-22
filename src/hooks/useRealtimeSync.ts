@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import type { User } from "@supabase/supabase-js"
+import { isOwnAnonymousMessage } from "./messageSenders"
 
 // 같은 이름 채널을 정리 직후 다시 만들면 supabase-js가 나가는 중인 채널을 돌려줘 구독이 조용히 죽는다 (RT-04) → 이름 끝에 일련번호
 let channelSeq = 0
@@ -103,8 +104,10 @@ export function useRealtimeSync(user: User | null) {
     const inMyRooms = `in.(${roomIdsKey})`
 
     const channel = supabase.channel(uniqueTopic('my-rooms'))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, (payload) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, async (payload) => {
         if (payload.new.sender_id === user.id) return
+        // 익명 라운지는 보낸 사람 칸이 비어 있어, 다른 기기에서 보낸 내 메시지인지 서버에 묻는다 (C10)
+        if (payload.new.is_anonymous && (await isOwnAnonymousMessage(payload.new.id))) return
         const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
         // 내가 실제로 가입한 방인지 엄격하게 체크
         if (!joinedRooms.some((r) => r.id === payload.new.room_id)) return

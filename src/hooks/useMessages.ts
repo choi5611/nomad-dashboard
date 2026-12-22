@@ -6,7 +6,7 @@ import { userErrorMessage } from "@/utils/errorMessage"
 import { useStore } from "@/store/useStore"
 import { useInfiniteMessages } from "./useInfiniteMessages"
 import { useMessageDeletion } from "./useMessageDeletion"
-import { fetchSenderProfile } from "./messageSenders"
+import { fetchSenderProfile, isOwnAnonymousMessage } from "./messageSenders"
 import type { ChatInfo, DMMessage } from "@/types/message"
 import type { User } from "@supabase/supabase-js"
 
@@ -25,8 +25,9 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
   // 실시간 연결이 끊김 (supabase-js가 알아서 다시 붙는다). 대화를 바꾸면 화면(DirectMessageView)이 새로 그려져 초기화
   const [isReconnecting, setIsReconnecting] = useState(false)
-  // 이 화면에서 보낸 익명 메시지 id — 저장된 행은 보낸 사람 칸이 비어 있어 이것으로 내 메시지임을 안다 (기록 쪽은 ownAnonMessages)
-  const [sentAnonIds, setSentAnonIds] = useState<ReadonlySet<string>>(() => new Set())
+  // 이 화면에서 내 것으로 확인된 익명 메시지 id (보낸 것·다른 기기에서 보낸 것) — 저장된 행은 보낸 사람 칸이 비어 있다 (C10, 기록 쪽은 ownAnonMessages)
+  const [ownAnonIds, setOwnAnonIds] = useState<ReadonlySet<string>>(() => new Set())
+  const addOwnAnon = useCallback((id: string) => setOwnAnonIds(prev => (prev.has(id) ? prev : new Set(prev).add(id))), [])
   // 저장 응답을 기다리는 내 메시지 수, 그동안 실시간으로 먼저 온 내 메시지 (응답 뒤 id로 걸러 낸다)
   const pendingSendsRef = useRef(0)
   const heldRef = useRef<DMMessage[]>([])
@@ -85,21 +86,26 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       }
 
       // 익명(라운지) 메시지는 실명 프로필을 붙이지 않는다 — 아바타/국가코드로 익명성이 깨짐
-      // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
-      if (!newMessage.sender && !newMessage.is_anonymous && senderId) {
+      let mine = senderId === user.id
+      if (newMessage.is_anonymous) {
+        // 익명은 보낸 사람 칸이 비어 있어 서버에 묻는다 — 다른 기기에서 보낸 내 메시지도 내 것으로 (C10)
+        mine = await isOwnAnonymousMessage(newMessage.id)
+      } else if (!newMessage.sender && senderId) {
+        // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
         const p = await fetchSenderProfile(queryClient, senderId)
         if (p) newMessage.sender = p
       }
       if (closed) return
+      if (mine && newMessage.is_anonymous) addOwnAnon(newMessage.id)
 
       // 보내는 중이면 내 메시지는 저장 응답(실제 id)이 올 때까지 잡아 둔다 — 임시 메시지와 두 번 보이지 않게
-      if (pendingSendsRef.current > 0 && senderId === user.id) {
+      if (pendingSendsRef.current > 0 && mine) {
         heldRef.current.push(newMessage)
         return
       }
       addToBuffer([newMessage])
 
-      if (senderId !== user.id) {
+      if (!mine) {
         useStore.getState().resetUnread(isDm ? 'dm' : 'room', chat.id)
       }
     }
@@ -130,7 +136,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       closed = true
       supabase.removeChannel(channel)
     }
-  }, [user, chat.id, chat.type, joinedAt, markDeleted, queryClient, addToBuffer]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
+  }, [user, chat.id, chat.type, joinedAt, markDeleted, queryClient, addToBuffer, addOwnAnon]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
 
   // 익명 라운지 메시지는 sender_id가 비어 있으므로, 내가 쓴 메시지 id는 본인만 읽을 수 있는 테이블에서 가져온다
   const { data: ownAnonHistory } = useQuery({
@@ -145,7 +151,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     },
     enabled: chat.type === 'open' && !!user,
   })
-  const ownMessageIds = useMemo(() => new Set([...(ownAnonHistory ?? []), ...sentAnonIds]), [ownAnonHistory, sentAnonIds])
+  const ownMessageIds = useMemo(() => new Set([...(ownAnonHistory ?? []), ...ownAnonIds]), [ownAnonHistory, ownAnonIds])
 
   // 방을 바꿀 때마다 실시간 버퍼 초기화
   useEffect(() => {
@@ -179,7 +185,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       const { data: inserted, error } = await supabase.from('direct_messages').insert(row).select().single()
       if (error) throw error
       const saved = inserted as DMMessage
-      if (saved.is_anonymous) setSentAnonIds(prev => new Set(prev).add(saved.id))
+      if (saved.is_anonymous) addOwnAnon(saved.id)
       // 실시간으로 먼저 와 있던 같은 메시지는 빼고 임시 메시지 자리에 넣는다 (key는 임시 id 그대로)
       setRealtimeBuffer(prev => prev.filter(m => m.id !== saved.id).map(m => m.id === tempId ? { ...saved, clientKey: tempId } : m))
     } catch (err) {

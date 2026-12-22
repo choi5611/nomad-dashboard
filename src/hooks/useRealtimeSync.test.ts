@@ -9,7 +9,13 @@ import { useRealtimeSync } from './useRealtimeSync'
 
 // 채널에 걸린 실시간 핸들러를 잡아서 테스트에서 직접 이벤트를 넣는다. 정리(removeChannel)된 채널의 핸들러는 더 안 불린다
 type Binding = { filter: { event: string; table: string; filter?: string }; cb: (payload?: unknown) => void; ch: { removed?: boolean } }
-const h = vi.hoisted(() => ({ bindings: [] as Binding[], subscribeCbs: {} as Record<string, (status: string) => void> }))
+const h = vi.hoisted(() => ({
+  bindings: [] as Binding[],
+  subscribeCbs: {} as Record<string, (status: string) => void>,
+  // anonymous_message_senders: 내가 보낸 익명 메시지 id (본인 행만 읽힘)
+  myAnon: new Set<string>(),
+  anonError: null as null | { message: string },
+}))
 
 vi.mock('@/lib/supabase', () => {
   const channel = (topic: string) => {
@@ -26,7 +32,10 @@ vi.mock('@/lib/supabase', () => {
     }
     return ch
   }
-  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn((ch: { removed: boolean }) => { ch.removed = true }) } }
+  const from = () => ({
+    select: () => ({ eq: (_c: string, id: string) => ({ maybeSingle: async () => ({ data: h.myAnon.has(id) ? { message_id: id } : null, error: h.anonError }) }) }),
+  })
+  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn((ch: { removed: boolean }) => { ch.removed = true }), from } }
 })
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 
@@ -47,6 +56,8 @@ function emit(table: string, event: string, row: Record<string, unknown>) {
 beforeEach(() => {
   h.bindings = []
   h.subscribeCbs = {}
+  h.myAnon = new Set()
+  h.anonError = null
   vi.clearAllMocks()
 })
 
@@ -203,6 +214,39 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
     receiveCityMessage('tokyo')
     receiveCityMessage('seoul', 'me')
     expect(unread()).toEqual({ city: 0, dms: {}, rooms: {} })
+  })
+})
+
+// 익명 라운지 메시지는 보낸 사람 칸이 비어 있다 (C10)
+describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 세지 않는다', () => {
+  const lounge: ChatRoom = { id: 'lounge', name: 'L', created_by: null, is_open: true, is_anonymous: true }
+  const unread = () => useStore.getState().unreadState
+  const anonMessage = async (id: string) => {
+    emit('direct_messages', 'INSERT', { id, sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true })
+    await act(async () => {}) // 서버에 묻는 동안
+  }
+
+  beforeEach(() => {
+    useStore.setState({ fetchJoinedRooms: vi.fn(), joinedRooms: [lounge], unreadState: { city: 0, dms: {}, rooms: {} }, isChatOpen: false, activeChat: null })
+    renderHook(() => useRealtimeSync(me))
+  })
+
+  it('다른 기기에서 보낸 내 익명 메시지는 세지 않는다', async () => {
+    h.myAnon = new Set(['phone-1'])
+    await anonMessage('phone-1')
+    expect(unread().rooms.lounge).toBeUndefined()
+  })
+
+  it('막혀야 함: 남의 익명 메시지는 센다', async () => {
+    await anonMessage('other-1')
+    expect(unread().rooms.lounge).toBe(1)
+  })
+
+  it('막혀야 함: 서버에 못 물으면(오류) 남의 것으로 센다', async () => {
+    h.myAnon = new Set(['phone-1'])
+    h.anonError = { message: 'boom' }
+    await anonMessage('phone-1')
+    expect(unread().rooms.lounge).toBe(1)
   })
 })
 
