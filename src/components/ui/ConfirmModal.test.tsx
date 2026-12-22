@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import ConfirmModal from './ConfirmModal'
 
@@ -61,5 +61,75 @@ describe('ConfirmModal dialog (A11Y-01)', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('ConfirmModal 비동기 확인 (UX-18)', () => {
+  // 끝을 테스트가 정하는 onConfirm
+  const deferred = () => {
+    let resolve!: () => void
+    let reject!: (e: unknown) => void
+    const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej })
+    return { promise, resolve, reject }
+  }
+  const renderAsync = (onConfirm: () => Promise<void>) => {
+    const onClose = vi.fn()
+    const view = (open = true) => (
+      <ConfirmModal isOpen={open} title="게시글 삭제" message="지울까요?" confirmText="삭제" onConfirm={onConfirm} onClose={onClose} />
+    )
+    const r = render(view())
+    return { onClose, reopen: () => { r.rerender(view(false)); r.rerender(view()) } }
+  }
+  const confirmButton = () => screen.getByRole('button', { name: '삭제' })
+
+  it('되어야 함: 끝날 때까지 창을 두고 버튼을 잠근 뒤, 끝나면 닫는다', async () => {
+    const d = deferred()
+    const onConfirm = vi.fn(() => d.promise)
+    const { onClose } = renderAsync(onConfirm)
+    fireEvent.click(confirmButton())
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(confirmButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: '취소' })).toBeDisabled()
+
+    await act(async () => d.resolve())
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 진행 중에는 다시 누르기·Esc·배경·취소로 닫히거나 두 번 요청되지 않는다', async () => {
+    const d = deferred()
+    const onConfirm = vi.fn(() => d.promise)
+    const { onClose } = renderAsync(onConfirm)
+    fireEvent.click(confirmButton())
+    fireEvent.click(confirmButton())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    const backdrop = screen.getByTestId('dialog-backdrop')
+    fireEvent.pointerDown(backdrop)
+    fireEvent.click(backdrop)
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    await act(async () => d.resolve())
+  })
+
+  it('엣지: 예상 못 한 예외로 끝나면 닫지 않고 다시 누를 수 있게, 오류는 콘솔에 남긴다', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const d = deferred()
+    const { onClose } = renderAsync(() => d.promise)
+    fireEvent.click(confirmButton())
+    await act(async () => d.reject(new Error('boom')))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(confirmButton()).toBeEnabled()
+    expect(error).toHaveBeenCalledWith(new Error('boom'))
+    error.mockRestore()
+  })
+
+  it('엣지: 끝나고 닫힌 뒤 다시 열면 버튼이 잠겨 있지 않다', async () => {
+    const d = deferred()
+    const { reopen } = renderAsync(() => d.promise)
+    fireEvent.click(confirmButton())
+    await act(async () => d.resolve())
+    reopen()
+    expect(confirmButton()).toBeEnabled()
   })
 })

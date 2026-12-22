@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
@@ -83,5 +83,18 @@ describe('TransferOwnerModal (실명 그룹 방장 넘기기)', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     expect(onClose).not.toHaveBeenCalled()
     expect(h.rpc).not.toHaveBeenCalled()
+  })
+
+  it('UX-18: 넘기는 동안 확인창은 열린 채 버튼이 잠기고, 끝나면 닫힌다', async () => {
+    let finish!: (v: unknown) => void
+    h.rpc = vi.fn(() => new Promise((r) => { finish = r }))
+    const { onClose } = renderModal()
+    await userEvent.click(await screen.findByText('name-b'))
+    await userEvent.click(screen.getByRole('button', { name: '넘기기' }))
+    expect(screen.getByRole('button', { name: '넘기기' })).toBeDisabled()
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+
+    await act(async () => finish({ data: null, error: null }))
+    expect(onClose).toHaveBeenCalled()
   })
 })

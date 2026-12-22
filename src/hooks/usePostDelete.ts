@@ -13,7 +13,6 @@ interface UsePostDeleteProps {
 }
 
 export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps) {
-  const [isDeleting, setIsDeleting] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const user = useAuth((state) => state.user)
   const queryClient = useQueryClient()
@@ -30,8 +29,6 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
     }
 
     try {
-      setIsDeleting(true)
-
       // 1. 본문 삭제 (작성자 ID를 조건에 추가하여 RLS 권한을 한 번 더 보증)
       const { error, count } = await supabase
         .from("posts")
@@ -70,13 +67,11 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
     } catch (error) {
       console.error("❌ Deletion failed:", error)
       toast.error(`삭제하지 못했어요. ${userErrorMessage(error)}`)
-    } finally {
-      setIsDeleting(false)
     }
   }
 
+  // 삭제 중 표시는 확인 창이 handleDelete의 Promise를 기다리며 함 (UX-18)
   return {
-    isDeleting,
     isDeleteModalOpen,
     setIsDeleteModalOpen,
     handleDelete
