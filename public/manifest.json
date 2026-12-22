@@ -22,7 +22,22 @@
     }
   ],
   "categories": ["social", "travel", "productivity"],
-  "screenshots": [],
+  "screenshots": [
+    {
+      "src": "/screenshot-desktop.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "도시 핀이 꽂힌 3D 지구본과 날씨·환율 위젯"
+    },
+    {
+      "src": "/screenshot-mobile.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "모바일 지구본 화면과 하단 내비게이션"
+    }
+  ],
   "shortcuts": [
     {
       "name": "City Chat",
