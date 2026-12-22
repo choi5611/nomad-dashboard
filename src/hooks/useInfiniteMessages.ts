@@ -51,7 +51,8 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
 
   // 2. 메시지 조회 (멤버십 정보가 로드된 후에만 실행)
   const query = useInfiniteQuery({
-    queryKey: ["messages", chat.type, chat.id, membershipData?.joinedAt, membershipData?.isCreator],
+    // 사용자 id까지 넣어 같은 기기에서 계정이 바뀌어도 앞사람 대화 캐시를 쓰지 않는다 (C23, 로그아웃 정리와 별개로)
+    queryKey: ["messages", chat.type, chat.id, userId, membershipData?.joinedAt, membershipData?.isCreator],
     queryFn: async ({ pageParam = 0 }) => {
       if (!userId) throw new Error("User not authenticated")
 
