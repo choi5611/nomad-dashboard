@@ -131,6 +131,8 @@ export default function CommunitySidebar() {
 
   return (
     <div
+      // 닫히면 화면 밖으로 밀기만 해서, Tab·스크린 리더가 안 보이는 검색창·버튼으로 가지 않게 (A11Y-03)
+      inert={!isSidebarOpen}
       className={`fixed top-0 right-0 h-full w-full md:w-96 flex flex-col bg-slate-900/95 border-l border-white/10 z-50 transform transition-transform duration-300 ease-out ${
         isSidebarOpen ? "translate-x-0" : "translate-x-full"
       } ${isMobile ? 'pb-[80px]' : ''}`}
@@ -237,6 +239,7 @@ export default function CommunitySidebar() {
             key={tab.id}
             // 피드 탭만 바꾼다 (예전엔 채팅창 탭까지 친구·도시로 바꿨음, UX-13)
             onClick={() => setActiveTab(tab.id)}
+            aria-pressed={activeTab === tab.id}
             className={`flex-1 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 transition-colors ${
               activeTab === tab.id ? "text-cyan-400 border-b-2 border-cyan-400 bg-white/5" 
               : "text-white/70 hover:text-white hover:bg-white/5"

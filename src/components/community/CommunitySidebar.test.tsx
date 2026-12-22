@@ -454,7 +454,33 @@ describe('CommunitySidebar 피드 탭과 채팅 탭은 따로 (UX-13)', () => {
       fireEvent.click(screen.getByRole('button', { name }))
       expect(useStore.getState().activeTab).toBe('open')
     }
-    expect(screen.getByRole('button', { name: '맛집' })).toHaveClass('text-cyan-400') // 피드 탭은 바뀜
+    expect(screen.getByRole('button', { name: '맛집', pressed: true })).toBeInTheDocument() // 피드 탭은 바뀜
+  })
+})
+
+describe('CommunitySidebar 닫히면 Tab 순서·스크린 리더에서 빠짐 (A11Y-03)', () => {
+  // jsdom·user-event는 inert로 포커스를 막지 않아 속성으로 확인 (실제 Tab 이동은 브라우저에서)
+  const panel = () => screen.getByRole('heading', { level: 2 }).closest('.fixed')!
+
+  it('닫힌 사이드바는 inert, 열면 풀리고 다시 닫으면 다시 inert', async () => {
+    useStore.setState({ isSidebarOpen: false })
+    renderSidebar()
+    expect(panel()).toHaveAttribute('inert')
+
+    act(() => useStore.getState().openSidebar())
+    expect(panel()).not.toHaveAttribute('inert')
+    expect(screen.getByPlaceholderText(/Search posts/)).toBeEnabled()
+
+    act(() => useStore.getState().closeSidebar())
+    expect(panel()).toHaveAttribute('inert')
+  })
+
+  it('피드 탭은 지금 고른 탭을 aria-pressed로 알린다', async () => {
+    renderSidebar()
+    expect(screen.getByRole('button', { name: '전체', pressed: true })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '팁' }))
+    expect(screen.getByRole('button', { name: '팁', pressed: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '전체', pressed: false })).toBeInTheDocument()
   })
 })
 
