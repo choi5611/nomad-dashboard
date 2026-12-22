@@ -6,6 +6,7 @@ import { userErrorMessage } from "@/utils/errorMessage"
 import { useStore } from "@/store/useStore"
 import { useInfiniteMessages } from "./useInfiniteMessages"
 import { useMessageDeletion } from "./useMessageDeletion"
+import { fetchSenderProfile } from "./messageSenders"
 import type { ChatInfo, DMMessage } from "@/types/message"
 import type { User } from "@supabase/supabase-js"
 
@@ -72,8 +73,9 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       }
 
       // 익명(라운지) 메시지는 실명 프로필을 붙이지 않는다 — 아바타/국가코드로 익명성이 깨짐
-      if (!newMessage.sender && !newMessage.is_anonymous) {
-        const { data: p } = await supabase.from('profiles').select('username, avatar_url, country_code').eq('id', senderId!).single()
+      // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
+      if (!newMessage.sender && !newMessage.is_anonymous && senderId) {
+        const p = await fetchSenderProfile(queryClient, senderId)
         if (p) newMessage.sender = p
       }
       if (closed) return

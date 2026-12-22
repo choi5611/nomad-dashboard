@@ -9,16 +9,19 @@ export interface DMMessage {
   nickname?: string
   created_at: string
   deleted_at?: string | null // 보낸 사람이 5분 안에 지운 메시지 (content는 표시 문구로 바뀜)
+  // 낙관적 메시지의 임시 id — 실제 id로 바뀌어도 React key를 유지해 다시 마운트되지 않게
+  clientKey?: string
+  pending?: boolean // 저장 응답을 기다리는 내 메시지 (항상 맨 아래, 삭제 메뉴 없음)
   // Joined fields
   sender?: {
     username: string
     avatar_url: string | null
-    country_code?: string
+    country_code?: string | null
   }
   profiles?: {
     username: string
     avatar_url: string | null
-    country_code?: string
+    country_code?: string | null
   }
 }
 

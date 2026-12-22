@@ -23,6 +23,9 @@ const h = vi.hoisted(() => ({
   // useQueryClient는 실제처럼 늘 같은 객체 (effect 의존성)
   client: {} as Record<string, unknown>,
   queryOptions: {} as Record<string, unknown>,
+  // 실시간 메시지 보낸 사람 프로필 응답 (없으면 바로)
+  profile: null as null | Promise<{ data: unknown; error: null }>,
+  profileCalls: 0,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -56,7 +59,7 @@ vi.mock('@/lib/supabase', () => {
           }),
         }),
         // 실시간 메시지의 작성자 프로필 조회
-        select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'someone' } }) }) }),
+        select: () => ({ eq: () => ({ maybeSingle: async () => (h.profileCalls++, h.profile ?? { data: { username: 'someone' }, error: null }) }) }),
       })),
     },
   }
@@ -65,7 +68,8 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate }),
+  // fetchQuery는 캐시 없이 바로 queryFn (캐시 동작은 messageSenders.test.ts)
+  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
   useInfiniteQuery: (options: Record<string, unknown>) => (h.queryOptions = options, {
     data: h.history,
     fetchNextPage: vi.fn(),
@@ -236,6 +240,33 @@ describe('useCityChat 실시간으로 받은 내 메시지', () => {
       vi.advanceTimersByTime(200)
     })
     expect(result.current.messages.map((m) => m.id)).toEqual(['phone-1'])
+  })
+
+  it('막혀야 함: 보낸 사람 프로필을 기다리는 사이 다른 도시로 옮기면 옛 도시 메시지가 새 도시에 섞이지 않는다', async () => {
+    let resolveProfile!: (r: { data: unknown; error: null }) => void
+    h.profile = new Promise((r) => { resolveProfile = r })
+    const { result, rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    const insert = h.handlers.INSERT
+    let pending!: Promise<void> | void
+    act(() => {
+      pending = insert({ new: row('seoul-1', 'other') })
+    })
+    rerender({ city: 'Busan' })
+    await act(async () => {
+      resolveProfile({ data: { username: 'x' }, error: null })
+      await pending
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    h.profile = null
+    expect(result.current.messages).toHaveLength(0)
+  })
+
+  it('실시간 메시지에 보낸 사람 프로필을 붙인다', async () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    await receive(row('o-1', 'other'))
+    expect(result.current.messages[0].profiles).toEqual({ username: 'someone' })
   })
 
   it('막혀야 함: 다른 도시의 내 메시지는 보이지 않는다', async () => {
