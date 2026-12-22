@@ -59,7 +59,7 @@ export default function CommentItem({
   return (
     <div 
       ref={itemRef}
-      className={`flex gap-3 group p-2 rounded-lg transition-all duration-500 ${
+      className={`flex gap-3 group/comment p-2 rounded-lg transition-all duration-500 ${
         isHighlighted ? 'bg-cyan-500/10 ring-1 ring-cyan-500/50 shadow-[0_0_15px_rgba(34,211,238,0.1)]' : ''
       }`}
     >
@@ -84,7 +84,9 @@ export default function CommentItem({
           {formatContent(comment.content)}
         </div>
 
-        <div className="flex items-center gap-3 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        {/* 답글·삭제: 마우스가 있는 기기에서만 이 댓글에 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04)
+            group/comment: 글 카드도 group이라, 이름 없이 쓰면 글 아무 데나 올려도 모든 댓글의 버튼이 보였음 */}
+        <div className="flex items-center gap-3 mt-1.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/comment:opacity-100 focus-within:opacity-100">
           <button type="button" onClick={onReply} className="flex items-center gap-1 text-xs text-white/40 hover:text-cyan-400">
             <Reply className="w-3 h-3" /> <span>답글</span>
           </button>

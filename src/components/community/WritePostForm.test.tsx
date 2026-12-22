@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { toast } from 'sonner'
+import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import WritePostForm from './WritePostForm'
 
 const MB = 1024 * 1024
@@ -183,6 +184,14 @@ describe('WritePostForm 첨부', () => {
     await user.upload(input, file('c.gif', 'image/gif'))
     unmount()
     expect(vi.mocked(URL.revokeObjectURL).mock.calls.map((c) => c[0]).sort()).toEqual(['blob:preview-0', 'blob:preview-1', 'blob:preview-2'])
+  })
+
+  it('첨부 삭제 버튼은 마우스를 올리지 않아도(터치·키보드) 보인다 (UX-04)', async () => {
+    const { input, user } = setup()
+    await user.upload(input, [file('a.jpg', 'image/jpeg'), file('b.mp4', 'video/mp4')])
+    const buttons = screen.getAllByRole('button', { name: '이미지 삭제' })
+    expect(buttons).toHaveLength(2)
+    buttons.forEach(expectVisibleWithoutHover)
   })
 
   it('하나를 지우면 그 주소만 바로 해제', async () => {

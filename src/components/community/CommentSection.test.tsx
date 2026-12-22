@@ -68,7 +68,7 @@ describe('CommentSection 알림으로 온 댓글', () => {
     h.pages = [page(1), page(11)]
     rerender(<CommentSection postId="p1" highlightCommentId="c15" />)
     expect(h.fetchNextPage).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('댓글 15').closest('.group')).toHaveClass('ring-cyan-500/50')
+    expect(screen.getByText('댓글 15').closest('[class*="group/comment"]')).toHaveClass('ring-cyan-500/50')
   })
 
   it('막혀야 함: 이미 불러온 댓글이거나 알림으로 온 게 아니면 더 부르지 않는다', () => {
