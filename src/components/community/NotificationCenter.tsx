@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bell, Heart, MessageCircle, X, Circle, UserPlus, Reply, AtSign } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
@@ -25,6 +25,8 @@ interface Notification {
   }
 }
 
+const PAGE_SIZE = 20
+
 export default function NotificationCenter() {
   const userId = useAuth((state) => state.user?.id)
   const queryClient = useQueryClient()
@@ -39,8 +41,10 @@ export default function NotificationCenter() {
   }
   const close = () => setAnchor(null)
 
-  // 목록(최근 20개)과 안 읽음 수(전체)를 따로 센다. 캐시라 화면 폭이 바뀌어 다시 마운트돼도 0으로 깜빡이지 않음
-  const listKey = ['notifications', userId, 'list']
+  // 목록(최근 20개씩 더 보기)과 안 읽음 수(전체)를 따로 센다. 캐시라 화면 폭이 바뀌어 다시 마운트돼도 0으로 깜빡이지 않음
+  // shortcut: 더 보기마다 처음부터 limit만큼 다시 받음(실시간 갱신도 같이 맞춰짐), 알림이 수백 개씩 쌓이면 커서 페이지로
+  const [limit, setLimit] = useState(PAGE_SIZE)
+  const listKey = ['notifications', userId, 'list', limit]
   const unreadKey = ['notifications', userId, 'unread']
   const listQuery = useQuery({
     queryKey: listKey,
@@ -53,11 +57,12 @@ export default function NotificationCenter() {
         `)
         .eq("receiver_id", userId)
         .order("created_at", { ascending: false })
-        .limit(20)
+        .limit(limit + 1) // 하나 더 받아 더 있는지 안다
       if (error) throw error
       return (data ?? []) as Notification[]
     },
     enabled: !!userId,
+    placeholderData: keepPreviousData, // 더 보기 동안 받아 둔 목록을 그대로 보여 줌
   })
   const unreadQuery = useQuery({
     queryKey: unreadKey,
@@ -72,7 +77,8 @@ export default function NotificationCenter() {
     },
     enabled: !!userId,
   })
-  const notifications = listQuery.data ?? []
+  const notifications = (listQuery.data ?? []).slice(0, limit)
+  const hasMore = (listQuery.data?.length ?? 0) > limit
   const unreadCount = unreadQuery.data ?? 0
 
   useEffect(() => {
@@ -263,6 +269,11 @@ export default function NotificationCenter() {
                   )}
                 </div>
               ))
+            )}
+            {hasMore && (
+              <button onClick={() => setLimit((n) => n + PAGE_SIZE)} className="w-full p-3 text-xs text-white/60 hover:text-cyan-400 hover:bg-white/5">
+                더 보기
+              </button>
             )}
           </div>
         

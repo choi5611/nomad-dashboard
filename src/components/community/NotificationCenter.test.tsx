@@ -45,7 +45,8 @@ vi.mock('@/lib/supabase', () => {
         return resolve({ count: h.unread, error: null })
       }
       h.lists++
-      resolve(h.listError ? { data: null, error: h.listError } : { data: h.notifications, error: null })
+      const limit = ops.find(([m]) => m === 'limit')?.[1] as number | undefined
+      resolve(h.listError ? { data: null, error: h.listError } : { data: h.notifications.slice(0, limit), error: null })
     }
     q.maybeSingle = async () => h.post
     return q
@@ -208,6 +209,43 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     await mount()
     await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 25)'))
     expect(bell()).toHaveTextContent('9+')
+  })
+
+  it('20개를 넘으면 더 보기로 다음 20개를 이어 보여 주고, 끝까지 보면 버튼이 없다 (BUG-20)', async () => {
+    h.notifications = Array.from({ length: 45 }, (_, i) => notif('n' + i))
+    h.unread = 45
+    await mount()
+    fireEvent.click(bell())
+    const shown = () => screen.getAllByText(/^보낸이n\d+$/).length
+    await waitFor(() => expect(shown()).toBe(20))
+
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    await waitFor(() => expect(shown()).toBe(40))
+    expect(screen.getByText('보낸이n39')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    await waitFor(() => expect(shown()).toBe(45))
+    expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+  })
+
+  it('막혀야 함: 딱 20개면 더 볼 것이 없으므로 더 보기 버튼이 없다 (BUG-20)', async () => {
+    h.notifications = Array.from({ length: 20 }, (_, i) => notif('n' + i))
+    await mount()
+    fireEvent.click(bell())
+    await waitFor(() => expect(screen.getAllByText(/^보낸이n\d+$/)).toHaveLength(20))
+    expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+  })
+
+  it('엣지: 더 본 뒤 새 알림이 오면 늘린 개수 그대로 다시 받는다 (20개로 줄지 않음)', async () => {
+    h.notifications = Array.from({ length: 30 }, (_, i) => notif('n' + i))
+    await mount()
+    fireEvent.click(bell())
+    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }))
+    await waitFor(() => expect(screen.getAllByText(/^보낸이n\d+$/)).toHaveLength(30))
+
+    h.notifications = [notif('new'), ...h.notifications]
+    await tick(() => h.channels.at(-1)!.cb!())
+    await waitFor(() => expect(screen.getAllByText(/^보낸이(n\d+|new)$/)).toHaveLength(31))
   })
 
   it('새 알림이 오면 목록·수를 다시 받는다 (보낸 사람 프로필을 알림마다 따로 조회하지 않음)', async () => {
