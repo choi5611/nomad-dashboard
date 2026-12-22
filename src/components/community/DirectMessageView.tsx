@@ -12,6 +12,8 @@ import MessageInput from "./MessageInput"
 import CreateChatModal from "./CreateChatModal"
 import InviteFriendsModal from "./InviteFriendsModal"
 import RoomPreviewModal from "./RoomPreviewModal"
+import TransferOwnerModal from "./TransferOwnerModal"
+import { toast } from "sonner"
 import { useFriends } from "@/hooks/useFriends"
 import { supabase } from "@/lib/supabase"
 import type { ChatRoom } from "@/types/friend"
@@ -28,6 +30,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false) // 정보 모달용
+  const [isTransferOpen, setIsTransferOpen] = useState(false)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [roomData, setRoomData] = useState<ChatRoom | null>(null)
   const [memberIds, setMemberIds] = useState<string[]>([])
   // 헤더 이름은 실시간 갱신되는 내 방 목록에서 읽는다 (목록과 같은 규칙: 나에게만 보이는 이름 우선). DM이거나 목록에 아직 없으면 열 때 받은 이름
@@ -105,13 +109,61 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
   const isThemeAmber = chat.type === 'open'
 
-  // 수정 권한 확인
-  const canEdit = user && roomData?.created_by === user.id
+  // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게), 목록에 아직 없으면 열 때 받은 방 정보
+  const isOwner = !!user && (joinedRoom?.created_by ?? roomData?.created_by) === user.id
+  const otherMemberIds = memberIds.filter((id) => id !== user?.id)
+  // 혼자 남은 방장은 넘길 사람이 없으니 "나가기" 자리에 "방 삭제"
+  const isAloneOwner = isOwner && otherMemberIds.length === 0
 
   // 수정 모달 열기 전에 최신 데이터 가져오기
   const handleEditClick = async () => {
     await fetchRoomInfo()
     setIsEditModalOpen(true)
+  }
+
+  // 다른 멤버가 있는 방장은 서버가 나가기를 막는다 (방장을 넘긴 뒤 나감)
+  const handleLeaveClick = () => {
+    if (isOwner) toast.info("방장을 넘긴 뒤 나갈 수 있어요")
+    else setIsLeaveModalOpen(true)
+  }
+
+  // 확인창의 멤버 수·넘길 멤버가 최신이도록 열기 전에 다시 받음
+  const handleTransferClick = async () => {
+    await fetchRoomInfo()
+    setIsTransferOpen(true)
+  }
+  const handleDeleteClick = async () => {
+    await fetchRoomInfo()
+    setIsDeleteModalOpen(true)
+  }
+
+  // 방에서 빠진 뒤: 안 읽음 지우고 내 방 목록 갱신, 화면 닫기
+  const closeRoom = () => {
+    if (!user) return
+    useStore.getState().resetUnread('room', chat.id)
+    useStore.getState().fetchJoinedRooms(user.id)
+    onBack()
+  }
+
+  // 라운지: 가장 오래 있던 참여자에게 넘기고 나가기 (누구인지는 서버만 앎)
+  const handleLoungeTransfer = async () => {
+    const { error } = await supabase.rpc('transfer_room_owner', { p_room_id: chat.id })
+    if (error) {
+      toast.error(`방장을 넘기지 못했어요: ${error.message}`)
+      return
+    }
+    toast.success("방장을 넘기고 라운지에서 나왔어요")
+    closeRoom()
+  }
+
+  const handleDeleteRoom = async () => {
+    const { error } = await supabase.rpc('delete_room', { p_room_id: chat.id })
+    if (error) {
+      toast.error(`삭제하지 못했어요: ${error.message}`)
+      return
+    }
+    toast.success(`'${displayName}' ${chat.type === 'open' ? '라운지를' : '방을'} 삭제했어요`)
+    closeRoom()
   }
 
   return (
@@ -120,10 +172,12 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         chat={{ ...chat, name: displayName }}
         anonNickname={anonNickname}
         onBack={onBack}
-        onLeave={chat.type !== 'dm' ? () => setIsLeaveModalOpen(true) : undefined}
-        onEdit={canEdit ? handleEditClick : undefined}
+        onLeave={chat.type !== 'dm' && !isAloneOwner ? handleLeaveClick : undefined}
+        onEdit={isOwner ? handleEditClick : undefined}
         onInvite={chat.type === 'group' ? () => setIsInviteModalOpen(true) : undefined}
         onInfo={chat.type !== 'dm' ? () => setIsPreviewOpen(true) : undefined}
+        onTransfer={isOwner && !isAloneOwner ? handleTransferClick : undefined}
+        onDelete={isOwner ? handleDeleteClick : undefined}
       />
 
       <MessageList
@@ -160,6 +214,42 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         cancelText="취소"
         onConfirm={() => handleLeaveChat(onBack)}
         onClose={() => setIsLeaveModalOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        title={chat.type === 'open' ? "라운지 삭제" : "방 삭제"}
+        message={
+          chat.type === 'open'
+            ? `'${displayName}' 라운지를 삭제할까요? 참여자 ${memberIds.length}명의 익명 대화가 모두 삭제되고 라운지 목록에서도 사라져요. 되돌릴 수 없어요.`
+            : `'${displayName}' 방을 삭제할까요? 멤버 ${memberIds.length}명 모두에게서 방이 사라지고, 지금까지 주고받은 메시지가 모두 삭제돼요. 삭제하면 되돌릴 수 없어요.`
+        }
+        confirmText="삭제하기"
+        cancelText="취소"
+        onConfirm={handleDeleteRoom}
+        onClose={() => setIsDeleteModalOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={isTransferOpen && chat.type === 'open'}
+        title="방장 넘기고 나가기"
+        message="가장 오래 있던 참여자에게 방장을 넘기고 라운지에서 나갈까요? 익명 라운지라 누구에게 넘어가는지는 보이지 않아요."
+        confirmText="넘기고 나가기"
+        cancelText="취소"
+        variant="info"
+        onConfirm={handleLoungeTransfer}
+        onClose={() => setIsTransferOpen(false)}
+      />
+
+      <TransferOwnerModal
+        isOpen={isTransferOpen && chat.type === 'group'}
+        onClose={() => setIsTransferOpen(false)}
+        roomId={chat.id}
+        memberIds={otherMemberIds}
+        onTransferred={() => {
+          if (user) useStore.getState().fetchJoinedRooms(user.id)
+          fetchRoomInfo()
+        }}
       />
 
       <CreateChatModal

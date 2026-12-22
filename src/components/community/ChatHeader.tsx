@@ -1,4 +1,4 @@
-import { ChevronLeft, Sparkles, LogOut, Settings, UserPlus } from "lucide-react"
+import { ChevronLeft, Sparkles, LogOut, Settings, UserPlus, Crown, Trash2 } from "lucide-react"
 import type { ChatInfo } from "@/types/message"
 
 interface ChatHeaderProps {
@@ -9,9 +9,11 @@ interface ChatHeaderProps {
   onEdit?: () => void
   onInvite?: () => void
   onInfo?: () => void
+  onTransfer?: () => void
+  onDelete?: () => void
 }
 
-export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit, onInvite, onInfo }: ChatHeaderProps) {
+export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit, onInvite, onInfo, onTransfer, onDelete }: ChatHeaderProps) {
   const isThemeAmber = chat.type === 'open'
 
   return (
@@ -79,6 +81,17 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
           </button>
         )}
 
+        {/* 방장 넘기기 (방장, 다른 멤버가 있을 때) */}
+        {onTransfer && (
+          <button
+            onClick={onTransfer}
+            className="p-2 hover:bg-white/10 rounded-lg text-white/30 hover:text-amber-400 transition-all"
+            title="방장 넘기기"
+          >
+            <Crown className="w-4 h-4" />
+          </button>
+        )}
+
         {/* Leave/Exit Button */}
         {(chat.type === 'group' || chat.type === 'open') && onLeave && (
           <button
@@ -87,6 +100,17 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
             title={chat.type === 'open' ? 'Exit Lounge' : 'Leave Group'}
           >
             <LogOut className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* 방 삭제 (방장) */}
+        {onDelete && (
+          <button
+            onClick={onDelete}
+            className="p-2 hover:bg-red-500/10 rounded-lg text-red-400/70 hover:text-red-400 transition-all"
+            title="방 삭제"
+          >
+            <Trash2 className="w-4 h-4" />
           </button>
         )}
       </div>

@@ -1,24 +1,35 @@
 import { render, screen, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { Mock } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { ChatInfo } from '@/types/message'
 import type { ChatRoom } from '@/types/friend'
 import { useAuth } from '@/store/useAuth'
 import { useStore } from '@/store/useStore'
+import { toast } from 'sonner'
 import DirectMessageView from './DirectMessageView'
 
-// 방 정보 조회(fetchRoomInfo)만 응답하는 체인 mock
+// 방 정보 조회(fetchRoomInfo): single()은 방, 목록은 멤버 user_id. rpc(방장 넘기기·삭제)는 기록
+const h = vi.hoisted(() => ({
+  memberIds: [] as string[],
+  tables: [] as string[],
+  rpc: null as unknown as Mock<(...args: unknown[]) => Promise<unknown>>,
+}))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: () => {
+    from: (table: string) => {
+      h.tables.push(table)
       const builder: Record<string, unknown> = {}
       for (const m of ['select', 'eq']) builder[m] = () => builder
       builder.single = async () => ({ data: null, error: null })
-      builder.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null })
+      builder.then = (resolve: (v: unknown) => void) => resolve({ data: h.memberIds.map((user_id) => ({ user_id })), error: null })
       return builder
     },
+    rpc: (...args: unknown[]) => h.rpc(...args),
   },
 }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 vi.mock('@/hooks/useMessages', () => ({
   useMessages: () => ({
@@ -47,7 +58,10 @@ vi.mock('./MessageInput', () => ({ default: () => null }))
 vi.mock('./CreateChatModal', () => ({ default: () => null }))
 vi.mock('./InviteFriendsModal', () => ({ default: () => null }))
 vi.mock('./RoomPreviewModal', () => ({ default: () => null }))
-vi.mock('@/components/ui/ConfirmModal', () => ({ default: () => null }))
+// 그룹 넘기기 멤버 선택창은 TransferOwnerModal.test.tsx에서 따로 본다
+vi.mock('./TransferOwnerModal', () => ({
+  default: ({ isOpen, memberIds }: { isOpen: boolean; memberIds: string[] }) => (isOpen ? <div>member-picker:{memberIds.join(',')}</div> : null),
+}))
 
 const room = (patch: Partial<ChatRoom> = {}): ChatRoom => ({
   id: 'r1',
@@ -61,9 +75,9 @@ const room = (patch: Partial<ChatRoom> = {}): ChatRoom => ({
 const groupChat: ChatInfo = { type: 'group', id: 'r1', name: 'Opened Name' }
 const heading = () => screen.getByRole('heading', { level: 3 })
 // 방 정보 조회(비동기 setState)까지 끝난 뒤 검사한다
-const renderView = async (chat: ChatInfo) => {
+const renderView = async (chat: ChatInfo, onBack = vi.fn()) => {
   await act(async () => {
-    render(<DirectMessageView chat={chat} onBack={vi.fn()} />)
+    render(<DirectMessageView chat={chat} onBack={onBack} />)
   })
 }
 
@@ -126,5 +140,119 @@ describe('DirectMessageView 초대 버튼', () => {
   it('DM에는 초대 버튼이 없다', async () => {
     await renderView({ type: 'dm', id: 'friend-1', name: 'Friend' })
     expect(screen.queryByTitle('Invite Nomads')).not.toBeInTheDocument()
+  })
+})
+
+describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
+  const lounge: ChatInfo = { type: 'open', id: 'r1', name: 'Lounge' }
+  const leaveButton = () => screen.queryByTitle(/Leave Group|Exit Lounge/)
+  const transferButton = () => screen.queryByTitle('방장 넘기기')
+  const deleteButton = () => screen.queryByTitle('방 삭제')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.memberIds = ['me', 'b', 'c']
+    h.tables = []
+    h.rpc = vi.fn(async () => ({ data: null, error: null }))
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ joinedRooms: [room({ created_by: 'me' })], fetchJoinedRooms: vi.fn(), unreadState: { city: 0, dms: {}, rooms: { r1: 3 } } })
+  })
+
+  it('일반 멤버는 나가기만 (넘기기·삭제 없음), 나가기는 확인창', async () => {
+    useStore.setState({ joinedRooms: [room({ created_by: 'other' })] })
+    await renderView(groupChat)
+    expect(transferButton()).not.toBeInTheDocument()
+    expect(deleteButton()).not.toBeInTheDocument()
+    await userEvent.click(leaveButton()!)
+    expect(screen.getByText(/정말 이 채팅방을 나가시겠습니까/)).toBeInTheDocument()
+  })
+
+  it('다른 멤버가 있는 방장: 넘기기·삭제가 있고, 나가기는 확인창 대신 "방장을 넘긴 뒤" 안내', async () => {
+    await renderView(groupChat)
+    expect(transferButton()).toBeInTheDocument()
+    expect(deleteButton()).toBeInTheDocument()
+    await userEvent.click(leaveButton()!)
+    expect(toast.info).toHaveBeenCalledWith('방장을 넘긴 뒤 나갈 수 있어요')
+    expect(screen.queryByText(/정말 이 채팅방을 나가시겠습니까/)).not.toBeInTheDocument()
+  })
+
+  it('혼자 남은 방장: 나가기 자리에 방 삭제 (넘기기 없음)', async () => {
+    h.memberIds = ['me']
+    await renderView(groupChat)
+    expect(leaveButton()).not.toBeInTheDocument()
+    expect(transferButton()).not.toBeInTheDocument()
+    expect(deleteButton()).toBeInTheDocument()
+  })
+
+  it('넘겨받으면(내 방 목록의 방장이 바뀌면) 열린 방에 방장 메뉴가 나타나고, 넘긴 쪽은 사라진다', async () => {
+    useStore.setState({ joinedRooms: [room({ created_by: 'other' })] })
+    await renderView(groupChat)
+    expect(deleteButton()).not.toBeInTheDocument()
+    act(() => useStore.setState({ joinedRooms: [room({ created_by: 'me' })] }))
+    expect(deleteButton()).toBeInTheDocument()
+    act(() => useStore.setState({ joinedRooms: [room({ created_by: 'b' })] }))
+    expect(deleteButton()).not.toBeInTheDocument()
+  })
+
+  it('그룹 삭제 확인창 문구(멤버 수 포함) → 삭제하기 → delete_room(방 id), 화면 닫고 안 읽음 0', async () => {
+    const onBack = vi.fn()
+    await renderView(groupChat, onBack)
+    await userEvent.click(deleteButton()!)
+    expect(screen.getByText("'Server Name' 방을 삭제할까요? 멤버 3명 모두에게서 방이 사라지고, 지금까지 주고받은 메시지가 모두 삭제돼요. 삭제하면 되돌릴 수 없어요.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '취소' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }))
+
+    expect(h.rpc).toHaveBeenCalledWith('delete_room', { p_room_id: 'r1' })
+    expect(toast.success).toHaveBeenCalledWith("'Server Name' 방을 삭제했어요")
+    expect(onBack).toHaveBeenCalled()
+    expect(useStore.getState().unreadState.rooms.r1).toBe(0)
+  })
+
+  it('라운지 삭제 확인창 문구', async () => {
+    await renderView(lounge)
+    await userEvent.click(deleteButton()!)
+    expect(screen.getByText("'Server Name' 라운지를 삭제할까요? 참여자 3명의 익명 대화가 모두 삭제되고 라운지 목록에서도 사라져요. 되돌릴 수 없어요.")).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 취소하면 삭제 요청을 보내지 않는다', async () => {
+    const onBack = vi.fn()
+    await renderView(groupChat, onBack)
+    await userEvent.click(deleteButton()!)
+    await userEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(h.rpc).not.toHaveBeenCalled()
+    expect(onBack).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 서버가 삭제를 거부하면 오류 토스트, 화면·안 읽음 그대로', async () => {
+    h.rpc = vi.fn(async () => ({ data: null, error: { message: 'only the room owner can delete the room' } }))
+    const onBack = vi.fn()
+    await renderView(groupChat, onBack)
+    await userEvent.click(deleteButton()!)
+    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }))
+    expect(toast.error).toHaveBeenCalledWith('삭제하지 못했어요: only the room owner can delete the room')
+    expect(onBack).not.toHaveBeenCalled()
+    expect(useStore.getState().unreadState.rooms.r1).toBe(3)
+  })
+
+  it('라운지 넘기기: 확인창에 참여자 신원이 없고, 대상 없이 transfer_room_owner를 부른 뒤 나간다', async () => {
+    h.memberIds = ['me', 'user-b', 'user-c']
+    const onBack = vi.fn()
+    await renderView(lounge, onBack)
+    await userEvent.click(transferButton()!)
+
+    const dialog = screen.getByText(/가장 오래 있던 참여자에게 방장을 넘기고 라운지에서 나갈까요/).closest('div.relative')!
+    expect(dialog.textContent).not.toMatch(/user-b|user-c/)
+    expect(screen.queryByText(/member-picker/)).not.toBeInTheDocument()
+    expect(h.tables).not.toContain('profiles')
+
+    await userEvent.click(screen.getByRole('button', { name: '넘기고 나가기' }))
+    expect(h.rpc).toHaveBeenCalledWith('transfer_room_owner', { p_room_id: 'r1' })
+    expect(onBack).toHaveBeenCalled()
+  })
+
+  it('그룹 넘기기는 나를 뺀 멤버 선택창을 연다', async () => {
+    await renderView(groupChat)
+    await userEvent.click(transferButton()!)
+    expect(screen.getByText('member-picker:b,c')).toBeInTheDocument()
   })
 })

@@ -164,13 +164,15 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     if (!chat.id || !user) return
 
     try {
-      const { error: deleteError } = await supabase
+      const { error: deleteError, count } = await supabase
         .from('room_members')
-        .delete()
+        .delete({ count: 'exact' })
         .eq('room_id', chat.id)
         .eq('user_id', user.id)
 
       if (deleteError) throw deleteError
+      // RLS에 막히면 오류 없이 0행 (다른 멤버가 있는 방장)
+      if (count === 0) throw new Error("방장을 넘긴 뒤 나갈 수 있어요")
 
       toast.success(chat.type === 'open' ? "라운지에서 퇴장했습니다." : "그룹에서 퇴장했습니다.")
       // 나간 방의 안 읽음이 하단·헤더 합계에 남지 않게 (다시 열 수 없으니 여기서 지움)

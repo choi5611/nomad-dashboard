@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   deleteError: null as null | { message: string },
   rpcError: null as null | { message: string },
   history: [] as Record<string, unknown>[],
+  deleteCount: 1 as number | null,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -32,7 +33,7 @@ vi.mock('@/lib/supabase', () => {
       from: vi.fn(() => ({
         select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'friend', avatar_url: null } }) }) }),
         // 방 나가기: from('room_members').delete().eq().eq()
-        delete: () => ({ eq: () => ({ eq: async () => ({ error: h.deleteError }) }) }),
+        delete: () => ({ eq: () => ({ eq: async () => ({ error: h.deleteError, count: h.deleteCount }) }) }),
       })),
     },
   }
@@ -94,6 +95,7 @@ describe('useMessages 실시간 필터', () => {
 describe('useMessages 방 나가기', () => {
   beforeEach(() => {
     h.deleteError = null
+    h.deleteCount = 1
     useStore.setState({ fetchJoinedRooms: vi.fn(), unreadState: { city: 0, dms: { friend: 2 }, rooms: { 'room-1': 4, 'room-2': 1 } } })
   })
 
@@ -114,6 +116,17 @@ describe('useMessages 방 나가기', () => {
     await act(() => result.current.handleLeaveChat(onBack))
 
     expect(useStore.getState().unreadState.rooms['room-1']).toBe(4)
+    expect(onBack).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 오류 없이 0행이면(다른 멤버가 있는 방장, RLS) 나간 것으로 처리하지 않는다', async () => {
+    h.deleteCount = 0
+    const onBack = vi.fn()
+    const { result } = renderHook(() => useMessages(groupChat, me))
+    await act(() => result.current.handleLeaveChat(onBack))
+
+    expect(useStore.getState().unreadState.rooms['room-1']).toBe(4)
+    expect(useStore.getState().fetchJoinedRooms).not.toHaveBeenCalled()
     expect(onBack).not.toHaveBeenCalled()
   })
 })

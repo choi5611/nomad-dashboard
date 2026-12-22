@@ -1,6 +1,21 @@
 import { useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
+import { toast } from "sonner"
+
+// 방이 지워지면(방장 삭제·마지막 멤버 퇴장) 그 방을 열어 둔 화면을 닫는다
+// DELETE는 필터·RLS 없이 모든 방 삭제가 오고 old에 id만 있어서, 이름은 갱신 전 내 방 목록에서 찾는다
+function closeDeletedRoom(roomId: string, userId: string) {
+  const { activeChat, joinedRooms, setActiveChat, resetUnread } = useStore.getState()
+  const room = joinedRooms.find((r) => r.id === roomId)
+  const isOpen = activeChat?.type !== 'dm' && activeChat?.id === roomId
+  if (!room && !isOpen) return
+  resetUnread('room', roomId)
+  if (!isOpen) return
+  setActiveChat(null)
+  // 내가 지운 방이면 지운 쪽(DirectMessageView)에서 이미 알렸다
+  if (room?.created_by !== userId) toast.info(`방장이 '${room ? room.custom_name || room.name : activeChat?.name}' 방을 삭제했어요`)
+}
 
 export function useRealtimeSync(user: any) {
   // 1. Joined Rooms Sync (Member of which rooms?)
@@ -19,7 +34,10 @@ export function useRealtimeSync(user: any) {
       // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
       // shortcut: room_members DELETE마다 내 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'room_members' }, () => fetchJoinedRooms(user.id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_rooms' }, () => fetchJoinedRooms(user.id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_rooms' }, (payload) => {
+        if (payload.eventType === 'DELETE') closeDeletedRoom(payload.old.id as string, user.id)
+        fetchJoinedRooms(user.id)
+      })
       .subscribe()
 
     return () => {

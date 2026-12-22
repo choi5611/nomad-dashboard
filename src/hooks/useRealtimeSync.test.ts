@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store/useStore'
 import type { ChatRoom } from '@/types/friend'
@@ -19,6 +20,7 @@ vi.mock('@/lib/supabase', () => {
   }
   return { supabase: { channel: vi.fn(() => channel), removeChannel: vi.fn() } }
 })
+vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 
 beforeEach(() => {
   h.bindings = []
@@ -155,5 +157,83 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
     receiveCityMessage('tokyo')
     receiveCityMessage('seoul', 'me')
     expect(unread()).toEqual({ city: 0, dms: {}, rooms: {} })
+  })
+})
+
+// 방장이 방을 지우면 chat_rooms DELETE (필터·RLS 없이 모든 방 삭제가 오고 old에는 id만)
+describe('useRealtimeSync 방 삭제 실시간 반영', () => {
+  const group: ChatRoom = { id: 'group', name: 'G', created_by: 'owner', is_open: false, is_anonymous: false, custom_name: null }
+  const mine: ChatRoom = { id: 'mine', name: 'Mine', created_by: 'me', is_open: false, is_anonymous: false }
+  const fetchJoinedRooms = vi.fn()
+  const roomEvent = (eventType: string, id: string) =>
+    h.bindings.find((b) => b.filter.table === 'chat_rooms')!.cb({ eventType, old: { id }, new: eventType === 'DELETE' ? {} : { id } })
+
+  beforeEach(() => {
+    useStore.setState({
+      fetchJoinedRooms,
+      joinedRooms: [group, mine],
+      isChatOpen: true,
+      activeChat: { type: 'group', id: 'group', name: 'Opened' },
+      unreadState: { city: 0, dms: {}, rooms: { group: 2, other: 5 } },
+    })
+    renderHook(() => useRealtimeSync({ id: 'me' }))
+    fetchJoinedRooms.mockClear()
+  })
+
+  it('열어 둔 방이 지워지면 닫고 "방장이 \'이름\' 방을 삭제했어요", 내 방 목록 갱신', () => {
+    roomEvent('DELETE', 'group')
+    expect(useStore.getState().activeChat).toBeNull()
+    expect(toast.info).toHaveBeenCalledWith("방장이 'G' 방을 삭제했어요")
+    expect(fetchJoinedRooms).toHaveBeenCalledWith('me')
+    expect(useStore.getState().unreadState.rooms.group).toBe(0)
+  })
+
+  it('토스트 이름은 나에게만 보이는 이름 우선', () => {
+    useStore.setState({ joinedRooms: [{ ...group, custom_name: 'My Label' }] })
+    roomEvent('DELETE', 'group')
+    expect(toast.info).toHaveBeenCalledWith("방장이 'My Label' 방을 삭제했어요")
+  })
+
+  it('막혀야 함: 다른 방이 지워지면 열린 방은 그대로, 토스트 없음 (안 읽음만 정리)', () => {
+    useStore.setState({ joinedRooms: [group, mine, { ...group, id: 'other' }] })
+    roomEvent('DELETE', 'other')
+    expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'group', name: 'Opened' })
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(useStore.getState().unreadState.rooms).toEqual({ group: 2, other: 0 })
+  })
+
+  it('막혀야 함: 내가 없는 방(남의 방) 삭제는 아무것도 바꾸지 않는다', () => {
+    roomEvent('DELETE', 'stranger')
+    expect(useStore.getState().activeChat?.id).toBe('group')
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(useStore.getState().unreadState.rooms).toEqual({ group: 2, other: 5 })
+  })
+
+  it('엣지: 내가 지운 방은 닫기만 하고 "방장이" 토스트는 띄우지 않는다', () => {
+    useStore.setState({ activeChat: { type: 'group', id: 'mine', name: 'Mine' } })
+    roomEvent('DELETE', 'mine')
+    expect(useStore.getState().activeChat).toBeNull()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 같은 id의 DM 대화는 닫지 않는다', () => {
+    useStore.setState({ activeChat: { type: 'dm', id: 'group', name: 'Friend' } })
+    roomEvent('DELETE', 'group')
+    expect(useStore.getState().activeChat?.type).toBe('dm')
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 목록에 아직 없는 방을 열어 둔 채 지워지면 열 때 받은 이름으로 알린다', () => {
+    useStore.setState({ joinedRooms: [] })
+    roomEvent('DELETE', 'group')
+    expect(useStore.getState().activeChat).toBeNull()
+    expect(toast.info).toHaveBeenCalledWith("방장이 'Opened' 방을 삭제했어요")
+  })
+
+  it('방 정보가 바뀌면(UPDATE: 방장 넘기기 등) 열린 방은 그대로 두고 내 방 목록만 갱신', () => {
+    roomEvent('UPDATE', 'group')
+    expect(useStore.getState().activeChat?.id).toBe('group')
+    expect(fetchJoinedRooms).toHaveBeenCalledWith('me')
+    expect(toast.info).not.toHaveBeenCalled()
   })
 })
