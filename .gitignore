@@ -30,6 +30,9 @@ todo.*
 # Test files
 vitest.config.ts
 
+# 커버리지 리포트 (npm run test:coverage)
+coverage/
+
 # Playwright
 test-results/
 playwright-report/

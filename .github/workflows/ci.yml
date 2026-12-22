@@ -21,7 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run test:run
+      # 유닛 테스트 + 커버리지 기준선(vite.config.ts의 thresholds 아래로 떨어지면 실패)
+      - run: npm run test:coverage
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       # 로그인 없이 읽기만 하는 e2e (운영 Supabase에 씀 없음)
