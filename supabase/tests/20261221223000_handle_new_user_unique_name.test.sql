@@ -42,9 +42,9 @@ select tests.ok(length(pg_temp.username_of('long2')) = 15, '접미사 포함 15�
 select tests.create_user('longko', 'x8@a.com', '{"full_name": "가나다라마바사아자차카타"}');
 select tests.ok(pg_temp.username_of('longko') = '가나다라마바사아자차', '한글도 10자');
 
--- 이미 있는 이름과 대소문자만 다르면 다른 이름 (UNIQUE는 대소문자 구분)
+-- 이미 있는 이름과 대소문자만 달라도 겹친 것으로 봄 (20261222130000부터 대소문자 무시 UNIQUE)
 select tests.create_user('case', 'JohnDoe@c.com');
-select tests.ok(pg_temp.username_of('case') = 'JohnDoe', '대소문자 다르면 그대로');
+select tests.ok(pg_temp.username_of('case') = 'JohnDoe_' || left(tests.id('case')::text, 4), '대소문자만 달라도 접미사');
 
 -- 아바타: 메타 값이 있으면 그대로, 없으면 dicebear 기본값
 select tests.create_user('avatar', 'x9@a.com', '{"avatar_url": "https://example.com/a.png"}');
