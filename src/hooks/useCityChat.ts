@@ -10,6 +10,10 @@ import { useMessageDeletion } from "./useMessageDeletion"
 
 const PAGE_SIZE = 30
 
+// 나가는 중인 도시 채널 (이름 → 나가기 완료). 프레즌스 때문에 같은 도시는 모두 같은 이름을 써야 하는데,
+// 같은 이름 채널을 나가기 전에 다시 만들면 supabase-js가 나가는 채널을 돌려줘 구독이 죽는다 (도시 A→B→A 빠른 전환, RT-04)
+const leavingChannels = new Map<string, Promise<unknown>>()
+
 async function fetchCityMessages(cityId: string, page: number) {
   const from = page * PAGE_SIZE
   const to = from + PAGE_SIZE - 1
@@ -100,46 +104,60 @@ export function useCityChat(
   useEffect(() => {
     if (!cityId) return
 
-    const channel = supabase.channel(`chat:${cityId}`)
-    channelRef.current = channel
+    const topic = `chat:${cityId}`
+    let channel: RealtimeChannel | null = null
+    let closed = false
 
-    channel
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          // 서버 필터 미사용: "new york"처럼 공백 포함 city_id는 필터 파싱이 실패해
-          // 실시간 수신이 조용히 끊긴다. 전체 수신 후 아래에서 city_id 매칭.
-        },
-        async (payload) => {
-          if (payload.new.city_id !== cityId) return
+    const join = () => {
+      if (closed) return
+      const ch = supabase.channel(topic)
+      channel = ch
+      channelRef.current = ch
 
-          const { data } = await supabase
-            .from("profiles")
-            .select("username, avatar_url, country_code")
-            .eq("id", payload.new.author_id)
-            .single()
+      ch
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "messages",
+            // 서버 필터 미사용: "new york"처럼 공백 포함 city_id는 필터 파싱이 실패해
+            // 실시간 수신이 조용히 끊긴다. 전체 수신 후 아래에서 city_id 매칭.
+          },
+          async (payload) => {
+            if (payload.new.city_id !== cityId) return
 
-          const newMessage = { ...payload.new, profiles: data } as CityMessage
-          bufferRef.current.push(newMessage)
-        }
-      )
-      // 메시지 UPDATE는 삭제(delete_own_message)뿐
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
-        if (payload.new.city_id === cityId && payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
-      })
-      .on('presence', { event: 'sync' }, () => {
-        const newState = channel.presenceState()
-        const count = Object.keys(newState).length
-        setOnlineCount(count)
-      })
-      .subscribe(async (status) => {
-        if (status !== 'SUBSCRIBED') return
-        joinedRef.current = true
-        if (!isStealthRef.current) await channel.track({ online_at: new Date().toISOString() })
-      })
+            const { data } = await supabase
+              .from("profiles")
+              .select("username, avatar_url, country_code")
+              .eq("id", payload.new.author_id)
+              .single()
+
+            // 기다리는 사이 다른 도시로 옮겼으면 버린다 (버퍼는 도시와 상관없이 하나)
+            if (closed) return
+            const newMessage = { ...payload.new, profiles: data } as CityMessage
+            bufferRef.current.push(newMessage)
+          }
+        )
+        // 메시지 UPDATE는 삭제(delete_own_message)뿐
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
+          if (payload.new.city_id === cityId && payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
+        })
+        .on('presence', { event: 'sync' }, () => {
+          const newState = ch.presenceState()
+          const count = Object.keys(newState).length
+          setOnlineCount(count)
+        })
+        .subscribe(async (status) => {
+          if (status !== 'SUBSCRIBED' || closed) return
+          joinedRef.current = true
+          if (!isStealthRef.current) await ch.track({ online_at: new Date().toISOString() })
+        })
+    }
+
+    const leaving = leavingChannels.get(topic)
+    if (leaving) leaving.then(join)
+    else join()
 
     // 200ms 배치 flush (렌더 폭주 방지)
     const timer = setInterval(() => {
@@ -160,10 +178,16 @@ export function useCityChat(
     }, 200)
 
     return () => {
+      closed = true
       channelRef.current = null
       joinedRef.current = false
-      supabase.removeChannel(channel)
       clearInterval(timer)
+      if (!channel) return
+      const done = Promise.resolve(supabase.removeChannel(channel)).catch(() => {})
+      leavingChannels.set(topic, done)
+      done.finally(() => {
+        if (leavingChannels.get(topic) === done) leavingChannels.delete(topic)
+      })
     }
   }, [cityId, markDeleted])
 

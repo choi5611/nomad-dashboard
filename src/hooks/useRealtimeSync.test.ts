@@ -51,6 +51,16 @@ describe('useRealtimeSync 내 방 목록', () => {
     expect(useStore.getState().joinedRooms).toEqual([])
   })
 
+  it('엣지: 정리 직후 다시 만들어도(StrictMode·로그인 전환) 채널 이름이 겹치지 않는다 (RT-04)', () => {
+    useStore.setState({ fetchJoinedRooms: vi.fn() })
+    const first = renderHook(() => useRealtimeSync({ id: 'me' }))
+    first.unmount()
+    renderHook(() => useRealtimeSync({ id: 'me' }))
+    const topics = vi.mocked(supabase.channel).mock.calls.map(([topic]) => topic)
+    expect(topics.length).toBeGreaterThanOrEqual(6)
+    expect(new Set(topics).size).toBe(topics.length)
+  })
+
   it('엣지: 언마운트하면 만든 채널을 모두 정리한다', () => {
     useStore.setState({ fetchJoinedRooms: vi.fn() })
     const { unmount } = renderHook(() => useRealtimeSync({ id: 'me' }))

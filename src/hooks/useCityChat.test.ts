@@ -13,6 +13,10 @@ const h = vi.hoisted(() => ({
   handlers: {} as Record<string, Handler>,
   // 테스트가 insert 응답 시점을 정할 때 채운다 (없으면 바로 성공)
   insertResult: null as null | Promise<InsertResult>,
+  topics: [] as string[],
+  // 채널 나가기(removeChannel)가 끝나는 시점 (없으면 바로)
+  removeResult: undefined as undefined | Promise<void>,
+  channel: null as null | { subscribe: ReturnType<typeof vi.fn> },
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -27,10 +31,14 @@ vi.mock('@/lib/supabase', () => {
     track: vi.fn(),
     untrack: vi.fn(),
   }
+  h.channel = channel
   return {
     supabase: {
-      channel: vi.fn(() => channel),
-      removeChannel: vi.fn(),
+      channel: vi.fn((topic: string) => {
+        h.topics.push(topic)
+        return channel
+      }),
+      removeChannel: vi.fn(() => h.removeResult),
       rpc: vi.fn(async () => ({ error: null })),
       from: vi.fn(() => ({
         insert: (row: Record<string, unknown>) => ({
@@ -248,5 +256,46 @@ describe('useCityChat 보내기 실패 문구', () => {
 
     expect(toast.error).toHaveBeenCalledWith(expected)
     expect(result.current.messages).toHaveLength(0) // 낙관적 메시지는 빠진다
+  })
+})
+
+describe('useCityChat 도시를 빨리 오가도 구독이 살아 있다 (RT-04)', () => {
+  beforeEach(() => {
+    h.history = { pages: [] }
+    h.topics = []
+    h.channel!.subscribe.mockClear()
+  })
+  afterEach(() => {
+    h.removeResult = undefined
+  })
+
+  it('A→B→A: A 채널이 아직 나가는 중이면 나간 뒤에 같은 이름(프레즌스 공유)으로 다시 만든다', async () => {
+    let finishLeave!: () => void
+    h.removeResult = new Promise<void>((r) => { finishLeave = r })
+    const { rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    rerender({ city: 'Busan' })
+    rerender({ city: 'Seoul' })
+    // 나가는 중인 seoul 채널을 돌려받아 죽은 구독이 되지 않게, 아직 만들지 않는다
+    expect(h.topics).toEqual(['chat:seoul', 'chat:busan'])
+
+    await act(async () => finishLeave())
+    expect(h.topics).toEqual(['chat:seoul', 'chat:busan', 'chat:seoul'])
+    expect(h.channel!.subscribe).toHaveBeenCalledTimes(3)
+  })
+
+  it('엣지: 기다리는 사이 또 다른 도시로 옮기면 옛 도시 채널은 만들지 않는다', async () => {
+    let finishLeave!: () => void
+    h.removeResult = new Promise<void>((r) => { finishLeave = r })
+    const { rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    rerender({ city: 'Busan' })
+    rerender({ city: 'Seoul' })
+    rerender({ city: 'Tokyo' })
+    await act(async () => finishLeave())
+    expect(h.topics).toEqual(['chat:seoul', 'chat:busan', 'chat:tokyo'])
+  })
+
+  it('나가는 중인 채널이 없으면 바로 만든다', () => {
+    renderHook(() => useCityChat('Seoul', me, null))
+    expect(h.topics).toEqual(['chat:seoul'])
   })
 })
