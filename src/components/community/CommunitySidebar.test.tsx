@@ -442,6 +442,26 @@ describe('CommunitySidebar 카테고리 배지 (CH-02)', () => {
   })
 })
 
+describe('CommunitySidebar 글 작성자 아바타 (BUG-34·N22)', () => {
+  const avatar = (id: string) => within(card(id)).getByRole('img', { name: 'writer' }).getAttribute('src')
+
+  it('막혀야 함: 사진 없는 같은 작성자의 기본 아바타가 글마다 바뀌지 않는다 (예전엔 글 id로 만듦)', async () => {
+    await mount()
+    expect(avatar('s0')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=a')
+    expect(avatar('s1')).toBe(avatar('s0'))
+  })
+
+  it('막혀야 함: 허용 목록 밖 주소는 띄우지 않고 작성자 기본 그림, 허용된 주소는 그대로', async () => {
+    h.feed = [
+      { ...post('s0', 'seoul', 20), author_avatar_url: 'https://tracker.example/p.png' },
+      { ...post('s1', 'seoul', 19), author_avatar_url: 'https://avatars.githubusercontent.com/u/1' },
+    ]
+    await mount()
+    expect(avatar('s0')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=a')
+    expect(avatar('s1')).toBe('https://avatars.githubusercontent.com/u/1')
+  })
+})
+
 describe('CommunitySidebar 피드 탭과 채팅 탭은 따로 (UX-13)', () => {
   beforeEach(emptyCity)
 

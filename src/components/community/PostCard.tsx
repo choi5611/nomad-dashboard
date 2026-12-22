@@ -10,6 +10,7 @@ import ImageCarousel from "./ImageCarousel"
 import PostActions from "./PostActions"
 import CommentSection, { NAV_HIGHLIGHT_MS } from "./CommentSection"
 import ConfirmModal from "../ui/ConfirmModal"
+import { avatarSrc } from "@/utils/media"
 import UserProfileModal from "./UserProfileModal"
 import type { LucideIcon } from "lucide-react"
 
@@ -53,7 +54,8 @@ const PostCard = memo(function PostCard({
   const cardRef = useRef<HTMLDivElement>(null)
 
   const authorName = post.profiles?.username || "익명"
-  const avatarUrl = post.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.id}`
+  // 허용된 주소만 띄우고(N22), 사진이 없으면 다른 화면처럼 작성자 id로 만든 기본 그림 (예전엔 글 id라 글마다 얼굴이 바뀜, BUG-34)
+  const avatarUrl = avatarSrc(post.profiles?.avatar_url, post.author_id)
   const formattedDate = new Date(post.created_at).toLocaleDateString()
   const isAuthor = user?.id === post.author_id
 

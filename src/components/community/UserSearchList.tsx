@@ -83,7 +83,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
           >
             <div className="relative">
               <img
-                src={avatarSrc(user.avatar_url, user.username)}
+                src={avatarSrc(user.avatar_url, user.id)}
                 alt={user.username}
                 className="w-12 h-12 rounded-xl object-cover border border-white/10"
               />

@@ -61,4 +61,9 @@ describe('UserSearchList', () => {
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(h.search.refetch).toHaveBeenCalledTimes(1)
   })
+
+  it('BUG-34: 사진 없는 사람의 기본 아바타는 다른 화면(글·댓글·친구)처럼 사용자 id로 — 닉네임을 바꿔도 같은 얼굴', () => {
+    render(<UserSearchList searchQuery="노마" />)
+    expect(screen.getByRole('img', { name: '노마드킴' })).toHaveAttribute('src', 'https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
+  })
 })

@@ -165,3 +165,31 @@ describe('CommentItem 답글·삭제 버튼 (UX-04)', () => {
     expect(actions.className).not.toMatch(/(^|\s|:)group-hover:opacity-100/)
   })
 })
+
+describe('CommentItem 아바타 (N22)', () => {
+  const renderAvatar = (avatar_url: string | null) => {
+    const { container } = render(
+      <CommentItem
+        comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'u-a', username: 'alice', avatar_url } }}
+        onReply={vi.fn()}
+        onDelete={vi.fn()}
+        onAvatarClick={vi.fn()}
+      />,
+    )
+    return container.querySelector('img')!.getAttribute('src')
+  }
+
+  it('되어야 함: 허용된 프로필 사진(GitHub 등)은 그대로', () => {
+    expect(renderAvatar('https://avatars.githubusercontent.com/u/1')).toBe('https://avatars.githubusercontent.com/u/1')
+  })
+
+  it('막혀야 함: 허용 목록 밖 주소(보는 사람 IP가 새는 외부 서버)는 띄우지 않고 작성자 id로 만든 기본 그림', () => {
+    for (const url of ['https://tracker.example/p.png', 'http://api.dicebear.com/x.svg', 'javascript:alert(1)']) {
+      expect(renderAvatar(url)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u-a')
+    }
+  })
+
+  it('엣지: 사진이 없으면 작성자 id로 만든 기본 그림', () => {
+    expect(renderAvatar(null)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u-a')
+  })
+})
