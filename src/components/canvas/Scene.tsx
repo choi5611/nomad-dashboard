@@ -1,6 +1,6 @@
 import { Canvas, useFrame } from "@react-three/fiber"
 import { CameraControls, Stars } from "@react-three/drei"
-import { Suspense, useRef, useEffect } from "react"
+import { Suspense, useRef, useEffect, useState, useSyncExternalStore } from "react"
 import Globe from "./Globe"
 import { useStore } from "@/store/useStore"
 import { getPositionFromLatLon } from "./math"
@@ -76,10 +76,42 @@ function SceneContent() {
   )
 }
 
+const subscribeVisibility = (onChange: () => void) => {
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+// 지구본이 안 보이는 동안 그리기를 멈춤: 탭이 숨겨짐, 휴대폰에서 피드·채팅·설정이 전체 화면을 덮음,
+// 로그인·설정이 화면 전체를 흐린 배경으로 덮음 (데스크톱 피드·채팅은 옆에 붙어 지구본이 보이므로 계속 그림)
+function useGlobePaused(isMobile: boolean) {
+  const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden)
+  const covered = useStore((s) =>
+    s.isLoginModalOpen || s.isSettingsOpen || (isMobile && (s.isSidebarOpen || s.isChatOpen))
+  )
+  const [settled, setSettled] = useState(false)
+  // 덮고 1초 뒤에 멈춤: 패널이 밀려 들어오는 동안과 도시 선택 카메라 이동은 그대로 보이게. 다시 보일 때는 바로 재개
+  useEffect(() => {
+    if (!covered) return
+    const id = setTimeout(() => setSettled(true), 1000)
+    return () => {
+      clearTimeout(id)
+      setSettled(false)
+    }
+  }, [covered])
+  return hidden || (covered && settled)
+}
+
 export default function Scene() {
+  const isMobile = useMediaQuery("(max-width: 767px)")
+  const paused = useGlobePaused(isMobile)
   return (
     <div className="absolute inset-0 z-0 bg-black">
-      <Canvas camera={{ position: [0, 0, 20], fov: 45 }}>
+      {/* 해상도 상한: 휴대폰 1.5 (R3F 기본 2 → DPR 3 기기에서 그리는 픽셀 44% 감소), 데스크톱은 기본값과 같은 2 */}
+      <Canvas
+        camera={{ position: [0, 0, 20], fov: 45 }}
+        dpr={[1, isMobile ? 1.5 : 2]}
+        frameloop={paused ? "never" : "always"}
+      >
         <Suspense fallback={null}>
           <SceneContent />
         </Suspense>
