@@ -1,3 +1,4 @@
+import { Profiler } from 'react'
 import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import ClockWidget from './ClockWidget'
@@ -63,5 +64,48 @@ describe('ClockWidget', () => {
     render(<ClockWidget timezone="Asia/Seoul" />)
     act(() => vi.advanceTimersByTime(60_000))
     shows('00:06', '2026-12-23 (Seoul)')
+  })
+
+  it('분 경계 사이에는 다시 그리지 않고, 분 경계에서 한 번만 다시 그린다', () => {
+    const onRender = vi.fn()
+    render(
+      <Profiler id="clock" onRender={onRender}>
+        <ClockWidget timezone="Asia/Seoul" />
+      </Profiler>,
+    )
+    onRender.mockClear()
+
+    act(() => vi.advanceTimersByTime(59_999))
+    expect(onRender).not.toHaveBeenCalled()
+    shows('00:05', '2026-12-23 (Seoul)')
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(onRender).toHaveBeenCalledTimes(1)
+    shows('00:06', '2026-12-23 (Seoul)')
+  })
+
+  it('분 중간(30.5초)에 열어도 다음 분 경계에 바로 바뀐다', () => {
+    vi.setSystemTime(new Date('2026-12-22T15:05:30.500Z'))
+    render(<ClockWidget timezone="Asia/Seoul" />)
+
+    act(() => vi.advanceTimersByTime(29_499))
+    shows('00:05', '2026-12-23 (Seoul)')
+    act(() => vi.advanceTimersByTime(1))
+    shows('00:06', '2026-12-23 (Seoul)')
+  })
+
+  it('날짜가 바뀌는 자정 경계에서 날짜도 함께 바뀐다', () => {
+    vi.setSystemTime(new Date('2026-12-22T14:59:59Z'))
+    render(<ClockWidget timezone="Asia/Seoul" />)
+    shows('23:59', '2026-12-22 (Seoul)')
+
+    act(() => vi.advanceTimersByTime(1000))
+    shows('00:00', '2026-12-23 (Seoul)')
+  })
+
+  it('사라지면 타이머를 남기지 않는다', () => {
+    const { unmount } = render(<ClockWidget timezone="Asia/Seoul" />)
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

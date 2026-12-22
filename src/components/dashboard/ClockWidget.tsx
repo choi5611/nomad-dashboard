@@ -19,9 +19,17 @@ function validTimeZone(timeZone: string) {
 export default function ClockWidget({ timezone }: ClockWidgetProps) {
   const [time, setTime] = useState(new Date())
 
+  // 시:분만 보여 주므로 매초가 아니라 다음 분 경계에만 다시 그린다 (모든 시간대 오프셋이 분 단위라 UTC 분 경계와 같음)
   useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000)
-    return () => clearInterval(timer)
+    let timer: ReturnType<typeof setTimeout>
+    const schedule = () => {
+      timer = setTimeout(() => {
+        setTime(new Date())
+        schedule()
+      }, 60_000 - (Date.now() % 60_000))
+    }
+    schedule()
+    return () => clearTimeout(timer)
   }, [])
 
   const timeZone = validTimeZone(timezone)
