@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   deleteCount: 1 as number | null,
   insertError: null as null | { code: string; message: string },
   subscribeCbs: [] as ((status: string) => void)[],
+  filters: [] as string[],
   invalidate: vi.fn(),
   // useQueryClient는 실제처럼 늘 같은 객체 (effect 의존성)
   client: {} as Record<string, unknown>,
@@ -24,8 +25,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase', () => {
   const channel = {
-    on: vi.fn((_type: string, filter: { event: string }, cb: Handler) => {
+    on: vi.fn((_type: string, filter: { event: string; filter?: string }, cb: Handler) => {
       h.handlers[filter.event] = cb
+      h.filters.push(`${filter.event} ${filter.filter}`)
       return channel
     }),
     subscribe: vi.fn((cb: (status: string) => void) => {
@@ -114,6 +116,29 @@ describe('useMessages 실시간 필터', () => {
     const dm = renderHook(() => useMessages(dmChat, me))
     await receive({ id: 'my-dm', sender_id: 'me', receiver_id: 'friend', room_id: null })
     expect(dm.result.current.messages.map(m => m.id)).toEqual(['my-dm'])
+  })
+})
+
+describe('useMessages 서버 필터 (RT-02)', () => {
+  beforeEach(() => {
+    h.filters = []
+  })
+
+  it('DM은 상대가 보낸 것과 내가 상대에게 보낸 것만 (새 메시지·삭제 모두)', () => {
+    renderHook(() => useMessages(dmChat, me))
+    expect(h.filters.sort()).toEqual(['INSERT receiver_id=eq.friend', 'INSERT sender_id=eq.friend', 'UPDATE receiver_id=eq.friend', 'UPDATE sender_id=eq.friend'])
+  })
+
+  it('방(그룹·라운지)은 이 방 것만', () => {
+    renderHook(() => useMessages({ type: 'open', id: 'lounge-1', name: 'L' }, me))
+    expect(h.filters.sort()).toEqual(['INSERT room_id=eq.lounge-1', 'UPDATE room_id=eq.lounge-1'])
+  })
+
+  it('엣지: 같은 대화를 닫았다 바로 열어도 채널 이름이 겹치지 않는다 (RT-04)', () => {
+    renderHook(() => useMessages(groupChat, me)).unmount()
+    renderHook(() => useMessages(groupChat, me))
+    const [a, b] = vi.mocked(supabase.channel).mock.calls.slice(-2).map(([t]) => t)
+    expect(a).not.toBe(b)
   })
 })
 

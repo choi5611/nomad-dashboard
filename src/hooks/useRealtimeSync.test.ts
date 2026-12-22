@@ -1,20 +1,22 @@
-import { renderHook } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store/useStore'
+import type { User } from '@supabase/supabase-js'
 import type { ChatRoom } from '@/types/friend'
 import { useRealtimeSync } from './useRealtimeSync'
 
-// 채널에 걸린 실시간 핸들러를 잡아서 테스트에서 직접 이벤트를 넣는다
-type Binding = { filter: { event: string; table: string; filter?: string }; cb: (payload?: unknown) => void }
+// 채널에 걸린 실시간 핸들러를 잡아서 테스트에서 직접 이벤트를 넣는다. 정리(removeChannel)된 채널의 핸들러는 더 안 불린다
+type Binding = { filter: { event: string; table: string; filter?: string }; cb: (payload?: unknown) => void; ch: { removed?: boolean } }
 const h = vi.hoisted(() => ({ bindings: [] as Binding[], subscribeCbs: {} as Record<string, (status: string) => void> }))
 
 vi.mock('@/lib/supabase', () => {
   const channel = (topic: string) => {
     const ch = {
+      removed: false,
       on: vi.fn((_type: string, filter: Binding['filter'], cb: Binding['cb']) => {
-        h.bindings.push({ filter, cb })
+        h.bindings.push({ filter, cb, ch })
         return ch
       }),
       subscribe: vi.fn((cb?: (status: string) => void) => {
@@ -24,9 +26,23 @@ vi.mock('@/lib/supabase', () => {
     }
     return ch
   }
-  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn() } }
+  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn((ch: { removed: boolean }) => { ch.removed = true }) } }
 })
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
+
+const me = { id: 'me' } as User
+const live = () => h.bindings.filter((b) => !b.ch.removed)
+
+// 서버 필터 흉내 (앱이 쓰는 eq·in만): 필터에 안 맞는 행은 서버가 보내지 않는다
+function matches(filter: string | undefined, row: Record<string, unknown>) {
+  if (!filter) return true
+  const [, col, op, value] = filter.match(/^(\w+)=(eq|in)\.(.*)$/)!
+  const v = String(row[col])
+  return op === 'eq' ? v === value : value.slice(1, -1).split(',').includes(v)
+}
+function emit(table: string, event: string, row: Record<string, unknown>) {
+  for (const b of live()) if (b.filter.table === table && b.filter.event === event && matches(b.filter.filter, row)) b.cb({ new: row })
+}
 
 beforeEach(() => {
   h.bindings = []
@@ -38,7 +54,7 @@ describe('useRealtimeSync 내 방 목록', () => {
   it('다른 기기에서 방을 나가면(room_members DELETE) 내 방 목록을 다시 받는다', () => {
     const fetchJoinedRooms = vi.fn()
     useStore.setState({ fetchJoinedRooms })
-    renderHook(() => useRealtimeSync({ id: 'me' }))
+    renderHook(() => useRealtimeSync(me))
     fetchJoinedRooms.mockClear()
 
     const onDelete = h.bindings.find((b) => b.filter.table === 'room_members' && b.filter.event === 'DELETE')
@@ -51,7 +67,7 @@ describe('useRealtimeSync 내 방 목록', () => {
   it('끊겼다 다시 붙으면 그 사이 바뀐 내 방 목록을 다시 받는다 (처음 붙을 땐 한 번만) (RT-01)', () => {
     const fetchJoinedRooms = vi.fn()
     useStore.setState({ fetchJoinedRooms })
-    renderHook(() => useRealtimeSync({ id: 'me' }))
+    renderHook(() => useRealtimeSync(me))
     const status = h.subscribeCbs['joined-rooms-sync']
     expect(fetchJoinedRooms).toHaveBeenCalledTimes(1)
 
@@ -75,9 +91,9 @@ describe('useRealtimeSync 내 방 목록', () => {
 
   it('엣지: 정리 직후 다시 만들어도(StrictMode·로그인 전환) 채널 이름이 겹치지 않는다 (RT-04)', () => {
     useStore.setState({ fetchJoinedRooms: vi.fn() })
-    const first = renderHook(() => useRealtimeSync({ id: 'me' }))
+    const first = renderHook(() => useRealtimeSync(me))
     first.unmount()
-    renderHook(() => useRealtimeSync({ id: 'me' }))
+    renderHook(() => useRealtimeSync(me))
     const topics = vi.mocked(supabase.channel).mock.calls.map(([topic]) => topic)
     expect(topics.length).toBeGreaterThanOrEqual(6)
     expect(new Set(topics).size).toBe(topics.length)
@@ -85,7 +101,7 @@ describe('useRealtimeSync 내 방 목록', () => {
 
   it('엣지: 언마운트하면 만든 채널을 모두 정리한다', () => {
     useStore.setState({ fetchJoinedRooms: vi.fn() })
-    const { unmount } = renderHook(() => useRealtimeSync({ id: 'me' }))
+    const { unmount } = renderHook(() => useRealtimeSync(me))
     const created = vi.mocked(supabase.channel).mock.calls.length
     unmount()
     expect(supabase.removeChannel).toHaveBeenCalledTimes(created)
@@ -99,9 +115,7 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
   const seoul = { name: 'Seoul', lat: 0, lng: 0, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
   const unread = () => useStore.getState().unreadState
 
-  function insert(table: string, row: Record<string, unknown>) {
-    h.bindings.find((b) => b.filter.table === table && b.filter.event === 'INSERT')!.cb({ new: row })
-  }
+  const insert = (table: string, row: Record<string, unknown>) => emit(table, 'INSERT', row)
   const receiveRoomMessage = (roomId: string, sender = 'other') =>
     insert('direct_messages', { sender_id: sender, receiver_id: null, room_id: roomId })
   const receiveDm = (sender: string) => insert('direct_messages', { sender_id: sender, receiver_id: 'me', room_id: null })
@@ -117,7 +131,7 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
       activeTab: 'city',
       activeChat: null,
     })
-    renderHook(() => useRealtimeSync({ id: 'me' }))
+    renderHook(() => useRealtimeSync(me))
   })
 
   it('라운지를 라운지 탭에서 보는 중이면 안 는다', () => {
@@ -197,8 +211,14 @@ describe('useRealtimeSync 방 삭제 실시간 반영', () => {
   const group: ChatRoom = { id: 'group', name: 'G', created_by: 'owner', is_open: false, is_anonymous: false, custom_name: null }
   const mine: ChatRoom = { id: 'mine', name: 'Mine', created_by: 'me', is_open: false, is_anonymous: false }
   const fetchJoinedRooms = vi.fn()
-  const roomEvent = (eventType: string, id: string) =>
-    h.bindings.find((b) => b.filter.table === 'chat_rooms')!.cb({ eventType, old: { id }, new: eventType === 'DELETE' ? {} : { id } })
+  // DELETE는 서버가 필터 없이 모든 방 삭제를 보낸다 (old에 id만)
+  const roomEvent = (eventType: string, id: string) => {
+    for (const b of live()) {
+      if (b.filter.table !== 'chat_rooms' || b.filter.event !== eventType) continue
+      if (eventType === 'DELETE') b.cb({ eventType, old: { id }, new: {} })
+      else if (matches(b.filter.filter, { id })) b.cb({ eventType, old: { id }, new: { id } })
+    }
+  }
 
   beforeEach(() => {
     useStore.setState({
@@ -208,7 +228,7 @@ describe('useRealtimeSync 방 삭제 실시간 반영', () => {
       activeChat: { type: 'group', id: 'group', name: 'Opened' },
       unreadState: { city: 0, dms: {}, rooms: { group: 2, other: 5 } },
     })
-    renderHook(() => useRealtimeSync({ id: 'me' }))
+    renderHook(() => useRealtimeSync(me))
     fetchJoinedRooms.mockClear()
   })
 
@@ -234,8 +254,9 @@ describe('useRealtimeSync 방 삭제 실시간 반영', () => {
     expect(useStore.getState().unreadState.rooms).toEqual({ group: 2, other: 0 })
   })
 
-  it('막혀야 함: 내가 없는 방(남의 방) 삭제는 아무것도 바꾸지 않는다', () => {
+  it('막혀야 함: 내가 없는 방(남의 방) 삭제는 아무것도 바꾸지 않는다 (내 방 목록도 다시 받지 않음)', () => {
     roomEvent('DELETE', 'stranger')
+    expect(fetchJoinedRooms).not.toHaveBeenCalled()
     expect(useStore.getState().activeChat?.id).toBe('group')
     expect(toast.info).not.toHaveBeenCalled()
     expect(useStore.getState().unreadState.rooms).toEqual({ group: 2, other: 5 })
@@ -267,5 +288,58 @@ describe('useRealtimeSync 방 삭제 실시간 반영', () => {
     expect(useStore.getState().activeChat?.id).toBe('group')
     expect(fetchJoinedRooms).toHaveBeenCalledWith('me')
     expect(toast.info).not.toHaveBeenCalled()
+  })
+})
+
+// 전 세계 메시지를 모든 사용자가 받지 않게 서버 필터로 거른다 (RT-02)
+describe('useRealtimeSync 서버 필터', () => {
+  const room = (id: string): ChatRoom => ({ id, name: id, created_by: 'x', is_open: false, is_anonymous: false })
+  const fetchJoinedRooms = vi.fn()
+  const unread = () => useStore.getState().unreadState
+
+  beforeEach(() => {
+    fetchJoinedRooms.mockClear()
+    useStore.setState({ fetchJoinedRooms, joinedRooms: [room('r2'), room('r1')], unreadState: { city: 0, dms: {}, rooms: {} }, isChatOpen: false, activeChat: null })
+  })
+
+  it('DM은 나에게 온 것만, 방 메시지·방 정보 변경은 내 방 것만 구독한다 (direct_messages 구독은 모두 필터가 있음)', () => {
+    renderHook(() => useRealtimeSync(me))
+    const filtersOf = (table: string, event: string) => live().filter((b) => b.filter.table === table && b.filter.event === event).map((b) => b.filter.filter)
+    expect(filtersOf('direct_messages', 'INSERT').sort()).toEqual(['receiver_id=eq.me', 'room_id=in.(r1,r2)'])
+    expect(filtersOf('chat_rooms', 'UPDATE')).toEqual(['id=in.(r1,r2)'])
+    // 도시 채팅은 도시 id 형식 결정(D-86) 전이라 필터 없음
+    expect(filtersOf('messages', 'INSERT')).toEqual([undefined])
+  })
+
+  it('막혀야 함: 남에게 간 DM·내가 없는 방 메시지·남의 방 정보 변경은 서버가 보내지 않는다', () => {
+    renderHook(() => useRealtimeSync(me))
+    emit('direct_messages', 'INSERT', { sender_id: 'a', receiver_id: 'b', room_id: null })
+    emit('direct_messages', 'INSERT', { sender_id: 'a', receiver_id: null, room_id: 'stranger' })
+    emit('chat_rooms', 'UPDATE', { id: 'stranger' })
+    expect(unread()).toEqual({ city: 0, dms: {}, rooms: {} })
+    expect(fetchJoinedRooms).toHaveBeenCalledTimes(1) // 처음 한 번만
+  })
+
+  it('내 방 목록이 바뀌면 새 방 id로 다시 구독하고 옛 채널은 정리한다', () => {
+    renderHook(() => useRealtimeSync(me))
+    act(() => useStore.setState({ joinedRooms: [room('r1'), room('r3')] }))
+
+    emit('direct_messages', 'INSERT', { sender_id: 'a', room_id: 'r3' })
+    emit('direct_messages', 'INSERT', { sender_id: 'a', room_id: 'r2' })
+    expect(unread().rooms).toEqual({ r3: 1 })
+    expect(live().filter((b) => b.filter.filter?.startsWith('room_id=')).map((b) => b.filter.filter)).toEqual(['room_id=in.(r1,r3)'])
+  })
+
+  it('엣지: 방 목록이 내용만 바뀌면(이름 변경 등, 같은 id) 다시 구독하지 않는다', () => {
+    renderHook(() => useRealtimeSync(me))
+    const created = vi.mocked(supabase.channel).mock.calls.length
+    act(() => useStore.setState({ joinedRooms: [{ ...room('r1'), name: 'renamed' }, room('r2')] }))
+    expect(vi.mocked(supabase.channel).mock.calls.length).toBe(created)
+  })
+
+  it('엣지: 들어간 방이 없으면 방 채널을 만들지 않는다', () => {
+    useStore.setState({ joinedRooms: [] })
+    renderHook(() => useRealtimeSync(me))
+    expect(live().some((b) => b.filter.filter?.startsWith('room_id='))).toBe(false)
   })
 })

@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
+import type { User } from "@supabase/supabase-js"
 
 // 같은 이름 채널을 정리 직후 다시 만들면 supabase-js가 나가는 중인 채널을 돌려줘 구독이 조용히 죽는다 (RT-04) → 이름 끝에 일련번호
 let channelSeq = 0
@@ -9,19 +10,24 @@ const uniqueTopic = (name: string) => `${name}:${++channelSeq}`
 
 // 방이 지워지면(방장 삭제·마지막 멤버 퇴장) 그 방을 열어 둔 화면을 닫는다
 // DELETE는 필터·RLS 없이 모든 방 삭제가 오고 old에 id만 있어서, 이름은 갱신 전 내 방 목록에서 찾는다
+// 반환: 내 방(목록에 있거나 열어 둔 방)이었는지
 function closeDeletedRoom(roomId: string, userId: string) {
   const { activeChat, joinedRooms, setActiveChat, resetUnread } = useStore.getState()
   const room = joinedRooms.find((r) => r.id === roomId)
   const isOpen = activeChat?.type !== 'dm' && activeChat?.id === roomId
-  if (!room && !isOpen) return
+  if (!room && !isOpen) return false
   resetUnread('room', roomId)
-  if (!isOpen) return
+  if (!isOpen) return true
   setActiveChat(null)
   // 내가 지운 방이면 지운 쪽(DirectMessageView)에서 이미 알렸다
   if (room?.created_by !== userId) toast.info(`방장이 '${room ? room.custom_name || room.name : activeChat?.name}' 방을 삭제했어요`)
+  return true
 }
 
-export function useRealtimeSync(user: any) {
+export function useRealtimeSync(user: User | null) {
+  // 내가 들어간 방 id (바뀔 때만 방 채널을 다시 만든다)
+  const roomIdsKey = useStore((s) => s.joinedRooms.map((r) => r.id).sort().join(','))
+
   // 1. Joined Rooms Sync (Member of which rooms?)
   useEffect(() => {
     if (!user) {
@@ -39,9 +45,9 @@ export function useRealtimeSync(user: any) {
       // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
       // shortcut: room_members DELETE마다 내 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'room_members' }, () => fetchJoinedRooms(user.id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_rooms' }, (payload) => {
-        if (payload.eventType === 'DELETE') closeDeletedRoom(payload.old.id as string, user.id)
-        fetchJoinedRooms(user.id)
+      // 방 삭제도 필터가 안 먹어 모든 방 삭제가 온다 → 내 방일 때만 목록을 다시 받음 (방 정보 변경은 아래 방 채널, RT-02)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_rooms' }, (payload) => {
+        if (closeDeletedRoom(payload.old.id as string, user.id)) fetchJoinedRooms(user.id)
       })
       .subscribe((status) => {
         if (status !== 'SUBSCRIBED') return
@@ -55,13 +61,13 @@ export function useRealtimeSync(user: any) {
     }
   }, [user])
 
-  // 2. Notifications (Unread Badges)
+  // 2. 안 읽음 배지: 도시·DM
   useEffect(() => {
     if (!user) return
     const { incrementUnread } = useStore.getState()
     const currentUserId = user.id
 
-    // City Chat Notifications
+    // 도시 채팅: shortcut: 서버 필터 없이 전 세계 도시 메시지를 받음, 도시 id 형식(공백) 결정(D-86) 뒤 city_id 필터
     const cityChannel = supabase.channel(uniqueTopic('global-chat-tracker'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
         const { isChatOpen, selectedCity, activeTab, activeChat } = useStore.getState()
@@ -72,24 +78,14 @@ export function useRealtimeSync(user: any) {
       })
       .subscribe()
 
-    // DM Notifications
+    // DM: 나에게 온 것만 서버가 보낸다 (RT-02)
     const dmChannel = supabase.channel(uniqueTopic('global-dm-tracker'))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, async (payload) => {
-        const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
-        if (payload.new.sender_id !== currentUserId) {
-          if (payload.new.receiver_id === currentUserId) {
-            // 보이는 중 = 채팅이 열려 있고 그 대화가 activeChat (라운지는 친구 탭에서도, 프로필 DM은 어느 탭에서도 열림)
-            const isVisible = isChatOpen && activeChat?.type === 'dm' && activeChat?.id === payload.new.sender_id
-            if (!isVisible) incrementUnread('dm', payload.new.sender_id)
-          } else if (payload.new.room_id) {
-            // 내가 실제로 가입한 방인지 엄격하게 체크
-            const room = joinedRooms.find(r => r.id === payload.new.room_id)
-            if (!room) return
-
-            const isVisible = isChatOpen && activeChat?.id === payload.new.room_id
-            if (!isVisible) incrementUnread('room', payload.new.room_id)
-          }
-        }
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `receiver_id=eq.${currentUserId}` }, (payload) => {
+        if (payload.new.sender_id === currentUserId || payload.new.room_id) return
+        const { isChatOpen, activeChat } = useStore.getState()
+        // 보이는 중 = 채팅이 열려 있고 그 대화가 activeChat (프로필 DM은 어느 탭에서도 열림)
+        const isVisible = isChatOpen && activeChat?.type === 'dm' && activeChat?.id === payload.new.sender_id
+        if (!isVisible) incrementUnread('dm', payload.new.sender_id)
       })
       .subscribe()
 
@@ -98,4 +94,29 @@ export function useRealtimeSync(user: any) {
       supabase.removeChannel(dmChannel)
     }
   }, [user])
+
+  // 3. 내 방: 새 메시지(안 읽음)와 방 정보 변경(이름·방장 넘기기)을 내 방 것만 받는다 (RT-02)
+  // shortcut: in 필터는 100개까지, 한 사람이 방 100개를 넘게 들어가면 나눠서 구독
+  useEffect(() => {
+    if (!user || !roomIdsKey) return
+    const { incrementUnread, fetchJoinedRooms } = useStore.getState()
+    const inMyRooms = `in.(${roomIdsKey})`
+
+    const channel = supabase.channel(uniqueTopic('my-rooms'))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, (payload) => {
+        if (payload.new.sender_id === user.id) return
+        const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
+        // 내가 실제로 가입한 방인지 엄격하게 체크
+        if (!joinedRooms.some((r) => r.id === payload.new.room_id)) return
+        // 라운지는 친구 탭에서도 열린다 → 탭이 아니라 열린 대화로 판정
+        const isVisible = isChatOpen && activeChat?.id === payload.new.room_id
+        if (!isVisible) incrementUnread('room', payload.new.room_id)
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_rooms', filter: `id=${inMyRooms}` }, () => fetchJoinedRooms(user.id))
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [user, roomIdsKey])
 }
