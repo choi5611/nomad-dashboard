@@ -442,6 +442,22 @@ describe('CommunitySidebar 카테고리 배지 (CH-02)', () => {
   })
 })
 
+describe('CommunitySidebar 피드 탭과 채팅 탭은 따로 (UX-13)', () => {
+  beforeEach(emptyCity)
+
+  it('막혀야 함: 피드의 노마드·전체·카테고리 탭을 눌러도 채팅창 탭(라운지)은 그대로', async () => {
+    useStore.setState({ activeTab: 'open' })
+    renderSidebar()
+    await empty('아직 게시글이 없습니다.')
+
+    for (const name of ['노마드', '전체', '맛집']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+      expect(useStore.getState().activeTab).toBe('open')
+    }
+    expect(screen.getByRole('button', { name: '맛집' })).toHaveClass('text-cyan-400') // 피드 탭은 바뀜
+  })
+})
+
 describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
   beforeEach(emptyCity)
 

@@ -35,7 +35,8 @@ export default function CommunitySidebar() {
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
-  const { isChatOpen, toggleChat, setActiveTab: setGlobalActiveTab } = useStore()
+  const isChatOpen = useStore((state) => state.isChatOpen)
+  const toggleChat = useStore((state) => state.toggleChat)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const queryClient = useQueryClient()
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -234,12 +235,8 @@ export default function CommunitySidebar() {
         {TABS.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => {
-              setActiveTab(tab.id)
-              if (tab.id === "users") setGlobalActiveTab('friends')
-              else setGlobalActiveTab('city')
-            }}
-
+            // 피드 탭만 바꾼다 (예전엔 채팅창 탭까지 친구·도시로 바꿨음, UX-13)
+            onClick={() => setActiveTab(tab.id)}
             className={`flex-1 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 transition-colors ${
               activeTab === tab.id ? "text-cyan-400 border-b-2 border-cyan-400 bg-white/5" 
               : "text-white/70 hover:text-white hover:bg-white/5"
