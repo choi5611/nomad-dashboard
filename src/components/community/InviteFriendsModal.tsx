@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import type { Friend } from "@/types/friend"
+import { avatarSrc } from "@/utils/media"
 
 interface InviteFriendsModalProps {
   isOpen: boolean
@@ -143,7 +144,7 @@ export default function InviteFriendsModal({
                   <div className="flex items-center gap-3">
                     <img
                       alt=""
-                      src={friend.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${friend.username}`} 
+                      src={avatarSrc(friend.avatar_url, friend.username)} 
                       className="w-8 h-8 rounded-full bg-slate-800" 
                     />
                     <span className="text-sm font-bold text-white">{friend.username}</span>

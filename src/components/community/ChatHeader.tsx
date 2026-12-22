@@ -1,5 +1,6 @@
 import { ChevronLeft, Sparkles, LogOut, Settings, UserPlus, Crown, Trash2 } from "lucide-react"
 import type { ChatInfo } from "@/types/message"
+import { avatarSrc } from "@/utils/media"
 
 interface ChatHeaderProps {
   chat: ChatInfo
@@ -39,7 +40,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
               <>
                 <img
                   alt=""
-                  src={chat.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${chat.id}`}
+                  src={avatarSrc(chat.avatar_url, chat.id)}
                   className="w-8 h-8 rounded-full border border-white/20 bg-slate-800"
                 />
                 <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-slate-900 rounded-full" />

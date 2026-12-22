@@ -7,6 +7,7 @@ import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
 import { ko } from "date-fns/locale"
+import { avatarSrc } from "@/utils/media"
 
 interface Notification {
   id: string
@@ -219,7 +220,7 @@ export default function NotificationCenter() {
                       <div className="relative">
                         <img
                           alt=""
-                          src={n.sender_profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${n.sender_id}`} 
+                          src={avatarSrc(n.sender_profile?.avatar_url, n.sender_id)} 
                           className="w-10 h-10 rounded-full border border-white/10"
                         />
                         <div className="absolute -bottom-1 -right-1 bg-slate-900 rounded-full p-1 border border-white/10">

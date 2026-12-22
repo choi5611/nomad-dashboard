@@ -2,6 +2,7 @@ import { motion } from "framer-motion"
 import type { CityMessage } from "@/types/city-chat"
 import { getFlagEmoji } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
+import { avatarSrc } from "@/utils/media"
 
 interface CityMessageItemProps {
   message: CityMessage
@@ -18,7 +19,7 @@ export default function CityMessageItem({ message, isOwn, onProfileClick, onDele
       className={`flex items-start gap-3 ${isOwn ? 'flex-row-reverse' : ''}`}
     >
       <img
-        src={message.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${message.author_id}`}
+        src={avatarSrc(message.profiles?.avatar_url, message.author_id)}
         className="w-8 h-8 rounded-lg border border-white/10 bg-slate-800 cursor-pointer hover:ring-2 hover:ring-cyan-500/50 transition-all"
         alt="Avatar"
         onClick={onProfileClick}

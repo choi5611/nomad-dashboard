@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react"
 import { useLeaderboard } from "@/hooks/useLeaderboard"
 import { useAuth } from "@/store/useAuth"
 import { X, Trophy, Medal, Crown } from "lucide-react"
+import { avatarSrc } from "@/utils/media"
 
 interface LeaderboardModalProps {
   isOpen: boolean
@@ -86,7 +87,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
                   
                   <div className="flex-shrink-0 relative">
                     <img 
-                      src={profile.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.id}`} 
+                      src={avatarSrc(profile.avatar_url, profile.id)} 
                       alt={profile.username || "User"} 
                       className="w-10 h-10 rounded-full bg-zinc-800 object-cover border border-white/10"
                     />
@@ -130,7 +131,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
                 {myRank}
               </div>
               <img 
-                src={myData.avatar_url || ""} 
+                src={avatarSrc(myData.avatar_url, myData.id)} 
                 alt="Me" 
                 className="w-10 h-10 rounded-full bg-zinc-800 object-cover"
               />

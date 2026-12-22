@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { supabase } from "@/lib/supabase"
 import ConfirmModal from "@/components/ui/ConfirmModal"
+import { avatarSrc } from "@/utils/media"
 
 interface Member {
   id: string
@@ -93,7 +94,7 @@ export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds,
                 >
                   <img
                     alt=""
-                    src={member.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${member.username}`}
+                    src={avatarSrc(member.avatar_url, member.username)}
                     className="w-8 h-8 rounded-full bg-slate-800"
                   />
                   <span className="text-sm font-bold text-white">{member.username}</span>

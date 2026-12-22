@@ -1,6 +1,7 @@
 import { motion } from "framer-motion"
 import { UserCheck, UserX, MessageSquare, Loader2, UserMinus } from "lucide-react"
 import type { Friend } from "@/types/friend"
+import { avatarSrc } from "@/utils/media"
 
 interface FriendItemProps {
   friend: Friend
@@ -52,7 +53,7 @@ export default function FriendItem({
         )}
         <img
           alt=""
-          src={friend.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${friend.id}`}
+          src={avatarSrc(friend.avatar_url, friend.id)}
           className="w-10 h-10 rounded-xl bg-slate-800 border border-white/10 shadow-lg shadow-black/20"
         />
         <div>

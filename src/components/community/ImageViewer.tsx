@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
+import { postMediaKind } from "@/utils/media"
 
 interface ImageViewerProps {
   images: string[]
@@ -26,33 +27,28 @@ export default function ImageViewer({
     if (isOpen) setCurrentIndex(initialIndex)
   }
 
-  const nextImage = () => {
-    if (currentIndex < images.length - 1) {
-      setCurrentIndex(prev => prev + 1)
-    }
-  }
+  const lastIndex = images.length - 1
+  const nextImage = () => setCurrentIndex(prev => Math.min(prev + 1, lastIndex))
+  const prevImage = () => setCurrentIndex(prev => Math.max(prev - 1, 0))
 
-  const prevImage = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(prev => prev - 1)
-    }
-  }
-
-  // Keyboard navigation
+  // Keyboard navigation (최신 onClose·장 수를 쓰도록 의존성에 넣음)
   useEffect(() => {
     if (!isOpen) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
-      if (e.key === "ArrowLeft") prevImage()
-      if (e.key === "ArrowRight") nextImage()
+      if (e.key === "ArrowLeft") setCurrentIndex(prev => Math.max(prev - 1, 0))
+      if (e.key === "ArrowRight") setCurrentIndex(prev => Math.min(prev + 1, lastIndex))
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isOpen, currentIndex])
+  }, [isOpen, onClose, lastIndex])
 
   if (!isOpen) return null
+
+  const url = images[currentIndex]
+  const kind = postMediaKind(url)
 
   return createPortal(
     <AnimatePresence>
@@ -116,20 +112,19 @@ export default function ImageViewer({
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className="w-full h-full flex items-center justify-center"
-              drag="y"
-              dragConstraints={{ top: 0, bottom: 0 }}
+              // 위아래로 밀면 닫기, 옆으로 밀면 다음·이전 장 (처음 민 방향으로 고정). 동영상은 재생 막대를 옆으로 끌 수 있게 위아래만
+              drag={kind === 'video' ? 'y' : true}
+              dragDirectionLock
+              dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }}
               dragElastic={0.2}
               onDragEnd={(_, info) => {
-                if (Math.abs(info.offset.y) > 100) {
-                  onClose()
-                }
+                if (Math.abs(info.offset.y) > 100) onClose()
+                else if (info.offset.x < -80) nextImage()
+                else if (info.offset.x > 80) prevImage()
               }}
             >
               {(() => {
-                const url = images[currentIndex]
-                const isVideo = url.toLowerCase().match(/\.(mp4|mov|webm|ogv|m4v)/) || url.includes('/post-videos/')
-
-                if (isVideo) {
+                if (kind === 'video') {
                   return (
                     <video
                       src={url}
@@ -141,13 +136,18 @@ export default function ImageViewer({
                     />
                   )
                 }
-                return (
-                  <img
-                    src={url}
-                    alt={`View ${currentIndex + 1}`}
-                    className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-                  />
-                )
+                if (kind === 'image') {
+                  return (
+                    <img
+                      src={url}
+                      alt={`게시글 사진 ${currentIndex + 1}/${images.length}`}
+                      draggable={false}
+                      className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+                    />
+                  )
+                }
+                // 이 앱 저장소 주소가 아니면 띄우지 않음
+                return <p className="text-sm text-white/50">표시할 수 없는 첨부</p>
               })()}
             </motion.div>
           </div>

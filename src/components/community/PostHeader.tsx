@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react"
+import { avatarSrc } from "@/utils/media"
 
 interface PostHeaderProps {
   authorName: string
@@ -24,7 +25,7 @@ export default function PostHeader({
   return (
     <div className="flex items-center gap-3 mb-3">
       <img
-        src={avatarUrl}
+        src={avatarSrc(avatarUrl, authorName)}
         alt={authorName}
         className={`w-10 h-10 rounded-full bg-slate-700 transition-all ${onProfileClick ? 'cursor-pointer hover:ring-2 hover:ring-cyan-500/50' : 'cursor-default'}`}
         onClick={() => onProfileClick?.()}

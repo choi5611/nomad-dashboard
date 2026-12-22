@@ -1,7 +1,9 @@
 import { motion, AnimatePresence } from "framer-motion"
 import { ChevronLeft, ChevronRight, Layers, Maximize2 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useInView } from "react-intersection-observer"
 import ImageViewer from "./ImageViewer"
+import { postMediaKind } from "@/utils/media"
 
 interface ImageCarouselProps {
   images: string[]
@@ -29,6 +31,9 @@ const variants = {
   })
 }
 
+// 손가락을 빠르고 길게 밀수록 커지는 값. 이보다 크면 다음·이전 장으로 (framer-motion 슬라이드 예제 값)
+const SWIPE_POWER = 10000
+
 export default function ImageCarousel({
   images,
   page,
@@ -38,14 +43,20 @@ export default function ImageCarousel({
   onPaginate
 }: ImageCarouselProps) {
   const [isViewerOpen, setIsViewerOpen] = useState(false)
+  // 동영상은 카드가 반 이상 보일 때만 붙여 재생 (화면 밖 피드 동영상은 받지도 재생하지도 않음)
+  const { ref, inView } = useInView({ threshold: 0.5 })
+  // 넘기려고 민 것은 탭이 아님 (뷰어를 열지 않음)
+  const draggedRef = useRef(false)
 
   if (images.length === 0) return null
 
   return (
     <>
       <div 
+        ref={ref}
         className="relative mb-3 group select-none h-[300px] cursor-pointer"
-        onClick={() => setIsViewerOpen(true)}
+        onPointerDownCapture={() => { draggedRef.current = false }}
+        onClick={() => { if (!draggedRef.current) setIsViewerOpen(true) }}
       >
         <div className="w-full h-full rounded-lg overflow-hidden bg-black/20 relative">
           <AnimatePresence initial={false} custom={direction}>
@@ -61,33 +72,51 @@ export default function ImageCarousel({
                 opacity: { duration: 0.2 }
               }}
               className="absolute inset-0 w-full h-full"
+              drag={hasMultipleImages ? "x" : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={1}
+              onDragStart={() => { draggedRef.current = true }}
+              onDragEnd={(_, { offset, velocity }) => {
+                const power = Math.abs(offset.x) * velocity.x
+                if (power < -SWIPE_POWER) onPaginate(1)
+                else if (power > SWIPE_POWER) onPaginate(-1)
+              }}
             >
               {(() => {
                 const url = images[currentImageIndex]
-                const isVideo = url.toLowerCase().match(/\.(mp4|mov|webm|ogv|m4v)/) || url.includes('/post-videos/')
+                const kind = postMediaKind(url)
 
-                if (isVideo) {
+                if (kind === 'video') {
                   return (
                     <div className="w-full h-full flex items-center justify-center bg-black">
-                      <video
-                        src={url}
-                        className="w-full h-full object-cover"
-                        controls={false}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                      />
+                      {inView && (
+                        <video
+                          src={url}
+                          className="w-full h-full object-cover"
+                          controls={false}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                        />
+                      )}
                     </div>
                   )
                 }
-                return (
-                  <img
-                    src={url}
-                    alt={`post-image-${currentImageIndex}`}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                )
+                if (kind === 'image') {
+                  return (
+                    <img
+                      src={url}
+                      alt={`게시글 사진 ${currentImageIndex + 1}/${images.length}`}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )
+                }
+                // 이 앱 저장소 주소가 아니면 띄우지 않음 (보는 사람 IP가 외부로 새지 않게)
+                return <div className="w-full h-full flex items-center justify-center text-xs text-white/40">표시할 수 없는 첨부</div>
               })()}
             </motion.div>
           </AnimatePresence>
