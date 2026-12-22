@@ -3,10 +3,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { useFriends } from './useFriends'
+import { useStore } from '@/store/useStore'
+import { toast } from 'sonner'
+import type { Profile } from '@/types/profile'
 
 // 채널을 호출마다 새 객체로 만들어, 어떤 이름의 채널이 정리됐는지 추적한다
 // 친구 목록 행(rows)은 테스트가 정하고, 마지막 채널의 변경 콜백(onChange)으로 실시간 갱신을 흉내 낸다
-const h = vi.hoisted(() => ({ channels: [] as { name: string }[], rows: [] as unknown[], onChange: () => {} }))
+const h = vi.hoisted(() => ({
+  channels: [] as { name: string }[],
+  rows: [] as unknown[],
+  onChange: () => {},
+  tables: [] as string[],
+  rpc: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ data: null, error: null })),
+}))
 
 vi.mock('@/lib/supabase', () => {
   // 친구 목록 조회: from().select().or() → { data: rows, error: null }
@@ -15,7 +24,11 @@ vi.mock('@/lib/supabase', () => {
   query.then = (resolve: (v: unknown) => void) => resolve({ data: h.rows, error: null })
   return {
     supabase: {
-      from: vi.fn(() => query),
+      from: vi.fn((table: string) => {
+        h.tables.push(table)
+        return query
+      }),
+      rpc: (...args: unknown[]) => h.rpc(...args),
       channel: vi.fn((name: string) => {
         const ch = {
           name,
@@ -33,13 +46,15 @@ vi.mock('@/lib/supabase', () => {
   }
 })
 
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
 const me = { id: 'u1' } as User
 
 // 첫 친구 목록 조회의 setState까지 act 안에서 끝낸다
-async function mount(user: User | null = me) {
+async function mount(user: User | null = me, profile: Profile | null = null) {
   let r!: ReturnType<typeof renderHook<ReturnType<typeof useFriends>, unknown>>
   await act(async () => {
-    r = renderHook(() => useFriends(user, null))
+    r = renderHook(() => useFriends(user, profile))
   })
   return r
 }
@@ -117,5 +132,56 @@ describe('useFriends 그룹 만들기 선택', () => {
     await act(async () => h.onChange())
     expect(result.current.selectedIds).toEqual([])
     expect(result.current.acceptedFriends.map((f) => f.id)).toEqual(['carol'])
+  })
+})
+
+describe('useFriends 그룹 만들기', () => {
+  const profile = { id: 'u1', username: 'me' } as Profile
+  const refresh = vi.fn(async () => {})
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.rows = [row('bob'), row('carol')]
+    h.tables = []
+    useStore.setState({ activeChat: null })
+  })
+
+  async function createWith(ids: string[]) {
+    const { result } = await mount(me, profile)
+    act(() => ids.forEach((id) => result.current.toggleSelection(id)))
+    h.tables = []
+    await act(async () => result.current.handleCreateGroup(refresh))
+    return result
+  }
+
+  it('방과 멤버를 create_group_room 한 번으로 만들고(직접 insert 없음), 만든 방을 연다', async () => {
+    h.rpc.mockResolvedValueOnce({ data: 'room-1', error: null })
+    const result = await createWith(['bob', 'carol'])
+
+    expect(h.rpc).toHaveBeenCalledTimes(1)
+    expect(h.rpc).toHaveBeenCalledWith('create_group_room', { p_name: 'me님의 그룹', p_member_ids: ['bob', 'carol'] })
+    expect(h.tables).not.toContain('chat_rooms')
+    expect(h.tables).not.toContain('room_members')
+    expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'room-1', name: 'me님의 그룹' })
+    expect(toast.success).toHaveBeenCalledWith('그룹 채팅방이 생성되었습니다!')
+    expect(refresh).toHaveBeenCalled()
+    expect(result.current.selectedIds).toEqual([])
+    expect(result.current.isCreating).toBe(false)
+  })
+
+  it('막혀야 함: 서버가 거부하면(친구 아님·하루 한도) 오류 토스트, 방을 열지 않고 선택은 그대로', async () => {
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'rate_limited:chat_rooms' } })
+    const result = await createWith(['bob'])
+
+    expect(toast.error).toHaveBeenCalledWith('방 생성 실패: rate_limited:chat_rooms')
+    expect(useStore.getState().activeChat).toBeNull()
+    expect(refresh).not.toHaveBeenCalled()
+    expect(result.current.selectedIds).toEqual(['bob'])
+    expect(result.current.isCreating).toBe(false)
+  })
+
+  it('엣지: 아무도 안 고르면 서버에 요청하지 않는다', async () => {
+    await createWith([])
+    expect(h.rpc).not.toHaveBeenCalled()
   })
 })
