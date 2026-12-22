@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getNomadRank } from "./rankUtils";
+import { getNomadRank, getRankProgress } from "./rankUtils";
 
 describe("getNomadRank", () => {
   it("XP 0이면 Newcomer", () => {
@@ -52,5 +52,35 @@ describe("getNomadRank", () => {
 
   it("넣은 XP 값이 그대로 돌아온다", () => {
     expect(getNomadRank(777).xp).toBe(777);
+  });
+});
+
+describe("getRankProgress (다음 등급까지 진행 막대)", () => {
+  it("지금 구간 시작부터 센다: 60XP는 50~200 구간의 10/150", () => {
+    expect(getRankProgress(60)).toBeCloseTo((10 / 150) * 100);
+  });
+
+  it("구간 경계: 등급이 막 오른 순간은 0, 바로 전은 100에 가깝다", () => {
+    expect(getRankProgress(0)).toBe(0);
+    expect(getRankProgress(49)).toBeCloseTo(98);
+    expect(getRankProgress(50)).toBe(0);
+    expect(getRankProgress(199)).toBeCloseTo((149 / 150) * 100);
+    expect(getRankProgress(200)).toBe(0);
+    expect(getRankProgress(500)).toBe(0);
+    expect(getRankProgress(999)).toBeCloseTo(99.8);
+  });
+
+  it("최고 등급은 99999로 나누지 않고 가득 찬다", () => {
+    expect(getRankProgress(1000)).toBe(100);
+    expect(getRankProgress(54321)).toBe(100);
+  });
+
+  it("XP가 없거나 음수여도 0~100 밖으로 나가지 않는다", () => {
+    expect(getRankProgress()).toBe(0);
+    expect(getRankProgress(-30)).toBe(0);
+  });
+
+  it("등급마다 시작 XP가 이름과 맞다", () => {
+    expect([0, 50, 200, 500, 1000].map((xp) => getNomadRank(xp).minXp)).toEqual([0, 50, 200, 500, 1000]);
   });
 });

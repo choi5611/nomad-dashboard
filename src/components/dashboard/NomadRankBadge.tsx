@@ -1,5 +1,5 @@
 import { motion } from "framer-motion"
-import { getNomadRank } from "@/utils/rankUtils"
+import { getNomadRank, getRankProgress } from "@/utils/rankUtils"
 import AnimatedNumber from "@/components/ui/AnimatedNumber"
 
 interface NomadRankBadgeProps {
@@ -9,7 +9,7 @@ interface NomadRankBadgeProps {
 export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
   const rank = getNomadRank(xp)
   const Icon = rank.icon
-  const progress = Math.min(100, (xp / rank.nextLevelXp) * 100)
+  const progress = getRankProgress(xp)
 
   return (
     <div className="mt-6 w-full bg-white/5 border border-white/10 rounded-2xl p-4 relative overflow-hidden group/rank">
