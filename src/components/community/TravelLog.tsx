@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { MapPin, Calendar, Loader2, Award } from "lucide-react"
-import { supabase } from "@/lib/supabase"
+import { useVisits } from "@/hooks/useVisits"
+import { useStore } from "@/store/useStore"
 
 interface TravelLogProps {
   userId: string
@@ -9,37 +9,12 @@ interface TravelLogProps {
 }
 
 export default function TravelLog({ userId, compact = false }: TravelLogProps) {
-  const [visits, setVisits] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    async function fetchVisits() {
-      setLoading(true)
-      try {
-        const { data: visitData, error: visitError } = await supabase
-          .from('visits')
-          .select('*')
-          .eq('user_id', userId)
-
-        if (!visitError && visitData) {
-          const { data: cityData } = await supabase.from('cities').select('name, display_name, country_code')
-          
-          const enrichedVisits = visitData.map(v => ({
-            ...v,
-            // 방문 city_id는 "소문자 표시 이름"(예: "chiang mai")이므로 slug(name)가 아닌 display_name으로 맞춘다
-            city: cityData?.find(c => c.display_name.toLowerCase() === v.city_id)
-          })).sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
-          
-          setVisits(enrichedVisits)
-        }
-      } catch (err) {
-        console.error("Travel Log fetch error:", err)
-      } finally {
-        setLoading(false)
-      }
-    }
-    if (userId) fetchVisits()
-  }, [userId])
+  const { data, isPending, isError } = useVisits(userId)
+  // 도시 정보는 앱이 처음에 받아 둔 스토어 목록에서 찾는다 (예전엔 열 때마다 도시 전체를 다시 받았음)
+  const cities = useStore((s) => s.cities)
+  // 방문 city_id는 "소문자 표시 이름"(예: "chiang mai")이라 표시 이름(name)으로 맞춘다
+  const visits = (data ?? []).map((v) => ({ ...v, city: cities.find((c) => c.name.toLowerCase() === v.city_id) }))
+  const loading = !!userId && isPending
 
   if (loading) {
     return (
@@ -48,6 +23,8 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
       </div>
     )
   }
+
+  if (isError) return <p className="py-10 text-center text-xs text-white/40">방문 기록을 불러오지 못했습니다.</p>
 
   return (
     <div className="w-full">
@@ -81,7 +58,7 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors truncate">
-                    <span>{visit.city?.display_name || 'Unknown City'}</span>
+                    <span>{visit.city?.name || 'Unknown City'}</span>
                   </h4>
                   <span className="text-[10px] text-white/20 font-mono shrink-0">
                     {visit.created_at 
@@ -91,7 +68,7 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
                 </div>
                 <div className="flex items-center gap-1.5 mt-1 text-[10px] text-white/40 uppercase font-bold tracking-tighter">
                   <MapPin className="w-2.5 h-2.5" />
-                  <span>{visit.city?.country_code || '??'} • CERTIFIED</span>
+                  <span>{visit.city?.countryCode || '??'} • CERTIFIED</span>
                 </div>
               </div>
             </motion.div>
