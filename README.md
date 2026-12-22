@@ -265,6 +265,7 @@ src/
 ├── utils/               # 새니타이제이션, 수학, 랭킹
 └── types/               # TypeScript 인터페이스
 e2e/                     # Playwright 스모크 테스트
+supabase/baseline.sql    # 기본 DB 스키마 스냅숏 (운영에는 적용 안 함)
 supabase/migrations/     # DB 변경 (main 머지 시 CI가 운영 DB에 적용)
 .github/workflows/       # ci.yml, ping-supabase.yml
 ```
@@ -346,10 +347,15 @@ npm run preview
 
 ### 데이터베이스 설정
 
-1. Supabase 프로젝트 생성
-2. `supabase/migrations/`의 SQL을 파일명 순서대로 적용 (2026-11 이후 변경분만 들어 있고, 기본 테이블 스키마는 저장소에 없음)
-3. 테이블에서 Realtime 활성화: `messages`, `direct_messages`, `room_members`, `chat_rooms`
-4. 보안을 위한 RLS 정책 구성
+기본 스키마(표·함수·RLS 정책·권한·Realtime 대상)는 `supabase/baseline.sql`(운영 2026-12-22 기준 스냅숏, 데이터 없음)에 있고, 그 뒤 변경은 `supabase/migrations/`에 있습니다. 빈 Postgres 17에서 저장소만으로:
+
+```bash
+psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/setup/00_supabase_stub.sql  # Supabase 역할·auth·확장 흉내
+psql "$DB" -v ON_ERROR_STOP=1 -f supabase/baseline.sql
+bash supabase/migrate.sh "$DB"                                              # 스냅숏 뒤의 마이그레이션
+```
+
+CI `db-test`가 이렇게 만든 DB와 운영 스키마가 같은지 PR마다 비교합니다. 저장 공간(storage 버킷·정책)은 포함되지 않습니다.
 
 운영 DB는 `supabase/migrations/`에 새 파일을 추가해 main에 머지하면 CI(`migrate` job)가 적용합니다.
 

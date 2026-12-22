@@ -2,10 +2,14 @@
 -- 정의는 운영 DB 읽기 조회(2026-12-21) 기준. 운영에서 public이 새로 참조하는 auth 컬럼·역할이 생기면 여기에 추가
 
 -- 역할: 덤프의 GRANT·정책·ALTER DEFAULT PRIVILEGES가 참조하는 것 (운영과 같은 속성)
-create role anon nologin noinherit;
-create role authenticated nologin noinherit;
-create role service_role nologin noinherit bypassrls;
-create role supabase_admin nologin;
+-- 역할은 서버 전체에 하나라 같은 서버의 두 번째 DB(CI의 저장소 스키마 비교용)에서는 이미 있음
+do $$ begin
+  create role anon nologin noinherit;
+  create role authenticated nologin noinherit;
+  create role service_role nologin noinherit bypassrls;
+  create role supabase_admin nologin;
+exception when duplicate_object then null;
+end $$;
 
 -- 확장: 운영처럼 extensions 스키마에 (comments·likes·posts.id 기본값이 extensions.uuid_generate_v4())
 create schema extensions;
