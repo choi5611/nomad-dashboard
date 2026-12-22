@@ -201,3 +201,47 @@ describe('App 화면 높이 (UX-05)', () => {
     expect(root).toHaveClass('h-screen', 'supports-[height:100dvh]:h-dvh')
   })
 })
+
+describe('App 오프라인 안내·다시 연결 (UX-06)', () => {
+  let online = true
+  const goOnline = (v: boolean) => act(() => {
+    online = v
+    window.dispatchEvent(new Event(v ? 'online' : 'offline'))
+  })
+  beforeEach(() => {
+    online = true
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online })
+  })
+
+  it('연결이 끊기면 상단에 오프라인 안내, 돌아오면 사라진다 (알림 영역은 늘 있어 스크린리더가 읽음)', () => {
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+    goOnline(false)
+    expect(status).toHaveTextContent('오프라인이에요')
+    goOnline(true)
+    expect(status).toBeEmptyDOMElement()
+  })
+
+  it('다시 연결되면 도시 목록과 (로그인했으면) 내 방 목록을 다시 받는다', () => {
+    const fetchJoinedRooms = vi.fn()
+    useStore.setState({ fetchJoinedRooms })
+    act(() => h.onAuth!('SIGNED_IN', session('A')))
+    const { fetchCities } = useStore.getState()
+    vi.mocked(fetchCities).mockClear()
+
+    goOnline(false)
+    expect(fetchCities).not.toHaveBeenCalled()
+    goOnline(true)
+    expect(fetchCities).toHaveBeenCalledTimes(1)
+    expect(fetchJoinedRooms).toHaveBeenCalledWith('A')
+  })
+
+  it('막혀야 함: 로그아웃 상태면 내 방 목록은 받지 않는다', () => {
+    const fetchJoinedRooms = vi.fn()
+    useStore.setState({ fetchJoinedRooms })
+    goOnline(false)
+    goOnline(true)
+    expect(useStore.getState().fetchCities).toHaveBeenCalled()
+    expect(fetchJoinedRooms).not.toHaveBeenCalled()
+  })
+})
