@@ -13,6 +13,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery"
 import MobileNav from "@/components/layout/MobileNav"
 import { useInitialLocation } from "@/hooks/useInitialLocation"
 import { useRealtimeSync } from "@/hooks/useRealtimeSync"
+import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
 
 // three.js(지구본)를 별도 청크로 분리: 헤더·피드·채팅이 three.js 다운로드를 기다리지 않고 먼저 뜸
@@ -35,6 +36,9 @@ function App() {
 
   // 3. 실시간 동기화 (알림, 채팅 참여 목록) (Hook)
   useRealtimeSync(user)
+
+  // 고른 도시를 탭 제목에
+  useCityDocumentTitle()
 
   // 4. 세션 관리
   useEffect(() => {
