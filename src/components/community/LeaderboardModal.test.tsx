@@ -79,3 +79,17 @@ describe('LeaderboardModal (PERF-12)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('LeaderboardModal dialog (A11Y-01, UX-19)', () => {
+  it('이름이 붙은 dialog가 body로 떠서(사이드바 transform에 갇히지 않음) 배경을 누르면 닫힌다', () => {
+    const onClose = vi.fn()
+    const { container } = render(<LeaderboardModal isOpen onClose={onClose} />, { wrapper })
+    const dialog = screen.getByRole('dialog', { name: 'Nomad Leaderboard' })
+    expect(container.contains(dialog)).toBe(false)
+
+    const backdrop = screen.getByTestId('dialog-backdrop')
+    fireEvent.pointerDown(backdrop)
+    fireEvent.click(backdrop)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})

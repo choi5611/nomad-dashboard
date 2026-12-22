@@ -1,6 +1,5 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { motion, AnimatePresence } from "framer-motion"
 import { Bell, Heart, MessageCircle, X, Circle, UserPlus, Reply, AtSign } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
@@ -10,6 +9,7 @@ import { formatDistanceToNow } from "date-fns"
 import { ko } from "date-fns/locale"
 import { avatarSrc } from "@/utils/media"
 import ErrorState from "@/components/common/ErrorState"
+import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 
 interface Notification {
   id: string
@@ -30,7 +30,15 @@ export default function NotificationCenter() {
   const userId = user?.id
   const queryClient = useQueryClient()
   const setNavigationTarget = useStore(state => state.setNavigationTarget)
-  const [isOpen, setIsOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  // 열린 동안 패널 자리 (null이면 닫힘): 벨 바로 아래, 오른쪽 끝을 벨에 맞춤. 창은 body로 뜨므로 열 때 잰다
+  // shortcut: 열려 있는 동안 화면 크기가 바뀌어도(회전) 자리를 다시 재지 않음, 어긋난다는 말이 나오면 resize에 다시 재기
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null)
+  const open = () => {
+    const r = triggerRef.current!.getBoundingClientRect()
+    setAnchor({ top: r.bottom + 12, right: document.documentElement.clientWidth - r.right })
+  }
+  const close = () => setAnchor(null)
 
   // 목록(최근 20개)과 안 읽음 수(전체)를 따로 센다. 캐시라 화면 폭이 바뀌어 다시 마운트돼도 0으로 깜빡이지 않음
   const listKey = ['notifications', userId, 'list']
@@ -123,7 +131,7 @@ export default function NotificationCenter() {
 
   const handleNotifClick = async (n: Notification) => {
     if (!n.is_read) markAsRead(n.id) // 이미 읽은 알림은 요청도, 수 빼기도 하지 않음
-    setIsOpen(false)
+    close()
     
     if (n.post_id) {
       // 1. 포스트의 도시로 이동 (posts.city_id와 cities 사이에 FK가 없어 join 대신 스토어 도시 목록에서 찾음)
@@ -161,7 +169,8 @@ export default function NotificationCenter() {
     <div className="relative">
       {/* Trigger Button */}
       <button 
-        onClick={() => setIsOpen(!isOpen)}
+        ref={triggerRef}
+        onClick={open}
         aria-label={unreadCount > 0 ? `알림 (안 읽음 ${unreadCount})` : "알림"}
         className="relative p-2 hover:bg-white/10 rounded-full transition-colors group"
       >
@@ -178,100 +187,90 @@ export default function NotificationCenter() {
         {unreadCount > 0 ? `안 읽은 알림 ${unreadCount}개` : ""}
       </span>
 
-      {/* Notification List Panel */}
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* Backdrop for mobile/easy close */}
-            <div 
-              className="fixed inset-0 z-40" 
-              onClick={() => setIsOpen(false)} 
-            />
-            
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute right-0 mt-3 w-80 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden"
-            >
-              <div className="p-4 border-b border-white/10 flex items-center justify-between bg-white/5">
-                <h3 className="font-bold text-sm tracking-widest uppercase text-cyan-400">Tactical Logs</h3>
-                <div className="flex gap-2">
-                  <button 
-                    onClick={() => markAsRead()}
-                    className="text-[10px] text-white/40 hover:text-white uppercase tracking-tighter"
-                  >
-                    Clear All
-                  </button>
-                  <button aria-label="알림 닫기" onClick={() => setIsOpen(false)}>
-                    <X className="w-4 h-4 text-white/40 hover:text-white" />
-                  </button>
-                </div>
-              </div>
+      {/* Notification List Panel — 바깥(투명 배경)을 누르면 닫힘 */}
+      {anchor && (
+        <Dialog
+          onClose={close}
+          overlayClassName="p-0 bg-transparent backdrop-blur-none"
+          className="fixed w-80 bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden"
+          style={anchor}
+        >
+          <div className="p-4 border-b border-white/10 flex items-center justify-between bg-white/5">
+            <DialogTitle className="font-bold text-sm tracking-widest uppercase text-cyan-400">Tactical Logs</DialogTitle>
+            <div className="flex gap-2">
+              <button 
+                onClick={() => markAsRead()}
+                className="text-[10px] text-white/40 hover:text-white uppercase tracking-tighter"
+              >
+                Clear All
+              </button>
+              <button aria-label="알림 닫기" onClick={close}>
+                <X className="w-4 h-4 text-white/40 hover:text-white" />
+              </button>
+            </div>
+          </div>
 
-              <div className="max-h-[400px] overflow-y-auto no-scrollbar">
-                {listQuery.isError ? (
-                  <ErrorState message="알림을 불러오지 못했어요" onRetry={() => listQuery.refetch()} />
-                ) : notifications.length === 0 ? (
-                  <div className="p-8 text-center">
-                    <p className="text-xs text-white/20 italic">No incoming signals detected.</p>
-                  </div>
-                ) : (
-                  notifications.map((n) => (
-                    <div 
-                      key={n.id}
-                      onClick={() => handleNotifClick(n)}
-                      className={`p-4 border-b border-white/5 cursor-pointer transition-colors hover:bg-white/5 flex gap-3 relative ${!n.is_read ? 'bg-cyan-500/5' : ''}`}
-                    >
-                      <div className="relative">
-                        <img
-                          alt=""
-                          src={avatarSrc(n.sender_profile?.avatar_url, n.sender_id)} 
-                          className="w-10 h-10 rounded-full border border-white/10"
-                        />
-                        <div className="absolute -bottom-1 -right-1 bg-slate-900 rounded-full p-1 border border-white/10">
-                          {n.type === 'like' ? (
-                            <Heart className="w-3 h-3 text-red-500 fill-red-500" />
-                          ) : n.type === 'comment' ? (
-                            <MessageCircle className="w-3 h-3 text-cyan-400 fill-cyan-400" />
-                          ) : n.type === 'reply' ? (
-                            <Reply className="w-3 h-3 text-emerald-400" />
-                          ) : n.type === 'mention' ? (
-                            <AtSign className="w-3 h-3 text-amber-400" />
-                          ) : (
-                            <UserPlus className="w-3 h-3 text-indigo-400 fill-indigo-400" />
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-white/80 leading-snug">
-                          <span className="font-bold text-white">{n.sender_profile?.username || 'Somebody'}</span>
-                          <span>님이</span>
-                          {n.type === 'like' ? <span> 게시글을 좋아합니다.</span> : 
-                           n.type === 'comment' ? <span> 댓글을 남겼습니다.</span> : 
-                           n.type === 'reply' ? <span> 내 댓글에 답글을 남겼습니다.</span> : 
-                           n.type === 'mention' ? <span> 댓글에서 나를 언급했습니다.</span> : 
-                           <span> 친구 요청을 보냈습니다.</span>}
-                        </p>
-                        <p className="text-[10px] text-white/30 mt-1 font-mono">
-                          {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: ko })}
-                        </p>
-                      </div>
-                      {!n.is_read && (
-                        <Circle className="w-2 h-2 text-cyan-500 fill-cyan-500 absolute top-4 right-4" />
+          <div className="max-h-[400px] overflow-y-auto no-scrollbar">
+            {listQuery.isError ? (
+              <ErrorState message="알림을 불러오지 못했어요" onRetry={() => listQuery.refetch()} />
+            ) : notifications.length === 0 ? (
+              <div className="p-8 text-center">
+                <p className="text-xs text-white/20 italic">No incoming signals detected.</p>
+              </div>
+            ) : (
+              notifications.map((n) => (
+                <div 
+                  key={n.id}
+                  onClick={() => handleNotifClick(n)}
+                  className={`p-4 border-b border-white/5 cursor-pointer transition-colors hover:bg-white/5 flex gap-3 relative ${!n.is_read ? 'bg-cyan-500/5' : ''}`}
+                >
+                  <div className="relative">
+                    <img
+                      alt=""
+                      src={avatarSrc(n.sender_profile?.avatar_url, n.sender_id)} 
+                      className="w-10 h-10 rounded-full border border-white/10"
+                    />
+                    <div className="absolute -bottom-1 -right-1 bg-slate-900 rounded-full p-1 border border-white/10">
+                      {n.type === 'like' ? (
+                        <Heart className="w-3 h-3 text-red-500 fill-red-500" />
+                      ) : n.type === 'comment' ? (
+                        <MessageCircle className="w-3 h-3 text-cyan-400 fill-cyan-400" />
+                      ) : n.type === 'reply' ? (
+                        <Reply className="w-3 h-3 text-emerald-400" />
+                      ) : n.type === 'mention' ? (
+                        <AtSign className="w-3 h-3 text-amber-400" />
+                      ) : (
+                        <UserPlus className="w-3 h-3 text-indigo-400 fill-indigo-400" />
                       )}
                     </div>
-                  ))
-                )}
-              </div>
-              
-              <div className="p-3 bg-white/5 text-center text-[10px] text-white/20 font-mono tracking-widest border-t border-white/10">
-                END OF SIGNAL LOG
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-white/80 leading-snug">
+                      <span className="font-bold text-white">{n.sender_profile?.username || 'Somebody'}</span>
+                      <span>님이</span>
+                      {n.type === 'like' ? <span> 게시글을 좋아합니다.</span> : 
+                       n.type === 'comment' ? <span> 댓글을 남겼습니다.</span> : 
+                       n.type === 'reply' ? <span> 내 댓글에 답글을 남겼습니다.</span> : 
+                       n.type === 'mention' ? <span> 댓글에서 나를 언급했습니다.</span> : 
+                       <span> 친구 요청을 보냈습니다.</span>}
+                    </p>
+                    <p className="text-[10px] text-white/30 mt-1 font-mono">
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: ko })}
+                    </p>
+                  </div>
+                  {!n.is_read && (
+                    <Circle className="w-2 h-2 text-cyan-500 fill-cyan-500 absolute top-4 right-4" />
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        
+          <div className="p-3 bg-white/5 text-center text-[10px] text-white/20 font-mono tracking-widest border-t border-white/10">
+            END OF SIGNAL LOG
+          </div>
+        </Dialog>
+      )}
     </div>
   )
 }

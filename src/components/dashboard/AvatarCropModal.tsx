@@ -1,5 +1,6 @@
 import Cropper, { type Area } from "react-easy-crop"
 import { Loader2 } from "lucide-react"
+import Dialog from "@/components/ui/Dialog"
 
 interface AvatarCropModalProps {
   imageSrc: string
@@ -25,8 +26,14 @@ export default function AvatarCropModal({
   onConfirm
 }: AvatarCropModalProps) {
   return (
-    <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center p-4">
-      <div className="relative w-full max-w-md aspect-square bg-slate-900 rounded-2xl overflow-hidden">
+    // Esc·배경 누르기는 취소와 같음
+    <Dialog
+      onClose={onCancel}
+      aria-label="프로필 사진 자르기"
+      overlayClassName="bg-black/90 backdrop-blur-none"
+      className="max-w-md"
+    >
+      <div className="relative w-full aspect-square bg-slate-900 rounded-2xl overflow-hidden">
         <Cropper
           image={imageSrc}
           crop={crop}
@@ -40,7 +47,7 @@ export default function AvatarCropModal({
         />
       </div>
 
-      <div className="mt-8 w-full max-w-md space-y-6">
+      <div className="mt-8 w-full space-y-6">
         <div className="space-y-2">
           <div className="flex justify-between text-xs text-white/40 px-1">
             <span>확대/축소</span>
@@ -52,7 +59,7 @@ export default function AvatarCropModal({
             min={1}
             max={3}
             step={0.1}
-            aria-labelledby="Zoom"
+            aria-label="확대/축소"
             onChange={(e) => onZoomChange(Number(e.target.value))}
             className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-cyan-500"
           />
@@ -78,6 +85,6 @@ export default function AvatarCropModal({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

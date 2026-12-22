@@ -316,3 +316,39 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     expect(screen.getByRole('status')).toHaveTextContent('')
   })
 })
+
+describe('NotificationCenter 알림 창 dialog (A11Y-01)', () => {
+  beforeEach(() => {
+    useAuth.setState({ user: me })
+  })
+
+  it('벨 바로 아래(오른쪽 끝을 벨에 맞춤)에 이름이 붙은 dialog로 열리고, Esc로 닫으면 벨로 포커스가 돌아간다', async () => {
+    const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+    await mount()
+    vi.spyOn(bell(), 'getBoundingClientRect').mockReturnValue({ bottom: 40, right: 900 } as DOMRect)
+    bell().focus()
+    fireEvent.click(bell())
+
+    const dialog = screen.getByRole('dialog', { name: 'Tactical Logs' })
+    expect(dialog).toHaveFocus()
+    expect(dialog).toHaveStyle({ top: '52px', right: '100px' })
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bell()).toHaveFocus()
+    width.mockRestore()
+  })
+
+  it('바깥(투명 배경)을 누르면 닫히고, 창 안을 누르면 닫히지 않는다', async () => {
+    await mount()
+    fireEvent.click(bell())
+    fireEvent.pointerDown(screen.getByText('Tactical Logs'))
+    fireEvent.click(screen.getByText('Tactical Logs'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    const backdrop = screen.getByTestId('dialog-backdrop')
+    fireEvent.pointerDown(backdrop)
+    fireEvent.click(backdrop)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})

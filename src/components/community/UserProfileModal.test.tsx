@@ -1,4 +1,4 @@
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -93,7 +93,7 @@ function renderModal(userId: string) {
     </QueryClientProvider>
   )
   const r = render(view(userId))
-  return { ...r, rerenderWith: (id: string) => r.rerender(view(id)), client }
+  return { ...r, rerenderWith: (id: string) => r.rerender(view(id)), client, onClose }
 }
 
 beforeEach(() => {
@@ -322,5 +322,20 @@ describe('UserProfileModal', () => {
       expect(await screen.findByText('글을 불러오지 못했습니다.')).toBeInTheDocument()
       expect(screen.queryByText('No public logs found.')).toBeNull()
     })
+  })
+})
+
+describe('UserProfileModal dialog (A11Y-01)', () => {
+  it('받기 전에는 "프로필", 받으면 사용자 이름이 창 이름 (국기 포함), Esc로 닫힌다', async () => {
+    h.respond = (table, calls) => (table === 'profiles' ? new Promise(() => {}) : defaultRespond(table, calls))
+    const first = renderModal('a')
+    expect(screen.getByRole('dialog', { name: '프로필' })).toBeInTheDocument()
+    first.unmount()
+
+    h.respond = defaultRespond
+    const { onClose } = renderModal('b')
+    expect(await screen.findByRole('dialog', { name: /^name-b/ })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
