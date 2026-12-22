@@ -68,7 +68,7 @@ select tests.expect_rows(pg_temp.rename('bad', 'good_name'), 1);
 select tests.logout();
 -- 닉네임 말고 다른 칸 수정(아바타 등)은 그대로
 select tests.login(tests.id('n1'));
-select tests.expect_rows(format('update profiles set avatar_url = %L where id = %L', 'https://example.com/a.png', tests.id('n1')), 1);
+select tests.expect_rows(format('update profiles set avatar_url = %L where id = %L', 'https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/avatars/' || tests.id('n1') || '/a.webp', tests.id('n1')), 1);
 select tests.logout();
 
 -- 가입 자동 닉네임(handle_new_user)은 모두 통과 (어기면 가입 자체가 실패함)

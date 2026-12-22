@@ -26,7 +26,7 @@ select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('�
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('lounge'), tests.id('alice'))$$, 1);
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('group'), tests.id('alice')), (tests.id('group'), tests.id('bob')) on conflict (room_id, user_id) do nothing$$, 1);
 -- WritePostForm.tsx
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content, image_urls) values (tests.id('alice'), 'seoul', 'free', '내 글', '{https://example.com/a.png}')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content, image_urls) values (tests.id('alice'), 'seoul', 'free', '내 글', array['https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/post-images/' || tests.id('alice') || '/a.webp'])$$, 1);
 -- useCommentSubmit.ts: 댓글 / 답글
 select tests.expect_rows($$insert into comments (post_id, author_id, content, parent_id) values (tests.id('post'), tests.id('alice'), '댓글', null)$$, 1);
 select tests.expect_rows($$insert into comments (post_id, author_id, content, parent_id) select tests.id('post'), tests.id('alice'), '답글', id from comments where content = '댓글'$$, 1);

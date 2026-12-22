@@ -47,8 +47,8 @@ select tests.create_user('case', 'JohnDoe@c.com');
 select tests.ok(pg_temp.username_of('case') = 'JohnDoe', '대소문자 다르면 그대로');
 
 -- 아바타: 메타 값이 있으면 그대로, 없으면 dicebear 기본값
-select tests.create_user('avatar', 'x9@a.com', '{"avatar_url": "https://example.com/a.png"}');
-select tests.ok((select avatar_url from profiles where id = tests.id('avatar')) = 'https://example.com/a.png', '메타 아바타 사용');
+select tests.create_user('avatar', 'x9@a.com', '{"avatar_url": "https://lh3.googleusercontent.com/a/x=s96-c"}');
+select tests.ok((select avatar_url from profiles where id = tests.id('avatar')) = 'https://lh3.googleusercontent.com/a/x=s96-c', '메타 아바타 사용');
 select tests.ok((select avatar_url from profiles where id = tests.id('john1')) = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' || tests.id('john1'), '기본 아바타');
 
 -- 모든 가입이 프로필을 만들었고, 모든 이름이 앱 닉네임 규칙(2~15자 한글·영문·숫자·_)에 맞음
