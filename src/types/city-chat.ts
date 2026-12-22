@@ -7,11 +7,12 @@ export interface CityMessage {
   deleted_at?: string | null // 보낸 사람이 5분 안에 지운 메시지 (content는 표시 문구로 바뀜)
   // 낙관적 메시지의 임시 id — 실제 id로 바뀌어도 React key를 유지해 다시 마운트(애니메이션 반복)되지 않게
   clientKey?: string
+  pending?: boolean // 저장 응답을 기다리는 내 메시지 (기기 시계와 상관없이 항상 맨 아래, 삭제 메뉴 없음)
   profiles?: {
     username: string
-    avatar_url: string
-    country_code: string
-  }
+    avatar_url: string | null
+    country_code: string | null
+  } | null
 }
 
 export const getFlagEmoji = (countryCode: string) => {

@@ -102,6 +102,47 @@ describe('useCityChat 낙관적 메시지 key', () => {
   })
 })
 
+describe('useCityChat 보내는 중인 메시지 (BUG-33)', () => {
+  beforeEach(() => {
+    h.insertResult = null
+  })
+  afterEach(() => {
+    h.insertResult = null
+  })
+
+  it('기기 시계가 늦어도 보내는 중인 내 메시지는 맨 아래, 저장되면 서버 시각순', async () => {
+    let respond!: (r: InsertResult) => void
+    h.insertResult = new Promise((r) => { respond = r })
+    // 기기 시계보다 1시간 뒤(서버 시각)의 남의 메시지
+    const later = new Date(Date.now() + 3600_000).toISOString()
+    h.history = { pages: [[{ id: 'o1', author_id: 'other', city_id: 'seoul', content: '남', created_at: later }]] }
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('내 것')
+    })
+    expect(result.current.messages.map((m) => m.content)).toEqual(['남', '내 것'])
+    expect(result.current.messages[1].pending).toBe(true)
+
+    await act(async () => {
+      respond({ data: { id: 'real-1', author_id: 'me', city_id: 'seoul', content: '내 것', created_at: new Date(Date.now() + 7200_000).toISOString() }, error: null })
+      await sending
+    })
+    expect(result.current.messages.map((m) => m.content)).toEqual(['남', '내 것'])
+    expect(result.current.messages[1].pending).toBeFalsy()
+  })
+
+  it("막혀야 함: 내 국가를 모르면 임시 메시지에 'KR'을 넣지 않는다", async () => {
+    h.history = { pages: [] }
+    h.insertResult = new Promise(() => {})
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    act(() => {
+      void result.current.handleSendMessage('hi')
+    })
+    expect(result.current.messages[0].profiles?.country_code).toBeNull()
+  })
+})
+
 describe('useCityChat 메시지 삭제', () => {
   const t = '2026-12-22T00:00:00.000Z'
   const row = (id: string, content: string) => ({ id, content, author_id: 'other', city_id: 'seoul', created_at: t, profiles: { username: 'other' } })

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
-import type { ChatInfo } from "@/types/message"
+import type { ChatInfo, DMMessage } from "@/types/message"
 
 const PAGE_SIZE = 30
 
@@ -95,7 +95,7 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
       }
 
       return {
-        messages: (data || []) as any[],
+        messages: (data || []) as DMMessage[],
         nextPage: (data && data.length === PAGE_SIZE) ? (pageParam as number) + 1 : undefined,
       }
     },

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
@@ -12,6 +12,11 @@ import type { User } from "@supabase/supabase-js"
 
 // 정리 직후 같은 대화를 다시 열어도(StrictMode 포함) 채널 이름이 겹치지 않게 (RT-04)
 let channelSeq = 0
+let pendingSeq = 0
+
+// 보내는 중인 내 메시지는 기기 시계와 상관없이 맨 아래, 나머지는 서버 시각순
+const chatOrder = (a: DMMessage, b: DMMessage) =>
+  Number(!!a.pending) - Number(!!b.pending) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
 
 export function useMessages(chat: ChatInfo, user: User | null) {
   const queryClient = useQueryClient()
@@ -20,6 +25,19 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
   // 실시간 연결이 끊김 (supabase-js가 알아서 다시 붙는다). 대화를 바꾸면 화면(DirectMessageView)이 새로 그려져 초기화
   const [isReconnecting, setIsReconnecting] = useState(false)
+  // 이 화면에서 보낸 익명 메시지 id — 저장된 행은 보낸 사람 칸이 비어 있어 이것으로 내 메시지임을 안다 (기록 쪽은 ownAnonMessages)
+  const [sentAnonIds, setSentAnonIds] = useState<ReadonlySet<string>>(() => new Set())
+  // 저장 응답을 기다리는 내 메시지 수, 그동안 실시간으로 먼저 온 내 메시지 (응답 뒤 id로 걸러 낸다)
+  const pendingSendsRef = useRef(0)
+  const heldRef = useRef<DMMessage[]>([])
+
+  const addToBuffer = useCallback((list: DMMessage[]) => {
+    setRealtimeBuffer(prev => {
+      const ids = new Set(prev.map(m => m.id))
+      const fresh = list.filter(m => !ids.has(m.id))
+      return fresh.length ? [...prev, ...fresh] : prev
+    })
+  }, [])
 
   // 1. 기존 메시지 데이터 로드
   const {
@@ -29,24 +47,18 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     isFetchingNextPage,
     isLoading,
     membershipData
-  } = useInfiniteMessages(chat, user?.id) as any
+  } = useInfiniteMessages(chat, user?.id)
 
-  // 2. [핵심] 히스토리와 실시간 메시지를 하나로 합치고 정렬
+  // 2. 기록(내림차순 페이지) + 실시간 버퍼 병합, 중복 제거 후 정렬
   const messages = useMemo(() => {
-    // React Query에서 가져온 과거 데이터
-    const history = data?.pages.flatMap((page: any) => page.messages) || []
-    
-    // 과거 데이터 + 실시간 버퍼 합치기
-    const combined = [...history, ...realtimeBuffer]
-    
-    // 중복 제거 (DB에서 새로 불러온 데이터와 버퍼의 데이터가 겹칠 수 있음)
-    const uniqueMap = new Map()
-    combined.forEach(m => uniqueMap.set(m.id, m))
-    
-    // 전체를 시간순으로 정렬 (오래된 것 -> 최신 것)
-    return Array.from(uniqueMap.values()).map(withDeleted).sort(
-      (a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-    )
+    const byId = new Map<string, DMMessage>()
+    for (const page of data?.pages ?? []) for (const m of page.messages) byId.set(m.id, m)
+    for (const m of realtimeBuffer) {
+      const fromHistory = byId.get(m.id)
+      // 기록에 이미 있으면 기록 것을 쓰되, 내가 보낸 메시지의 key(임시 id)는 유지 (다시 마운트 방지)
+      byId.set(m.id, fromHistory ? (m.clientKey ? { ...fromHistory, clientKey: m.clientKey } : fromHistory) : m)
+    }
+    return Array.from(byId.values()).map(withDeleted).sort(chatOrder)
   }, [data, realtimeBuffer, withDeleted])
 
   // 3. 실시간 구독 — 서버 필터로 이 대화 것만 받는다 (RT-02, 예전엔 전 세계 direct_messages를 받아 앱에서 거름)
@@ -80,11 +92,12 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       }
       if (closed) return
 
-      // 실시간 버퍼 업데이트
-      setRealtimeBuffer(prev => {
-        if (prev.some(msg => msg.id === newMessage.id)) return prev
-        return [...prev, newMessage]
-      })
+      // 보내는 중이면 내 메시지는 저장 응답(실제 id)이 올 때까지 잡아 둔다 — 임시 메시지와 두 번 보이지 않게
+      if (pendingSendsRef.current > 0 && senderId === user.id) {
+        heldRef.current.push(newMessage)
+        return
+      }
+      addToBuffer([newMessage])
 
       if (senderId !== user.id) {
         useStore.getState().resetUnread(isDm ? 'dm' : 'room', chat.id)
@@ -117,10 +130,10 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       closed = true
       supabase.removeChannel(channel)
     }
-  }, [user, chat.id, chat.type, joinedAt, markDeleted, queryClient]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
+  }, [user, chat.id, chat.type, joinedAt, markDeleted, queryClient, addToBuffer]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
 
   // 익명 라운지 메시지는 sender_id가 비어 있으므로, 내가 쓴 메시지 id는 본인만 읽을 수 있는 테이블에서 가져온다
-  const { data: ownMessageIds } = useQuery({
+  const { data: ownAnonHistory } = useQuery({
     queryKey: ["ownAnonMessages", chat.id, user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -132,6 +145,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     },
     enabled: chat.type === 'open' && !!user,
   })
+  const ownMessageIds = useMemo(() => new Set([...(ownAnonHistory ?? []), ...sentAnonIds]), [ownAnonHistory, sentAnonIds])
 
   // 방을 바꿀 때마다 실시간 버퍼 초기화
   useEffect(() => {
@@ -148,31 +162,38 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       return
     }
 
+    const isLounge = chat.type === 'open'
+    const row = {
+      sender_id: user.id,
+      content,
+      is_anonymous: isLounge,
+      nickname: isLounge ? anonNickname : null,
+      ...(chat.type === 'dm' ? { receiver_id: chat.id } : { room_id: chat.id }),
+    }
+    // 저장을 기다리지 않고 바로 보이고, 저장 결과(실제 id·서버 시각)로 바뀐다 — 보낼 때마다 대화 전체를 다시 받지 않음 (PERF-09)
+    const tempId = `pending-${++pendingSeq}`
+    setRealtimeBuffer(prev => [...prev, { ...row, id: tempId, clientKey: tempId, pending: true, created_at: new Date().toISOString() }])
+    pendingSendsRef.current++
+
     try {
-      const insertData: any = {
-        sender_id: user.id,
-        content,
-        is_anonymous: chat.type === 'open',
-        nickname: chat.type === 'open' ? anonNickname : null
-      }
-      
-      if (chat.type === 'dm') {
-        insertData.receiver_id = chat.id
-      } else {
-        insertData.room_id = chat.id
-      }
-      
-      const { error } = await supabase.from('direct_messages').insert(insertData)
+      const { data: inserted, error } = await supabase.from('direct_messages').insert(row).select().single()
       if (error) throw error
-      
-      
-      // [핵심] 전송 직후 캐시 강제 무효화 -> 내가 보낸 메시지 즉시 로드
-      await queryClient.invalidateQueries({ queryKey: ["messages", chat.type, chat.id] })
-      if (chat.type === 'open') queryClient.invalidateQueries({ queryKey: ["ownAnonMessages", chat.id] })
-      
-    } catch (err: any) {
-      console.error(`[Chat-Flow] Send Failed:`, err);
+      const saved = inserted as DMMessage
+      if (saved.is_anonymous) setSentAnonIds(prev => new Set(prev).add(saved.id))
+      // 실시간으로 먼저 와 있던 같은 메시지는 빼고 임시 메시지 자리에 넣는다 (key는 임시 id 그대로)
+      setRealtimeBuffer(prev => prev.filter(m => m.id !== saved.id).map(m => m.id === tempId ? { ...saved, clientKey: tempId } : m))
+    } catch (err) {
+      setRealtimeBuffer(prev => prev.filter(m => m.id !== tempId))
+      console.error(`[Chat-Flow] Send Failed:`, err)
       toast.error(`전송 실패: ${userErrorMessage(err)}`)
+    } finally {
+      pendingSendsRef.current--
+      // 잡아 둔 내 메시지 풀기 (이 기기에서 보낸 것은 id가 같아 걸러지고, 다른 기기에서 보낸 것만 남음)
+      if (pendingSendsRef.current === 0 && heldRef.current.length > 0) {
+        const held = heldRef.current
+        heldRef.current = []
+        addToBuffer(held)
+      }
     }
   }
 
