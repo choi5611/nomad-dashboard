@@ -124,12 +124,7 @@ export default function CommunitySidebar() {
         post={post} 
         typeIcon={TypeIcon} 
         typeLabel={typeLabel} 
-        onDelete={async () => {
-          await queryClient.resetQueries({ queryKey: ["posts"] })
-          // 만약 가상 뷰 싱크가 느릴 경우를 대비해 1초 뒤 한 번 더 무효화
-          setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1000)
-        }}
-        onTagClick={(tag) => setSelectedTag(tag)}
+        onTagClick={setSelectedTag}
       />
     )
   }

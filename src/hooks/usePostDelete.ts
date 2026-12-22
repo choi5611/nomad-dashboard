@@ -1,7 +1,10 @@
 import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { toast } from "sonner"
+import { updateCachedPost } from "./useInfinitePosts"
+import { userErrorMessage } from "@/utils/errorMessage"
 
 interface UsePostDeleteProps {
   postId: string
@@ -13,6 +16,7 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
   const [isDeleting, setIsDeleting] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const user = useAuth((state) => state.user)
+  const queryClient = useQueryClient()
 
   const handleDelete = async () => {
     if (!user) {
@@ -39,7 +43,8 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
 
       if (count === 0) {
         console.warn("⚠️ No rows deleted. Potential reasons: Already deleted or permission denied.")
-        throw new Error("삭제할 수 없는 게시글이거나 권한이 없습니다.")
+        toast.error("이미 삭제됐거나 삭제할 수 없는 게시글이에요.")
+        return
       }
 
 
@@ -54,14 +59,17 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
       toast.success("게시글이 삭제되었습니다.")
       setIsDeleteModalOpen(false)
 
-      // 3. UI 갱신 (콜백 호출)
+      // 3. 피드 전체를 비우지 않고 그 글만 캐시에서 뺀다 (스크롤 위치·불러온 페이지 유지)
+      // 한 페이지가 짧아지면 '다음 페이지 없음'으로 보이므로 뒤에서 한 번 다시 불러와 맞춘다 (로딩 화면 없음)
+      updateCachedPost(queryClient, postId, () => null)
+      queryClient.invalidateQueries({ queryKey: ["posts"] })
       if (onDelete) {
         onDelete()
       }
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("❌ Deletion failed:", error)
-      toast.error(error.message || "삭제 중 오류가 발생했습니다.")
+      toast.error(`삭제하지 못했어요. ${userErrorMessage(error)}`)
     } finally {
       setIsDeleting(false)
     }
