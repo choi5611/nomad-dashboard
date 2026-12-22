@@ -194,6 +194,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
                 key={tab.id}
                 type="button"
                 onClick={() => setCategoryId(tab.id)}
+                aria-pressed={categoryId === tab.id}
                 className={`px-4 py-2 rounded-xl border text-sm transition-all ${
                   categoryId === tab.id 
                     ? "bg-cyan-500 border-cyan-500 text-white shadow-lg shadow-cyan-900/20" 

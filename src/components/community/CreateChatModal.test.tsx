@@ -224,3 +224,26 @@ describe('CreateChatModal dialog (A11Y-01)', () => {
     expect(screen.getByRole('dialog', { name: 'Update Channel' })).toHaveFocus()
   })
 })
+
+describe('CreateChatModal 공개 토글은 스위치 (A11Y-09)', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.rpcs = []
+  })
+
+  it('누르거나 Space·Enter를 누를 때마다 aria-checked가 바뀌고 Tab으로 갈 수 있다', async () => {
+    const { user } = renderModal()
+    const toggle = screen.getByRole('switch', { name: 'Public Lounge' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    toggle.focus()
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await user.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    // 스위치를 눌러도 폼이 제출되지 않는다 (type=button)
+    expect(h.rpcs).toEqual([])
+  })
+})

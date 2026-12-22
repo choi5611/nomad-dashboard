@@ -41,6 +41,7 @@ export default function MyActivityList() {
       <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
         <button
           onClick={() => setActiveTab("posts")}
+          aria-pressed={activeTab === "posts"}
           className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all ${
             activeTab === "posts" 
               ? "bg-cyan-500 text-white shadow-lg" 
@@ -52,6 +53,7 @@ export default function MyActivityList() {
         </button>
         <button
           onClick={() => setActiveTab("likes")}
+          aria-pressed={activeTab === "likes"}
           className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-all ${
             activeTab === "likes" 
               ? "bg-pink-500 text-white shadow-lg" 

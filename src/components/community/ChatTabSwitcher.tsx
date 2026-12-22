@@ -15,6 +15,7 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
     <div className="flex gap-2 p-1 bg-black/20 rounded-xl border border-white/5">
       <button
         onClick={() => onTabChange('city')}
+        aria-pressed={activeTab === 'city'}
         className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-bold transition-all relative ${
           activeTab === 'city'
             ? "bg-cyan-400 text-slate-900 shadow-lg shadow-cyan-500/20"
@@ -31,6 +32,7 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
       </button>
       <button
         onClick={() => onTabChange('friends')}
+        aria-pressed={activeTab === 'friends'}
         className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-bold transition-all relative ${
           activeTab === 'friends'
             ? "bg-indigo-500 text-white shadow-lg shadow-indigo-500/20"
@@ -47,6 +49,7 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
       </button>
       <button
         onClick={() => onTabChange('open')}
+        aria-pressed={activeTab === 'open'}
         className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-bold transition-all relative ${
           activeTab === 'open'
             ? "bg-amber-500 text-white shadow-lg shadow-amber-500/20"

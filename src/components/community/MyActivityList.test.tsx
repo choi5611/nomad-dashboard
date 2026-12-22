@@ -97,3 +97,18 @@ describe('MyActivityList 카테고리 라벨 (CH-02)', () => {
     expect(screen.getByText('p3 내용·기타')).toBeInTheDocument()
   })
 })
+
+describe('MyActivityList 탭 선택 상태 (A11Y-09)', () => {
+  it('고른 탭만 aria-pressed=true, 누르면 바뀐다', () => {
+    render(<MyActivityList />)
+    const posts = screen.getByRole('button', { name: /MY POSTS/ })
+    const likes = screen.getByRole('button', { name: /LIKED/ })
+    expect(posts).toHaveAttribute('aria-pressed', 'true')
+    expect(likes).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(likes)
+    expect(posts).toHaveAttribute('aria-pressed', 'false')
+    expect(likes).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+

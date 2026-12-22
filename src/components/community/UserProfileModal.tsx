@@ -188,6 +188,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                    <button
                      key={tab}
                      onClick={() => setActiveTab(tab)}
+                     aria-pressed={activeTab === tab}
                      className={`flex-1 flex flex-col items-center py-2 rounded-xl transition-all ${
                        activeTab === tab ? "bg-white/10 text-cyan-400 shadow-inner" : "text-white/20 hover:text-white/40"
                      }`}

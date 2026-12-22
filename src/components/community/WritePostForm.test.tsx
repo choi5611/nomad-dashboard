@@ -270,3 +270,18 @@ describe('WritePostForm 저장 실패 문구', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('글을 올리지 못했어요. 글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'))
   })
 })
+
+describe('WritePostForm 카테고리 선택 상태 (A11Y-09)', () => {
+  it('고른 카테고리만 aria-pressed=true, 다른 것을 누르면 옮겨 간다', async () => {
+    const user = userEvent.setup()
+    render(<WritePostForm onClose={vi.fn()} onPostCreate={vi.fn()} tabs={[{ id: 'all', label: '전체' }, { id: 'free', label: '자유' }, { id: 'tip', label: '팁' }]} />)
+    const free = screen.getByRole('button', { name: '자유' })
+    const tip = screen.getByRole('button', { name: '팁' })
+    expect(screen.queryByRole('button', { name: '전체' })).toBeNull()
+
+    await user.click(tip)
+    expect(tip).toHaveAttribute('aria-pressed', 'true')
+    expect(free).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+

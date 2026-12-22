@@ -290,6 +290,18 @@ describe('UserProfileModal', () => {
     expect(supabase.channel).not.toHaveBeenCalled()
   })
 
+  it('A11Y-09: 보고 있는 탭만 aria-pressed=true, 누르면 옮겨 간다', async () => {
+    renderModal('a')
+    await screen.findByText('name-a')
+    const tab = (name: string) => screen.getByRole('button', { name })
+    expect(tab('bio')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('activity')).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(tab('activity'))
+    expect(tab('bio')).toHaveAttribute('aria-pressed', 'false')
+    expect(tab('activity')).toHaveAttribute('aria-pressed', 'true')
+  })
+
   describe('BUG-23 활동 탭', () => {
     it('막혀야 함: 불러오는 중에는 "글 없음" 대신 로딩', async () => {
       h.posts = { status: 'pending' }
