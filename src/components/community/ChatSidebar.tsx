@@ -131,6 +131,7 @@ export default function ChatSidebar() {
               />
             ) : activeTab === 'city' ? (
               <CityChat
+                key={selectedCity?.name}
                 cityName={selectedCity?.name || ''}
                 messages={messages}
                 onlineCount={onlineCount}

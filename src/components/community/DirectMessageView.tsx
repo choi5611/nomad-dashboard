@@ -1,7 +1,6 @@
-import { useState, useEffect, useLayoutEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
-import { useInView } from "react-intersection-observer"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { useAnonymousNickname } from "@/hooks/useAnonymousNickname"
 import { useScrollBehavior } from "@/hooks/useScrollBehavior"
@@ -42,8 +41,6 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const displayName = joinedRoom ? joinedRoom.custom_name || joinedRoom.name : chat.name
   // 초대는 수락된 친구만 (요청 중인 사람이 섞이면 묶음 insert 전체가 RLS로 실패)
   const { acceptedFriends } = useFriends(user, profile)
-  const previousScrollHeightRef = useRef<number>(0)
-  const previousScrollTopRef = useRef<number>(0)
 
   // 방 정보 및 멤버 목록 가져오기
   const fetchRoomInfo = async () => {
@@ -75,42 +72,15 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
   const { messages, ownMessageIds, loading, fetchNextPage, hasNextPage, isFetchingNextPage, handleSendMessage, handleDeleteMessage, handleLeaveChat } = useMessages(chat, user)
 
-  // 스크롤 동작 관리 (새 메시지 수신 시 스크롤/알림도 messages 변화 감지로 처리)
-  const scrollControl = useScrollBehavior(messages, user?.id)
-
-  const { ref: sentinelRef, inView } = useInView({ threshold: 0 })
-
-  useEffect(() => {
-    if (inView && hasNextPage && !isFetchingNextPage) {
-      const scrollEl = scrollControl.scrollRef.current
-      if (scrollEl) {
-        previousScrollHeightRef.current = scrollEl.scrollHeight
-        previousScrollTopRef.current = scrollEl.scrollTop
-      }
-      fetchNextPage()
-    }
-  }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage, scrollControl.scrollRef])
-
-  const isInitialLoadDoneRef = useRef(false)
-
-  useEffect(() => {
-    isInitialLoadDoneRef.current = false
-  }, [chat.id])
-
-  useLayoutEffect(() => {
-    if (!isFetchingNextPage && previousScrollHeightRef.current > 0) {
-      scrollControl.restoreScroll(previousScrollHeightRef.current, previousScrollTopRef.current)
-      previousScrollHeightRef.current = 0
-      previousScrollTopRef.current = 0
-    }
-  }, [isFetchingNextPage, messages.length, scrollControl])
-
-  useEffect(() => {
-    if (!loading && messages.length > 0 && !isInitialLoadDoneRef.current) {
-      scrollControl.scrollToBottomInstant()
-      isInitialLoadDoneRef.current = true
-    }
-  }, [loading, messages.length, scrollControl])
+  // 스크롤·옛 메시지 불러오기 (대화가 바뀌면 ChatSidebar가 key로 새로 그린다)
+  const scrollControl = useScrollBehavior({
+    messages,
+    isOwn: (m) => (!!user && (m.sender_id || m.user_id) === user.id) || ownMessageIds.has(m.id),
+    loading,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  })
 
   const isThemeAmber = chat.type === 'open'
 
@@ -196,8 +166,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         showNewMessageAlert={scrollControl.showNewMessageAlert}
         onScroll={scrollControl.handleScroll}
         onScrollToBottom={scrollControl.scrollToBottom}
-        onDismissAlert={() => scrollControl.setShowNewMessageAlert(false)}
-        sentinelRef={sentinelRef}
+        sentinelRef={scrollControl.sentinelRef}
         isFetchingNextPage={isFetchingNextPage}
         onDeleteMessage={handleDeleteMessage}
       />

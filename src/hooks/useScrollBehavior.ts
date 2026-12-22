@@ -1,108 +1,93 @@
-import { useState, useEffect, useRef } from "react"
-export function useScrollBehavior(
-  messages: any[],
-  userId: string | undefined
-) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const [showNewMessageAlert, setShowNewMessageAlert] = useState(false)
-  const [isUserScrolledUp, setIsUserScrolledUp] = useState(false)
-  const lastMessageIdRef = useRef<string | null>(null)
+import { useState, useEffect, useLayoutEffect, useRef } from "react"
+import { useInView } from "react-intersection-observer"
 
-  const scrollToBottom = () => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTo({
-        top: scrollRef.current.scrollHeight,
-        behavior: "smooth"
-      })
-    }
-  }
+interface ChatScrollOptions<T> {
+  messages: T[]
+  isOwn: (m: T) => boolean
+  loading: boolean
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  fetchNextPage: () => void
+}
+
+// 낙관적 메시지가 실제 id로 바뀌어도 같은 메시지로 본다
+const keyOf = (m: { id: string; clientKey?: string }) => m.clientKey ?? m.id
+
+// 채팅 목록 스크롤 (도시 채팅·DM·방 공통, CH-02): 처음엔 맨 아래, 새 메시지 따라 내리기/알림, 위 끝에서 옛 메시지 불러오고 보던 자리 유지
+export function useScrollBehavior<T extends { id: string; clientKey?: string }>({
+  messages,
+  isOwn,
+  loading,
+  hasNextPage,
+  isFetchingNextPage,
+  fetchNextPage,
+}: ChatScrollOptions<T>) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [isScrolledUp, setIsScrolledUp] = useState(false)
+  // 사용자가 본 마지막 메시지 — 올려 보는 중에 이것과 다른 남의 메시지가 맨 아래에 오면 알림
+  const [seenKey, setSeenKey] = useState<string | null>(null)
+  const lastKeyRef = useRef<string | null>(null)
+
+  const last = messages.at(-1)
+  const lastKey = last ? keyOf(last) : null
 
   const handleScroll = () => {
-    if (!scrollRef.current) return
-    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current
-
-    // 바닥에서 50px 이상 떨어져 있으면 "올려본 상태"로 간주
-    const isAtBottom = scrollHeight - scrollTop - clientHeight < 50
-    setIsUserScrolledUp(!isAtBottom)
-
-    // 바닥에 도달하면 새 메시지 알림 끄기
-    if (isAtBottom) {
-      setShowNewMessageAlert(false)
-    }
+    const el = scrollRef.current
+    if (!el) return
+    // 바닥에서 50px 이상 떨어져 있으면 "올려본 상태"
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 50
+    // 바닥에 있었거나 지금 바닥이면 마지막 메시지까지 본 것
+    if (atBottom || !isScrolledUp) setSeenKey(lastKey)
+    setIsScrolledUp(!atBottom)
   }
 
-  // 메시지가 추가될 때의 스크롤 동작
+  const scrollToBottom = () => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
+    setIsScrolledUp(false)
+    setSeenKey(lastKey)
+  }
+
+  // 맨 아래 메시지가 바뀌었을 때: 처음이면 바로 맨 아래, 내 메시지거나 바닥에 있었으면 따라 내림 (그리기 전에)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el || loading) return
+    if (!last) {
+      lastKeyRef.current = null
+      return
+    }
+    const key = keyOf(last)
+    if (key === lastKeyRef.current) return // 위에 옛 메시지가 붙거나 삭제 표시만 바뀜
+    const first = lastKeyRef.current === null
+    lastKeyRef.current = key
+    if (first) el.scrollTop = el.scrollHeight
+    else if (isOwn(last) || !isScrolledUp) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
+  }, [last, loading, isOwn, isScrolledUp])
+
+  // 위 끝(센티널)이 보이면 옛 메시지를 불러오고, 그 전 높이·위치를 기억
+  const { ref: sentinelRef, inView } = useInView({ threshold: 0 })
+  const savedRef = useRef<{ height: number; top: number } | null>(null)
   useEffect(() => {
-    if (!scrollRef.current) return
-    
-    // 메시지가 비워지면 ID 추적 리셋
-    if (messages.length === 0) {
-      lastMessageIdRef.current = null
-      return
-    }
+    if (loading || !inView || !hasNextPage || isFetchingNextPage) return
+    const el = scrollRef.current
+    if (el) savedRef.current = { height: el.scrollHeight, top: el.scrollTop }
+    fetchNextPage()
+  }, [loading, inView, hasNextPage, isFetchingNextPage, fetchNextPage])
 
-    const lastMsg = messages[messages.length - 1]
-    const isNew = lastMsg.id !== lastMessageIdRef.current
-    lastMessageIdRef.current = lastMsg.id
-
-    if (!isNew) return // 초기 로딩 등 변화 없을 땐 패스
-
-    // 내 메시지면 무조건 내리기 (sender_id 또는 author_id 지원)
-    const senderId = lastMsg.sender_id || lastMsg.user_id || lastMsg.author_id
-    if (senderId === userId) {
-      scrollToBottom()
-      return
-    }
-
-    // 다른 사람 메시지일 때
-    if (isUserScrolledUp) {
-      // 보고 있는 위치가 위쪽이면 알림만 띄움
-      // setTimeout을 사용하여 렌더링 사이클 외부에서 상태를 업데이트함 (ESLint 에러 방지)
-      setTimeout(() => setShowNewMessageAlert(true), 0)
-    } else {
-      // 보고 있는 위치가 바닥이면 같이 내림
-      scrollToBottom()
-    }
-  }, [messages, userId, isUserScrolledUp])
-
-  const restoreScroll = (previousScrollHeight: number, previousScrollTop: number = 0) => {
-    if (scrollRef.current && previousScrollHeight > 0) {
-      const scrollEl = scrollRef.current
-      const originalBehavior = scrollEl.style.scrollBehavior
-      scrollEl.style.scrollBehavior = 'auto'
-      
-      const newScrollHeight = scrollEl.scrollHeight
-      const heightDiff = newScrollHeight - previousScrollHeight
-      
-      if (heightDiff > 0) {
-        // 늘어난 높이 + 기존에 있었던 미세한 위치값(scrollTop)을 더해줌
-        scrollEl.scrollTop = heightDiff + previousScrollTop
-      }
-      
-      scrollEl.style.scrollBehavior = originalBehavior
-    }
-  }
-
-  const scrollToBottomInstant = () => {
-    if (scrollRef.current) {
-      const scrollEl = scrollRef.current
-      const originalBehavior = scrollEl.style.scrollBehavior
-      scrollEl.style.scrollBehavior = 'auto'
-      scrollEl.scrollTop = scrollEl.scrollHeight
-      
-      setTimeout(() => {
-        if (scrollEl) scrollEl.style.scrollBehavior = originalBehavior
-      }, 50)
-    }
-  }
+  // 불러오기가 끝나면 위에 붙은 만큼 내려 보던 메시지가 제자리에 (그리기 전에)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const saved = savedRef.current
+    if (isFetchingNextPage || !el || !saved) return
+    savedRef.current = null
+    const added = el.scrollHeight - saved.height
+    if (added > 0) el.scrollTop = saved.top + added
+  }, [isFetchingNextPage])
 
   return {
     scrollRef,
-    showNewMessageAlert,
-    setShowNewMessageAlert,
+    sentinelRef,
+    handleScroll,
     scrollToBottom,
-    scrollToBottomInstant,
-    restoreScroll,
-    handleScroll
+    showNewMessageAlert: isScrolledUp && !!last && lastKey !== seenKey && !isOwn(last),
   }
 }
