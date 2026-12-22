@@ -2,17 +2,19 @@ import { Globe, MessageSquare, Users, Settings } from "lucide-react"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { motion } from "framer-motion"
 
+type View = 'globe' | 'community' | 'chat' | 'settings'
+
 export default function MobileNav() {
   const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView } = useStore()
   const totalUnread = useStore((s) => selectUnreadCounts(s).total)
   
   // 현재 어떤 뷰가 활성화되어 있는지 판단
-  let activeView: 'globe' | 'community' | 'chat' | 'settings' = 'globe'
+  let activeView: View = 'globe'
   if (isSettingsOpen) activeView = 'settings'
   else if (isChatOpen) activeView = 'chat'
   else if (isSidebarOpen) activeView = 'community'
 
-  const navItems = [
+  const navItems: { id: View; icon: typeof Globe; label: string; badge?: number }[] = [
     { id: 'globe', icon: Globe, label: 'Explore' },
     { id: 'community', icon: Users, label: 'Feed' },
     { id: 'chat', icon: MessageSquare, label: 'Chat', badge: totalUnread },
@@ -20,7 +22,7 @@ export default function MobileNav() {
   ]
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 h-[72px] bg-slate-900/95 border-t border-white/10 z-[100] flex items-center justify-around px-2 pb-safe">
+    <nav className="fixed bottom-0 left-0 right-0 h-[calc(72px+env(safe-area-inset-bottom))] bg-slate-900/95 border-t border-white/10 z-[100] flex items-center justify-around px-2 pb-[env(safe-area-inset-bottom)]">
       {navItems.map((item) => {
         const Icon = item.icon
         const isActive = activeView === item.id
@@ -28,7 +30,7 @@ export default function MobileNav() {
         return (
           <button
             key={item.id}
-            onClick={() => setActiveView(item.id as any)}
+            onClick={() => setActiveView(item.id)}
             className={`relative flex flex-col items-center gap-1 p-2 transition-all ${
               isActive ? "text-cyan-400" : "text-white/40"
             }`}

@@ -194,3 +194,10 @@ describe('App 만료·취소된 인증 링크 안내 (UX-02)', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
+
+describe('App 화면 높이 (UX-05)', () => {
+  it('iOS 주소창에 잘리지 않게 dvh를 쓰고, dvh를 모르는 브라우저는 100vh로 남긴다', () => {
+    const root = document.body.querySelector('div > div.relative')
+    expect(root).toHaveClass('h-screen', 'supports-[height:100dvh]:h-dvh')
+  })
+})
