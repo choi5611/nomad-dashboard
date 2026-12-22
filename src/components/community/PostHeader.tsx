@@ -32,12 +32,14 @@ export default function PostHeader({
       <div className="flex-1">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span
-              className={`font-medium text-white transition-colors ${onProfileClick ? 'cursor-pointer hover:text-cyan-400' : 'cursor-default'}`}
-              onClick={() => onProfileClick?.()}
-            >
-              {authorName}
-            </span>
+            {/* 이름은 버튼: 키보드로도 프로필을 열게 (A11Y-02, 사진은 같은 동작이라 마우스용으로만) */}
+            {onProfileClick ? (
+              <button type="button" onClick={onProfileClick} className="font-medium text-white transition-colors hover:text-cyan-400">
+                {authorName}
+              </button>
+            ) : (
+              <span className="font-medium text-white">{authorName}</span>
+            )}
             <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400">
               <TypeIcon className="w-3 h-3" />
               <span>{typeLabel}</span>

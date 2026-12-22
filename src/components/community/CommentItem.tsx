@@ -73,12 +73,10 @@ export default function CommentItem({
       {/* min-w-0: 줄 안의 칸(flex-1)은 기본으로 가장 긴 단어보다 좁아지지 않아, 긴 URL이면 아래 break-words가 듣지 않고 말풍선 밖으로 넘침 (BUG-31) */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
-          <span
-            className="text-sm font-medium text-white cursor-pointer hover:text-cyan-400 transition-colors"
-            onClick={onAvatarClick}
-          >
+          {/* 이름은 버튼: 키보드로도 프로필을 열게 (A11Y-02, 사진은 같은 동작이라 마우스용으로만) */}
+          <button type="button" onClick={onAvatarClick} className="text-sm font-medium text-white hover:text-cyan-400 transition-colors">
             {displayName}
-          </span>
+          </button>
           <span className="text-xs text-white/40">{new Date(comment.created_at).toLocaleDateString()}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">
