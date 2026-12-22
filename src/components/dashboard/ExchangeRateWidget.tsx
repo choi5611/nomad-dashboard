@@ -23,6 +23,7 @@ export default function ExchangeRateWidget({ targetCurrency }: ExchangeRateWidge
     if (targetCurrency === baseCurrency) {
       setRate(1)
       setUnsupported(false)
+      setLoading(false) // 이전 통화 요청이 진행 중이었으면 그 응답은 버려지므로 여기서 끈다
       return
     }
 
@@ -34,6 +35,8 @@ export default function ExchangeRateWidget({ targetCurrency }: ExchangeRateWidge
       return
     }
 
+    // 도시를 빨리 바꾸면 이전 통화 응답이 나중에 올 수 있어 버린다
+    let stale = false
     async function fetchRate() {
       setLoading(true)
       setUnsupported(false)
@@ -43,16 +46,23 @@ export default function ExchangeRateWidget({ targetCurrency }: ExchangeRateWidge
         )
         if (!res.ok) throw new Error(`exchange rate ${res.status}`)
         const data = await res.json()
-        setRate(data.rates[targetCurrency])
+        const value = data?.rates?.[targetCurrency]
+        if (typeof value !== "number") throw new Error(`exchange rate missing ${targetCurrency}`)
+        if (!stale) setRate(value)
       } catch (error) {
+        if (stale) return
         console.error("Failed to fetch exchange rate", error)
         setRate(null)
+        setUnsupported(true) // 실패를 "1 USD = 0.00"처럼 보이지 않게 「Not Available」로
       } finally {
-        setLoading(false)
+        if (!stale) setLoading(false)
       }
     }
 
     fetchRate()
+    return () => {
+      stale = true
+    }
   }, [targetCurrency])
 
   return (

@@ -29,7 +29,12 @@ export default function DashboardOverlay() {
   const unreadState = useStore((state) => state.unreadState)
 
   const { user, profile, fetchProfile } = useAuth()
-  const [hasVisited, setHasVisited] = useState(false)
+  // 결과에 사용자·도시 키를 붙여 두면 도시(또는 계정)를 바꾼 직후 이전 값이 보이지 않는다 (useWeather와 같은 방식)
+  const userId = user?.id
+  const cityId = selectedCity?.name.toLowerCase()
+  const visitKey = `${userId}:${cityId}`
+  const [visit, setVisit] = useState<{ key: string; visited: boolean } | null>(null)
+  const hasVisited = visit?.key === visitKey && visit.visited
   const [checkingIn, setCheckingIn] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
 
@@ -41,27 +46,26 @@ export default function DashboardOverlay() {
   // 사이드바 너비 계산 (오버랩 방지용)
   const sidebarWidth = !isMobile && isSidebarOpen ? 384 : 0
 
-  // 방문 여부 확인
+  // 방문 여부 확인 (도시를 빨리 바꾸면 이전 도시 응답이 나중에 올 수 있어 버린다)
   useEffect(() => {
+    if (!userId || !cityId) return
+    let stale = false
     const checkVisit = async () => {
-      if (!user || !selectedCity) return
-      
       const { data, error } = await supabase
         .from('visits')
         .select('id')
-        .eq('user_id', user.id)
-        .eq('city_id', selectedCity.name.toLowerCase())
+        .eq('user_id', userId)
+        .eq('city_id', cityId)
         .maybeSingle()
       
-      if (!error && data) {
-        setHasVisited(true)
-      } else {
-        setHasVisited(false)
-      }
+      if (!stale) setVisit({ key: visitKey, visited: !error && !!data })
     }
 
     checkVisit()
-  }, [user, selectedCity])
+    return () => {
+      stale = true
+    }
+  }, [userId, cityId, visitKey])
 
   const handleCheckIn = useCallback(async () => {
     if (!user || !selectedCity || checkingIn) return
@@ -77,12 +81,14 @@ export default function DashboardOverlay() {
       
       if (error) {
         if (error.code === '23505') {
+            setVisit({ key: visitKey, visited: true })
             toast.error("이미 방문 인증된 도시입니다.")
         } else {
             throw error
         }
       } else {
-        setHasVisited(true)
+        // 누른 때의 도시 키로 저장해서, 응답 전에 다른 도시로 옮겼으면 그 도시에는 붙지 않는다
+        setVisit({ key: visitKey, visited: true })
         toast.success(`${selectedCity.name} 방문 인증 완료! (+50 XP)`)
         fetchProfile(user.id) // XP 갱신
       }
@@ -91,7 +97,7 @@ export default function DashboardOverlay() {
     } finally {
       setCheckingIn(false)
     }
-  }, [user, selectedCity, checkingIn, fetchProfile])
+  }, [user, selectedCity, checkingIn, fetchProfile, visitKey])
 
   const handleSelectCity = (city: City, isNew: boolean = false) => {
     // 💡 지능형 중복 체크: 이미 DB에 비슷한 좌표의 도시가 있는지 확인 (약 15km 반경)
