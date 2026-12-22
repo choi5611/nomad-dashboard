@@ -13,13 +13,18 @@ interface PinProps {
   onSelect?: (pos: THREE.Vector3) => void
 }
 
+// 모든 핀이 같이 쓰는 지오메트리 (핀마다 새로 만들지 않음)
+const GLOW_GEOMETRY = new THREE.SphereGeometry(0.22, 16, 16)
+const HITBOX_GEOMETRY = new THREE.SphereGeometry(0.3, 16, 16)
+
 export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: PinProps) {
   const groupRef = useRef<THREE.Group>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<THREE.Mesh>(null)
+  const labelShownRef = useRef<boolean | null>(null)
   
   // 지표면에서 약간 띄우기
-  const position = getPositionFromLatLon(lat, lng, 5.05)
+  const position = useMemo(() => getPositionFromLatLon(lat, lng, 5.05), [lat, lng])
 
   // 성능 최적화: 매 프레임마다 객체를 생성하지 않기 위해 벡터 미리 할당
   const vecA = useMemo(() => new THREE.Vector3(), [])
@@ -39,8 +44,12 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
     const dot = vecB.dot(vecC)
     
     const isVisible = dot < -0.15
-    contentRef.current.style.visibility = isVisible ? 'visible' : 'hidden'
-    contentRef.current.style.opacity = isVisible ? '1' : '0'
+    // 바뀔 때만 DOM에 씀 (핀 수 × 매 프레임 style 대입 방지)
+    if (labelShownRef.current !== isVisible) {
+      labelShownRef.current = isVisible
+      contentRef.current.style.visibility = isVisible ? 'visible' : 'hidden'
+      contentRef.current.style.opacity = isVisible ? '1' : '0'
+    }
 
     // 3. 활동량에 따른 글로우 맥동 애니메이션 (Glow Pulsing)
     if (glowRef.current && activityCount > 0) {
@@ -65,14 +74,11 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
     }
   }
   
-  const pinColor = activityCount > 0 ? `#22d3ee` : "#ef4444" 
-
   return (
     <group ref={groupRef} position={position} onClick={handleClick}>
       {/* 1. 활동 히트맵 글로우 (구체 형태로 변경하여 지표면 클리핑 방지) */}
       {activityCount > 0 && (
-        <mesh ref={glowRef}>
-          <sphereGeometry args={[0.22, 16, 16]} />
+        <mesh ref={glowRef} geometry={GLOW_GEOMETRY}>
           <meshBasicMaterial 
             color="#22d3ee" 
             transparent 
@@ -82,12 +88,6 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
           />
         </mesh>
       )}
-
-      {/* 2. 3D 마커 본체 (레이캐스팅/위치 확인용, 시각적으로는 숨김) */}
-      <mesh>
-        <sphereGeometry args={[0.07, 16, 16]} />
-        <meshBasicMaterial color={pinColor} transparent opacity={0} />
-      </mesh>
 
       {/* 3. HTML 라벨 & 아이콘 */}
       {/* occlude(핀마다 매 프레임 레이캐스트)는 쓰지 않음 — 위 useFrame의 내적 검사가 지구 뒤편 핀을 이미 숨김 */}
@@ -131,11 +131,10 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
       {/* 클릭 판정용 히트박스 */}
       <mesh 
         visible={false} 
+        geometry={HITBOX_GEOMETRY}
         onPointerOver={() => { document.body.style.cursor = 'pointer' }} 
         onPointerOut={() => { document.body.style.cursor = 'auto' }}
-      >
-        <sphereGeometry args={[0.3, 16, 16]} />
-      </mesh>
+      />
     </group>
   );
 }
