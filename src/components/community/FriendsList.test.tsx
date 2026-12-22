@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   friendsError: false,
   acceptedFriends: [] as unknown[],
   refetch: vi.fn(),
+  deleteFriend: vi.fn(async () => {}),
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -59,7 +60,7 @@ vi.mock('@/hooks/useFriends', () => ({
     acceptedFriends: h.acceptedFriends,
     sentRequests: [],
     handleAction: vi.fn(),
-    handleDeleteFriend: vi.fn(),
+    handleDeleteFriend: h.deleteFriend,
     toggleSelection: vi.fn(),
     handleCreateGroup: vi.fn(),
   }),
@@ -299,5 +300,66 @@ describe('FriendsList 방 줄은 키보드로 들어간다 (A11Y-02)', () => {
     await user.click(screen.getByRole('textbox'))
     expect(useStore.getState().activeChat).toBeNull()
     expect(screen.queryByRole('button', { name: 'Crew' })).toBeNull()
+  })
+})
+
+describe('FriendsList 친구 삭제는 확인 창을 거친다 (BUG-04)', () => {
+  const bob = { id: 'bob', friendship_id: 'f1', username: 'bob', avatar_url: null, status: 'accepted', isRequester: true }
+
+  beforeEach(() => {
+    h.queries = []
+    h.acceptedFriends = [bob]
+    h.deleteFriend.mockClear()
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null, joinedRooms: [], unreadState: { city: 0, rooms: {}, dms: {} } })
+  })
+
+  it('막혀야 함: 삭제 버튼만 눌러서는 지우지 않고 이름이 붙은 확인 창을 연다', async () => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await user.click(screen.getByRole('button', { name: '친구 삭제' }))
+
+    expect(h.deleteFriend).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('dialog', { name: '친구 삭제' })
+    expect(dialog).toHaveTextContent('bob님을 친구에서 삭제할까요?')
+  })
+
+  it('되어야 함: 확인 창에서 삭제를 누르면 그 친구 관계를 지우고 창이 닫힌다', async () => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await user.click(screen.getByRole('button', { name: '친구 삭제' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }))
+
+    expect(h.deleteFriend).toHaveBeenCalledWith('f1', 'bob')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each([
+    ['취소', async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: '취소' }))],
+    ['Esc', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+  ])('막혀야 함: %s로 닫으면 지우지 않는다', async (_label, close) => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await user.click(screen.getByRole('button', { name: '친구 삭제' }))
+    await close(user)
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.deleteFriend).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 지우는 동안에는 버튼이 잠기고 끝나면 닫힌다 (두 번 눌러도 한 번만)', async () => {
+    let finish!: () => void
+    h.deleteFriend.mockImplementationOnce(() => new Promise<void>((r) => { finish = r }))
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await user.click(screen.getByRole('button', { name: '친구 삭제' }))
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' })
+    await user.click(confirm)
+    expect(confirm).toBeDisabled()
+    await user.click(confirm)
+    expect(h.deleteFriend).toHaveBeenCalledTimes(1)
+
+    await act(async () => finish())
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

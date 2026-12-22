@@ -7,6 +7,8 @@ import { useFriends } from "@/hooks/useFriends"
 import { useChatRooms } from "@/hooks/useChatRooms"
 import FriendItem from "./FriendItem"
 import ErrorState from "@/components/common/ErrorState"
+import ConfirmModal from "@/components/ui/ConfirmModal"
+import { useState } from "react"
 import type { ChatRoom } from "@/types/friend"
 
 // 개별 채팅방 아이템 컴포넌트
@@ -149,6 +151,9 @@ export default function FriendsList() {
     handleUpdateRoomName
   } = useChatRooms(user)
 
+  // 친구 삭제는 확인 창을 거친다 — 메시지 버튼 옆이라 잘못 누르기 쉬움 (BUG-04)
+  const [pendingDelete, setPendingDelete] = useState<{ friendshipId: string; username: string } | null>(null)
+
   if (loading) return (
     <div className="flex-1 flex items-center justify-center">
       <Loader2 className="w-6 h-6 animate-spin text-cyan-500" />
@@ -279,7 +284,7 @@ export default function FriendsList() {
               isSelected={selectedIds.includes(friend.id)}
               isSelectionMode={isSelectionMode}
               onSelect={() => toggleSelection(friend.id)}
-              onDelete={() => handleDeleteFriend(friend.friendship_id, friend.username)}
+              onDelete={() => setPendingDelete({ friendshipId: friend.friendship_id, username: friend.username })}
               isProcessing={processingId === friend.friendship_id}
               onChat={() => {
                 useStore.getState().setActiveChat({
@@ -307,6 +312,15 @@ export default function FriendsList() {
           </div>
         </section>
       )}
+
+      <ConfirmModal
+        isOpen={!!pendingDelete}
+        title="친구 삭제"
+        message={`${pendingDelete?.username}님을 친구에서 삭제할까요? 다시 친구가 되려면 요청을 새로 보내야 해요.`}
+        confirmText="삭제"
+        onConfirm={() => (pendingDelete ? handleDeleteFriend(pendingDelete.friendshipId, pendingDelete.username) : undefined)}
+        onClose={() => setPendingDelete(null)}
+      />
     </div>
   )
 }
