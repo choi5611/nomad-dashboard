@@ -1,11 +1,19 @@
 import { useState, useEffect } from "react"
 import { GlassCard, CardHeader, CardTitle, CardContent } from "@/components/dashboard/GlassCard"
 import { Clock } from "lucide-react"
-import { format } from "date-fns"
-import { toZonedTime } from "date-fns-tz"
 
 interface ClockWidgetProps {
   timezone: string
+}
+
+// 도시 행은 사용자도 넣을 수 있어, 잘못된 시간대면 Intl이 RangeError를 던져 앱 전체가 내려간다 → UTC로 보여 준다
+function validTimeZone(timeZone: string) {
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone })
+    return timeZone
+  } catch {
+    return "UTC"
+  }
 }
 
 export default function ClockWidget({ timezone }: ClockWidgetProps) {
@@ -16,7 +24,7 @@ export default function ClockWidget({ timezone }: ClockWidgetProps) {
     return () => clearInterval(timer)
   }, [])
 
-  const zonedTime = toZonedTime(time, timezone)
+  const timeZone = validTimeZone(timezone)
 
   return (
     <GlassCard className="w-48">
@@ -27,10 +35,11 @@ export default function ClockWidget({ timezone }: ClockWidgetProps) {
       </CardHeader>
       <CardContent className="p-3 pt-1">
         <div className="text-2xl font-bold font-mono">
-          <span>{format(zonedTime, "HH:mm")}</span>
+          <span>{time.toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" })}</span>
         </div>
         <div className="text-xs text-white/60">
-          <span>{format(zonedTime, "yyyy-MM-dd")} ({timezone.split('/')[1]})</span>
+          {/* sv-SE 날짜 형식이 yyyy-MM-dd */}
+          <span>{time.toLocaleDateString("sv-SE", { timeZone })} ({timeZone.split("/").pop()})</span>
         </div>
       </CardContent>
     </GlassCard>
