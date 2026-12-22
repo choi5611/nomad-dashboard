@@ -4,17 +4,22 @@ import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
+import { userErrorMessage } from "@/utils/errorMessage"
+
+const DAY_MS = 1000 * 60 * 60 * 24
 
 export function useProfileUpdate(user: User | null, profile: Profile | null, fetchProfile: (userId: string, silent?: boolean) => Promise<void>) {
   const [username, setUsername] = useState("")
   const [loading, setLoading] = useState(false)
   const queryClient = useQueryClient()
 
+  // 닉네임이 바뀔 때만 입력칸을 맞춘다 (국가·XP 갱신 같은 다른 프로필 재조회로 입력 중인 글자가 지워지지 않게)
+  const savedUsername = profile?.username
   useEffect(() => {
-    if (profile?.username) {
-      setUsername(profile.username)
+    if (savedUsername) {
+      setUsername(savedUsername)
     }
-  }, [profile])
+  }, [savedUsername])
 
   const handleUpdateProfile = async () => {
     if (!user) return false
@@ -32,15 +37,12 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
 
     setLoading(true)
     try {
-      // 30일 제한 체크
+      // 30일 제한 체크: 서버 트리거(enforce_username_cooldown)와 같게 꼭 30일이 지나야 한다 (29.5일을 30일로 올림하면 서버가 거절)
       if (profile?.username_updated_at) {
-        const lastUpdate = new Date(profile.username_updated_at)
-        const now = new Date()
-        const diffTime = Math.abs(now.getTime() - lastUpdate.getTime())
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+        const leftMs = 30 * DAY_MS - (Date.now() - new Date(profile.username_updated_at).getTime())
 
-        if (diffDays < 30) {
-          toast.error(`닉네임은 30일에 한 번만 변경할 수 있습니다. (${30 - diffDays}일 남음)`)
+        if (leftMs > 0) {
+          toast.error(`닉네임은 30일에 한 번만 변경할 수 있습니다. (${Math.ceil(leftMs / DAY_MS)}일 남음)`)
           setLoading(false)
           return false
         }
@@ -70,8 +72,8 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
 
       toast.success("프로필이 업데이트되었습니다.")
       return true
-    } catch (error: any) {
-      toast.error("업데이트 실패: " + error.message)
+    } catch (error) {
+      toast.error("업데이트 실패: " + userErrorMessage(error))
       return false
     } finally {
       setLoading(false)

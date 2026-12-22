@@ -39,7 +39,7 @@ export default function ProfileEditForm({
       <div className="pt-2 space-y-3">
         <button
           type="submit"
-          disabled={loading || username === currentUsername}
+          disabled={loading || username.trim() === currentUsername}
           className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:hover:bg-cyan-600 text-white font-bold rounded-xl transition-all shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
         >
           {loading ? (

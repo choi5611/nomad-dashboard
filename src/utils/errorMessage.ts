@@ -17,6 +17,7 @@ const CHECKS = new Map([
   ['comments_len', '댓글은 1000자까지 쓸 수 있어요'],
   ['rooms_len', '방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
   ['chat_rooms_listed_only_anonymous', '실명 그룹은 라운지 목록에 올릴 수 없어요'],
+  ['profiles_username_format', '닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요'], // 20261222120000_db_hardening.sql
 ])
 
 // raise exception 문구 그대로
@@ -30,6 +31,7 @@ const RAISED = new Map([
   ['only the room owner can delete the room', '방장만 방을 삭제할 수 있어요'],
   ['new owner must be another member of the room', '방에 있는 다른 멤버에게만 넘길 수 있어요'],
   ['lounge ownership goes to the longest-staying member', '라운지 방장은 가장 오래 있던 참여자에게 넘어가요'],
+  ['username can be changed once every 30 days', '닉네임은 30일에 한 번만 바꿀 수 있어요'], // 20261101090005_xp_farming_guards.sql
 ])
 
 export function userErrorMessage(err: unknown): string {
