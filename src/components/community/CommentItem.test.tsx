@@ -108,3 +108,20 @@ describe('CommentItem 일반 글자', () => {
   })
 })
 
+
+describe('CommentItem 긴 단어 (BUG-31)', () => {
+  it('긴 URL은 줄을 바꾼다: 본문이 break-words이고, 그 칸(flex-1)이 min-w-0이라 가장 긴 단어보다 좁아질 수 있다', () => {
+    const url = 'https://example.com/' + 'a'.repeat(200)
+    const { container } = render(
+      <CommentItem
+        comment={{ id: 'c1', content: url, created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
+        onReply={vi.fn()}
+        onDelete={vi.fn()}
+        onAvatarClick={vi.fn()}
+      />,
+    )
+    const body = container.querySelector('.leading-relaxed')!
+    expect(body).toHaveClass('break-words')
+    expect(body.closest('.flex-1')).toHaveClass('min-w-0')
+  })
+})
