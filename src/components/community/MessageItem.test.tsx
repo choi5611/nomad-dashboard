@@ -142,3 +142,41 @@ describe('메시지 삭제 메뉴', () => {
     expect(deleteButton()).not.toBeInTheDocument()
   })
 })
+
+describe('말풍선 표시', () => {
+  it('긴 단어·URL은 말풍선 안에서 줄바꿈 (BUG-31)', () => {
+    const long = 'https://example.com/' + 'a'.repeat(300)
+    render(<MessageItem message={dm({ content: long })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<CityMessageItem message={city({ content: long + '-city' })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(screen.getByText(long)).toHaveClass('[overflow-wrap:anywhere]')
+    expect(screen.getByText(long + '-city')).toHaveClass('[overflow-wrap:anywhere]')
+  })
+
+  it('막혀야 함: 보내는 중인 내 메시지는 지울 수 없고(아직 서버 id 없음) "보내는 중…"', () => {
+    render(<MessageItem message={dm({ pending: true, created_at: new Date().toISOString() })} isOwn isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<CityMessageItem message={city({ id: 'c2', content: '도시', pending: true, created_at: new Date().toISOString() })} isOwn onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(deleteButton()).not.toBeInTheDocument()
+    expect(screen.getAllByText('보내는 중…')).toHaveLength(2)
+  })
+
+  it("도시 채팅: 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)", () => {
+    const { container, rerender } = render(<CityMessageItem message={city({ profiles: { username: 'kim', avatar_url: null, country_code: null } })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(container.textContent).not.toContain('🇰🇷')
+    rerender(<CityMessageItem message={city({ profiles: { username: 'kim', avatar_url: null, country_code: 'KR' } })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(container.textContent).toContain('🇰🇷')
+  })
+
+  it('도시 채팅: 이름·사진을 누르면 보낸 사람 프로필, 삭제는 메시지 id로', () => {
+    const onProfileClick = vi.fn()
+    const onDelete = vi.fn()
+    render(<CityMessageItem message={city({ id: 'c9', author_id: 'u9', created_at: new Date().toISOString(), profiles: { username: 'kim', avatar_url: null, country_code: null } })} isOwn onProfileClick={onProfileClick} onDelete={onDelete} />)
+    fireEvent.click(screen.getByText('kim'))
+    fireEvent.click(screen.getByAltText('Avatar'))
+    expect(onProfileClick).toHaveBeenCalledWith('u9')
+    expect(onProfileClick).toHaveBeenCalledTimes(2)
+    fireEvent.click(deleteButton()!)
+    fireEvent.pointerDown(screen.getByRole('button', { name: '삭제' }))
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    expect(onDelete).toHaveBeenCalledWith('c9')
+  })
+})
