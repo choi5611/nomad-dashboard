@@ -369,23 +369,24 @@ npm run test:e2e      # Playwright e2e (빌드 후 vite preview를 4173 포트�
 
 ### 테스트 구성
 
-Vitest 6개 파일, 37개 테스트 케이스:
+테스트 개수는 PR마다 바뀌어 여기에 숫자를 적지 않습니다. `npx vitest run` 마지막 줄(`Test Files`·`Tests`)과 `npx playwright test --list`로 확인하세요.
 
-| 파일 | 케이스 | 내용 |
-| --- | --- | --- |
-| `utils/rankUtils.test.ts` | 13 | XP → 노마드 랭크 계산 |
-| `utils/cropImage.test.ts` | 7 | 이미지 크롭 계산 (회전 각도·크기) |
-| `utils/sanitize.test.ts` | 6 | 검색어·해시태그 정리 |
-| `utils/math.test.ts` | 5 | 위경도 → 3D 좌표 변환 |
-| `utils/nicknameUtils.test.ts` | 3 | 익명 닉네임 생성 |
-| `hooks/useMessages.test.ts` | 3 | 채팅 실시간 필터 (DM·그룹방 메시지가 섞이지 않는지) |
+Vitest 테스트는 대상 파일 옆의 `*.test.ts(x)`입니다:
 
-Playwright 1개 파일, 11개 시나리오 (`e2e/smoke.e2e.ts`, Desktop Chrome·Pixel 7). 배포와 같은 빌드 결과(`vite preview`)로 돌리고, Supabase 말고 외부 API(ipapi·open-meteo·frankfurter·photon·dicebear)는 고정 응답:
+| 위치 | 내용 |
+| --- | --- |
+| `src/utils/` | 순수 함수 (XP 랭크, 좌표 변환, 이미지 크롭, 검색어·해시태그 정리, 익명 닉네임, 업로드 미디어 검사, 오류 문구) |
+| `src/hooks/` | Supabase 모킹 + `renderHook` (채팅 실시간 필터·낙관적 전송·롤백, 무한 스크롤, 좋아요, 친구, 위젯 데이터 등) |
+| `src/components/` | 화면 동작 (Testing Library + user-event) |
+| `src/store/`, `src/lib/`, `src/types/`, `src/test/`, `src/App.test.tsx` | 스토어, Supabase 클라이언트·새 버전 안내, 국기 이모지, 안 읽음 배지 일치, 채팅방 쿼리 규칙 |
+
+Playwright는 `e2e/*.e2e.ts` (Desktop Chrome·Pixel 7). 배포와 같은 빌드 결과(`vite preview`)로 돌리고, Supabase 말고 외부 API(ipapi·open-meteo·frankfurter·photon·dicebear)는 고정 응답:
 
 - 데스크톱: 앱 로딩과 지구본·헤더 표시, 도시 검색 → 피드 열림·문서 제목, 로그인 모달, 로그인 전 채팅 입력 차단
 - 서비스 워커: 오프라인 안내 페이지 말고는 캐시에 저장되지 않는지, 오프라인에서 새로고침하거나 쿼리 붙은 주소로 열면 안내 페이지가 뜨는지
 - 배포 뒤 옛 페이지: 지구본 청크 로드 실패 시 한 번만 새로고침, 새 배포가 있으면 새로고침 안내
 - 모바일: 하단 내비게이션으로 Chat / Me 화면 이동
+- 피드 스크롤: 글이 많아도 스크롤 영역이 화면 안에서 끝나고 끝까지 내리면 다음 페이지를 불러오는지 (피드 조회만 가짜 글로 바꿔 끼움)
 - `robots.txt` 응답
 
 ### 테스트 전략
