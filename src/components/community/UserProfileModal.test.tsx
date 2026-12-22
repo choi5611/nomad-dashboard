@@ -1,0 +1,292 @@
+import { render, screen, act, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { User } from '@supabase/supabase-js'
+import { toast } from 'sonner'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/store/useAuth'
+import UserProfileModal from './UserProfileModal'
+
+type Call = [string, unknown[]]
+type Res = { data: unknown; error: unknown }
+
+// from(table)의 호출 체인을 기록하고, 응답은 h.respond(table, calls)가 정한다
+// 실시간 채널은 on()에 넘긴 (조건, 콜백)을 모아 테스트가 이벤트를 흉내 낸다
+const h = vi.hoisted(() => ({
+  log: [] as { table: string; calls: Call[] }[],
+  respond: (_table: string, _calls: Call[]): Promise<Res> => Promise.resolve({ data: null, error: null }),
+  listeners: [] as { filter: Record<string, string>; cb: () => void }[],
+  posts: {} as Record<string, unknown>,
+}))
+
+vi.mock('@/lib/supabase', () => {
+  const from = (table: string) => {
+    const entry = { table, calls: [] as Call[] }
+    h.log.push(entry)
+    const b: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'or', 'insert', 'update', 'delete']) {
+      b[m] = (...args: unknown[]) => {
+        entry.calls.push([m, args])
+        return b
+      }
+    }
+    const run = () => h.respond(table, entry.calls)
+    b.single = b.maybeSingle = run
+    b.then = (ok: (v: Res) => unknown, fail: (e: unknown) => unknown) => run().then(ok, fail)
+    return b
+  }
+  return {
+    supabase: {
+      from,
+      channel: vi.fn(() => {
+        const ch = {
+          on: (_type: string, filter: Record<string, string>, cb: () => void) => {
+            h.listeners.push({ filter, cb })
+            return ch
+          },
+          subscribe: () => ch,
+        }
+        return ch
+      }),
+      removeChannel: vi.fn(),
+    },
+  }
+})
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('./TravelLog', () => ({ default: () => null }))
+vi.mock('../dashboard/MedalCollection', () => ({ default: () => null }))
+vi.mock('./PostCard', () => ({ default: ({ post }: { post: { content: string } }) => <p>{post.content}</p> }))
+vi.mock('@/hooks/useInfinitePosts', () => ({ useInfinitePosts: () => h.posts }))
+
+const ME = 'me'
+const profileRow = (id: string) => ({ id, username: `name-${id}`, xp: 60, country_code: 'KR', created_at: '2026-01-01T00:00:00Z', badges: [] })
+const ops = (calls: Call[]) => calls.map(([m]) => m)
+const fetchesOf = (table: string) => h.log.filter((e) => e.table === table && ops(e.calls).includes('select') && !ops(e.calls).some((m) => ['insert', 'update', 'delete'].includes(m)))
+
+let friendship: { id: string; status: string; user_id: string } | null
+
+// 기본 응답: 프로필은 바로, 친구 관계는 friendship 변수, 쓰기는 성공
+function defaultRespond(table: string, calls: Call[]): Promise<Res> {
+  if (table === 'profiles') {
+    const id = calls.find(([m]) => m === 'eq')![1][1] as string
+    return Promise.resolve({ data: profileRow(id), error: null })
+  }
+  const m = ops(calls)
+  if (m.includes('update')) {
+    friendship = friendship && { ...friendship, status: 'accepted' }
+    return Promise.resolve({ data: friendship, error: null })
+  }
+  if (m.includes('delete')) {
+    friendship = null
+    return Promise.resolve({ data: null, error: null })
+  }
+  return Promise.resolve({ data: friendship, error: null })
+}
+
+function renderModal(userId: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const onClose = vi.fn()
+  const view = (id: string) => (
+    <QueryClientProvider client={client}>
+      <UserProfileModal userId={id} isOpen onClose={onClose} />
+    </QueryClientProvider>
+  )
+  const r = render(view(userId))
+  return { ...r, rerenderWith: (id: string) => r.rerender(view(id)), client }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  h.log = []
+  h.listeners = []
+  h.respond = defaultRespond
+  h.posts = { status: 'success', data: { pages: [[]] }, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() }
+  friendship = null
+  useAuth.setState({ user: { id: ME } as User })
+})
+
+describe('UserProfileModal', () => {
+  it('BUG-24 막혀야 함: 빠르게 A → B를 열면 늦게 온 A의 응답이 B 화면을 덮지 않는다', async () => {
+    const pending: Record<string, (v: Res) => void> = {}
+    h.respond = (table, calls) => {
+      if (table !== 'profiles') return defaultRespond(table, calls)
+      const id = calls.find(([m]) => m === 'eq')![1][1] as string
+      return new Promise((r) => { pending[id] = r })
+    }
+    const { rerenderWith } = renderModal('a')
+    await waitFor(() => expect(pending.a).toBeDefined())
+
+    rerenderWith('b')
+    await waitFor(() => expect(pending.b).toBeDefined())
+    await act(async () => pending.b({ data: profileRow('b'), error: null }))
+    expect(await screen.findByText('name-b')).toBeInTheDocument()
+    await act(async () => pending.a({ data: profileRow('a'), error: null }))
+    await act(() => new Promise((r) => setTimeout(r, 20))) // A 응답이 화면에 반영될 시간을 준다
+
+    expect(screen.getByText('name-b')).toBeInTheDocument()
+    expect(screen.queryByText('name-a')).toBeNull()
+  })
+
+  it('BUG-24 엣지: 다른 사람으로 바꾸면 응답 전까지 앞사람 이름을 보여 주지 않는다', async () => {
+    const { rerenderWith } = renderModal('a')
+    expect(await screen.findByText('name-a')).toBeInTheDocument()
+    h.respond = (table, calls) => (table === 'profiles' ? new Promise(() => {}) : defaultRespond(table, calls))
+
+    rerenderWith('b')
+
+    expect(screen.queryByText('name-a')).toBeNull()
+  })
+
+  it('막혀야 함: 프로필 조회가 실패하면 안내와 다시 시도 버튼, 다시 시도하면 보인다', async () => {
+    let fail = true
+    h.respond = (table, calls) =>
+      table === 'profiles' && fail ? Promise.resolve({ data: null, error: { message: 'boom' } }) : defaultRespond(table, calls)
+    renderModal('a')
+
+    expect(await screen.findByText('프로필을 불러오지 못했습니다.')).toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByText('name-a')).toBeInTheDocument()
+  })
+
+  describe('BUG-22 받은 친구 요청', () => {
+    beforeEach(() => {
+      friendship = { id: 'f1', status: 'pending', user_id: 'a' }
+    })
+
+    it('되어야 함: 수락·거절 버튼, 수락하면 status만 accepted로 바꾸고 DM 버튼으로', async () => {
+      renderModal('a')
+      await userEvent.click(await screen.findByRole('button', { name: '수락' }))
+
+      const update = h.log.find((e) => ops(e.calls).includes('update'))!
+      expect(update.table).toBe('friendships')
+      expect(update.calls).toContainEqual(['update', [{ status: 'accepted' }]])
+      expect(update.calls).toContainEqual(['eq', ['id', 'f1']])
+      expect(toast.success).toHaveBeenCalledWith('친구 요청을 수락했습니다!')
+      expect(await screen.findByText('ESTABLISH DIRECT LINK')).toBeInTheDocument()
+    })
+
+    it('되어야 함: 거절하면 행을 지우고 요청 보내기 버튼으로', async () => {
+      renderModal('a')
+      await userEvent.click(await screen.findByRole('button', { name: '거절' }))
+
+      const del = h.log.find((e) => ops(e.calls).includes('delete'))!
+      expect(del.calls).toContainEqual(['eq', ['id', 'f1']])
+      expect(toast.success).toHaveBeenCalledWith('요청을 거절했습니다.')
+      expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+    })
+
+    it('막혀야 함: 수락이 실패하면 오류 안내, 버튼은 그대로 다시 누를 수 있다', async () => {
+      h.respond = (table, calls) =>
+        ops(calls).includes('update') ? Promise.resolve({ data: null, error: { code: '42501', message: 'denied' } }) : defaultRespond(table, calls)
+      renderModal('a')
+      await userEvent.click(await screen.findByRole('button', { name: '수락' }))
+
+      expect(toast.error).toHaveBeenCalledWith('처리 실패: 이 작업을 할 권한이 없어요')
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(await screen.findByRole('button', { name: '수락' })).toBeEnabled()
+    })
+
+    it('엣지: 누르기 전에 상대가 요청을 취소했으면(바뀐 행 없음) 성공이라 하지 않고 요청 보내기로', async () => {
+      renderModal('a')
+      await screen.findByRole('button', { name: '수락' })
+      friendship = null // 상대가 취소
+      h.respond = (table, calls) => (ops(calls).includes('update') ? Promise.resolve({ data: null, error: null }) : defaultRespond(table, calls))
+
+      await userEvent.click(screen.getByRole('button', { name: '수락' }))
+
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith('처리 실패: 대상을 찾을 수 없어요. 그 사이 삭제됐을 수 있어요')
+      expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+    })
+  })
+
+  it('보낸 요청은 대기 표시, 친구 요청을 보내면 서버가 돌려준 행으로 바로 대기 표시', async () => {
+    h.respond = (table, calls) =>
+      ops(calls).includes('insert')
+        ? Promise.resolve({ data: { id: 'f9', status: 'pending', user_id: ME }, error: null })
+        : defaultRespond(table, calls)
+    renderModal('a')
+    await userEvent.click(await screen.findByText('SEND SIGNAL INVITATION'))
+
+    const insert = h.log.find((e) => ops(e.calls).includes('insert'))!
+    expect(insert.calls).toContainEqual(['insert', [{ user_id: ME, friend_id: 'a' }]])
+    expect(await screen.findByText('Signal Pending')).toBeInTheDocument()
+  })
+
+  describe('RT-08 친구 관계 실시간 변경', () => {
+    it('되어야 함: 변경이 오면 스피너 없이 친구 상태만 다시 받는다 (프로필은 다시 받지 않음)', async () => {
+      renderModal('a')
+      expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+      const profileFetches = fetchesOf('profiles').length
+      const friendshipFetches = fetchesOf('friendships').length
+
+      friendship = { id: 'f1', status: 'pending', user_id: 'a' } // 상대가 요청을 보냄
+      act(() => h.listeners.forEach((l) => l.cb()))
+
+      expect(screen.getByText('name-a')).toBeInTheDocument() // 내용이 스피너로 바뀌지 않음
+      expect(await screen.findByRole('button', { name: '수락' })).toBeInTheDocument()
+      expect(fetchesOf('profiles')).toHaveLength(profileFetches)
+      expect(fetchesOf('friendships').length).toBeGreaterThan(friendshipFetches)
+    })
+
+    it('INSERT·UPDATE는 내가 낀 행만 구독하고, 닫으면 채널을 정리한다', async () => {
+      const { unmount } = renderModal('a')
+      await screen.findByText('SEND SIGNAL INVITATION')
+
+      const filtered = h.listeners.map((l) => `${l.filter.event} ${l.filter.filter ?? '*'}`)
+      expect(filtered).toEqual([
+        `INSERT user_id=eq.${ME}`,
+        `INSERT friend_id=eq.${ME}`,
+        `UPDATE user_id=eq.${ME}`,
+        `UPDATE friend_id=eq.${ME}`,
+        'DELETE *',
+      ])
+      unmount()
+      expect(supabase.removeChannel).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('엣지: 내 프로필이면 친구 버튼·친구 조회·구독이 없다', async () => {
+    renderModal(ME)
+    expect(await screen.findByText(`name-${ME}`)).toBeInTheDocument()
+    expect(screen.queryByText('SEND SIGNAL INVITATION')).toBeNull()
+    expect(h.log.some((e) => e.table === 'friendships')).toBe(false)
+    expect(supabase.channel).not.toHaveBeenCalled()
+  })
+
+  describe('BUG-23 활동 탭', () => {
+    it('막혀야 함: 불러오는 중에는 "글 없음" 대신 로딩', async () => {
+      h.posts = { status: 'pending' }
+      renderModal('a')
+      await screen.findByText('name-a')
+      await userEvent.click(screen.getByText('activity'))
+
+      expect(await screen.findByText('Communication Logs')).toBeInTheDocument() // 활동 탭이 뜬 뒤
+      expect(screen.queryByText('No public logs found.')).toBeNull()
+    })
+
+    it('되어야 함: 다음 페이지가 있으면 더 보기 버튼으로 이어서 불러온다', async () => {
+      const fetchNextPage = vi.fn()
+      h.posts = { status: 'success', data: { pages: [[{ id: 'p1', content: '첫 글' }]] }, hasNextPage: true, isFetchingNextPage: false, fetchNextPage }
+      renderModal('a')
+      await screen.findByText('name-a')
+      await userEvent.click(screen.getByText('activity'))
+
+      expect(await screen.findByText('첫 글')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+      expect(fetchNextPage).toHaveBeenCalled()
+    })
+
+    it('막혀야 함: 조회 실패는 "글 없음"이 아니라 실패 안내', async () => {
+      h.posts = { status: 'error' }
+      renderModal('a')
+      await screen.findByText('name-a')
+      await userEvent.click(screen.getByText('activity'))
+
+      expect(await screen.findByText('글을 불러오지 못했습니다.')).toBeInTheDocument()
+      expect(screen.queryByText('No public logs found.')).toBeNull()
+    })
+  })
+})

@@ -1,17 +1,20 @@
 import { useState, useEffect } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
-import { X, UserPlus, MessageSquare, Loader2, Award, Calendar, FileText, MapPin } from "lucide-react"
+import { X, UserPlus, MessageSquare, Loader2, Award, Calendar, FileText, MapPin, Check } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { getNomadRank } from "@/utils/rankUtils"
+import { userErrorMessage } from "@/utils/errorMessage"
 import TravelLog from "./TravelLog"
 import MedalCollection from "../dashboard/MedalCollection"
 import { useInfinitePosts } from "@/hooks/useInfinitePosts"
 import { BADGES } from "@/constants/badges"
 import PostCard from "./PostCard"
 import { getFlagEmoji } from "@/types/city-chat"
+import type { Profile } from "@/types/profile"
 
 interface UserProfileModalProps {
   userId: string
@@ -20,107 +23,117 @@ interface UserProfileModalProps {
 }
 
 type TabType = 'bio' | 'travel' | 'activity'
+type FriendshipRow = { id: string; status: string; user_id: string }
+const FRIENDSHIP_COLUMNS = 'id, status, user_id'
 
 export default function UserProfileModal({ userId, isOpen, onClose }: UserProfileModalProps) {
   const { user: currentUser } = useAuth()
-  const [profile, setProfile] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
-  const [friendStatus, setFriendStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'accepted'>('none')
+  const queryClient = useQueryClient()
+  const myId = currentUser?.id
+  const isOther = !!myId && myId !== userId
   const [actionLoading, setActionLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<TabType>('bio')
 
-  // 프로필 및 친구 상태 조회
+  // 사람별 캐시: 빨리 다른 사람 프로필을 열어도 늦게 온 앞사람 응답이 지금 화면을 덮지 않는다
+  const profileQuery = useQuery({
+    queryKey: ['profile', userId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single()
+      if (error) throw error
+      return data as Profile & { created_at: string; badges?: string[] | null }
+    },
+    enabled: isOpen && !!userId,
+    staleTime: 0, // 열 때마다 최신 XP·국기 (캐시는 그동안 바로 보여 줌)
+  })
+  const profile = profileQuery.data
+
+  // 나와 이 사람 사이의 친구 관계 한 줄 (없으면 null)
+  const friendshipKey = ['friendship', myId, userId]
+  const friendshipQuery = useQuery({
+    queryKey: friendshipKey,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('friendships')
+        .select(FRIENDSHIP_COLUMNS)
+        .or(`and(user_id.eq.${myId},friend_id.eq.${userId}),and(user_id.eq.${userId},friend_id.eq.${myId})`)
+        .maybeSingle<FriendshipRow>()
+      if (error) throw error
+      return data
+    },
+    enabled: isOpen && isOther,
+    staleTime: 0,
+  })
+  const friendship = friendshipQuery.data
+  const friendStatus = !friendship
+    ? 'none'
+    : friendship.status === 'accepted'
+      ? 'accepted'
+      : friendship.user_id === myId
+        ? 'pending_sent'
+        : 'pending_received'
+
   useEffect(() => {
-    if (isOpen && userId) {
-      fetchData()
-      setActiveTab('bio') // 모달 열릴 때 탭 초기화
+    if (isOpen) setActiveTab('bio') // 모달 열릴 때 탭 초기화
+  }, [isOpen, userId])
 
-      // 1. 실시간 친구 상태 구독
-      // Realtime 필터는 or/and 복합식을 지원하지 않아(구독이 조용히 실패) 필터 없이 수신.
-      // DELETE 이벤트는 payload.old에 PK만 담겨 컬럼 매칭이 불가하므로, 이벤트마다
-      // 단건 재조회(fetchData)로 상태를 동기화한다 (모달이 열려 있는 동안만 구독).
-      const friendshipChannel = supabase
-        .channel(`profile-friendship-${userId}`)
-        .on('postgres_changes', {
-          event: '*',
-          schema: 'public',
-          table: 'friendships'
-        }, () => {
-          fetchData()
-        })
-        .subscribe()
+  // 실시간 친구 상태: 바뀌면 친구 상태만 조용히 다시 받는다 (프로필·탭은 그대로, 스피너 없음)
+  // INSERT·UPDATE는 내가 낀 행만 받는다 (Realtime 필터는 or를 못 써서 두 줄).
+  // DELETE는 payload.old에 PK만 있어 필터가 안 먹으므로 전부 받는다 (모달이 열려 있는 동안만)
+  useEffect(() => {
+    if (!isOpen || !isOther) return
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['friendship', myId, userId] })
+    const friendshipChannel = supabase
+      // 고유 이름: 닫았다 바로 다시 열 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽지 않게
+      .channel(`profile-friendship:${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friendships', filter: `user_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friendships', filter: `friend_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friendships', filter: `user_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friendships', filter: `friend_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'friendships' }, refresh)
+      .subscribe()
 
-      // (profiles는 Realtime publication에 없고 필터 문법도 틀려 한 번도 동작하지 않던 프로필 구독은 제거)
-      return () => {
-        supabase.removeChannel(friendshipChannel)
-      }
+    return () => {
+      supabase.removeChannel(friendshipChannel)
     }
-  }, [isOpen, userId, currentUser])
+  }, [isOpen, isOther, myId, userId, queryClient])
 
-  const fetchData = async () => {
-    setLoading(true)
-    try {
-      // 1. 상대방 프로필 조회
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single()
-      
-      if (profileError) throw profileError
-      setProfile(profileData)
-
-      // 2. 친구 상태 조회 (로그인 시)
-      if (currentUser && currentUser.id !== userId) {
-        const { data: friendData, error: friendError } = await supabase
-          .from('friendships')
-          .select('*')
-          .or(`and(user_id.eq.${currentUser.id},friend_id.eq.${userId}),and(user_id.eq.${userId},friend_id.eq.${currentUser.id})`)
-          .maybeSingle()
-
-        if (!friendError && friendData) {
-          if (friendData.status === 'accepted') {
-            setFriendStatus('accepted')
-          } else if (friendData.user_id === currentUser.id) {
-            setFriendStatus('pending_sent')
-          } else {
-            setFriendStatus('pending_received')
-          }
-        } else {
-          setFriendStatus('none')
-        }
-      }
-    } catch (error) {
-      console.error(error)
-      toast.error("프로필을 불러오지 못했습니다.")
-      onClose()
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const sendFriendRequest = async () => {
+  // 친구 요청 보내기·수락·거절: 성공하면 서버가 돌려준 행으로 상태를 바꾸고, 실패하면 서버 상태를 다시 받는다
+  const changeFriendship = async (request: () => PromiseLike<{ data: FriendshipRow | null; error: unknown }>, done: string) => {
     if (!currentUser) return toast.error("로그인이 필요합니다.")
     setActionLoading(true)
     try {
-      const { error } = await supabase
-        .from('friendships')
-        .insert({
-          user_id: currentUser.id,
-          friend_id: userId
-        })
-      
+      const { data, error } = await request()
       if (error) throw error
-      
-      // 상대에게 가는 친구 요청 알림은 friendships INSERT 트리거(notify_on_friend_request)가 생성
-      setFriendStatus('pending_sent')
-      toast.success("친구 요청을 보냈습니다!")
-    } catch (error: any) {
-      toast.error("요청 실패: " + error.message)
+      queryClient.setQueryData(friendshipKey, data)
+      toast.success(done)
+    } catch (error) {
+      toast.error("처리 실패: " + userErrorMessage(error))
+      await queryClient.invalidateQueries({ queryKey: friendshipKey })
     } finally {
       setActionLoading(false)
     }
   }
+
+  // 상대에게 가는 친구 요청 알림은 friendships INSERT 트리거(notify_on_friend_request)가 생성
+  const sendFriendRequest = () =>
+    changeFriendship(
+      () => supabase.from('friendships').insert({ user_id: myId, friend_id: userId }).select(FRIENDSHIP_COLUMNS).single<FriendshipRow>(),
+      "친구 요청을 보냈습니다!",
+    )
+
+  // 받은 요청 수락: 서버는 받는 사람이 status만 바꾸게 한다. 그사이 상대가 요청을 취소했으면 바뀐 행이 없다
+  const acceptFriendRequest = (id: string) =>
+    changeFriendship(async () => {
+      const res = await supabase.from('friendships').update({ status: 'accepted' }).eq('id', id).select(FRIENDSHIP_COLUMNS).maybeSingle<FriendshipRow>()
+      // 바뀐 행이 없으면 23503(대상 없음)과 같은 안내 ("그 사이 삭제됐을 수 있어요")
+      return res.error || res.data ? res : { data: null, error: { code: '23503' } }
+    }, "친구 요청을 수락했습니다!")
+
+  const rejectFriendRequest = (id: string) =>
+    changeFriendship(async () => {
+      const { error } = await supabase.from('friendships').delete().eq('id', id)
+      return { data: null, error }
+    }, "요청을 거절했습니다.")
 
   if (!isOpen) return null
 
@@ -198,7 +211,18 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
 
                 {/* Content Area (Scrollable) */}
                 <div className="flex-1 overflow-y-auto p-6 no-scrollbar min-h-[300px]">
-                    {loading ? (
+                    {profileQuery.isError ? (
+                        <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
+                            <p className="text-sm text-white/60">프로필을 불러오지 못했습니다.</p>
+                            <button
+                                onClick={() => profileQuery.refetch()}
+                                disabled={profileQuery.isFetching}
+                                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white disabled:opacity-50"
+                            >
+                                다시 시도
+                            </button>
+                        </div>
+                    ) : !profile ? (
                         <div className="h-full flex items-center justify-center">
                             <Loader2 className="w-8 h-8 text-cyan-500 animate-spin" />
                         </div>
@@ -325,7 +349,15 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 </div>
 
                 {/* Footer Action */}
-                {!loading && currentUser && currentUser.id !== userId && (
+                {profile && isOther && friendshipQuery.isError && (
+                   <button
+                       onClick={() => friendshipQuery.refetch()}
+                       className="px-6 pb-6 text-xs text-white/40 hover:text-white/70"
+                   >
+                       친구 상태를 불러오지 못했습니다 · 다시 시도
+                   </button>
+                )}
+                {profile && isOther && friendshipQuery.isSuccess && (
                    <div className="p-6 pt-0 shrink-0">
                       {friendStatus === 'none' && (
                           <button
@@ -341,6 +373,26 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                           <div className="w-full py-4 bg-white/5 border border-white/10 text-white/30 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-default uppercase text-xs tracking-widest">
                               <Loader2 className="w-4 h-4 animate-spin opacity-20" />
                               <span>Signal Pending</span>
+                          </div>
+                      )}
+                      {friendship && friendStatus === 'pending_received' && (
+                          <div className="flex gap-2">
+                              <button
+                                  onClick={() => acceptFriendRequest(friendship.id)}
+                                  disabled={actionLoading}
+                                  className="flex-1 py-4 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-2xl shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                              >
+                                  {actionLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+                                  <span>수락</span>
+                              </button>
+                              <button
+                                  onClick={() => rejectFriendRequest(friendship.id)}
+                                  disabled={actionLoading}
+                                  className="flex-1 py-4 bg-white/5 hover:bg-white/10 border border-white/10 text-white/60 font-bold rounded-2xl flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                              >
+                                  <X className="w-5 h-5" />
+                                  <span>거절</span>
+                              </button>
                           </div>
                       )}
                       {friendStatus === 'accepted' && (
@@ -378,12 +430,21 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
 
 // ActivityWrapper for handling User ID specific posts
 function ActivityWrapper({ userId }: { userId: string }) {
-   const { data } = useInfinitePosts({
+   const { data, status, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfinitePosts({
      category: "all",
      authorId: userId
    })
-   const posts = data?.pages.flatMap(p => p) || []
 
+   if (status === 'pending') {
+     return (
+       <div className="flex items-center justify-center py-10">
+         <Loader2 className="w-6 h-6 text-cyan-500 animate-spin" />
+       </div>
+     )
+   }
+   if (status === 'error') return <p className="text-xs text-white/40">글을 불러오지 못했습니다.</p>
+
+   const posts = data.pages.flat()
    if (posts.length === 0) return <p className="text-xs text-white/20 italic">No public logs found.</p>
 
    return (
@@ -398,6 +459,15 @@ function ActivityWrapper({ userId }: { userId: string }) {
              />
           </div>
         ))}
+        {hasNextPage && (
+          <button
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+            className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold text-white/60 hover:text-cyan-400 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {isFetchingNextPage ? <Loader2 className="w-4 h-4 animate-spin" /> : '더 보기'}
+          </button>
+        )}
      </div>
    )
 }
