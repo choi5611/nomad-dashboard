@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query'
@@ -71,6 +71,51 @@ describe('useInfinitePosts 좋아요 여부 (PERF-05)', () => {
     expect(h.sent).toEqual(['searchable_posts'])
   })
 
+  it('PERF-06: 검색용 search_blob은 받지 않고 카드에 쓰는 컬럼만', async () => {
+    h.rows = { searchable_posts: [row('p1')] }
+    const { result } = setup({ category: 'all', cityId: 'seoul' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    const columns = String(ops('searchable_posts', 'select')[0][1])
+    expect(columns).not.toContain('search_blob')
+    expect(columns).not.toBe('*')
+    for (const c of ['id', 'content', 'created_at', 'likes_count', 'comments_count', 'city_id', 'image_urls']) expect(columns).toContain(c)
+  })
+})
+
+describe('useInfinitePosts 좋아요한 글 (PERF-07)', () => {
+  // 좋아요 10개 = 한 페이지 (좋아요한 시각 최신순). 글은 순서 없이 온다
+  const likes = Array.from({ length: 10 }, (_, i) => ({ post_id: `l${i}`, created_at: `2026-12-21T10:${String(59 - i).padStart(2, '0')}:00.123456+00:00` }))
+
+  it('되어야 함: likes를 10개씩 넘기고 그 글 10개만 가져와 좋아요한 순으로, 다음 커서는 likes.created_at', async () => {
+    h.rows = { likes, searchable_posts: [...likes].reverse().map((l, i) => row(l.post_id, i)) }
+    const { result } = setup({ category: 'all', likedByUserId: 'me' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(result.current.data!.pages[0].map((p) => p.id)).toEqual(likes.map((l) => l.post_id))
+    expect(result.current.data!.pages[0].every((p) => p.liked_by_me)).toBe(true)
+    expect(ops('likes', 'limit')).toEqual([['limit', 10]])
+    expect(ops('searchable_posts', 'in')).toEqual([['in', 'id', likes.map((l) => l.post_id)]])
+    // 내 좋아요 목록이라 좋아요 여부를 다시 묻지 않음 (likes 조회는 커서용 1번)
+    expect(h.sent).toEqual(['likes', 'searchable_posts'])
+    expect(result.current.hasNextPage).toBe(true)
+
+    h.calls = []
+    h.sent = []
+    h.rows = { likes: [], searchable_posts: [] }
+    await act(() => result.current.fetchNextPage())
+    expect(ops('likes', 'lt')).toEqual([['lt', 'created_at', likes[9].created_at]])
+    expect(ops('searchable_posts', 'lt')).toEqual([]) // 글 작성 시각 커서는 쓰지 않음
+  })
+
+  it('엣지: 좋아요한 글이 없으면 글을 조회하지 않고 빈 목록', async () => {
+    const { result } = setup({ category: 'all', likedByUserId: 'me' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(result.current.data!.pages[0]).toEqual([])
+    expect(h.sent).toEqual(['likes'])
+    expect(result.current.hasNextPage).toBe(false)
+  })
 })
 
 describe('updateCachedPost', () => {
