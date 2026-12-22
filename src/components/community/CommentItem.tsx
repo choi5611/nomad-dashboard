@@ -51,7 +51,7 @@ export default function CommentItem({
         return <span key={i} className="text-cyan-400 font-medium">{part}</span>
       }
       if (matched && part.startsWith("#")) {
-        return <span key={i} className="text-cyan-400 hover:underline cursor-pointer">{part}</span>
+        return <span key={i} className="text-cyan-400">{part}</span> // 댓글 태그는 누를 곳이 없어 강조만 (눌리는 것처럼 보이던 밑줄·손가락 제거)
       }
       return <span key={i}>{part}</span>
     })

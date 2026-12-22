@@ -44,12 +44,14 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
               Location Verified via IP-Trace
             </div>
           </div>
-          <span
-            className="text-[10px] font-bold text-white/50 hover:text-white cursor-pointer uppercase tracking-widest pl-1 transition-colors"
+          {/* 이름은 버튼: 키보드로도 프로필을 열게 (A11Y-02, 사진은 같은 동작이라 마우스용으로만) */}
+          <button
+            type="button"
             onClick={openProfile}
+            className="text-[10px] font-bold text-white/50 hover:text-white uppercase tracking-widest pl-1 transition-colors"
           >
             {message.profiles?.username || 'Unknown'}
-          </span>
+          </button>
           <span className="text-[8px] text-white/20 font-mono">
             {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>

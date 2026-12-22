@@ -13,17 +13,20 @@ export default function HashtagText({ text, onTagClick }: HashtagTextProps) {
     <span className="whitespace-pre-wrap">
       {parts.map((part, i) => {
         if (part.match(tagRegex)) {
+          // 누를 곳이 없으면(onTagClick 없음) 강조만, 있으면 키보드로도 누르게 버튼 (A11Y-02)
+          if (!onTagClick) return <span key={i} className="text-cyan-400">{part}</span>;
           return (
-            <span
+            <button
+              type="button"
               key={i}
               onClick={(e) => {
                 e.stopPropagation();
-                onTagClick?.(part.substring(1)); // # 제외하고 전달
+                onTagClick(part.substring(1)); // # 제외하고 전달
               }}
-              className="text-cyan-400 hover:text-cyan-300 hover:underline cursor-pointer transition-colors"
+              className="inline text-cyan-400 hover:text-cyan-300 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 rounded-sm transition-colors"
             >
               {part}
-            </span>
+            </button>
           );
         }
         return part;

@@ -17,7 +17,7 @@ const renderContent = (content: string) => {
   const body = container.querySelector('.leading-relaxed')!
   return {
     mentions: Array.from(body.querySelectorAll('span.text-cyan-400.font-medium')).map((s) => s.textContent),
-    tags: Array.from(body.querySelectorAll('span.cursor-pointer')).map((s) => s.textContent),
+    tags: Array.from(body.querySelectorAll('span.text-cyan-400:not(.font-medium)')).map((s) => s.textContent),
     text: body.textContent,
   }
 }

@@ -73,38 +73,39 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
     <div className="space-y-3">
       <AnimatePresence mode="popLayout">
         {users.map((user, index) => (
-          <motion.div
+          <motion.button
+            type="button"
             key={user.id}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
             onClick={() => handleUserClick(user.id)}
-            className="flex items-center gap-4 p-3 bg-white/5 border border-white/5 rounded-2xl hover:bg-white/10 transition-all cursor-pointer group"
+            className="w-full text-left flex items-center gap-4 p-3 bg-white/5 border border-white/5 rounded-2xl hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 transition-all group"
           >
-            <div className="relative">
+            <span className="relative">
               <img
                 src={avatarSrc(user.avatar_url, user.id)}
-                alt={user.username}
+                alt=""
                 className="w-12 h-12 rounded-xl object-cover border border-white/10"
               />
-              <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-slate-900 rounded-full flex items-center justify-center border border-white/10">
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-slate-900 rounded-full flex items-center justify-center border border-white/10">
                 <span className="text-[10px]">{user.country_code || '🌐'}</span>
-              </div>
-            </div>
+              </span>
+            </span>
 
-            <div className="flex-1 min-w-0">
-              <h4 className="text-sm font-bold text-white truncate group-hover:text-cyan-400 transition-colors">
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-bold text-white truncate group-hover:text-cyan-400 transition-colors">
                 {user.username}
-              </h4>
-              <p className="text-[10px] text-white/40 font-mono uppercase tracking-widest mt-0.5">
+              </span>
+              <span className="block text-[10px] text-white/40 font-mono uppercase tracking-widest mt-0.5">
                 XP {user.xp?.toLocaleString() || 0} • NOMAD LEVEL {Math.floor((user.xp || 0) / 1000) + 1}
-              </p>
-            </div>
+              </span>
+            </span>
 
-            <div className="p-2 bg-white/5 rounded-lg text-white/20 group-hover:text-cyan-400 transition-colors">
+            <span className="p-2 bg-white/5 rounded-lg text-white/20 group-hover:text-cyan-400 transition-colors">
               <MapPin className="w-4 h-4" />
-            </div>
-          </motion.div>
+            </span>
+          </motion.button>
         ))}
       </AnimatePresence>
 

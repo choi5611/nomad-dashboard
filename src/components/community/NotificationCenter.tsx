@@ -225,18 +225,19 @@ export default function NotificationCenter() {
               </div>
             ) : (
               notifications.map((n) => (
-                <div 
+                <button
+                  type="button"
                   key={n.id}
                   onClick={() => handleNotifClick(n)}
-                  className={`p-4 border-b border-white/5 cursor-pointer transition-colors hover:bg-white/5 flex gap-3 relative ${!n.is_read ? 'bg-cyan-500/5' : ''}`}
+                  className={`w-full text-left p-4 border-b border-white/5 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:bg-white/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500/50 flex gap-3 relative ${!n.is_read ? 'bg-cyan-500/5' : ''}`}
                 >
-                  <div className="relative">
+                  <span className="relative shrink-0">
                     <img
                       alt=""
                       src={avatarSrc(n.sender_profile?.avatar_url, n.sender_id)} 
                       className="w-10 h-10 rounded-full border border-white/10"
                     />
-                    <div className="absolute -bottom-1 -right-1 bg-slate-900 rounded-full p-1 border border-white/10">
+                    <span className="absolute -bottom-1 -right-1 bg-slate-900 rounded-full p-1 border border-white/10">
                       {n.type === 'like' ? (
                         <Heart className="w-3 h-3 text-red-500 fill-red-500" />
                       ) : n.type === 'comment' ? (
@@ -248,10 +249,10 @@ export default function NotificationCenter() {
                       ) : (
                         <UserPlus className="w-3 h-3 text-indigo-400 fill-indigo-400" />
                       )}
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs text-white/80 leading-snug">
+                    </span>
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-xs text-white/80 leading-snug">
                       <span className="font-bold text-white">{n.sender_profile?.username || 'Somebody'}</span>
                       <span>님이</span>
                       {n.type === 'like' ? <span> 게시글을 좋아합니다.</span> : 
@@ -259,15 +260,18 @@ export default function NotificationCenter() {
                        n.type === 'reply' ? <span> 내 댓글에 답글을 남겼습니다.</span> : 
                        n.type === 'mention' ? <span> 댓글에서 나를 언급했습니다.</span> : 
                        <span> 친구 요청을 보냈습니다.</span>}
-                    </p>
-                    <p className="text-[10px] text-white/30 mt-1 font-mono">
+                    </span>
+                    <span className="block text-[10px] text-white/30 mt-1 font-mono">
                       {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: ko })}
-                    </p>
-                  </div>
+                    </span>
+                  </span>
                   {!n.is_read && (
-                    <Circle className="w-2 h-2 text-cyan-500 fill-cyan-500 absolute top-4 right-4" />
+                    <>
+                      <Circle aria-hidden="true" className="w-2 h-2 text-cyan-500 fill-cyan-500 absolute top-4 right-4" />
+                      <span className="sr-only">안 읽음</span>
+                    </>
                   )}
-                </div>
+                </button>
               ))
             )}
             {hasMore && (

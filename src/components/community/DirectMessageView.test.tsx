@@ -1,4 +1,4 @@
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -307,7 +307,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
 })
 
 describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
-  const infoButton = () => heading() // 헤더의 방 이름을 누르면 정보 창
+  const infoButton = () => within(heading()).getByRole('button') // 헤더의 방 이름(버튼)을 누르면 정보 창
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -325,6 +325,23 @@ describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
     h.room = { id: 'r1', name: 'Renamed', is_open: false, is_anonymous: false }
     await userEvent.click(infoButton())
     expect(screen.getByText('room-info:Renamed')).toBeInTheDocument()
+  })
+
+  it('A11Y-02: 방 이름은 제목 안의 버튼 — Tab으로 가서 Enter로 정보 창을 연다', async () => {
+    const user = userEvent.setup()
+    await renderView(groupChat)
+    const button = infoButton()
+    expect(button).toHaveAccessibleName(heading().textContent!)
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('room-info:Server Name')).toBeInTheDocument()
+  })
+
+  it('A11Y-02 막혀야 함: 1:1 대화(정보 창 없음)는 이름이 버튼이 아닌 제목 글자', async () => {
+    await renderView({ type: 'dm', id: 'bob', name: 'Friend' })
+    expect(heading()).toHaveTextContent('Friend')
+    expect(within(heading()).queryByRole('button')).toBeNull()
   })
 
   it('막혀야 함: 방 정보를 못 받으면 정보·삭제 창을 빈 채로 열지 않고 이유를 알린다', async () => {

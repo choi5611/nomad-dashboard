@@ -1,5 +1,6 @@
 import { render, act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { toast } from 'sonner'
@@ -174,6 +175,26 @@ describe('NotificationCenter 글 알림 누르기', () => {
     expect(s.navigationTarget).toEqual({ postId: 'p1', commentId: 'c1' })
     expect(s.isSidebarOpen).toBe(true)
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('A11Y-02: 알림 항목은 버튼 — 이름에 내용·안 읽음이 들어가고, 키보드(Enter)로 그 글로 이동', async () => {
+    h.post = { data: { city_id: 'busan' }, error: null }
+    await mount()
+    fireEvent.click(bell())
+    const item = screen.getByRole('button', { name: /친구.*댓글을 남겼습니다/ })
+    expect(item).toHaveAccessibleName(expect.stringMatching(/안 읽음$/))
+    item.focus()
+    await act(async () => {
+      await userEvent.keyboard('{Enter}')
+    })
+    expect(useStore.getState().navigationTarget).toEqual({ postId: 'p1', commentId: 'c1' })
+  })
+
+  it('A11Y-02 엣지: 읽은 알림 이름에는 "안 읽음"이 없다', async () => {
+    h.notifications = [{ ...h.notifications[0], is_read: true }]
+    await mount()
+    fireEvent.click(bell())
+    expect(screen.getByRole('button', { name: /친구.*댓글을 남겼습니다/ }).textContent).not.toMatch(/안 읽음/)
   })
 
   it('막혀야 함: 지워진 글이면 "삭제된 글이에요"만 띄우고 사이드바를 열지 않는다', async () => {

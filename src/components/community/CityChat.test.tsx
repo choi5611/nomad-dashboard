@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 import type { CityMessage } from '@/types/city-chat'
 import { useStore } from '@/store/useStore'
@@ -57,5 +58,14 @@ describe('CityChat', () => {
     rerenderWith([msg('a', 'kim', yesterday), msg('b', 'me', t(4_000)), msg('c', 'lee', t(5_000))])
     expect(screen.getAllByRole('separator').map((s) => s.getAttribute('aria-label'))).toEqual(['어제', '오늘'])
     expect(live).toHaveTextContent('lee: c 내용')
+  })
+
+  it('A11Y-02: 보낸 사람 이름은 버튼 — Tab으로 가서 Enter로 그 사람 프로필', async () => {
+    const user = userEvent.setup()
+    const { props } = renderChat({ messages: [msg('m1', 'alice', t(-1000))] })
+    const name = screen.getByRole('button', { name: 'alice' })
+    name.focus()
+    await user.keyboard('{Enter}')
+    expect(props.onProfileClick).toHaveBeenCalledWith('alice')
   })
 })

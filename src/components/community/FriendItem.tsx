@@ -34,22 +34,29 @@ export default function FriendItem({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      onClick={() => isSelectionMode && onSelect?.()}
-      className={`flex items-center justify-between p-3 border rounded-2xl transition-all group ${
+      className={`relative flex items-center justify-between p-3 border rounded-2xl transition-all group ${
         isSelectionMode
           ? isSelected
             ? 'bg-indigo-500/20 border-indigo-500/50 shadow-lg shadow-indigo-500/10'
             : 'bg-white/5 border-white/5 opacity-60'
           : 'bg-white/5 border-white/5 hover:bg-white/10'
-      } ${isSelectionMode ? 'cursor-pointer' : ''}`}
+      }`}
     >
       <div className="flex items-center gap-3">
+        {/* 고르기: 체크 상자가 버튼이고 ::after가 줄 전체를 덮어 어디를 눌러도 선택. 메시지 버튼은 z-10으로 그 위 (A11Y-02) */}
         {isSelectionMode && (
-          <div className={`w-4 h-4 rounded border transition-all flex items-center justify-center ${
-            isSelected ? 'bg-indigo-500 border-indigo-400' : 'bg-black/20 border-white/20'
-          }`}>
-            {isSelected && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
-          </div>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={!!isSelected}
+            aria-label={friend.username}
+            onClick={onSelect}
+            className={`w-4 h-4 rounded border transition-all flex items-center justify-center after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-400/60 ${
+              isSelected ? 'bg-indigo-500 border-indigo-400' : 'bg-black/20 border-white/20'
+            }`}
+          >
+            {isSelected && <span className="w-1.5 h-1.5 bg-white rounded-full" />}
+          </button>
         )}
         <img
           alt=""
@@ -66,7 +73,7 @@ export default function FriendItem({
         </div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="relative z-10 flex gap-2">
         {onAccept && (
           <button
             onClick={(e) => { e.stopPropagation(); onAccept(); }}

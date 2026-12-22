@@ -121,10 +121,15 @@ export default function ImageCarousel({
             </motion.div>
           </AnimatePresence>
           
-          {/* Hover Overlay Hint */}
-          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 z-20 pointer-events-none">
+          {/* 크게 보기: 마우스·손가락은 아래 사진을 눌러 열고(pointer-events-none이라 밀어 넘기기를 막지 않음), 키보드는 이 버튼으로 (A11Y-02) */}
+          <button
+            type="button"
+            aria-label="사진 크게 보기"
+            onClick={(e) => { e.stopPropagation(); setIsViewerOpen(true) }}
+            className="absolute inset-0 w-full bg-black/0 group-hover:bg-black/10 focus-visible:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400 rounded-lg z-20 pointer-events-none"
+          >
             <Maximize2 className="w-8 h-8 text-white/50 drop-shadow-lg scale-90 group-hover:scale-100 transition-transform" />
-          </div>
+          </button>
         </div>
 
         {/* Navigation Buttons (마우스가 있는 기기에서만 올렸을 때 보임, 터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}

@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import ImageCarousel from './ImageCarousel'
@@ -69,5 +70,24 @@ describe('ImageCarousel', () => {
   it('막혀야 함: 사진이 한 장이면 넘김 버튼이 없다', () => {
     show([`${STORAGE}/post-images/u1/a.webp`])
     expect(screen.queryByRole('button', { name: /이미지/ })).toBeNull()
+  })
+
+  it('A11Y-02: 키보드로 Tab → "사진 크게 보기" 버튼, Enter로 뷰어가 열린다', async () => {
+    const user = userEvent.setup()
+    show([`${STORAGE}/post-images/u1/a.webp`])
+    await user.tab()
+    expect(screen.getByRole('button', { name: '사진 크게 보기' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('A11Y-02 엣지: 한 번 밀어 넘긴 뒤(마우스 탭은 무시되는 상태)에도 키보드로는 열린다', async () => {
+    const user = userEvent.setup()
+    const { container } = show([`${STORAGE}/post-images/u1/a.webp`, `${STORAGE}/post-images/u1/b.webp`])
+    // 밀기 시작 → 그 뒤의 클릭은 탭이 아님
+    fireEvent.pointerDown(container.firstElementChild!)
+    screen.getByRole('button', { name: '사진 크게 보기' }).focus()
+    await user.keyboard(' ')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

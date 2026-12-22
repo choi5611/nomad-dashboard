@@ -43,7 +43,7 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
 
 vi.mock('@/hooks/useFriends', () => ({
   useFriends: () => ({
@@ -255,5 +255,49 @@ describe('FriendsList 터치 기기에서도 연필이 보인다', () => {
     expect(pencil.className.split(/\s+/)).not.toContain('opacity-0')
     expect(pencil.className).toContain('[@media(hover:hover)]:opacity-0')
     expect(pencil.className).toContain('focus-visible:opacity-100')
+  })
+})
+
+describe('FriendsList 방 줄은 키보드로 들어간다 (A11Y-02)', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.acceptedFriends = []
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null, unreadState: { city: 0, rooms: {}, dms: {} } })
+  })
+
+  it('방 이름이 버튼 — Tab으로 가서 Enter로 들어가고, 연필 버튼은 따로 Tab이 멈춘다', async () => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+
+    const open = within(sectionOf('My Crews')).getByRole('button', { name: 'Crew' })
+    await user.tab()
+    expect(open).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: /방 이름 수정/ })).toHaveFocus()
+
+    open.focus()
+    await user.keyboard('{Enter}')
+    expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'g1', name: 'Crew' })
+  })
+
+  it('안 읽음이 있으면 버튼 이름에 수가 들어간다', async () => {
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+    act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms: {} } }))
+    expect(screen.getByRole('button', { name: 'Crew (안 읽음 3)' })).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 연필을 눌러 이름을 고치는 동안에는 방에 들어가지 않는다 (입력창을 눌러도)', async () => {
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+
+    await user.click(screen.getByRole('button', { name: /방 이름 수정/ }))
+    expect(useStore.getState().activeChat).toBeNull()
+    await user.click(screen.getByRole('textbox'))
+    expect(useStore.getState().activeChat).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Crew' })).toBeNull()
   })
 })
