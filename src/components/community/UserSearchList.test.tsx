@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useStore } from '@/store/useStore'
 import UserSearchList from './UserSearchList'
@@ -35,6 +35,23 @@ beforeEach(() => {
 })
 
 describe('UserSearchList', () => {
+  it('N13 엣지: 글이 하나도 없는 사용자를 눌러도 오류 없이 프로필만 열고 도시는 그대로', async () => {
+    render(<UserSearchList searchQuery="노마" />)
+    fireEvent.click(screen.getByText('노마드킴'))
+
+    expect(await screen.findByTestId('profile')).toHaveTextContent('u1')
+    await waitFor(() => expect(h.maybeSingle).toHaveBeenCalledTimes(1))
+    expect(useStore.getState().selectedCity?.name).toBe('Seoul')
+  })
+
+  it('되어야 함: 최근 글이 있으면 그 도시로 이동', async () => {
+    h.latestPost = { city_id: 'tokyo' }
+    render(<UserSearchList searchQuery="노마" />)
+    fireEvent.click(screen.getByText('노마드킴'))
+
+    await waitFor(() => expect(useStore.getState().selectedCity?.name).toBe('Tokyo'))
+  })
+
   it('BUG-03 막혀야 함: 검색이 실패하면 "일치하는 노마드가 없습니다" 대신 오류 카드, 다시 시도', () => {
     h.search = { data: [], isLoading: false, isError: true, refetch: vi.fn() }
     render(<UserSearchList searchQuery="노마" />)
