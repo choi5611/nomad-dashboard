@@ -136,7 +136,7 @@ export default function CommunitySidebar() {
 
   return (
     <div
-      className={`fixed top-0 right-0 h-full w-full md:w-96 bg-slate-900/95 border-l border-white/10 z-50 transform transition-transform duration-300 ease-out ${
+      className={`fixed top-0 right-0 h-full w-full md:w-96 flex flex-col bg-slate-900/95 border-l border-white/10 z-50 transform transition-transform duration-300 ease-out ${
         isSidebarOpen ? "translate-x-0" : "translate-x-full"
       } ${isMobile ? 'pb-[80px]' : ''}`}
     >
@@ -279,7 +279,8 @@ export default function CommunitySidebar() {
         onRefresh={async () => {
           await queryClient.refetchQueries({ queryKey: ["posts"] })
         }}
-        className="h-[calc(100%-120.5px)]"
+        // 헤더·검색·탭 아래 남은 높이를 다 쓴다 (고정 픽셀 calc는 헤더 높이가 바뀌면 화면 밖으로 넘쳐 무한 스크롤이 멈췄음)
+        className="flex-1 min-h-0"
         disabled={!isMobile}
       >
         <div className="p-4 space-y-4">
