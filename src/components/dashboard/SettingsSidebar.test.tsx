@@ -1,0 +1,69 @@
+import { render, screen, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { User } from '@supabase/supabase-js'
+import { useStore } from '@/store/useStore'
+import { useAuth } from '@/store/useAuth'
+import type { Profile } from '@/types/profile'
+import SettingsSidebar from './SettingsSidebar'
+
+const h = vi.hoisted(() => ({ handleUpdatePrivacy: vi.fn(async () => true) }))
+vi.mock('@/hooks/useProfileUpdate', () => ({
+  useProfileUpdate: () => ({ username: '', setUsername: vi.fn(), loading: false, handleUpdateProfile: vi.fn(), handleUpdatePrivacy: h.handleUpdatePrivacy }),
+}))
+vi.mock('@/hooks/useAvatarCrop', () => ({ useAvatarCrop: () => ({ imageSrc: null }) }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
+vi.mock('./ProfileImageSection', () => ({ default: () => null }))
+vi.mock('./ProfileEditForm', () => ({ default: () => null }))
+vi.mock('@/components/community/TravelLog', () => ({ default: () => null }))
+vi.mock('@/components/community/MyActivityList', () => ({ default: () => null }))
+
+const signInWith = (over: Partial<Profile>) =>
+  act(() => useAuth.setState({ user: { id: 'u1' } as User, loading: false, profile: { id: 'u1', is_stealth_mode: false, is_private_log: false, ...over } as Profile }))
+
+beforeEach(() => {
+  h.handleUpdatePrivacy.mockClear()
+  useStore.setState({ isSettingsOpen: true })
+})
+
+describe('SettingsSidebar 공개 설정 토글 (A11Y-09)', () => {
+  it('되어야 함: 보조기기가 이름·켜짐 상태·설명을 읽을 수 있다', () => {
+    signInWith({ is_stealth_mode: true })
+    render(<SettingsSidebar />)
+
+    const stealth = screen.getByRole('switch', { name: 'Stealth Mode' })
+    expect(stealth).toHaveAttribute('aria-checked', 'true')
+    expect(stealth).toHaveAccessibleDescription('실시간 접속자 수 집계에서 나를 제외합니다.')
+    const hideLog = screen.getByRole('switch', { name: 'Hide Travel Log' })
+    expect(hideLog).toHaveAttribute('aria-checked', 'false')
+    expect(hideLog).toHaveAccessibleDescription('내 프로필에서 여행 기록 타임라인을 숨깁니다.')
+  })
+
+  it('되어야 함: 누르면 그 설정만 반대 값으로 바꾼다 (키보드 Space 포함)', async () => {
+    signInWith({ is_private_log: true })
+    render(<SettingsSidebar />)
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Stealth Mode' }))
+    expect(h.handleUpdatePrivacy).toHaveBeenLastCalledWith('is_stealth_mode', true)
+
+    screen.getByRole('switch', { name: 'Hide Travel Log' }).focus()
+    await userEvent.keyboard(' ')
+    expect(h.handleUpdatePrivacy).toHaveBeenLastCalledWith('is_private_log', false)
+    expect(h.handleUpdatePrivacy).toHaveBeenCalledTimes(2)
+  })
+
+  it('엣지: 서버에서 바뀐 값이 오면 켜짐 상태도 따라 바뀐다', () => {
+    signInWith({})
+    render(<SettingsSidebar />)
+    expect(screen.getByRole('switch', { name: 'Stealth Mode' })).toHaveAttribute('aria-checked', 'false')
+
+    signInWith({ is_stealth_mode: true })
+    expect(screen.getByRole('switch', { name: 'Stealth Mode' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('막혀야 함: 로그인 안 했으면 토글이 없다', () => {
+    act(() => useAuth.setState({ user: null, profile: null, loading: false }))
+    render(<SettingsSidebar />)
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+})

@@ -158,74 +158,21 @@ export default function SettingsSidebar() {
                       <h3 className="text-sm font-bold text-white uppercase tracking-widest">Privacy Settings</h3>
                     </div>
                     
-                    <div className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden">
-                      {/* Stealth Mode */}
-                      <div className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                        <div className="flex-1">
-                          <p className="text-sm font-bold text-white">Stealth Mode</p>
-                          <p className="text-[10px] text-white/30 uppercase tracking-tighter">실시간 접속자 수 집계에서 나를 제외합니다.</p>
-                        </div>
-                        <motion.button
-                          role="switch"
-                          aria-checked={!!profile?.is_stealth_mode}
-                          aria-label="Stealth Mode"
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => handleUpdatePrivacy('is_stealth_mode', !profile?.is_stealth_mode)}
-                          className="w-11 h-6 rounded-full relative bg-white/10"
-                        >
-                          {/* Background Color Animation */}
-                          <motion.div 
-                            initial={false}
-                            animate={{ 
-                              backgroundColor: profile?.is_stealth_mode ? "rgb(6, 182, 212)" : "rgba(255, 255, 255, 0.1)" 
-                            }}
-                            className="absolute inset-0 rounded-full"
-                          />
-                          {/* Knob Animation */}
-                          <motion.div 
-                            initial={false}
-                            animate={{ 
-                              x: profile?.is_stealth_mode ? 20 : 0
-                            }}
-                            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                            className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-md z-10"
-                          />
-                        </motion.button>
-                      </div>
-                      
-                      {/* Private Log */}
-                      <div className="p-4 flex items-center justify-between border-t border-white/5 hover:bg-white/5 transition-colors">
-                        <div className="flex-1">
-                          <p className="text-sm font-bold text-white">Hide Travel Log</p>
-                          <p className="text-[10px] text-white/30 uppercase tracking-tighter">내 프로필에서 여행 기록 타임라인을 숨깁니다.</p>
-                        </div>
-                        <motion.button
-                          role="switch"
-                          aria-checked={!!profile?.is_private_log}
-                          aria-label="Hide Travel Log"
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => handleUpdatePrivacy('is_private_log', !profile?.is_private_log)}
-                          className="w-11 h-6 rounded-full relative bg-white/10"
-                        >
-                          {/* Background Color Animation */}
-                          <motion.div 
-                            initial={false}
-                            animate={{ 
-                              backgroundColor: profile?.is_private_log ? "rgb(6, 182, 212)" : "rgba(255, 255, 255, 0.1)" 
-                            }}
-                            className="absolute inset-0 rounded-full"
-                          />
-                          {/* Knob Animation */}
-                          <motion.div 
-                            initial={false}
-                            animate={{ 
-                              x: profile?.is_private_log ? 20 : 0
-                            }}
-                            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                            className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-md z-10"
-                          />
-                        </motion.button>
-                      </div>
+                    <div className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden divide-y divide-white/5">
+                      <PrivacySwitch
+                        id="stealth-mode"
+                        label="Stealth Mode"
+                        description="실시간 접속자 수 집계에서 나를 제외합니다."
+                        checked={!!profile?.is_stealth_mode}
+                        onToggle={(next) => handleUpdatePrivacy('is_stealth_mode', next)}
+                      />
+                      <PrivacySwitch
+                        id="private-log"
+                        label="Hide Travel Log"
+                        description="내 프로필에서 여행 기록 타임라인을 숨깁니다."
+                        checked={!!profile?.is_private_log}
+                        onToggle={(next) => handleUpdatePrivacy('is_private_log', next)}
+                      />
                     </div>
                   </div>
 
@@ -261,5 +208,46 @@ export default function SettingsSidebar() {
         </>
       )}
     </AnimatePresence>
+  )
+}
+
+interface PrivacySwitchProps {
+  id: string
+  label: string
+  description: string
+  checked: boolean
+  onToggle: (next: boolean) => void
+}
+
+// 켜짐 상태를 보조기기가 읽도록 role="switch" + aria-checked, 이름은 제목, 설명은 aria-describedby (A11Y-09)
+function PrivacySwitch({ id, label, description, checked, onToggle }: PrivacySwitchProps) {
+  return (
+    <div className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+      <div className="flex-1">
+        <p id={`${id}-label`} className="text-sm font-bold text-white">{label}</p>
+        <p id={`${id}-desc`} className="text-[10px] text-white/30 uppercase tracking-tighter">{description}</p>
+      </div>
+      <motion.button
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-desc`}
+        whileTap={{ scale: 0.98 }}
+        onClick={() => onToggle(!checked)}
+        className="w-11 h-6 rounded-full relative bg-white/10"
+      >
+        <motion.div
+          initial={false}
+          animate={{ backgroundColor: checked ? "rgb(6, 182, 212)" : "rgba(255, 255, 255, 0.1)" }}
+          className="absolute inset-0 rounded-full"
+        />
+        <motion.div
+          initial={false}
+          animate={{ x: checked ? 20 : 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 25 }}
+          className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-md z-10"
+        />
+      </motion.button>
+    </div>
   )
 }
