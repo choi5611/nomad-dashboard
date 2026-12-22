@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { fetchWeather, readCachedWeather } from "./useWeather"
+import { fetchWeather, readCachedWeather, getWeatherIcon, getWeatherLabel } from "./useWeather"
 
 const SEOUL = { lat: 37.5665, lng: 126.978 }
 const okResponse = (temperature: number) =>
@@ -52,5 +52,32 @@ describe("fetchWeather", () => {
   it("깨진 캐시는 무시한다", () => {
     localStorage.setItem("nomad_weather", "{not json")
     expect(readCachedWeather(SEOUL.lat, SEOUL.lng)).toBeNull()
+  })
+})
+
+// open-meteo 문서의 WMO 코드 표 (https://open-meteo.com/en/docs)
+describe("getWeatherIcon / getWeatherLabel", () => {
+  it.each([
+    [0, "☀️", "Clear Sky"],
+    [2, "⛅", "Partly Cloudy"],
+    [3, "☁️", "Overcast"],
+    [48, "🌫️", "Foggy"],
+    [57, "🌧️", "Rainy"],
+    [67, "🌧️", "Rainy"],
+    [77, "❄️", "Snowy"],
+    [80, "🌦️", "Rain Showers"],
+    [82, "🌦️", "Rain Showers"],
+    [85, "🌨️", "Snow Showers"],
+    [86, "🌨️", "Snow Showers"],
+    [97, "⛈️", "Thunderstorm"],
+    [99, "⛈️", "Thunderstorm"],
+  ])("코드 %i → %s %s", (code, icon, label) => {
+    expect(getWeatherIcon(code)).toBe(icon)
+    expect(getWeatherLabel(code)).toBe(label)
+  })
+
+  it.each([4, 79, 83, 84, 87, 100, -1, NaN])("표에 없는 코드 %d는 ❓ Unknown", (code) => {
+    expect(getWeatherIcon(code)).toBe("❓")
+    expect(getWeatherLabel(code)).toBe("Unknown")
   })
 })

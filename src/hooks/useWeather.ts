@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react"
+import { useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 interface WeatherData {
   temperature: number
@@ -8,6 +9,8 @@ interface WeatherData {
 const CACHE_KEY = "nomad_weather"
 // 다시 방문했을 때 이 시간 안의 값이면 먼저 보여 주고 뒤에서 새로 받는다
 const CACHE_MAX_AGE_MS = 3 * 60 * 60 * 1000
+// open-meteo 현재 날씨는 15분 단위 자료라 그보다 자주 받을 이유가 없다 (응답에 Cache-Control이 없어 브라우저도 캐시하지 않음)
+export const WEATHER_STALE_MS = 15 * 60 * 1000
 const inflight = new Map<string, Promise<WeatherData>>()
 
 const coordKey = (lat: number, lng: number) => `${lat.toFixed(2)},${lng.toFixed(2)}`
@@ -48,38 +51,43 @@ export function fetchWeather(lat: number, lng: number): Promise<WeatherData> {
 }
 
 export function useWeather(lat: number, lng: number) {
-  const key = coordKey(lat, lng)
-  // 응답에 좌표 키를 붙여 두면 도시가 바뀐 뒤 늦게 온 이전 도시 응답은 저절로 무시된다
-  const [result, setResult] = useState<{ key: string; data: WeatherData } | null>(null)
+  // 좌표별 캐시: 도시를 다시 고르면 15분 안에는 재요청하지 않고, 늦게 온 이전 도시 응답은 그 도시 캐시에만 들어간다
+  const query = useQuery({
+    queryKey: ["weather", coordKey(lat, lng)],
+    queryFn: () => fetchWeather(lat, lng),
+    staleTime: WEATHER_STALE_MS,
+    gcTime: WEATHER_STALE_MS,
+    retry: 1,
+  })
+  // 새로고침 직후엔 저장해 둔 값을 먼저 보여 주고, 요청이 실패해도 같은 좌표의 저장 값(3시간 안)이 있으면 그걸 보여 준다
   const cached = useMemo(() => readCachedWeather(lat, lng), [lat, lng])
-
-  useEffect(() => {
-    fetchWeather(lat, lng)
-      .then((data) => setResult({ key, data }))
-      .catch((error) => console.error("Failed to fetch weather", error))
-  }, [lat, lng, key])
-
-  const weather = result?.key === key ? result.data : cached
-  return { weather, loading: !weather }
+  const weather = query.data ?? cached
+  return { weather, error: !weather && query.isError }
 }
 
 // WMO Weather interpretation codes (Simplified)
 export function getWeatherIcon(code: number) {
   if (code === 0) return "☀️" // Clear sky
-  if (code >= 1 && code <= 3) return "⛅" // Partly cloudy
+  if (code === 1 || code === 2) return "⛅" // Mainly clear / Partly cloudy
+  if (code === 3) return "☁️" // Overcast
   if (code >= 45 && code <= 48) return "🌫️" // Fog
   if (code >= 51 && code <= 67) return "🌧️" // Drizzle / Rain
   if (code >= 71 && code <= 77) return "❄️" // Snow
+  if (code >= 80 && code <= 82) return "🌦️" // Rain showers
+  if (code === 85 || code === 86) return "🌨️" // Snow showers
   if (code >= 95 && code <= 99) return "⛈️" // Thunderstorm
   return "❓"
 }
 
 export function getWeatherLabel(code: number) {
   if (code === 0) return "Clear Sky"
-  if (code >= 1 && code <= 3) return "Partly Cloudy"
+  if (code === 1 || code === 2) return "Partly Cloudy"
+  if (code === 3) return "Overcast"
   if (code >= 45 && code <= 48) return "Foggy"
   if (code >= 51 && code <= 67) return "Rainy"
   if (code >= 71 && code <= 77) return "Snowy"
+  if (code >= 80 && code <= 82) return "Rain Showers"
+  if (code === 85 || code === 86) return "Snow Showers"
   if (code >= 95 && code <= 99) return "Thunderstorm"
   return "Unknown"
 }
