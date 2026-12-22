@@ -6,6 +6,7 @@ import App from './App.tsx'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { MissingEnvScreen } from './components/common/MissingEnvScreen'
 import { isSupabaseConfigured } from './lib/supabase'
+import { reloadOnceOnChunkError, watchForNewVersion } from './lib/appUpdate'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,6 +30,12 @@ createRoot(document.getElementById('root')!).render(
     <MissingEnvScreen />
   ),
 )
+
+if (import.meta.env.PROD) {
+  // 배포 뒤 옛 페이지: 없어진 청크를 부르다 실패하면 한 번 새로고침, 탭으로 돌아오면 새 버전 안내
+  reloadOnceOnChunkError()
+  watchForNewVersion(new URL(import.meta.url).pathname)
+}
 
 // PWA 서비스 워커는 운영 빌드에서만 등록 (개발 서버에선 HMR 응답과 섞여 혼란. e2e는 vite preview로 운영 빌드를 검사)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
