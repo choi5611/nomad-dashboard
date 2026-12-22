@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Sparkles, Plus, Loader2, Search } from "lucide-react";
 import OpenChatRoomItem from "./OpenChatRoomItem";
 import { supabase } from "@/lib/supabase";
+import { useStore } from "@/store/useStore";
 import { toast } from "sonner";
 import type { ChatRoom } from "@/types/friend";
 import type { User } from "@supabase/supabase-js";
@@ -22,7 +23,8 @@ export default function OpenChatRoomList({
   onRoomCreated,
 }: OpenChatRoomListProps) {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
-  const [joinedRoomIds, setJoinedRoomIds] = useState<Set<string>>(new Set()); // 추가: 참여 중인 방 ID들
+  // 들어간 방은 스토어가 실시간으로 갖고 있다 (useRealtimeSync가 room_members를 구독)
+  const joinedRooms = useStore((s) => s.joinedRooms);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -31,18 +33,6 @@ export default function OpenChatRoomList({
 
   const fetchRooms = async () => {
     try {
-      // 1. 참여 중인 방 목록 가져오기
-      if (user) {
-        const { data: membership } = await supabase
-          .from("room_members")
-          .select("room_id")
-          .eq("user_id", user.id);
-        if (membership) {
-          setJoinedRoomIds(new Set(membership.map((m) => m.room_id)));
-        }
-      }
-
-      // 2. 공개 방 목록 가져오기
       const { data, error } = await supabase
         .from("chat_rooms")
         .select("id, name, description, is_open, is_anonymous, tags")
@@ -63,7 +53,7 @@ export default function OpenChatRoomList({
 
     // 실시간 구독
     const channel = supabase
-      // 고유 이름: 로그인 시 재구독할 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
+      // 고유 이름: 탭을 오가며 다시 마운트될 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
       .channel(`open_rooms_changes:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
@@ -77,37 +67,16 @@ export default function OpenChatRoomList({
           fetchRooms();
         },
       )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "room_members",
-          filter: `user_id=eq.${user?.id}`,
-        },
-        () => {
-          fetchRooms();
-        },
-      )
-      // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
-      // shortcut: room_members DELETE마다 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "room_members" },
-        () => {
-          fetchRooms();
-        },
-      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, []);
 
   const handleRoomClick = (room: ChatRoom) => {
     // 이미 참여 중인 방이면 미리보기 없이 바로 입장
-    if (joinedRoomIds.has(room.id)) {
+    if (joinedRooms.some((r) => r.id === room.id)) {
       onRoomClick(room.id, room.name);
       return;
     }
