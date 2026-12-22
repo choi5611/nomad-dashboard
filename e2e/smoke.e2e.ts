@@ -59,6 +59,17 @@ test.describe('desktop', () => {
     await expect(page.getByPlaceholder('이메일 주소')).toBeVisible()
   })
 
+  // 재설정 메일은 보내지 않음 (화면 전환·닫기만)
+  test('로그인 창에서 비밀번호 찾기로 갈 수 있고, Esc로 닫힌다', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Login', exact: true }).click()
+    await page.getByRole('button', { name: '비밀번호를 잊으셨나요?' }).click()
+    await expect(page.getByRole('dialog', { name: '비밀번호 찾기' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '재설정 링크 보내기' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
   test('채팅 터미널이 열리고 로그인 전에는 입력이 막혀 있다', async ({ page }) => {
     await page.goto('/')
     await selectCity(page, 'Seoul')
