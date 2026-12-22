@@ -247,11 +247,12 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
                   ) : (
                     <img src={preview} alt={`preview ${index}`} className="w-full h-full object-cover" />
                   )}
+                  {/* 마우스가 있는 기기에서만 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
                   <button
                     aria-label="이미지 삭제"
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute top-1 right-1 p-1 bg-black/50 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-1 right-1 p-1 bg-black/50 rounded-full text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <X className="w-3 h-3" />
                   </button>

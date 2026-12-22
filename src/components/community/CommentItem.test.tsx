@@ -1,5 +1,6 @@
-import { render } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import CommentItem from './CommentItem'
 
 // 멘션 강조는 알림 트리거(notify_on_comment)와 같은 규칙: 닉네임 글자(영문·숫자·_·한글)까지, 앞이 영문·숫자·_ 면(이메일) 멘션 아님
@@ -123,5 +124,44 @@ describe('CommentItem 긴 단어 (BUG-31)', () => {
     const body = container.querySelector('.leading-relaxed')!
     expect(body).toHaveClass('break-words')
     expect(body.closest('.flex-1')).toHaveClass('min-w-0')
+  })
+})
+
+describe('CommentItem 답글·삭제 버튼 (UX-04)', () => {
+  const renderItem = (currentUserId?: string) => {
+    const onReply = vi.fn()
+    const onDelete = vi.fn()
+    render(
+      <CommentItem
+        comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
+        currentUserId={currentUserId}
+        onReply={onReply}
+        onDelete={onDelete}
+        onAvatarClick={vi.fn()}
+      />,
+    )
+    return { onReply, onDelete }
+  }
+
+  it('되어야 함: 내 댓글의 답글·삭제 버튼은 마우스를 올리지 않아도(터치·키보드) 보이고 누를 수 있다', () => {
+    const { onReply, onDelete } = renderItem('a')
+    for (const name of ['답글', '삭제']) expectVisibleWithoutHover(screen.getByRole('button', { name }))
+    fireEvent.click(screen.getByRole('button', { name: '답글' }))
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    expect(onReply).toHaveBeenCalledTimes(1)
+    expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 남의 댓글에는 삭제 버튼이 없다', () => {
+    renderItem('b')
+    expect(screen.getByRole('button', { name: '답글' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull()
+  })
+
+  it('엣지: 마우스로는 그 댓글에 올렸을 때만 — 글 카드(group) 아무 데나 올려도 모든 댓글 버튼이 보이지 않게 이름 붙인 group', () => {
+    renderItem('a')
+    const actions = screen.getByRole('button', { name: '답글' }).parentElement!
+    expect(actions.className).toContain('group-hover/comment:opacity-100')
+    expect(actions.className).not.toMatch(/(^|\s|:)group-hover:opacity-100/)
   })
 })

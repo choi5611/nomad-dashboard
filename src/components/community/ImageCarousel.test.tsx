@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import ImageCarousel from './ImageCarousel'
 
 const h = vi.hoisted(() => ({ inView: false }))
@@ -51,5 +52,22 @@ describe('ImageCarousel', () => {
     const { container } = show([url])
     expect(container.querySelector('img, video')).toBeNull()
     expect(screen.getByText('표시할 수 없는 첨부')).toBeInTheDocument()
+  })
+
+  it('이전·다음 버튼은 마우스를 올리지 않아도(터치·키보드) 보이고, 누르면 넘기며 사진 크게 보기는 열지 않는다 (UX-04)', () => {
+    const onPaginate = vi.fn()
+    const images = [`${STORAGE}/post-images/u1/a.webp`, `${STORAGE}/post-images/u1/b.webp`]
+    render(<ImageCarousel images={images} page={0} direction={0} currentImageIndex={0} hasMultipleImages onPaginate={onPaginate} />)
+    for (const name of ['이전 이미지', '다음 이미지']) expectVisibleWithoutHover(screen.getByRole('button', { name }))
+
+    fireEvent.click(screen.getByRole('button', { name: '다음 이미지' }))
+    fireEvent.click(screen.getByRole('button', { name: '이전 이미지' }))
+    expect(onPaginate.mock.calls).toEqual([[1], [-1]])
+    expect(screen.queryByRole('button', { name: '닫기' })).toBeNull() // 뷰어가 열리지 않음
+  })
+
+  it('막혀야 함: 사진이 한 장이면 넘김 버튼이 없다', () => {
+    show([`${STORAGE}/post-images/u1/a.webp`])
+    expect(screen.queryByRole('button', { name: /이미지/ })).toBeNull()
   })
 })

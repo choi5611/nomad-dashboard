@@ -44,11 +44,12 @@ export default function PostHeader({
               <span>{typeLabel}</span>
             </span>
           </div>
+          {/* 마우스를 올려야 보이는 것은 마우스가 있는 기기에서만 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
           {isAuthor && (
             <button
               aria-label="게시글 삭제"
               onClick={onDelete}
-              className="p-1.5 text-white/30 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+              className="p-1.5 text-white/30 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             >
               <Trash2 className="w-4 h-4" />
             </button>
