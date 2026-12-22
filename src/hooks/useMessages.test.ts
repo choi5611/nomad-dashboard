@@ -280,7 +280,7 @@ describe('useMessages 끊겼다 다시 붙으면 (RT-01)', () => {
     const { result } = renderHook(() => useMessages(dmChat, me))
     const [cb] = h.subscribeCbs
     act(() => cb('SUBSCRIBED'))
-    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['messages', 'dm', 'friend'] })
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['messages', 'dm', 'friend', 'me'] })
 
     act(() => cb('CHANNEL_ERROR'))
     expect(result.current.isReconnecting).toBe(true)
@@ -292,7 +292,7 @@ describe('useMessages 끊겼다 다시 붙으면 (RT-01)', () => {
   it('라운지는 내 익명 메시지 목록도 다시 받는다 (다른 기기에서 보낸 것)', () => {
     renderHook(() => useMessages({ type: 'open', id: 'lounge-1', name: 'L' }, me))
     act(() => h.subscribeCbs[0]('SUBSCRIBED'))
-    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['ownAnonMessages', 'lounge-1'] })
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['ownAnonMessages', 'lounge-1', 'me'] })
   })
 
   it('막혀야 함: 정리된 채널의 상태 알림(CLOSED)은 무시한다', () => {

@@ -109,8 +109,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
         }
         setIsReconnecting(false)
         // 처음 붙을 때(닫혀 있던 동안)와 다시 붙을 때(끊긴 동안) 놓친 메시지를 다시 받는다 (RT-01)
-        queryClient.invalidateQueries({ queryKey: ["messages", chat.type, chat.id] })
-        if (chat.type === 'open') queryClient.invalidateQueries({ queryKey: ["ownAnonMessages", chat.id] })
+        queryClient.invalidateQueries({ queryKey: ["messages", chat.type, chat.id, user.id] })
+        if (chat.type === 'open') queryClient.invalidateQueries({ queryKey: ["ownAnonMessages", chat.id, user.id] })
       })
 
     return () => {

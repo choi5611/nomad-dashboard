@@ -145,3 +145,25 @@ describe('useInfiniteMessages 다시 열기 (PERF-18)', () => {
     expect(h.queries.filter((q) => q.table === 'direct_messages')).toHaveLength(1)
   })
 })
+
+describe('useInfiniteMessages 캐시 키 (C23)', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.member = { room_id: 'r1', user_id: 'me', created_at: JOINED }
+    h.room = { is_open: false, is_anonymous: false }
+  })
+
+  it('막혀야 함: 같은 기기에서 다른 계정이 같은 대화를 열면 앞사람 캐시를 쓰지 않고 새로 받는다', async () => {
+    const client = newClient()
+    const shared = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const a = renderHook(() => useInfiniteMessages(room, 'user-a'), { wrapper: shared })
+    await waitFor(() => expect(a.result.current.isSuccess).toBe(true))
+    a.unmount()
+
+    const b = renderHook(() => useInfiniteMessages(room, 'user-b'), { wrapper: shared })
+    await waitFor(() => expect(b.result.current.isSuccess).toBe(true))
+    expect(h.queries.filter((q) => q.table === 'direct_messages')).toHaveLength(2)
+    const owners = client.getQueryCache().findAll({ queryKey: ['messages', 'group', 'r1'] }).map((q) => q.queryKey[3])
+    expect([...new Set(owners)].sort()).toEqual(['user-a', 'user-b'])
+  })
+})
