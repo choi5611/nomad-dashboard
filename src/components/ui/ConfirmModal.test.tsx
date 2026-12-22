@@ -6,7 +6,7 @@ const setup = () => {
   const onClose = vi.fn()
   const onConfirm = vi.fn()
   render(<ConfirmModal isOpen title="메시지 삭제" message="지울까요?" onConfirm={onConfirm} onClose={onClose} />)
-  const backdrop = document.querySelector('.backdrop-blur-sm') as HTMLElement
+  const backdrop = screen.getByTestId('dialog-backdrop')
   return { onClose, onConfirm, backdrop }
 }
 
@@ -45,5 +45,21 @@ describe('ConfirmModal 배경 눌러 닫기', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: '취소' }))
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('ConfirmModal dialog (A11Y-01)', () => {
+  it('제목이 이름, 메시지가 설명인 모달 dialog', () => {
+    setup()
+    const dialog = screen.getByRole('dialog', { name: '메시지 삭제' })
+    expect(dialog).toHaveAccessibleDescription('지울까요?')
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+  })
+
+  it('Esc로 닫힌다 (onConfirm은 부르지 않음)', () => {
+    const { onClose, onConfirm } = setup()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })

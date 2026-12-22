@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { createPortal } from "react-dom"
 import { Trash2 } from "lucide-react"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 
@@ -76,18 +75,15 @@ export default function DeletableBubble({ createdAt, onDelete, children }: Delet
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
-      {/* 말풍선의 transform·스크롤 영역에 갇히지 않게 body로 (말풍선의 누르기 핸들러 밖) */}
-      {confirmOpen && createPortal(
-        <ConfirmModal
-          isOpen
-          title="메시지 삭제"
-          message="모든 사람에게서 이 메시지를 삭제할까요?"
-          confirmText="삭제"
-          onConfirm={onDelete}
-          onClose={() => setConfirmOpen(false)}
-        />,
-        document.body
-      )}
+      {/* 말풍선의 누르기 핸들러 밖에 둠 (확인창 자체는 body로 뜸) */}
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title="메시지 삭제"
+        message="모든 사람에게서 이 메시지를 삭제할까요?"
+        confirmText="삭제"
+        onConfirm={onDelete}
+        onClose={() => setConfirmOpen(false)}
+      />
     </>
   )
 }
