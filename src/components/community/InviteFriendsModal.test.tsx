@@ -38,6 +38,12 @@ describe('InviteFriendsModal', () => {
     expect(screen.queryByText('dave')).not.toBeInTheDocument()
   })
 
+  it('BUG-34: 사진 없는 친구의 기본 아바타는 다른 화면처럼 사용자 id로 (닉네임을 바꿔도 같은 얼굴)', () => {
+    const renamed = { ...friend('bob'), username: '새이름' }
+    render(<InviteFriendsModal {...props} friends={[renamed]} onClose={vi.fn()} onSuccess={vi.fn()} />)
+    expect(screen.getByText('새이름').previousElementSibling).toHaveAttribute('src', 'https://api.dicebear.com/7.x/avataaars/svg?seed=bob')
+  })
+
   it('기존 동작: 고른 친구를 한 번에 초대하고(이미 멤버는 무시) 창을 닫는다', async () => {
     const onClose = vi.fn()
     const onSuccess = vi.fn()

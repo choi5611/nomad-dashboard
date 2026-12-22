@@ -83,7 +83,7 @@ export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds,
               >
                 <img
                   alt=""
-                  src={avatarSrc(member.avatar_url, member.username)}
+                  src={avatarSrc(member.avatar_url, member.id)}
                   className="w-8 h-8 rounded-full bg-slate-800"
                 />
                 <span className="text-sm font-bold text-white">{member.username}</span>

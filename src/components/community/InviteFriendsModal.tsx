@@ -132,7 +132,7 @@ export default function InviteFriendsModal({
               <div className="flex items-center gap-3">
                 <img
                   alt=""
-                  src={avatarSrc(friend.avatar_url, friend.username)} 
+                  src={avatarSrc(friend.avatar_url, friend.id)}
                   className="w-8 h-8 rounded-full bg-slate-800" 
                 />
                 <span className="text-sm font-bold text-white">{friend.username}</span>
