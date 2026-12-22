@@ -53,3 +53,13 @@
     scrollbar-width: none;
   }
 }
+
+/* OS '동작 줄이기'(A11Y-04): 튀거나 커지는 반복·등장 애니메이션을 끔 (투명도만 바뀌는 pulse, 로딩 회전 spin은 그대로) */
+@media (prefers-reduced-motion: reduce) {
+  /* group-hover:animate-bounce 같은 변형까지 (변형 선택자가 더 구체적이라 !important) */
+  [class*="animate-bounce"],
+  [class*="animate-ping"],
+  .animate-in {
+    animation: none !important;
+  }
+}

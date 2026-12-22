@@ -11,9 +11,11 @@ vi.mock('@react-three/drei', () => ({
 
 // 핀이 그려질 때마다 라벨을 기록 (= 핀 다시 렌더링 횟수)
 const pinRenders: string[] = []
+const pinReduced: (boolean | undefined)[] = []
 vi.mock('./Pin', () => ({
-  default: ({ label }: { label: string }) => {
+  default: ({ label, reducedMotion }: { label: string; reducedMotion?: boolean }) => {
     pinRenders.push(label)
+    pinReduced.push(reducedMotion)
     return null
   },
 }))
@@ -24,6 +26,7 @@ const city = (name: string, priority?: number): City => ({
 
 beforeEach(() => {
   pinRenders.length = 0
+  pinReduced.length = 0
   useStore.setState({ cities: [city('Seoul', 1), city('Busan', 2), city('Spot', 3), city('NoPriority')] })
 })
 
@@ -72,6 +75,19 @@ describe('Globe 거리별 핀 (7부 작은 것: 거리 15)', () => {
 
     await r.zoomTo(20)
     expect(pinRenders).toEqual(['Seoul', 'Busan'])
+    await r.unmount()
+  })
+})
+
+describe('Globe 동작 줄이기 (A11Y-04)', () => {
+  it('받은 값을 모든 핀에 넘긴다 (기본은 꺼짐)', async () => {
+    let r = await renderR3F(<Globe />)
+    expect(pinReduced).toEqual([false, false])
+    await r.unmount()
+
+    pinReduced.length = 0
+    r = await renderR3F(<Globe reducedMotion />)
+    expect(pinReduced).toEqual([true, true])
     await r.unmount()
   })
 })
