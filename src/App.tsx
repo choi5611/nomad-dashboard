@@ -92,7 +92,8 @@ function App() {
   const closeLoginModal = useStore((state) => state.closeLoginModal)
 
   return (
-    <div className={`relative w-full h-screen overflow-hidden bg-black text-white ${isMobile ? 'pb-[72px]' : ''}`}>
+    // h-dvh: 100vh(h-screen)는 iOS 사파리 주소창까지 포함한 높이라 아래가 잘림. dvh를 모르는 옛 브라우저는 h-screen 그대로. 하단 탭 자리는 아이폰 홈 표시줄(안전 영역)만큼 더
+    <div className={`relative w-full h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-black text-white ${isMobile ? 'pb-[calc(72px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* 지구본(WebGL·텍스처) 오류가 피드·채팅까지 앱 전체를 내리지 않도록 따로 감쌈 */}
       <ErrorBoundary fallback={<div className="absolute inset-0 bg-black" />}>
         {/* 지구본 청크를 받는 동안 지구본 그리드 윤곽과 같은 자리·크기의 원 (카메라 거리 20·fov 45에서 지름 ≈ 화면 높이의 62.6%) */}
@@ -113,7 +114,13 @@ function App() {
       {isRecovering && <NewPasswordModal onClose={() => setRecovering(false)} />}
       <SettingsSidebar />
       {isMobile && <MobileNav />}
-      <Toaster position="top-center" richColors />
+      {/* 홈 화면 앱(상태 표시줄 black-translucent)에선 화면이 노치 밑까지 올라가므로 안전 영역만큼 내림 (sonner 기본 24px·휴대폰 16px) */}
+      <Toaster
+        position="top-center"
+        richColors
+        offset={{ top: 'calc(24px + env(safe-area-inset-top))' }}
+        mobileOffset={{ top: 'calc(16px + env(safe-area-inset-top))' }}
+      />
     </div>
   )
 }

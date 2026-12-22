@@ -78,3 +78,12 @@ describe('MobileNav 안 읽음 배지', () => {
     expect(button('Chat')).toHaveTextContent('99+')
   })
 })
+
+describe('MobileNav 안전 영역 (UX-05)', () => {
+  it('아이폰 홈 표시줄만큼 높이와 아래 여백을 더한다 (tailwind에 없는 pb-safe 대신 env())', () => {
+    render(<MobileNav />)
+    const nav = screen.getByRole('navigation')
+    expect(nav).toHaveClass('h-[calc(72px+env(safe-area-inset-bottom))]', 'pb-[env(safe-area-inset-bottom)]')
+    expect(nav).not.toHaveClass('pb-safe')
+  })
+})
