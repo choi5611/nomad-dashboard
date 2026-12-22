@@ -234,18 +234,19 @@ describe('Dialog 중첩 (프로필 창 위 확인창 등)', () => {
     expect(screen.getByRole('dialog', { name: '아래 창' })).toBeInTheDocument()
   })
 
-  it('엣지: 위 창을 연 버튼이 사라졌으면 아래 창으로 포커스', async () => {
+  it('엣지: 위 창을 연 버튼이 사라졌으면 아래 창으로 포커스 (아래 창은 다시 그려지지 않아도)', async () => {
     const user = userEvent.setup()
-    function Nested() {
+    // 위 창 상태가 아래 창 안의 자식에 있음 (프로필 창 안 글 카드의 삭제 확인처럼): 위 창을 닫아도 아래 Dialog는 다시 그리지 않음
+    function InnerOpener() {
       const [innerOpen, setInnerOpen] = useState(false)
       return (
-        <Dialog onClose={vi.fn()} aria-label="아래 창">
+        <>
           {!innerOpen && <button onClick={() => setInnerOpen(true)}>위 창 열기</button>}
           {innerOpen && <Dialog onClose={() => setInnerOpen(false)} aria-label="위 창"><button>버튼</button></Dialog>}
-        </Dialog>
+        </>
       )
     }
-    render(<Nested />)
+    render(<Dialog onClose={vi.fn()} aria-label="아래 창"><InnerOpener /></Dialog>)
     await user.click(screen.getByRole('button', { name: '위 창 열기' }))
     await user.keyboard('{Escape}')
     expect(screen.getByRole('dialog', { name: '아래 창' })).toHaveFocus()
