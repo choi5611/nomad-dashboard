@@ -66,3 +66,45 @@ describe('CommentItem 멘션 강조', () => {
     expect(r.mentions).toEqual(['@minho'])
   })
 })
+
+describe('CommentItem 해시태그와 멘션이 붙은 경우 (트리거 규칙과 같게)', () => {
+  it('#태그@이름: 해시태그는 @ 앞에서 끝나고 @이름은 멘션 (트리거가 알림을 보냄)', () => {
+    const r = renderContent('#서울@minho 여기 좋아요')
+    expect(r.tags).toEqual(['#서울'])
+    expect(r.mentions).toEqual(['@minho'])
+    expect(r.text).toBe('#서울@minho 여기 좋아요')
+  })
+
+  it('#태그·@이름 각각은 그대로', () => {
+    expect(renderContent('#서울')).toMatchObject({ tags: ['#서울'], mentions: [] })
+    expect(renderContent('@minho')).toMatchObject({ tags: [], mentions: ['@minho'] })
+    expect(renderContent('#서울 @minho')).toMatchObject({ tags: ['#서울'], mentions: ['@minho'] })
+  })
+
+  it('막혀야 함: 영문 태그 바로 뒤 @이름은 트리거가 알림을 안 보내니(앞이 영문) 멘션으로 칠하지 않는다', () => {
+    const r = renderContent('#seoul@minho')
+    expect(r.tags).toEqual(['#seoul'])
+    expect(r.mentions).toEqual([])
+    expect(r.text).toBe('#seoul@minho')
+  })
+
+  it('엣지: # 바로 뒤 @이름은 태그가 아니라 멘션, 태그 사이 @가 여러 개여도 글자는 그대로', () => {
+    expect(renderContent('#@minho')).toMatchObject({ tags: [], mentions: ['@minho'], text: '#@minho' })
+    const r = renderContent('#맛집@minho@gmail.com')
+    expect(r.tags).toEqual(['#맛집'])
+    expect(r.mentions).toEqual(['@minho'])
+    expect(r.text).toBe('#맛집@minho@gmail.com')
+  })
+})
+
+describe('CommentItem 일반 글자', () => {
+  it('막혀야 함: 태그·멘션 모양이 아닌 #·@(뒤가 공백)로 시작하는 글은 강조하지 않는다', () => {
+    for (const content of ['# 공지', '@ 안녕', '#', '@']) {
+      const r = renderContent(content)
+      expect(r.tags).toEqual([])
+      expect(r.mentions).toEqual([])
+      expect(r.text).toBe(content)
+    }
+  })
+})
+
