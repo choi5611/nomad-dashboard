@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import type { Friend } from "@/types/friend"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
@@ -77,8 +78,8 @@ export function useFriends(user: User | null, profile: Profile | null) {
       }
 
       await fetchFriends(false)
-    } catch (err: any) {
-      toast.error("처리 실패: " + err.message)
+    } catch (err) {
+      toast.error(`처리하지 못했어요. ${userErrorMessage(err)}`)
     } finally {
       setProcessingId(null)
     }
@@ -99,8 +100,8 @@ export function useFriends(user: User | null, profile: Profile | null) {
 
       toast.success(`${friendName}님과의 친구 관계가 해제되었습니다.`)
       await fetchFriends(false)
-    } catch (err: any) {
-      toast.error("삭제 실패: " + err.message)
+    } catch (err) {
+      toast.error(`친구를 끊지 못했어요. ${userErrorMessage(err)}`)
     } finally {
       setProcessingId(null)
     }
@@ -135,8 +136,8 @@ export function useFriends(user: User | null, profile: Profile | null) {
       setIsSelectionMode(false)
       setSelectedIds([])
       await fetchChatRooms()
-    } catch (err: any) {
-      toast.error("방 생성 실패: " + err.message)
+    } catch (err) {
+      toast.error(`그룹을 만들지 못했어요. ${userErrorMessage(err)}`)
     } finally {
       setIsCreating(false)
     }

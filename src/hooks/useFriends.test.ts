@@ -173,7 +173,8 @@ describe('useFriends 그룹 만들기', () => {
     h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'rate_limited:chat_rooms' } })
     const result = await createWith(['bob'])
 
-    expect(toast.error).toHaveBeenCalledWith('방 생성 실패: rate_limited:chat_rooms')
+    // 서버 원문(rate_limited:chat_rooms) 대신 이유를 한국어로
+    expect(toast.error).toHaveBeenCalledWith('그룹을 만들지 못했어요. 방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요')
     expect(useStore.getState().activeChat).toBeNull()
     expect(refresh).not.toHaveBeenCalled()
     expect(result.current.selectedIds).toEqual(['bob'])
