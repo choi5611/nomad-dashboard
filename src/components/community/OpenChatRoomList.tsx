@@ -16,19 +16,19 @@ import RoomPreviewModal from "./RoomPreviewModal"; // 추가
 
 interface OpenChatRoomListProps {
   user: User | null;
-  unreadState: { rooms: Record<string, number> };
   onRoomClick: (roomId: string, roomName: string) => void;
   onRoomCreated?: (roomId: string, roomName: string, isOpen: boolean) => void;
 }
 
 export default function OpenChatRoomList({
   user,
-  unreadState,
   onRoomClick,
   onRoomCreated,
 }: OpenChatRoomListProps) {
   // 들어간 방은 스토어가 실시간으로 갖고 있다 (useRealtimeSync가 room_members를 구독)
   const joinedRooms = useStore((s) => s.joinedRooms);
+  // 부모(ChatSidebar)가 다시 그리지 않아도 배지가 바뀌게 직접 구독 (CH-08과 같은 이유)
+  const roomUnread = useStore((s) => s.unreadState.rooms);
   const openLoginModal = useStore((s) => s.openLoginModal);
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -143,7 +143,7 @@ export default function OpenChatRoomList({
               description={room.description || ""}
               tags={room.tags || []}
               // 나간 방의 남은 안 읽음은 보이지 않게 (selectUnreadCounts와 같은 규칙)
-              unreadCount={joinedRooms.some((r) => r.id === room.id) ? unreadState.rooms[room.id] || 0 : 0}
+              unreadCount={joinedRooms.some((r) => r.id === room.id) ? roomUnread[room.id] || 0 : 0}
               onClick={() => handleRoomClick(room)}
             />
           ))

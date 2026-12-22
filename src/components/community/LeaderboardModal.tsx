@@ -11,7 +11,7 @@ interface LeaderboardModalProps {
 
 export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalProps) {
   const { data: rankings, isLoading, isError, isFetching, refetch } = useLeaderboard(isOpen)
-  const { user } = useAuth()
+  const user = useAuth((state) => state.user)
 
   if (!isOpen) return null
 

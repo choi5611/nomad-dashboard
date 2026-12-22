@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import ConfirmModal from "@/components/ui/ConfirmModal"
@@ -25,7 +26,7 @@ interface DirectMessageViewProps {
 }
 
 export default function DirectMessageView({ chat, onBack }: DirectMessageViewProps) {
-  const { user, profile } = useAuth()
+  const { user, profile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile })))
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)

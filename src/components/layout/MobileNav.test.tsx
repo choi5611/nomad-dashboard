@@ -1,6 +1,7 @@
 import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useStore } from '@/store/useStore'
+import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import MobileNav from './MobileNav'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -85,5 +86,20 @@ describe('MobileNav 안전 영역 (UX-05)', () => {
     const nav = screen.getByRole('navigation')
     expect(nav).toHaveClass('h-[calc(72px+env(safe-area-inset-bottom))]', 'pb-[env(safe-area-inset-bottom)]')
     expect(nav).not.toHaveClass('pb-safe')
+  })
+})
+
+describe('MobileNav 다시 그리기 (PERF-11)', () => {
+  it('막혀야 함: 지구본을 돌려도 하단바를 다시 그리지 않는다', () => {
+    const counted = renderCountingUpdates(<MobileNav />)
+    rotateGlobe(10)
+    expect(counted.updates).toBe(0)
+  })
+
+  it('되어야 함: 보는 화면이 바뀌면 다시 그린다', () => {
+    const counted = renderCountingUpdates(<MobileNav />)
+    act(() => useStore.getState().setActiveView('community'))
+    expect(counted.updates).toBe(1)
+    expect(activeLabels()).toEqual(['Feed'])
   })
 })

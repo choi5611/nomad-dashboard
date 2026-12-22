@@ -8,7 +8,10 @@ import ChatSidebar from '@/components/community/ChatSidebar'
 
 // 헤더 채팅 버튼·모바일 하단바·채팅 탭 배지가 같은 안 읽음 상태에서 같은 숫자를 보이는지
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/store/useAuth', () => ({ useAuth: () => ({ user: null, profile: null, fetchProfile: vi.fn() }) }))
+vi.mock('@/store/useAuth', () => {
+  const state = { user: null, profile: null, fetchProfile: vi.fn() }
+  return { useAuth: (select?: (s: typeof state) => unknown) => (select ? select(state) : state) }
+})
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/hooks/useGlobalPresence', () => ({ useGlobalPresence: () => 0 }))
 vi.mock('@/hooks/useCityChat', () => ({

@@ -29,7 +29,7 @@ type FriendshipRow = { id: string; status: string; user_id: string }
 const FRIENDSHIP_COLUMNS = 'id, status, user_id'
 
 export default function UserProfileModal({ userId, isOpen, onClose }: UserProfileModalProps) {
-  const { user: currentUser } = useAuth()
+  const currentUser = useAuth((state) => state.user)
   const queryClient = useQueryClient()
   const myId = currentUser?.id
   const isOther = !!myId && myId !== userId

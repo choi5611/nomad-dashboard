@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   onAuth: null as null | ((e: AuthChangeEvent, s: Session | null) => void),
   // 첫 진입 때 주소(#error=...)를 읽은 결과
   initError: null as AuthError | null,
+  // App이 다시 그려질 때마다 (자식이 memo가 아니라 헤더·피드·채팅이 같이 다시 그려짐)
+  appRenders: 0,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -33,7 +35,7 @@ vi.mock('@/hooks/useRealtimeSync', () => ({ useRealtimeSync: () => {} }))
 vi.mock('@/hooks/useInitialLocation', () => ({ useInitialLocation: () => {} }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/components/canvas/Scene', () => ({ default: () => null }))
-vi.mock('@/components/dashboard/DashboardOverlay', () => ({ default: () => null }))
+vi.mock('@/components/dashboard/DashboardOverlay', () => ({ default: () => (h.appRenders++, null) }))
 vi.mock('@/components/community/CommunitySidebar', () => ({ default: () => null }))
 vi.mock('@/components/community/ChatSidebar', () => ({ default: () => null }))
 vi.mock('@/components/auth/LoginModal', () => ({ default: () => null }))
@@ -263,5 +265,23 @@ describe('App 도시 목록 조회 실패 (BUG-03)', () => {
 
   it('실패가 아니면 안내 없음', () => {
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('App 다시 그리기 (PERF-11)', () => {
+  it('막혀야 함: 같은 사용자의 토큰 갱신·프로필 변경·지구본 회전에는 앱 전체를 다시 그리지 않는다', () => {
+    act(() => h.onAuth!('SIGNED_IN', session('A')))
+    const before = h.appRenders
+    act(() => h.onAuth!('TOKEN_REFRESHED', session('A')))
+    act(() => useAuth.setState({ profile: { id: 'A' } as never, loading: false }))
+    act(() => useStore.setState({ isAutoRotating: false, lastInteraction: 1 }))
+    expect(h.appRenders - before).toBe(0)
+  })
+
+  it('되어야 함: 다른 사용자로 바뀌면 다시 그린다', () => {
+    act(() => h.onAuth!('SIGNED_IN', session('A')))
+    const before = h.appRenders
+    act(() => h.onAuth!('SIGNED_IN', session('B')))
+    expect(h.appRenders - before).toBeGreaterThan(0)
   })
 })

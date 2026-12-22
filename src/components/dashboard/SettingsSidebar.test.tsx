@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js'
 import { useStore } from '@/store/useStore'
 import { useAuth } from '@/store/useAuth'
 import type { Profile } from '@/types/profile'
+import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import SettingsSidebar from './SettingsSidebar'
 
 const h = vi.hoisted(() => ({ handleUpdatePrivacy: vi.fn(async () => true) }))
@@ -65,5 +66,22 @@ describe('SettingsSidebar 공개 설정 토글 (A11Y-09)', () => {
     act(() => useAuth.setState({ user: null, profile: null, loading: false }))
     render(<SettingsSidebar />)
     expect(screen.queryByRole('switch')).toBeNull()
+  })
+})
+
+describe('SettingsSidebar 다시 그리기 (PERF-11)', () => {
+  it('막혀야 함: 지구본을 돌리거나 토큰이 갱신돼도(같은 사용자) 다시 그리지 않는다', () => {
+    signInWith({})
+    const counted = renderCountingUpdates(<SettingsSidebar />)
+    rotateGlobe(10)
+    act(() => useAuth.setState({ session: {} as never }))
+    expect(counted.updates).toBe(0)
+  })
+
+  it('되어야 함: 프로필이 바뀌면 다시 그린다', () => {
+    signInWith({})
+    const counted = renderCountingUpdates(<SettingsSidebar />)
+    signInWith({ is_stealth_mode: true })
+    expect(counted.updates).toBe(1)
   })
 })

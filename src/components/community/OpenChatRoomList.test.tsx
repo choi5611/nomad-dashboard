@@ -73,9 +73,10 @@ const fire = (event: string, payload: Payload) =>
 
 async function mount(user: User | null, rooms: Record<string, number> = {}, waitFor = 'Joined Lounge') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  useStore.setState({ unreadState: { city: 0, dms: {}, rooms } })
   const view = render(
     <QueryClientProvider client={client}>
-      <OpenChatRoomList user={user} unreadState={{ rooms }} onRoomClick={onRoomClick} />
+      <OpenChatRoomList user={user} onRoomClick={onRoomClick} />
     </QueryClientProvider>,
   )
   await screen.findByText(waitFor)
@@ -283,5 +284,12 @@ describe('OpenChatRoomList 안 읽음 배지', () => {
 
     expect(screen.getByText('Joined Lounge').closest('button')).toHaveTextContent('2')
     expect(screen.getByText('Other Lounge').closest('button')!.textContent).toBe('Other Lounge')
+  })
+
+  it('부모가 다시 그리지 않아도 새 메시지가 오면 배지가 바뀐다 (PERF-11로 ChatSidebar가 안 읽음을 구독하지 않음)', async () => {
+    useStore.setState({ joinedRooms: [joined('r1')] })
+    await mount({ id: 'u1' } as User, {})
+    act(() => useStore.getState().incrementUnread('room', 'r1'))
+    expect(screen.getByText('Joined Lounge').closest('button')).toHaveTextContent('1')
   })
 })
