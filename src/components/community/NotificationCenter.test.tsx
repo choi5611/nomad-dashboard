@@ -220,12 +220,12 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     h.unread = 1
     await tick(() => h.channels[0].cb!())
 
-    expect(h.lists).toBe(before.lists + 1)
-    expect(h.counts).toBe(before.counts + 1)
+    await waitFor(() => expect(h.lists).toBe(before.lists + 1))
+    await waitFor(() => expect(h.counts).toBe(before.counts + 1))
     expect(supabase.from).not.toHaveBeenCalledWith('profiles')
-    expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)')
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)'))
     // 스크린리더가 읽는 알림 수
-    expect(screen.getByRole('status')).toHaveTextContent('안 읽은 알림 1개')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('안 읽은 알림 1개'))
   })
 
   it('연결될 때마다(처음·끊겼다 다시) 그 사이 온 알림을 받는다, 끊길 때는 받지 않는다', async () => {
@@ -233,16 +233,17 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     const reads = h.lists
     h.unread = 1
     await tick(() => h.channels[0].status!('SUBSCRIBED'))
-    expect(h.lists).toBe(reads + 1)
-    expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)')
+    await waitFor(() => expect(h.lists).toBe(reads + 1))
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)'))
 
     await tick(() => h.channels[0].status!('CHANNEL_ERROR'))
     await tick(() => h.channels[0].status!('TIMED_OUT'))
+    await new Promise((res) => setTimeout(res, 50)) // 잘못 다시 받는다면 끝날 시간
     expect(h.lists).toBe(reads + 1)
     h.unread = 2
     await tick(() => h.channels[0].status!('SUBSCRIBED'))
-    expect(h.lists).toBe(reads + 2)
-    expect(bell()).toHaveAccessibleName('알림 (안 읽음 2)')
+    await waitFor(() => expect(h.lists).toBe(reads + 2))
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 2)'))
   })
 
   it('엣지: 캐시가 있어 다시 마운트 때 조회를 건너뛰어도, 구독이 붙으면 비어 있던 동안의 알림을 받는다', async () => {
@@ -253,7 +254,7 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     expect(h.lists).toBe(reads)
     h.unread = 4
     await tick(() => h.channels[1].status!('SUBSCRIBED'))
-    expect(bell()).toHaveAccessibleName('알림 (안 읽음 4)')
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 4)'))
   })
 
   it('다시 마운트돼도(화면 폭이 바뀜) 수가 0으로 깜빡이지 않는다', async () => {
@@ -279,7 +280,7 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     fireEvent.click(bell())
     await tick(() => fireEvent.click(screen.getByText('보낸이n1')))
     expect(h.updates).toEqual([])
-    expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)')
+    await waitFor(() => expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)'))
   })
 
   it('안 읽은 알림을 누르면 그 알림만 읽음으로, 수가 하나 준다', async () => {
