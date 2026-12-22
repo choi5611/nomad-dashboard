@@ -6,13 +6,16 @@ import { MessageSquare, MapPin, CheckCircle2, Search, X, Globe as GlobeIcon, Loa
 import { useStore, selectUnreadCounts, type City } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
 import NotificationCenter from "../community/NotificationCenter"
-import { useState, useEffect, useCallback } from "react"
+import { useState, useCallback } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useGeocoding } from "@/hooks/useGeocoding"
 import { useGlobalPresence } from "@/hooks/useGlobalPresence"
 import AnimatedNumber from "@/components/ui/AnimatedNumber"
+import { useVisits, type Visit } from "@/hooks/useVisits"
+import { userErrorMessage } from "@/utils/errorMessage"
 
 export default function DashboardOverlay() {
   // Store selectors
@@ -29,12 +32,12 @@ export default function DashboardOverlay() {
   const unreadTotal = useStore((state) => selectUnreadCounts(state).total)
 
   const { user, profile, fetchProfile } = useAuth()
-  // 결과에 사용자·도시 키를 붙여 두면 도시(또는 계정)를 바꾼 직후 이전 값이 보이지 않는다 (useWeather와 같은 방식)
-  const userId = user?.id
+  const queryClient = useQueryClient()
+  // 방문 기록은 메달·여행 기록과 같은 캐시(['visits', 사용자])를 한 번 받아 도시마다 찾는다.
+  // 사용자별 키라 계정을 바꾼 직후 앞사람 값이 보이지 않고, 도시를 바꿔도 다시 요청하지 않는다
   const cityId = selectedCity?.name.toLowerCase()
-  const visitKey = `${userId}:${cityId}`
-  const [visit, setVisit] = useState<{ key: string; visited: boolean } | null>(null)
-  const hasVisited = visit?.key === visitKey && visit.visited
+  const { data: visits } = useVisits(user?.id ?? "")
+  const hasVisited = !!visits?.some((v) => v.city_id === cityId)
   const [checkingIn, setCheckingIn] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
 
@@ -46,58 +49,41 @@ export default function DashboardOverlay() {
   // 사이드바 너비 계산 (오버랩 방지용)
   const sidebarWidth = !isMobile && isSidebarOpen ? 384 : 0
 
-  // 방문 여부 확인 (도시를 빨리 바꾸면 이전 도시 응답이 나중에 올 수 있어 버린다)
-  useEffect(() => {
-    if (!userId || !cityId) return
-    let stale = false
-    const checkVisit = async () => {
-      const { data, error } = await supabase
-        .from('visits')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('city_id', cityId)
-        .maybeSingle()
-      
-      if (!stale) setVisit({ key: visitKey, visited: !error && !!data })
-    }
-
-    checkVisit()
-    return () => {
-      stale = true
-    }
-  }, [userId, cityId, visitKey])
-
   const handleCheckIn = useCallback(async () => {
     if (!user || !selectedCity || checkingIn) return
-    
+    // 누른 때의 사용자·도시로 기록해서, 응답 전에 다른 도시로 옮겼으면 그 도시에는 붙지 않는다
+    const userId = user.id
+    const visitedCity = selectedCity.name.toLowerCase()
+    // 메달·여행 기록에도 바로 보이게 같은 캐시에 넣는다 (화면을 열면 staleTime 0이라 서버 값으로 다시 받음)
+    const markVisited = () =>
+      queryClient.setQueryData<Visit[]>(["visits", userId], (old = []) =>
+        old.some((v) => v.city_id === visitedCity)
+          ? old
+          : [{ id: `local:${visitedCity}`, user_id: userId, city_id: visitedCity, created_at: new Date().toISOString() }, ...old],
+      )
+
     setCheckingIn(true)
     try {
-      const { error } = await supabase
-        .from('visits')
-        .insert({
-          user_id: user.id,
-          city_id: selectedCity.name.toLowerCase()
-        })
-      
+      const { error } = await supabase.from('visits').insert({ user_id: userId, city_id: visitedCity })
+
       if (error) {
         if (error.code === '23505') {
-            setVisit({ key: visitKey, visited: true })
+            markVisited()
             toast.error("이미 방문 인증된 도시입니다.")
         } else {
             throw error
         }
       } else {
-        // 누른 때의 도시 키로 저장해서, 응답 전에 다른 도시로 옮겼으면 그 도시에는 붙지 않는다
-        setVisit({ key: visitKey, visited: true })
+        markVisited()
         toast.success(`${selectedCity.name} 방문 인증 완료! (+50 XP)`)
-        fetchProfile(user.id) // XP 갱신
+        fetchProfile(userId) // XP 갱신
       }
-    } catch (e: any) {
-      toast.error("방문 인증 실패: " + (e.message || "알 수 없는 에러"))
+    } catch (e) {
+      toast.error("방문 인증 실패: " + userErrorMessage(e))
     } finally {
       setCheckingIn(false)
     }
-  }, [user, selectedCity, checkingIn, fetchProfile, visitKey])
+  }, [user, selectedCity, checkingIn, fetchProfile, queryClient])
 
   const handleSelectCity = (city: City, isNew: boolean = false) => {
     // 💡 지능형 중복 체크: 이미 DB에 비슷한 좌표의 도시가 있는지 확인 (약 15km 반경)

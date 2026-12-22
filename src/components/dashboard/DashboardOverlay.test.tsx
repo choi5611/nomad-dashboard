@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { render, screen, act, fireEvent } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useStore, type City } from '@/store/useStore'
@@ -6,14 +8,14 @@ import { useAuth } from '@/store/useAuth'
 import type { Profile } from '@/types/profile'
 import DashboardOverlay from './DashboardOverlay'
 
-type Pending<T> = { userId?: string; cityId: string; resolve: (r: T) => void }
+type Pending<T> = { userId?: string; cityId?: string; resolve: (r: T) => void }
 const h = vi.hoisted(() => ({
-  checks: [] as Pending<{ data: unknown; error: unknown }>[],
+  lists: [] as Pending<{ data: unknown; error: unknown }>[],
   inserts: [] as Pending<{ error: unknown }>[],
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-// visits 조회·인증 응답을 테스트가 정한 순서로 돌려준다
+// visits 목록 조회(useVisits)·인증 응답을 테스트가 정한 순서로 돌려준다
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => {
@@ -24,9 +26,9 @@ vi.mock('@/lib/supabase', () => ({
           filters[col] = val
           return q
         },
-        maybeSingle: () =>
-          new Promise((resolve) => h.checks.push({ userId: filters.user_id, cityId: filters.city_id, resolve })),
-        insert: (row: { city_id: string }) => new Promise((resolve) => h.inserts.push({ cityId: row.city_id, resolve })),
+        order: () => new Promise((resolve) => h.lists.push({ userId: filters.user_id, resolve })),
+        insert: (row: { user_id: string; city_id: string }) =>
+          new Promise((resolve) => h.inserts.push({ userId: row.user_id, cityId: row.city_id, resolve })),
       }
       return q
     },
@@ -47,18 +49,34 @@ const TOKYO = city('Tokyo', 'JP')
 const signIn = (id: string) =>
   act(() => useAuth.setState({ user: { id } as User, profile: { id, country_code: 'KR' } as Profile, fetchProfile: vi.fn() }))
 const select = (c: City) => act(() => useStore.setState({ selectedCity: c }))
-// 그 도시(와 사용자)의 마지막 방문 조회에 답한다
-const answer = async (cityId: string, visited: boolean, userId = 'u1') => {
-  const check = h.checks.filter((c) => c.cityId === cityId && c.userId === userId).at(-1)!
-  await act(async () => check.resolve({ data: visited ? { id: 'v1' } : null, error: null }))
+// Query 알림(setTimeout 0)까지 끝나게 기다린다
+const settle = () => new Promise((r) => setTimeout(r, 10))
+// 그 사용자의 마지막 방문 목록 조회에 답한다 (방문한 도시 id들)
+const answer = async (cities: string[], userId = 'u1') => {
+  const list = h.lists.filter((l) => l.userId === userId).at(-1)!
+  const data = cities.map((c, i) => ({ id: `v${i}`, user_id: userId, city_id: c, created_at: '2026-12-01T00:00:00Z' }))
+  await act(async () => {
+    list.resolve({ data, error: null })
+    await settle()
+  })
 }
+const insertDone = (i: number, error: unknown = null) =>
+  act(async () => {
+    h.inserts[i].resolve({ error })
+    await settle()
+  })
 const verified = () => screen.queryByText('Verified')
 
+let client: QueryClient
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+const renderOverlay = () => render(<DashboardOverlay />, { wrapper })
+
 beforeEach(() => {
-  h.checks = []
+  h.lists = []
   h.inserts = []
   h.toast.success.mockClear()
   h.toast.error.mockClear()
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   useStore.setState({ selectedCity: SEOUL, cities: [] })
   useAuth.setState({ user: null, profile: null })
 })
@@ -66,71 +84,69 @@ beforeEach(() => {
 describe('DashboardOverlay 방문 인증', () => {
   it('방문한 도시는 Verified, 안 간 도시는 인증 버튼', async () => {
     signIn('u1')
-    render(<DashboardOverlay />)
-    await answer('seoul', true)
+    renderOverlay()
+    await answer(['seoul'])
     expect(verified()).toBeInTheDocument()
 
     select(TOKYO)
-    await answer('tokyo', false)
     expect(verified()).not.toBeInTheDocument()
     expect(screen.getByText('Locked')).toBeInTheDocument()
   })
 
-  it('방문한 서울에서 도쿄로 바꾸면 도쿄 응답 전에도 서울의 Verified가 남지 않는다', async () => {
+  it('도시를 바꿔도 방문 기록을 다시 요청하지 않는다 (사용자당 한 번, 메달·여행 기록과 같은 캐시)', async () => {
     signIn('u1')
-    render(<DashboardOverlay />)
-    await answer('seoul', true)
+    renderOverlay()
+    await answer(['tokyo'])
 
     select(TOKYO)
-
-    expect(verified()).not.toBeInTheDocument()
-  })
-
-  it('서울 응답이 도쿄 응답보다 늦게 와도 도쿄에 Verified가 붙지 않는다', async () => {
-    signIn('u1')
-    render(<DashboardOverlay />)
-    select(TOKYO)
-
-    await answer('tokyo', false)
-    await answer('seoul', true)
-
-    expect(verified()).not.toBeInTheDocument()
-  })
-
-  it('늦게 온 서울 응답(미방문)이 방문한 도쿄의 Verified를 지우지 않는다', async () => {
-    signIn('u1')
-    render(<DashboardOverlay />)
-    select(TOKYO)
-
-    await answer('tokyo', true)
-    await answer('seoul', false)
-
     expect(verified()).toBeInTheDocument()
+    select(SEOUL)
+    expect(verified()).not.toBeInTheDocument()
+
+    expect(h.lists).toHaveLength(1)
+  })
+
+  it('방문 기록 응답 전에는 Verified를 띄우지 않는다', () => {
+    signIn('u1')
+    renderOverlay()
+
+    expect(verified()).not.toBeInTheDocument()
+    expect(screen.getByText('Verify')).toBeInTheDocument()
   })
 
   it('다른 계정으로 바뀌면 응답 전에도 앞사람의 Verified가 보이지 않는다', async () => {
     signIn('u1')
-    render(<DashboardOverlay />)
-    await answer('seoul', true)
+    renderOverlay()
+    await answer(['seoul'])
 
     signIn('u2')
     expect(verified()).not.toBeInTheDocument()
 
-    await answer('seoul', true, 'u2')
+    await answer(['seoul'], 'u2')
     expect(verified()).toBeInTheDocument()
+  })
+
+  it('앞 계정 응답이 늦게 와도 지금 계정 화면에 Verified가 붙지 않는다', async () => {
+    signIn('u1')
+    renderOverlay()
+    signIn('u2')
+
+    await answer([], 'u2')
+    await answer(['seoul'], 'u1')
+
+    expect(verified()).not.toBeInTheDocument()
   })
 
   it('인증을 누르고 응답 전에 다른 도시로 옮기면 그 도시에는 Verified가 붙지 않는다', async () => {
     signIn('u1')
-    render(<DashboardOverlay />)
-    await answer('seoul', false)
+    renderOverlay()
+    await answer([])
     fireEvent.click(screen.getByText('Verify'))
 
     select(TOKYO)
-    await answer('tokyo', false)
-    await act(async () => h.inserts[0].resolve({ error: null }))
+    await insertDone(0)
 
-    expect(h.inserts[0].cityId).toBe('seoul')
+    expect(h.inserts[0]).toMatchObject({ userId: 'u1', cityId: 'seoul' })
     expect(h.toast.success).toHaveBeenCalledWith('Seoul 방문 인증 완료! (+50 XP)')
     expect(verified()).not.toBeInTheDocument()
 
@@ -138,31 +154,59 @@ describe('DashboardOverlay 방문 인증', () => {
     expect(verified()).toBeInTheDocument()
   })
 
+  it('인증이 끝나면 메달·여행 기록이 쓰는 방문 목록에도 바로 들어간다', async () => {
+    signIn('u1')
+    renderOverlay()
+    await answer(['tokyo'])
+    fireEvent.click(screen.getByText('Verify'))
+    await insertDone(0)
+
+    const visits = client.getQueryData<{ city_id: string }[]>(['visits', 'u1'])
+    expect(visits?.map((v) => v.city_id)).toEqual(['seoul', 'tokyo'])
+    expect(verified()).toBeInTheDocument()
+  })
+
   it('이미 인증된 도시(중복)라는 응답이면 Verified로 바뀐다', async () => {
     signIn('u1')
-    render(<DashboardOverlay />)
-    await answer('seoul', false)
+    renderOverlay()
+    await answer([])
     fireEvent.click(screen.getByText('Verify'))
 
-    await act(async () => h.inserts[0].resolve({ error: { code: '23505', message: 'duplicate' } }))
+    await insertDone(0, { code: '23505', message: 'duplicate' })
 
     expect(h.toast.error).toHaveBeenCalledWith('이미 방문 인증된 도시입니다.')
     expect(verified()).toBeInTheDocument()
   })
 
+  it('인증이 다른 이유로 실패하면 서버 원문 대신 한국어 이유, Verified 아님', async () => {
+    signIn('u1')
+    renderOverlay()
+    await answer([])
+    fireEvent.click(screen.getByText('Verify'))
+
+    await insertDone(0, { code: '23503', message: 'unknown city: seoul' })
+
+    expect(h.toast.error).toHaveBeenCalledWith('방문 인증 실패: 대상을 찾을 수 없어요. 그 사이 삭제됐을 수 있어요')
+    expect(verified()).not.toBeInTheDocument()
+    expect(screen.getByText('Verify')).toBeInTheDocument()
+  })
+
   it('조회가 실패하면 Verified를 띄우지 않는다', async () => {
     signIn('u1')
-    render(<DashboardOverlay />)
-    const check = h.checks.at(-1)!
-    await act(async () => check.resolve({ data: { id: 'v1' }, error: { message: 'boom' } }))
+    renderOverlay()
+    const list = h.lists.at(-1)!
+    await act(async () => {
+      list.resolve({ data: [{ id: 'v1', city_id: 'seoul' }], error: { message: 'boom' } })
+      await settle()
+    })
 
     expect(verified()).not.toBeInTheDocument()
   })
 
   it('로그인 안 했으면 방문 조회를 보내지 않고 배지도 없다', () => {
-    render(<DashboardOverlay />)
+    renderOverlay()
 
-    expect(h.checks).toHaveLength(0)
+    expect(h.lists).toHaveLength(0)
     expect(verified()).not.toBeInTheDocument()
     expect(screen.queryByText('Verify')).not.toBeInTheDocument()
   })
