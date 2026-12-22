@@ -8,6 +8,7 @@ import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { getNomadRank } from "@/utils/rankUtils"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { avatarSrc } from "@/utils/media"
 import TravelLog from "./TravelLog"
 import MedalCollection from "../dashboard/MedalCollection"
 import { useInfinitePosts } from "@/hooks/useInfinitePosts"
@@ -173,7 +174,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                         {/* Avatar */}
                         <div className="w-24 h-24 rounded-full border-4 border-slate-900 shadow-2xl overflow-hidden bg-slate-800 ring-1 ring-white/10">
                              <img 
-                                src={profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile?.id}`} 
+                                src={avatarSrc(profile?.avatar_url, userId)}
                                 alt="Profile" 
                                 className="w-full h-full object-cover"
                             />

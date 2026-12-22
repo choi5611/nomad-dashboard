@@ -248,6 +248,40 @@ describe('UserProfileModal', () => {
     })
   })
 
+  describe('N22·BUG-34 아바타', () => {
+    const withAvatar = (avatar_url: string | null) => {
+      h.respond = (table, calls) =>
+        table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), avatar_url }, error: null }) : defaultRespond(table, calls)
+    }
+    const avatar = () => screen.getByAltText('Profile').getAttribute('src')
+    const DEFAULT_A = 'https://api.dicebear.com/7.x/avataaars/svg?seed=a'
+
+    it('되어야 함: 허용된 주소(GitHub 프로필 사진)는 그대로', async () => {
+      withAvatar('https://avatars.githubusercontent.com/u/1?v=4')
+      renderModal('a')
+      await screen.findByText('name-a')
+      expect(avatar()).toBe('https://avatars.githubusercontent.com/u/1?v=4')
+    })
+
+    it('막혀야 함: 허용 목록 밖 주소·http는 띄우지 않고 사용자 id로 만든 기본 그림', async () => {
+      withAvatar('https://tracker.example/pixel.png')
+      const { rerenderWith } = renderModal('a')
+      await screen.findByText('name-a')
+      expect(avatar()).toBe(DEFAULT_A)
+
+      withAvatar('http://avatars.githubusercontent.com/u/1')
+      rerenderWith('b')
+      rerenderWith('a')
+      await waitFor(() => expect(avatar()).toBe(DEFAULT_A))
+    })
+
+    it('엣지: 응답 전에도 seed가 "undefined"가 아니라 그 사용자 id (다른 화면과 같은 기본 얼굴)', () => {
+      h.respond = (table, calls) => (table === 'profiles' ? new Promise(() => {}) : defaultRespond(table, calls))
+      renderModal('a')
+      expect(avatar()).toBe(DEFAULT_A)
+    })
+  })
+
   it('엣지: 내 프로필이면 친구 버튼·친구 조회·구독이 없다', async () => {
     renderModal(ME)
     expect(await screen.findByText(`name-${ME}`)).toBeInTheDocument()

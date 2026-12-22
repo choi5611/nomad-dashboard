@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   lists: [] as Pending<{ data: unknown; error: unknown }>[],
   inserts: [] as Pending<{ error: unknown }>[],
   toast: { success: vi.fn(), error: vi.fn() },
+  mobile: true,
 }))
 
 // visits 목록 조회(useVisits)·인증 응답을 테스트가 정한 순서로 돌려준다
@@ -35,7 +36,7 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 vi.mock('sonner', () => ({ toast: h.toast }))
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => h.mobile }))
 vi.mock('@/hooks/useGlobalPresence', () => ({ useGlobalPresence: () => 0 }))
 vi.mock('@/components/community/NotificationCenter', () => ({ default: () => null }))
 vi.mock('./WeatherWidget', () => ({ default: () => null }))
@@ -76,6 +77,7 @@ beforeEach(() => {
   h.inserts = []
   h.toast.success.mockClear()
   h.toast.error.mockClear()
+  h.mobile = true
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   useStore.setState({ selectedCity: SEOUL, cities: [] })
   useAuth.setState({ user: null, profile: null })
@@ -209,5 +211,26 @@ describe('DashboardOverlay 방문 인증', () => {
     expect(h.lists).toHaveLength(0)
     expect(verified()).not.toBeInTheDocument()
     expect(screen.queryByText('Verify')).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardOverlay 내 아바타 (N22·BUG-34, 데스크톱 헤더)', () => {
+  const myAvatar = (avatar_url: string | null) => {
+    h.mobile = false
+    act(() => useAuth.setState({ user: { id: 'u1' } as User, profile: { id: 'u1', username: 'me', avatar_url } as Profile }))
+    renderOverlay()
+    return screen.getByAltText('Profile').getAttribute('src')
+  }
+
+  it('되어야 함: 허용된 주소(Google 프로필 사진)는 그대로', () => {
+    expect(myAvatar('https://lh3.googleusercontent.com/a/abc=s96-c')).toBe('https://lh3.googleusercontent.com/a/abc=s96-c')
+  })
+
+  it('막혀야 함: 허용 목록 밖 주소는 띄우지 않고 내 id로 만든 기본 그림', () => {
+    expect(myAvatar('https://tracker.example/pixel.png')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
+  })
+
+  it('엣지: 사진이 없으면 내 id로 만든 기본 그림', () => {
+    expect(myAvatar(null)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
   })
 })
