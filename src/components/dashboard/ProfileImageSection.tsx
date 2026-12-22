@@ -30,8 +30,9 @@ export default function ProfileImageSection({
             alt="Profile"
             className="w-full h-full object-cover"
           />
+          {/* 마우스가 있는 기기만 올렸을 때 보이고, 터치 기기·키보드 포커스에서는 항상 보인다 (UX-04) */}
           <label
-            className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+            className="absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity cursor-pointer [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 group-focus-within:opacity-100"
             htmlFor="avatar-upload"
           >
             <Camera className="w-6 h-6 text-white" />
@@ -41,7 +42,8 @@ export default function ProfileImageSection({
           id="avatar-upload"
           type="file"
           accept="image/*"
-          className="hidden"
+          aria-label="프로필 사진 바꾸기"
+          className="sr-only"
           onChange={onFileChange}
           disabled={uploading}
         />
