@@ -68,7 +68,7 @@ describe('TransferOwnerModal (실명 그룹 방장 넘기기)', () => {
     const { onTransferred, onClose } = renderModal()
     await userEvent.click(await screen.findByText('name-b'))
     await userEvent.click(screen.getByRole('button', { name: '넘기기' }))
-    expect(toast.error).toHaveBeenCalledWith('방장을 넘기지 못했어요: new owner must be another member of the room')
+    expect(toast.error).toHaveBeenCalledWith('방장을 넘기지 못했어요: 방에 있는 다른 멤버에게만 넘길 수 있어요')
     expect(onTransferred).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
   })

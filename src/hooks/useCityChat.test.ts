@@ -3,10 +3,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { CityMessage } from '@/types/city-chat'
 import { supabase } from '@/lib/supabase'
+import { toast } from 'sonner'
 import { useCityChat } from './useCityChat'
 
 type Handler = (payload: { new: Record<string, unknown> }) => Promise<void> | void
-type InsertResult = { data: Record<string, unknown> | null; error: { message: string } | null }
+type InsertResult = { data: Record<string, unknown> | null; error: { code?: string; message: string } | null }
 const h = vi.hoisted(() => ({
   history: undefined as undefined | { pages: unknown[][] },
   handlers: {} as Record<string, Handler>,
@@ -43,6 +44,8 @@ vi.mock('@/lib/supabase', () => {
     },
   }
 })
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
   useInfiniteQuery: () => ({
@@ -221,5 +224,29 @@ describe('useCityChat 실시간으로 받은 내 메시지', () => {
     const { result } = renderHook(() => useCityChat('Seoul', me, null))
     await receive(row('busan-1', 'me', 'busan'))
     expect(result.current.messages).toHaveLength(0)
+  })
+})
+
+describe('useCityChat 보내기 실패 문구', () => {
+  beforeEach(() => {
+    h.history = { pages: [] }
+    vi.mocked(toast.error).mockClear()
+  })
+  afterEach(() => {
+    h.insertResult = null
+  })
+
+  it.each([
+    [{ code: 'P0001', message: 'rate_limited:messages' }, '전송 실패: 메시지를 너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요'],
+    [{ code: '23514', message: 'new row for relation "messages" violates check constraint "messages_len"' }, '전송 실패: 메시지는 1000자까지 보낼 수 있어요'],
+    [{ code: '', message: 'TypeError: Failed to fetch' }, '전송 실패: 인터넷 연결을 확인해 주세요'],
+    [{ message: 'fail' }, '전송 실패: 잠시 후 다시 시도해 주세요'],
+  ])('"전송 실패"만이 아니라 이유를: %o', async (error, expected) => {
+    h.insertResult = Promise.resolve({ data: null, error })
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    await act(() => result.current.handleSendMessage('hello'))
+
+    expect(toast.error).toHaveBeenCalledWith(expected)
+    expect(result.current.messages).toHaveLength(0) // 낙관적 메시지는 빠진다
   })
 })

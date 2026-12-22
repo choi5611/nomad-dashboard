@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { useStore } from "@/store/useStore"
 import type { User } from "@supabase/supabase-js"
 
@@ -30,7 +31,7 @@ export function useChatRooms(user: User | null) {
       useStore.getState().fetchJoinedRooms(user.id)
     } catch (err: any) {
       console.error('❌ Update error:', err)
-      toast.error("이름 변경 실패: " + err.message)
+      toast.error("이름 변경 실패: " + userErrorMessage(err))
     }
   }
 

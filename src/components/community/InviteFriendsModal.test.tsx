@@ -8,7 +8,7 @@ import InviteFriendsModal from './InviteFriendsModal'
 // room_members upsert 호출(행, 옵션)을 기록하고, 서버 오류는 테스트가 정한다
 const h = vi.hoisted(() => ({
   upserts: [] as { table: string; rows: unknown; opts: unknown }[],
-  error: null as { message: string } | null,
+  error: null as { code?: string; message: string } | null,
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -75,14 +75,14 @@ describe('InviteFriendsModal', () => {
   })
 
   it('막혀야 함: 서버가 거부하면 오류 토스트, 창은 닫지 않는다', async () => {
-    h.error = { message: 'new row violates row-level security policy for table "room_members"' }
+    h.error = { code: '42501', message: 'new row violates row-level security policy for table "room_members"' }
     const onClose = vi.fn()
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
     await userEvent.click(screen.getByText('bob'))
     await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
 
-    expect(toast.error).toHaveBeenCalledWith('초대 실패: new row violates row-level security policy for table "room_members"')
+    expect(toast.error).toHaveBeenCalledWith('초대 실패: 이 작업을 할 권한이 없어요')
     expect(onClose).not.toHaveBeenCalled()
     quiet.mockRestore()
   })

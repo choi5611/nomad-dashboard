@@ -1,5 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { ChatInfo } from '@/types/message'
 import { toast } from 'sonner'
@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   rpcError: null as null | { message: string },
   history: [] as Record<string, unknown>[],
   deleteCount: 1 as number | null,
+  insertError: null as null | { code: string; message: string },
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -32,6 +33,7 @@ vi.mock('@/lib/supabase', () => {
       rpc: vi.fn(async () => ({ error: h.rpcError })),
       from: vi.fn(() => ({
         select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'friend', avatar_url: null } }) }) }),
+        insert: async () => ({ error: h.insertError }),
         // 방 나가기: from('room_members').delete().eq().eq()
         delete: () => ({ eq: () => ({ eq: async () => ({ error: h.deleteError, count: h.deleteCount }) }) }),
       })),
@@ -110,6 +112,7 @@ describe('useMessages 실시간 필터', () => {
 
 describe('useMessages 방 나가기', () => {
   beforeEach(() => {
+    vi.mocked(toast.error).mockClear()
     h.deleteError = null
     h.deleteCount = 1
     useStore.setState({ fetchJoinedRooms: vi.fn(), unreadState: { city: 0, dms: { friend: 2 }, rooms: { 'room-1': 4, 'room-2': 1 } } })
@@ -125,12 +128,13 @@ describe('useMessages 방 나가기', () => {
     expect(onBack).toHaveBeenCalled()
   })
 
-  it('나가기에 실패하면(아직 멤버) 안 읽음을 지우지 않고 화면도 그대로', async () => {
+  it('나가기에 실패하면(아직 멤버) 안 읽음을 지우지 않고 화면도 그대로, 원문 대신 안내', async () => {
     h.deleteError = { message: 'denied' }
     const onBack = vi.fn()
     const { result } = renderHook(() => useMessages(groupChat, me))
     await act(() => result.current.handleLeaveChat(onBack))
 
+    expect(toast.error).toHaveBeenCalledWith('나가지 못했어요: 잠시 후 다시 시도해 주세요')
     expect(useStore.getState().unreadState.rooms['room-1']).toBe(4)
     expect(onBack).not.toHaveBeenCalled()
   })
@@ -141,6 +145,7 @@ describe('useMessages 방 나가기', () => {
     const { result } = renderHook(() => useMessages(groupChat, me))
     await act(() => result.current.handleLeaveChat(onBack))
 
+    expect(toast.error).toHaveBeenCalledWith('방장을 넘긴 뒤 나갈 수 있어요')
     expect(useStore.getState().unreadState.rooms['room-1']).toBe(4)
     expect(useStore.getState().fetchJoinedRooms).not.toHaveBeenCalled()
     expect(onBack).not.toHaveBeenCalled()
@@ -193,8 +198,31 @@ describe('useMessages 메시지 삭제', () => {
     h.rpcError = { message: 'delete_window_expired' }
     const { result } = renderHook(() => useMessages(dmChat, me))
     await act(() => result.current.handleDeleteMessage('m2'))
-    expect(toast.error).toHaveBeenCalledWith('보낸 지 5분이 지난 메시지는 삭제할 수 없어요')
+    expect(toast.error).toHaveBeenCalledWith('메시지를 삭제하지 못했어요: 보낸 지 5분이 지난 메시지는 삭제할 수 없어요')
     expect(result.current.messages[1]).toMatchObject({ id: 'm2', content: '반가워' })
     expect(result.current.messages[1].deleted_at).toBeUndefined()
   })
 })
+
+describe('useMessages 보내기 실패 문구', () => {
+  beforeEach(() => {
+    vi.mocked(toast.error).mockClear()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    h.insertError = null
+    vi.mocked(console.error).mockRestore()
+  })
+
+  it.each([
+    [{ code: '23514', message: 'new row for relation "direct_messages" violates check constraint "dm_len"' }, '전송 실패: 메시지는 2000자까지 보낼 수 있어요'],
+    [{ code: '42501', message: 'new row violates row-level security policy for table "direct_messages"' }, '전송 실패: 이 작업을 할 권한이 없어요'],
+    [{ code: 'XX000', message: 'some internal english error' }, '전송 실패: 잠시 후 다시 시도해 주세요'],
+  ])('DB 오류를 한국어 안내로: %o', async (err, expected) => {
+    h.insertError = err
+    const { result } = renderHook(() => useMessages(groupChat, me))
+    await act(() => result.current.handleSendMessage('hi', ''))
+    expect(toast.error).toHaveBeenCalledWith(expected)
+  })
+})
+

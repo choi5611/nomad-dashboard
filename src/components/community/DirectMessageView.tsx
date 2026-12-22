@@ -14,6 +14,7 @@ import InviteFriendsModal from "./InviteFriendsModal"
 import RoomPreviewModal from "./RoomPreviewModal"
 import TransferOwnerModal from "./TransferOwnerModal"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { useFriends } from "@/hooks/useFriends"
 import { supabase } from "@/lib/supabase"
 import type { ChatRoom } from "@/types/friend"
@@ -154,7 +155,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const handleLoungeTransfer = async () => {
     const { error } = await supabase.rpc('transfer_room_owner', { p_room_id: chat.id })
     if (error) {
-      toast.error(`방장을 넘기지 못했어요: ${error.message}`)
+      toast.error(`방장을 넘기지 못했어요: ${userErrorMessage(error)}`)
       return
     }
     toast.success("방장을 넘기고 라운지에서 나왔어요")
@@ -164,7 +165,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const handleDeleteRoom = async () => {
     const { error } = await supabase.rpc('delete_room', { p_room_id: chat.id })
     if (error) {
-      toast.error(`삭제하지 못했어요: ${error.message}`)
+      toast.error(`삭제하지 못했어요: ${userErrorMessage(error)}`)
       return
     }
     toast.success(`'${displayName}' ${chat.type === 'open' ? '라운지를' : '방을'} 삭제했어요`)

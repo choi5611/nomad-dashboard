@@ -1,0 +1,67 @@
+import { describe, it, expect } from 'vitest'
+import { userErrorMessage } from './errorMessage'
+
+// supabase-js가 돌려주는 오류 모양 { code, message } — 문구는 supabase/migrations의 실제 raise·제약 이름
+const pg = (code: string, message: string) => ({ code, message, details: null, hint: null })
+
+describe('userErrorMessage', () => {
+  it.each([
+    [pg('P0001', 'rate_limited:messages'), '메시지를 너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요'],
+    [pg('P0001', 'rate_limited:chat_rooms'), '방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [pg('P0001', 'rate_limited:posts'), '글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'],
+    [pg('P0001', 'rate_limited:comments'), '댓글을 너무 빨리 쓰고 있어요. 잠시 후 다시 써 주세요'],
+  ])('속도 제한: %o', (err, expected) => {
+    expect(userErrorMessage(err)).toBe(expected)
+  })
+
+  it.each([
+    ['messages', 'messages_len', '메시지는 1000자까지 보낼 수 있어요'],
+    ['direct_messages', 'dm_len', '메시지는 2000자까지 보낼 수 있어요'],
+    ['comments', 'comments_len', '댓글은 1000자까지 쓸 수 있어요'],
+    ['chat_rooms', 'rooms_len', '방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
+    ['chat_rooms', 'chat_rooms_listed_only_anonymous', '실명 그룹은 라운지 목록에 올릴 수 없어요'],
+  ])('길이 등 CHECK 제약: %s.%s', (table, check, expected) => {
+    expect(userErrorMessage(pg('23514', `new row for relation "${table}" violates check constraint "${check}"`))).toBe(expected)
+  })
+
+  it.each([
+    [pg('P0001', 'delete_window_expired'), '보낸 지 5분이 지난 메시지는 삭제할 수 없어요'],
+    [pg('P0001', 'already_deleted'), '이미 삭제된 메시지예요'],
+    [pg('42501', 'not_your_message'), '내가 보낸 메시지만 삭제할 수 있어요'],
+    [pg('P0001', 'reserved prefix'), '사용할 수 없는 메시지 형식이에요'],
+    [pg('42501', 'only the room owner can delete the room'), '방장만 방을 삭제할 수 있어요'],
+    [pg('42501', 'only the room owner can transfer ownership'), '방장만 방장을 넘길 수 있어요'],
+    [pg('P0001', 'new owner must be another member of the room'), '방에 있는 다른 멤버에게만 넘길 수 있어요'],
+    [pg('42501', 'new row violates row-level security policy for table "room_members"'), '이 작업을 할 권한이 없어요'],
+    [pg('42501', 'permission denied for table chat_rooms'), '이 작업을 할 권한이 없어요'],
+    [pg('23505', 'duplicate key value violates unique constraint "room_members_room_id_user_id_key"'), '이미 처리된 요청이에요'],
+    [pg('23503', 'insert or update on table "direct_messages" violates foreign key constraint'), '대상을 찾을 수 없어요. 그 사이 삭제됐을 수 있어요'],
+    [pg('PGRST303', 'JWT expired'), '로그인이 만료됐어요. 다시 로그인해 주세요'],
+    [{ code: '', message: 'TypeError: Failed to fetch' }, '인터넷 연결을 확인해 주세요'],
+    [{ code: '', message: 'TypeError: NetworkError when attempting to fetch resource.' }, '인터넷 연결을 확인해 주세요'],
+    [{ code: '', message: 'TypeError: Load failed' }, '인터넷 연결을 확인해 주세요'],
+  ])('서버 오류 → 안내: %o', (err, expected) => {
+    expect(userErrorMessage(err)).toBe(expected)
+  })
+
+  it('모르는 오류는 영어 원문·테이블 이름 대신 일반 문구', () => {
+    const raw = 'column "foo" of relation "chat_rooms" does not exist'
+    const msg = userErrorMessage(pg('42703', raw))
+    expect(msg).toBe('잠시 후 다시 시도해 주세요')
+    expect(msg).not.toContain('chat_rooms')
+  })
+
+  it('엣지: 모르는 테이블의 속도 제한·모르는 CHECK 제약은 각각의 일반 문구', () => {
+    expect(userErrorMessage(pg('P0001', 'rate_limited:visits'))).toBe('너무 자주 시도하고 있어요. 잠시 후 다시 해 주세요')
+    expect(userErrorMessage(pg('23514', 'new row for relation "x" violates check constraint "x_chk"'))).toBe('입력한 내용이 너무 길거나 형식에 맞지 않아요')
+  })
+
+  it('엣지: 객체가 아니거나 문구가 없는 값, 객체 기본 속성 이름도 일반 문구', () => {
+    for (const err of [null, undefined, 'boom', 42, {}, new Error(), { message: 123 }, pg('P0001', 'constructor'), pg('P0001', 'rate_limited:constructor')]) {
+      expect(typeof userErrorMessage(err)).toBe('string')
+    }
+    expect(userErrorMessage(null)).toBe('잠시 후 다시 시도해 주세요')
+    expect(userErrorMessage(pg('P0001', 'constructor'))).toBe('잠시 후 다시 시도해 주세요')
+    expect(userErrorMessage(pg('P0001', 'rate_limited:toString'))).toBe('너무 자주 시도하고 있어요. 잠시 후 다시 해 주세요')
+  })
+})

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { X, Sparkles, Hash, Lock, Globe, Loader2, Save } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import type { User } from "@supabase/supabase-js"
 import type { ChatRoom } from "@/types/friend"
 
@@ -112,7 +113,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
       handleClose()
     } catch (err: any) {
       console.error('Room action error:', err)
-      toast.error(`${isEditMode ? "수정" : "생성"} 실패: ` + err.message)
+      toast.error(`${isEditMode ? "수정" : "생성"} 실패: ` + userErrorMessage(err))
     } finally {
       setIsSubmitting(false)
     }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import type { CityMessage } from "@/types/city-chat"
 import type { RealtimeChannel, User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
@@ -212,9 +213,9 @@ export function useCityChat(
       setRealtimeMessages(prev =>
         prev.map(m => m.id === tempId ? { ...inserted, profiles: senderProfile, clientKey: tempId } as CityMessage : m)
       )
-    } catch {
+    } catch (err) {
       setRealtimeMessages(prev => prev.filter(m => m.id !== tempId))
-      toast.error("전송 실패")
+      toast.error(`전송 실패: ${userErrorMessage(err)}`)
     } finally {
       pendingSendsRef.current--
     }

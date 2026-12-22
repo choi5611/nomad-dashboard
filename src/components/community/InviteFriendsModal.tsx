@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { X, UserPlus, Search, Check, Loader2, Users } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import type { Friend } from "@/types/friend"
 
 interface InviteFriendsModalProps {
@@ -63,7 +64,7 @@ export default function InviteFriendsModal({
       handleClose()
     } catch (err: any) {
       console.error('Invite error:', err)
-      toast.error("초대 실패: " + err.message)
+      toast.error("초대 실패: " + userErrorMessage(err))
     } finally {
       setIsInviting(false)
     }

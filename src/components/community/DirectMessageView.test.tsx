@@ -257,12 +257,12 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
   })
 
   it('막혀야 함: 서버가 삭제를 거부하면 오류 토스트, 화면·안 읽음 그대로', async () => {
-    h.rpc = vi.fn(async () => ({ data: null, error: { message: 'only the room owner can delete the room' } }))
+    h.rpc = vi.fn(async () => ({ data: null, error: { code: '42501', message: 'only the room owner can delete the room' } }))
     const onBack = vi.fn()
     await renderView(groupChat, onBack)
     await userEvent.click(deleteButton()!)
     await userEvent.click(screen.getByRole('button', { name: '삭제하기' }))
-    expect(toast.error).toHaveBeenCalledWith('삭제하지 못했어요: only the room owner can delete the room')
+    expect(toast.error).toHaveBeenCalledWith('삭제하지 못했어요: 방장만 방을 삭제할 수 있어요')
     expect(onBack).not.toHaveBeenCalled()
     expect(useStore.getState().unreadState.rooms.r1).toBe(3)
   })

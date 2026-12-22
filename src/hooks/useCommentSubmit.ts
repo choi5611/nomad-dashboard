@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { useAuth } from "@/store/useAuth"
 import { useQueryClient } from "@tanstack/react-query"
 import type { Comment } from "@/types/comment"
@@ -41,7 +42,7 @@ export function useCommentSubmit(postId: string) {
       if (onSuccess) onSuccess()
     } catch (e) {
       console.error("Error submitting comment:", e)
-      toast.error("댓글 등록 중 오류가 발생했습니다.")
+      toast.error(`댓글을 등록하지 못했어요: ${userErrorMessage(e)}`)
     } finally {
       setSubmitting(false)
     }

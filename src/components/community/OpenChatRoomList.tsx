@@ -4,6 +4,7 @@ import OpenChatRoomItem from "./OpenChatRoomItem";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/store/useStore";
 import { toast } from "sonner";
+import { userErrorMessage } from "@/utils/errorMessage";
 import type { ChatRoom } from "@/types/friend";
 import type { User } from "@supabase/supabase-js";
 import CreateChatModal from "./CreateChatModal";
@@ -95,7 +96,7 @@ export default function OpenChatRoomList({
 
     if (error && error.code !== "23505") {
       console.error("Join error:", error);
-      toast.error("입장 실패: " + error.message);
+      toast.error("입장 실패: " + userErrorMessage(error));
       return;
     }
 

@@ -1,13 +1,18 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { ChatRoom } from '@/types/friend'
+import { toast } from 'sonner'
 import CreateChatModal from './CreateChatModal'
 
 // supabase.from() 호출마다 체인(메서드, 인자)을 기록한다
 type Op = [string, ...unknown[]]
-const h = vi.hoisted(() => ({ queries: [] as { table: string; ops: [string, ...unknown[]][] }[] }))
+const h = vi.hoisted(() => ({
+  queries: [] as { table: string; ops: [string, ...unknown[]][] }[],
+  // 방 INSERT가 실패할 때의 오류 (없으면 성공)
+  insertError: null as null | { code: string; message: string },
+}))
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -22,7 +27,8 @@ vi.mock('@/lib/supabase', () => ({
         }
       }
       // insert(...).select().single() → 만든 행
-      builder.single = async () => ({ data: { id: 'new-room', ...(q.ops[0][1] as object) }, error: null })
+      builder.single = async () =>
+        h.insertError ? { data: null, error: h.insertError } : { data: { id: 'new-room', ...(q.ops[0][1] as object) }, error: null }
       // update(...).eq().select() → 바뀐 행 1개
       builder.then = (resolve: (v: unknown) => void) => resolve({ data: [{ id: 'row' }], error: null })
       return builder
@@ -71,6 +77,32 @@ describe('CreateChatModal 만들기: 익명 여부를 만들 때 고정', () => 
 
     expect(firstOp('chat_rooms', 'insert')?.ops[0][1]).toMatchObject({ is_open: false, is_anonymous: false })
     expect(onSuccess).toHaveBeenCalledWith('new-room', 'Crew', false)
+  })
+})
+
+describe('CreateChatModal 만들기 실패 문구', () => {
+  beforeEach(() => {
+    h.queries = []
+    vi.mocked(toast.error).mockClear()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    h.insertError = null
+    vi.mocked(console.error).mockRestore()
+  })
+
+  it.each([
+    [{ code: 'P0001', message: 'rate_limited:chat_rooms' }, '생성 실패: 방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [{ code: '23514', message: 'new row for relation "chat_rooms" violates check constraint "rooms_len"' }, '생성 실패: 방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
+  ])('원문(rate_limited:chat_rooms 등) 대신 안내, 멤버 추가는 하지 않는다: %o', async (err, expected) => {
+    h.insertError = err
+    const { user, onSuccess } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+
+    expect(toast.error).toHaveBeenCalledWith(expected)
+    expect(firstOp('room_members', 'insert')).toBeUndefined()
+    expect(onSuccess).not.toHaveBeenCalled()
   })
 })
 

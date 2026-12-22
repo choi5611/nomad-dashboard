@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { useStore } from "@/store/useStore"
 import { useInfiniteMessages } from "./useInfiniteMessages"
 import { useMessageDeletion } from "./useMessageDeletion"
@@ -156,7 +157,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       
     } catch (err: any) {
       console.error(`[Chat-Flow] Send Failed:`, err);
-      toast.error(`전송 실패: ${err.message}`)
+      toast.error(`전송 실패: ${userErrorMessage(err)}`)
     }
   }
 
@@ -172,7 +173,10 @@ export function useMessages(chat: ChatInfo, user: User | null) {
 
       if (deleteError) throw deleteError
       // RLS에 막히면 오류 없이 0행 (다른 멤버가 있는 방장)
-      if (count === 0) throw new Error("방장을 넘긴 뒤 나갈 수 있어요")
+      if (count === 0) {
+        toast.error("방장을 넘긴 뒤 나갈 수 있어요")
+        return
+      }
 
       toast.success(chat.type === 'open' ? "라운지에서 퇴장했습니다." : "그룹에서 퇴장했습니다.")
       // 나간 방의 안 읽음이 하단·헤더 합계에 남지 않게 (다시 열 수 없으니 여기서 지움)
@@ -180,7 +184,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       useStore.getState().fetchJoinedRooms(user.id)
       onBack()
     } catch (err: any) {
-      toast.error("오류 발생: " + err.message)
+      toast.error("나가지 못했어요: " + userErrorMessage(err))
     }
   }
 

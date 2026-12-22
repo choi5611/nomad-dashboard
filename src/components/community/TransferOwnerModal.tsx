@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Crown, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { supabase } from "@/lib/supabase"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 
@@ -37,7 +38,7 @@ export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds,
   const handleTransfer = async (member: Member) => {
     const { error } = await supabase.rpc('transfer_room_owner', { p_room_id: roomId, p_new_owner: member.id })
     if (error) {
-      toast.error(`방장을 넘기지 못했어요: ${error.message}`)
+      toast.error(`방장을 넘기지 못했어요: ${userErrorMessage(error)}`)
       return
     }
     toast.success(`'${member.username}'님에게 방장을 넘겼어요`)

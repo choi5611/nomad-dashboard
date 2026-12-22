@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { supabase } from "@/lib/supabase"
 
 // DB 함수(delete_own_message)가 원문 대신 넣는 문구와 같게
@@ -22,7 +23,7 @@ export function useMessageDeletion() {
   const deleteMessage = async (id: string) => {
     const { error } = await supabase.rpc('delete_own_message', { p_id: id })
     if (error) {
-      toast.error(error.message.includes('delete_window_expired') ? '보낸 지 5분이 지난 메시지는 삭제할 수 없어요' : '메시지를 삭제하지 못했어요')
+      toast.error(`메시지를 삭제하지 못했어요: ${userErrorMessage(error)}`)
       return
     }
     markDeleted(id, new Date().toISOString())
