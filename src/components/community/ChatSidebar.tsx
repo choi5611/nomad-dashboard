@@ -31,7 +31,7 @@ export default function ChatSidebar() {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
 
-  // 도시 채팅 훅
+  // 도시 채팅 훅 — 채팅을 열었을 때만 기록·접속자·실시간을 받는다 (PERF-12, 도시 안 읽음은 useRealtimeSync가 따로 셈)
   const { 
     messages, 
     onlineCount, 
@@ -42,7 +42,7 @@ export default function ChatSidebar() {
     isFetchingNextPage, 
     fetchNextPage 
   } = useCityChat(
-    selectedCity?.name,
+    isChatOpen ? selectedCity?.name : undefined,
     user,
     profile
   )
