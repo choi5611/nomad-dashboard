@@ -69,7 +69,8 @@ export default function CommentItem({
         className="w-8 h-8 rounded-full bg-slate-700 mt-1 cursor-pointer hover:ring-2 hover:ring-cyan-500/50 transition-all"
         onClick={onAvatarClick}
       />
-      <div className="flex-1">
+      {/* min-w-0: 줄 안의 칸(flex-1)은 기본으로 가장 긴 단어보다 좁아지지 않아, 긴 URL이면 아래 break-words가 듣지 않고 말풍선 밖으로 넘침 (BUG-31) */}
+      <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span
             className="text-sm font-medium text-white cursor-pointer hover:text-cyan-400 transition-colors"
