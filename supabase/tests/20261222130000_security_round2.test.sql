@@ -169,8 +169,8 @@ create function pg_temp.city(dname text, lat float8 default 1, lng float8 defaul
 $$;
 select tests.login(tests.id('c1'));
 -- 막혀야 함 (실패한 시도는 하루 3개에 안 들어감)
-select tests.expect_error(pg_temp.city(repeat('b', 61)), 'cities_display_name_check');   -- 61자
-select tests.expect_error(pg_temp.city(''), 'cities_display_name_check');               -- 빈 이름
+select tests.expect_error(pg_temp.city(repeat('b', 61), 1, 1, 'long'), 'cities_display_name_check');   -- 61자
+select tests.expect_error(pg_temp.city('', 1, 1, 'empty'), 'cities_display_name_check');  -- 빈 이름
 select tests.expect_error(pg_temp.city('   ', 1, 1, 'blank'), 'cities_display_name_check'); -- 공백만
 select tests.expect_error(pg_temp.city(E'Bad\nCity', 1, 1, 'bad-city'), 'cities_display_name_check'); -- 줄바꿈
 select tests.expect_error(pg_temp.city(E'Bad\tCity', 1, 1, 'bad-city2'), 'cities_display_name_check'); -- 탭
