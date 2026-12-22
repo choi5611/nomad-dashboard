@@ -2,7 +2,7 @@ import { getPositionFromLatLon, GLOBE_RADIUS } from "@/components/canvas/math";
 import { describe, it, expect } from "vitest";
 
 describe("GLOBE_RADIUS", () => {
-  it("값이 1이다", () => {
+  it("값이 5다", () => {
     expect(GLOBE_RADIUS).toBe(5);
   });
 });
@@ -27,8 +27,8 @@ describe("getPositionFromLatLon", () => {
     expect(result.y).toBeCloseTo(-5, 5);
   });
 
-  it("커스텀 radius를 넣으면 반영된다", () => {
-    const result = getPositionFromLatLon(90, 0, 5);
-    expect(result.y).toBeCloseTo(5, 5);
+  it("커스텀 radius를 넣으면 반영된다 (기본값 5와 다른 값으로)", () => {
+    expect(getPositionFromLatLon(90, 0, 2).y).toBeCloseTo(2, 5);
+    expect(getPositionFromLatLon(0, 0, 2).length()).toBeCloseTo(2, 5);
   });
 });
