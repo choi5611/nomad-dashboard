@@ -1,13 +1,18 @@
-import { render, act } from '@testing-library/react'
+import { render, act, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
+import { AuthImplicitGrantRedirectError, type AuthChangeEvent, type AuthError, type Session } from '@supabase/supabase-js'
+import { toast } from 'sonner'
 import { useAuth } from '@/store/useAuth'
 import { useStore } from '@/store/useStore'
 import App from './App'
 
 // onAuthStateChange 콜백을 잡아서 테스트에서 직접 인증 이벤트를 넣는다
-const h = vi.hoisted(() => ({ onAuth: null as null | ((e: AuthChangeEvent, s: Session | null) => void) }))
+const h = vi.hoisted(() => ({
+  onAuth: null as null | ((e: AuthChangeEvent, s: Session | null) => void),
+  // 첫 진입 때 주소(#error=...)를 읽은 결과
+  initError: null as AuthError | null,
+}))
 
 vi.mock('@/lib/supabase', () => {
   const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: null, error: null }) }
@@ -19,6 +24,7 @@ vi.mock('@/lib/supabase', () => {
           h.onAuth = cb
           return { data: { subscription: { unsubscribe: vi.fn() } } }
         },
+        initialize: async () => ({ error: h.initError }),
       },
     },
   }
@@ -32,6 +38,7 @@ vi.mock('@/components/community/CommunitySidebar', () => ({ default: () => null 
 vi.mock('@/components/community/ChatSidebar', () => ({ default: () => null }))
 vi.mock('@/components/auth/LoginModal', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/SettingsSidebar', () => ({ default: () => null }))
+vi.mock('sonner', () => ({ Toaster: () => null, toast: { error: vi.fn(), success: vi.fn() } }))
 
 const seoul = { name: 'Seoul', lat: 0, lng: 0, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
 const session = (id: string) => ({ user: { id } }) as Session
@@ -68,6 +75,8 @@ const cleared = {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks()
+  h.initError = null
   queryClient = new QueryClient()
   useAuth.setState({ session: null, user: null, profile: null })
   useStore.setState({ fetchCities: vi.fn() })
@@ -120,5 +129,68 @@ describe('App 로그아웃·계정 전환 시 앞사람 데이터 비우기', ()
     act(() => h.onAuth!('SIGNED_IN', session('A')))
 
     expect(queryClient.getQueryData(['posts'])).toEqual({ pages: [] })
+  })
+})
+
+describe('App 비밀번호 재설정 링크 (UX-02)', () => {
+  const newPasswordDialog = () => screen.queryByRole('dialog', { name: '새 비밀번호 설정' })
+
+  it('PASSWORD_RECOVERY면 새 비밀번호 창을 띄운다', () => {
+    expect(newPasswordDialog()).toBeNull()
+    act(() => h.onAuth!('PASSWORD_RECOVERY', session('A')))
+    expect(newPasswordDialog()).toBeInTheDocument()
+    expect(useAuth.getState().user?.id).toBe('A')
+  })
+
+  it('막혀야 함: 일반 로그인(SIGNED_IN)에는 띄우지 않는다', () => {
+    act(() => h.onAuth!('SIGNED_IN', session('A')))
+    expect(newPasswordDialog()).toBeNull()
+  })
+
+  it('막혀야 함: 창이 떠 있는 사이 로그아웃하거나 다른 계정으로 바뀌면 닫는다 (새 계정 비밀번호를 바꾸지 않게)', () => {
+    act(() => h.onAuth!('PASSWORD_RECOVERY', session('A')))
+    act(() => h.onAuth!('SIGNED_IN', session('B')))
+    expect(newPasswordDialog()).toBeNull()
+
+    act(() => h.onAuth!('PASSWORD_RECOVERY', session('B')))
+    act(() => h.onAuth!('SIGNED_OUT', null))
+    expect(newPasswordDialog()).toBeNull()
+  })
+
+  it('같은 사용자의 토큰 갱신에는 창을 유지한다', () => {
+    act(() => h.onAuth!('PASSWORD_RECOVERY', session('A')))
+    act(() => h.onAuth!('TOKEN_REFRESHED', session('A')))
+    expect(newPasswordDialog()).toBeInTheDocument()
+  })
+})
+
+describe('App 만료·취소된 인증 링크 안내 (UX-02)', () => {
+  // beforeEach가 이미 렌더했으므로 오류를 넣고 새로 그린다
+  async function renderWithInitError(error: AuthError) {
+    h.initError = error
+    window.history.replaceState(null, '', '/?city=seoul#error=access_denied&error_code=otp_expired')
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <App />
+      </QueryClientProvider>,
+    )
+    await act(async () => {})
+  }
+
+  it('만료·이미 쓴 링크(otp_expired)면 다시 요청하라고 알리고 주소의 #error를 지운다 (검색 파라미터는 유지)', async () => {
+    await renderWithInitError(new AuthImplicitGrantRedirectError('Email link is invalid or has expired', { error: 'access_denied', code: 'otp_expired' }))
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('만료됐거나 이미 사용됐어요'))
+    expect(window.location.hash).toBe('')
+    expect(window.location.search).toBe('?city=seoul')
+  })
+
+  it('그 밖의 링크 오류(소셜 로그인 취소 등)는 일반 안내', async () => {
+    await renderWithInitError(new AuthImplicitGrantRedirectError('access denied', { error: 'access_denied', code: 'access_denied' }))
+    expect(toast.error).toHaveBeenCalledWith('로그인하지 못했어요. 다시 시도해 주세요.')
+  })
+
+  it('막혀야 함: 링크와 무관한 초기화 결과(오류 없음)에는 아무것도 띄우지 않는다', async () => {
+    await act(async () => {})
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })

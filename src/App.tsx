@@ -1,14 +1,16 @@
-import { lazy, Suspense, useEffect } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import DashboardOverlay from "@/components/dashboard/DashboardOverlay"
 import CommunitySidebar from "@/components/community/CommunitySidebar"
 import ChatSidebar from "@/components/community/ChatSidebar"
 import LoginModal from "@/components/auth/LoginModal"
+import NewPasswordModal from "@/components/auth/NewPasswordModal"
 import SettingsSidebar from "@/components/dashboard/SettingsSidebar"
 import { supabase } from "@/lib/supabase"
+import { isAuthImplicitGrantRedirectError } from "@supabase/supabase-js"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
-import { Toaster } from "sonner"
+import { Toaster, toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import MobileNav from "@/components/layout/MobileNav"
 import { useInitialLocation } from "@/hooks/useInitialLocation"
@@ -25,6 +27,8 @@ function App() {
   const isMobile = useMediaQuery("(max-width: 767px)")
   const fetchCities = useStore((state) => state.fetchCities)
   const queryClient = useQueryClient()
+  // 비밀번호 재설정 메일의 링크로 들어옴 → 새 비밀번호 창
+  const [isRecovering, setRecovering] = useState(false)
 
   // 1. 초기 도시 데이터 로드
   useEffect(() => {
@@ -60,10 +64,28 @@ function App() {
           joinedRooms: [],
           navigationTarget: null,
         })
+        // 그사이 다른 계정으로 바뀌었으면 앞사람 재설정 창으로 새 계정 비밀번호를 바꾸지 않게
+        setRecovering(false)
       }
+      if (_event === 'PASSWORD_RECOVERY') setRecovering(true)
     })
 
-    return () => subscription.unsubscribe()
+    // 메일·소셜 로그인 링크가 만료·이미 사용·취소되면 Supabase가 주소 뒤에 #error=...를 붙여 돌려보냄 → 이유를 알리고 주소를 정리
+    let active = true
+    supabase.auth.initialize().then(({ error }) => {
+      if (!active || !isAuthImplicitGrantRedirectError(error)) return
+      toast.error(
+        error.details?.code === 'otp_expired'
+          ? '링크가 만료됐거나 이미 사용됐어요. 다시 요청해 주세요.'
+          : '로그인하지 못했어요. 다시 시도해 주세요.',
+      )
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [setSession, queryClient])
 
   const isLoginModalOpen = useStore((state) => state.isLoginModalOpen)
@@ -88,6 +110,7 @@ function App() {
       <CommunitySidebar />
       <ChatSidebar />
       <LoginModal isOpen={isLoginModalOpen} onClose={closeLoginModal} />
+      {isRecovering && <NewPasswordModal onClose={() => setRecovering(false)} />}
       <SettingsSidebar />
       {isMobile && <MobileNav />}
       <Toaster position="top-center" richColors />

@@ -151,3 +151,53 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 })
+
+describe('LoginModal 비밀번호 찾기 (UX-02)', () => {
+  async function openForgot() {
+    const r = renderOpen()
+    await r.user.click(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }))
+    return r
+  }
+
+  it('비밀번호 찾기 화면은 이메일 칸만 있고 소셜 로그인은 없다', async () => {
+    await openForgot()
+    expect(screen.getByRole('dialog', { name: '비밀번호 찾기' })).toBeInTheDocument()
+    expect(screen.getByLabelText('이메일 주소')).toBeInTheDocument()
+    expect(screen.queryByLabelText('비밀번호')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull()
+  })
+
+  it('이 앱 주소로 돌아오는 재설정 메일을 요청하고, 가입 여부를 드러내지 않는 안내 뒤 로그인 화면으로', async () => {
+    const { user, onClose } = await openForgot()
+    await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
+    await user.click(screen.getByRole('button', { name: '재설정 링크 보내기' }))
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', { redirectTo: window.location.origin })
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('재설정 메일을 보냈어요.', expect.objectContaining({ description: expect.stringContaining('가입한 이메일이면') })))
+    expect(screen.getByRole('dialog', { name: 'Hello Traveler!' })).toBeInTheDocument()
+    expect(screen.getByLabelText('이메일 주소')).toHaveValue('a@b.co') // 입력한 이메일은 그대로
+    expect(onClose).not.toHaveBeenCalled()
+    expect(auth.signInWithPassword).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 메일 발송 한도에 걸리면 한국어 이유를 보여 주고 화면에 남는다', async () => {
+    auth.resetPasswordForEmail.mockResolvedValueOnce({ data: null, error: { code: 'over_email_send_rate_limit', status: 429, message: 'email rate limit exceeded' } } as never)
+    const { user } = await openForgot()
+    await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
+    await user.click(screen.getByRole('button', { name: '재설정 링크 보내기' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('메일을 너무 자주')))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: '비밀번호 찾기' })).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 이메일이 비어 있으면 요청하지 않는다', async () => {
+    const { user } = await openForgot()
+    await user.click(screen.getByRole('button', { name: '재설정 링크 보내기' }))
+    expect(auth.resetPasswordForEmail).not.toHaveBeenCalled()
+  })
+
+  it('로그인하기로 돌아갈 수 있다', async () => {
+    const { user } = await openForgot()
+    await user.click(screen.getByRole('button', { name: '로그인하기' }))
+    expect(screen.getByRole('dialog', { name: 'Hello Traveler!' })).toBeInTheDocument()
+  })
+})
