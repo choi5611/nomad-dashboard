@@ -351,4 +351,11 @@ describe('NotificationCenter 알림 창 dialog (A11Y-01)', () => {
     fireEvent.click(backdrop)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+
+  it('막혀야 함: 뒤 화면이 보이는 드롭다운이라 열려 있어도 지구본 멈춤(가리는 창 수)에 세지 않는다 (N23)', async () => {
+    await mount()
+    fireEvent.click(bell())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(useStore.getState().coveringDialogs).toBe(0)
+  })
 })

@@ -4,6 +4,7 @@ import type { CanvasProps } from '@react-three/fiber'
 import { renderR3F } from '@/test/r3f'
 import { useStore } from '@/store/useStore'
 import { CameraControlsImpl } from '@react-three/drei'
+import Dialog from '@/components/ui/Dialog'
 import Scene, { SceneContent } from './Scene'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -157,6 +158,53 @@ describe('Scene 가려지면 그리기 멈춤 (PERF-02)', () => {
     expect(frameloop()).toBe('never')
     await setHidden(false)
     expect(frameloop()).toBe('always')
+  })
+
+  // 피드 안 프로필·사진 보기·방 만들기 창 (N23): 열고 닫기는 부모가 그리기 여부로 정한다
+  function WithDialog({ open, seeThrough = false }: { open: boolean; seeThrough?: boolean }) {
+    return (
+      <>
+        <Scene />
+        {open && <Dialog onClose={() => {}} aria-label="창" seeThrough={seeThrough}>내용</Dialog>}
+      </>
+    )
+  }
+
+  it('데스크톱에서 창(Dialog)이 흐린 배경으로 덮으면 1초 뒤 멈추고, 닫으면 바로 다시 그린다 (N23)', async () => {
+    const { rerender } = render(<WithDialog open={false} />)
+    rerender(<WithDialog open />)
+    await wait(999)
+    expect(frameloop()).toBe('always')
+    await wait(1)
+    expect(frameloop()).toBe('never')
+
+    rerender(<WithDialog open={false} />)
+    expect(frameloop()).toBe('always')
+  })
+
+  it('막혀야 함: 뒤가 보이는 창(투명 배경 알림 드롭다운)은 열려 있어도 멈추지 않는다 (N23)', async () => {
+    render(<WithDialog open seeThrough />)
+    await wait(5000)
+    expect(frameloop()).toBe('always')
+  })
+
+  it('엣지: 창 위에 창을 열었다 위 창만 닫으면 멈춘 채로, 둘 다 닫으면 다시 그린다 (N23)', async () => {
+    function Stacked({ lower, upper }: { lower: boolean; upper: boolean }) {
+      return (
+        <>
+          <Scene />
+          {lower && <Dialog onClose={() => {}} aria-label="아래">아래</Dialog>}
+          {upper && <Dialog onClose={() => {}} aria-label="위">위</Dialog>}
+        </>
+      )
+    }
+    const { rerender } = render(<Stacked lower upper />)
+    await wait(1000)
+    rerender(<Stacked lower upper={false} />)
+    expect(frameloop()).toBe('never')
+    rerender(<Stacked lower={false} upper={false} />)
+    expect(frameloop()).toBe('always')
+    expect(useStore.getState().coveringDialogs).toBe(0)
   })
 
   it('언마운트 뒤에는 visibilitychange를 듣지 않는다', async () => {

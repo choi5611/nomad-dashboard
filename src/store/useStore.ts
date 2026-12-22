@@ -24,6 +24,8 @@ interface AppState {
   openSidebar: () => void
   closeSidebar: () => void
   isLoginModalOpen: boolean
+  // 뒤 화면을 가리고 열려 있는 창(Dialog) 수 — 지구본이 그리기를 멈출지 정할 때 (N23)
+  coveringDialogs: number
   openLoginModal: () => void
   closeLoginModal: () => void
   isSettingsOpen: boolean
@@ -110,6 +112,7 @@ export const useStore = create<AppState>((set, get) => ({
   openSidebar: () => set({ isSidebarOpen: true }),
   closeSidebar: () => set({ isSidebarOpen: false }),
   isLoginModalOpen: false,
+  coveringDialogs: 0,
   openLoginModal: () => set({ isLoginModalOpen: true }),
   closeLoginModal: () => set({ isLoginModalOpen: false }),
   isSettingsOpen: false,
