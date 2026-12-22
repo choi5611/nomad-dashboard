@@ -75,7 +75,8 @@ export default function PullToRefresh({
   }, [pullDistance, isRefreshing, controls]);
 
   return (
-    <div className={`relative h-full w-full overflow-hidden ${className}`}>
+    // 높이는 부르는 쪽 className이 정한다 (여기 h-full이 있으면 넘겨준 높이를 이겨 화면 밖으로 넘쳤음)
+    <div className={`relative w-full overflow-hidden ${className}`}>
       {/* Refresh Indicator */}
       <motion.div
         className="absolute top-0 left-0 right-0 flex justify-center items-center pointer-events-none z-[60]"
