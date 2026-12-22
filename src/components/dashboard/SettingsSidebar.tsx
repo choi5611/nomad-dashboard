@@ -74,7 +74,7 @@ export default function SettingsSidebar() {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className={`fixed right-0 top-0 h-screen w-full md:max-w-sm bg-slate-900 border-l border-white/10 z-[90] flex flex-col shadow-2xl ${isMobile ? 'pb-[80px]' : ''}`}
+            className={`fixed right-0 top-0 h-dvh w-full md:max-w-sm bg-slate-900 border-l border-white/10 z-[90] flex flex-col shadow-2xl pt-[env(safe-area-inset-top)] ${isMobile ? 'pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}
           >
             {/* Header */}
             <div className="p-6 border-b border-white/10 flex items-center justify-between bg-slate-900/50 backdrop-blur-md sticky top-0 z-10">

@@ -123,7 +123,7 @@ export default function DashboardOverlay() {
   const canVerifyLocation = profile?.country_code === selectedCity?.countryCode
 
   return (
-    <div className={`absolute inset-0 z-10 pointer-events-none p-4 md:p-6 flex flex-col justify-between ${isMobile ? 'pt-12 pb-[80px]' : ''}`}>
+    <div className={`absolute inset-0 z-10 pointer-events-none p-4 md:p-6 flex flex-col justify-between ${isMobile ? 'pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* Top Header Section - Style margin/padding to dodge sidebars */}
       <header 
         className="flex flex-col md:flex-row items-center justify-between gap-4 w-full transition-all duration-300 ease-out"
@@ -282,12 +282,12 @@ export default function DashboardOverlay() {
             </button>
           </div>
         )}
-        {isMobile && <div className="absolute top-2 right-4 pointer-events-auto"><NotificationCenter /></div>}
+        {isMobile && <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-4 pointer-events-auto"><NotificationCenter /></div>}
       </header>
 
-      {/* Footer */}
-      <footer 
-        className="flex gap-4 items-end pointer-events-auto transition-all duration-300 ease-out"
+      {/* Footer: 모바일은 두 카드를 반씩 (w-64 두 개가 375px 화면을 넘쳐 잘리던 것, UX-05) */}
+      <footer
+        className="grid grid-cols-2 gap-3 md:flex md:gap-4 items-end pointer-events-auto transition-all duration-300 ease-out"
         style={{ paddingRight: !isMobile ? `${sidebarWidth}px` : '0px' }}
       >
         {selectedCity && <WeatherWidget lat={selectedCity.lat} lng={selectedCity.lng} />}

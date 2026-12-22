@@ -18,7 +18,7 @@ export default function WeatherWidget({ lat, lng }: WeatherWidgetProps) {
   const { weather, error } = useWeather(lat, lng)
 
   return (
-    <GlassCard className="w-64 transition-all hover:bg-white/5">
+    <GlassCard className="min-w-0 md:w-64 transition-all hover:bg-white/5">
       <CardHeader className="p-4 pb-2">
         <CardTitle className="text-sm font-medium text-blue-200 flex items-center gap-2">
           <CloudSun className="w-4 h-4" /> <span>Weather</span>
