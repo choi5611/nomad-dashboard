@@ -17,6 +17,7 @@ export default function DeletableBubble({ createdAt, onDelete, children }: Delet
   const [expired, setExpired] = useState(() => Date.now() - new Date(createdAt).getTime() >= DELETE_WINDOW_MS)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const pressTimer = useRef<number | undefined>(undefined)
+  const disarmRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (expired) return
@@ -24,21 +25,44 @@ export default function DeletableBubble({ createdAt, onDelete, children }: Delet
     return () => window.clearTimeout(timer)
   }, [createdAt, expired])
 
+  useEffect(() => () => disarmRef.current?.(), [])
+
   if (!onDelete || expired) return children
 
   const cancelPress = () => window.clearTimeout(pressTimer.current)
+
+  // 길게 눌러 열면 손을 뗄 때 click이 방금 뜬 확인창(배경·삭제 버튼)에 떨어진다(안드로이드) — 그 한 번은 삼킨다.
+  // click이 안 오면(iOS) 다음에 새로 누를 때 해제되어 정상 동작
+  const openFromPress = () => {
+    setConfirmOpen(true)
+    disarmRef.current?.()
+    const swallow = (e: MouseEvent) => {
+      e.stopPropagation()
+      e.preventDefault()
+      disarm()
+    }
+    const disarm = () => {
+      window.removeEventListener("click", swallow, true)
+      window.removeEventListener("pointerdown", disarm, true)
+      disarmRef.current = null
+    }
+    window.addEventListener("click", swallow, true)
+    window.addEventListener("pointerdown", disarm, true)
+    disarmRef.current = disarm
+  }
 
   return (
     <>
       <div
         className="group relative"
-        onPointerDown={() => { pressTimer.current = window.setTimeout(() => setConfirmOpen(true), LONG_PRESS_MS) }}
+        onPointerDown={() => { pressTimer.current = window.setTimeout(openFromPress, LONG_PRESS_MS) }}
         onPointerUp={cancelPress}
         onPointerLeave={cancelPress}
         onPointerCancel={cancelPress}
         onContextMenu={(e) => {
           e.preventDefault()
-          setConfirmOpen(true)
+          cancelPress()
+          openFromPress()
         }}
       >
         {children}
