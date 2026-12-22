@@ -6,11 +6,14 @@ interface RoomPreviewModalProps {
   isOpen: boolean
   onClose: () => void
   room: ChatRoom | null
-  onJoin: (roomId: string, roomName: string) => void
+  // 없으면 입장 버튼을 숨긴다 (이미 들어와 있는 방의 정보 창)
+  onJoin?: (roomId: string, roomName: string) => void
 }
 
 export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: RoomPreviewModalProps) {
   if (!room) return null
+  // 비공개 그룹의 정보 창에 라운지 문구가 뜨지 않게 (BUG-06)
+  const kind = room.is_open ? "lounge" : "group"
 
   return (
     <AnimatePresence>
@@ -60,17 +63,19 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
                     <span className="text-[10px] font-bold font-mono">ACTIVE</span>
                   </div>
                 </div>
-                <p className="text-xs text-white/40 font-medium">Anonymous Public Lounge</p>
+                <p className="text-xs text-white/40 font-medium">
+                  {room.is_anonymous ? "Anonymous " : ""}{room.is_open ? "Public Lounge" : "Private Group"}
+                </p>
               </div>
 
               {/* Description */}
               <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
                 <div className="flex items-center gap-2 mb-2 text-amber-500/50">
                   <Info className="w-3 h-3" />
-                  <span className="text-[10px] font-bold uppercase tracking-widest">About this lounge</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest">About this {kind}</span>
                 </div>
                 <p className="text-sm text-white/70 leading-relaxed font-medium">
-                  {room.description || "No mission statement provided for this lounge."}
+                  {room.description || `No mission statement provided for this ${kind}.`}
                 </p>
               </div>
 
@@ -86,13 +91,15 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
               )}
 
               {/* Action */}
-              <button
-                onClick={() => onJoin(room.id, room.name)}
-                className="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black text-sm uppercase tracking-[0.2em] rounded-2xl shadow-[0_10px_30px_rgba(245,158,11,0.3)] transition-all flex items-center justify-center gap-2 group"
-              >
-                Establish Connection
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
+              {onJoin && (
+                <button
+                  onClick={() => onJoin(room.id, room.name)}
+                  className="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black text-sm uppercase tracking-[0.2em] rounded-2xl shadow-[0_10px_30px_rgba(245,158,11,0.3)] transition-all flex items-center justify-center gap-2 group"
+                >
+                  Establish Connection
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </button>
+              )}
             </div>
           </motion.div>
         </div>

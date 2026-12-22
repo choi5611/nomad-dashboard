@@ -15,9 +15,9 @@ import TransferOwnerModal from "./TransferOwnerModal"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { useFriends } from "@/hooks/useFriends"
+import { useRoomInfo } from "@/hooks/useRoomInfo"
 import { supabase } from "@/lib/supabase"
-import type { ChatRoom } from "@/types/friend"
-import type { ChatInfo } from "@/types/message"
+import type { ChatInfo, DMMessage } from "@/types/message"
 
 interface DirectMessageViewProps {
   chat: ChatInfo
@@ -32,50 +32,29 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const [isPreviewOpen, setIsPreviewOpen] = useState(false) // 정보 모달용
   const [isTransferOpen, setIsTransferOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
-  const [roomData, setRoomData] = useState<ChatRoom | null>(null)
-  const [memberIds, setMemberIds] = useState<string[]>([])
-  // 라운지는 다른 참여자의 멤버십 행이 안 보여서(방장 추정 방지) 인원은 서버가 센다. 못 받으면 보이는 멤버 수
-  const [serverMemberCount, setServerMemberCount] = useState<number | null>(null)
   // 헤더 이름은 실시간 갱신되는 내 방 목록에서 읽는다 (목록과 같은 규칙: 나에게만 보이는 이름 우선). DM이거나 목록에 아직 없으면 열 때 받은 이름
   const joinedRoom = useStore((s) => chat.type === 'dm' ? undefined : s.joinedRooms.find((r) => r.id === chat.id))
   const displayName = joinedRoom ? joinedRoom.custom_name || joinedRoom.name : chat.name
   // 초대는 수락된 친구만 (요청 중인 사람이 섞이면 묶음 insert 전체가 RLS로 실패)
   const { acceptedFriends } = useFriends(user, profile)
 
-  // 방 정보 및 멤버 목록 가져오기
-  const fetchRoomInfo = async () => {
-    if (chat.type === 'dm') return
-
-    const { data: room } = await supabase
-      .from('chat_rooms')
-      .select('id, name, description, is_open, is_anonymous, tags')
-      .eq('id', chat.id)
-      .single()
-
-    if (room) setRoomData(room)
-
-    const [{ data: members }, { data: count }] = await Promise.all([
-      supabase.from('room_members').select('user_id').eq('room_id', chat.id),
-      supabase.rpc('room_member_count', { rid: chat.id }),
-    ])
-    if (members) setMemberIds(members.map(m => m.user_id))
-    setServerMemberCount(typeof count === 'number' ? count : null)
-  }
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 방 정보 비동기 fetch (채팅 변경 시 setState는 await 이후)
-    fetchRoomInfo()
-  }, [chat.id, chat.type])
+  // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게). chat_rooms.created_by는 못 읽어 목록이 서버(my_room_owners)에서 받아 둠
+  const isOwner = !!user && joinedRoom?.created_by === user.id
+  const roomInfo = useRoomInfo(chat, user?.id, isOwner)
+  const refetchRoomInfo = roomInfo.refetch
+  const roomData = roomInfo.data?.room ?? null
+  const memberIds = roomInfo.data?.memberIds ?? []
 
   // 익명 닉네임 관리
   const anonNickname = useAnonymousNickname(chat.id, chat.type)
 
   const { messages, ownMessageIds, loading, fetchNextPage, hasNextPage, isFetchingNextPage, handleSendMessage, handleDeleteMessage, handleLeaveChat } = useMessages(chat, user)
+  const isOwnMessage = (m: DMMessage) => (!!user && (m.sender_id || m.user_id) === user.id) || ownMessageIds.has(m.id)
 
   // 스크롤·옛 메시지 불러오기 (대화가 바뀌면 ChatSidebar가 key로 새로 그린다)
   const scrollControl = useScrollBehavior({
     messages,
-    isOwn: (m) => (!!user && (m.sender_id || m.user_id) === user.id) || ownMessageIds.has(m.id),
+    isOwn: isOwnMessage,
     loading,
     hasNextPage,
     isFetchingNextPage,
@@ -84,18 +63,27 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
   const isThemeAmber = chat.type === 'open'
 
-  // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게). chat_rooms.created_by는 못 읽어 목록이 서버(my_room_owners)에서 받아 둠
-  const isOwner = !!user && joinedRoom?.created_by === user.id
   const otherMemberIds = memberIds.filter((id) => id !== user?.id)
-  const memberCount = serverMemberCount ?? memberIds.length
-  // 혼자 남은 방장은 넘길 사람이 없으니 "나가기" 자리에 "방 삭제"
-  const isAloneOwner = isOwner && memberCount <= 1
+  const memberCount = roomInfo.data?.memberCount
+  // 혼자 남은 방장은 넘길 사람이 없으니 "나가기" 자리에 "방 삭제" (인원을 받기 전엔 혼자로 보지 않음)
+  const isAloneOwner = isOwner && memberCount !== undefined && memberCount <= 1
 
-  // 수정 모달 열기 전에 최신 데이터 가져오기
-  const handleEditClick = async () => {
-    await fetchRoomInfo()
-    setIsEditModalOpen(true)
+  // 혼자인데 남의 메시지가 오면 누가 들어온 것 — 인원을 바로 다시 센다 (N9, 라운지는 입장이 실시간으로 안 옴)
+  const lastFromOthers = [...messages].reverse().find((m) => !isOwnMessage(m))?.id
+  useEffect(() => {
+    if (isAloneOwner && lastFromOthers) refetchRoomInfo()
+  }, [isAloneOwner, lastFromOthers, refetchRoomInfo])
+
+  // 정보·수정·넘기기·삭제·초대 창은 최신 방 정보(멤버 수·넘길 멤버)로 연다. 못 받으면 열지 않고 알린다 (BUG-03)
+  const withFreshRoomInfo = (open: () => void) => async () => {
+    const { error } = await refetchRoomInfo()
+    if (error) {
+      toast.error(`방 정보를 불러오지 못했어요: ${userErrorMessage(error)}`)
+      return
+    }
+    open()
   }
+  const handleEditClick = withFreshRoomInfo(() => setIsEditModalOpen(true))
 
   // 다른 멤버가 있는 방장은 서버가 나가기를 막는다 (방장을 넘긴 뒤 나감)
   const handleLeaveClick = () => {
@@ -103,15 +91,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
     else setIsLeaveModalOpen(true)
   }
 
-  // 확인창의 멤버 수·넘길 멤버가 최신이도록 열기 전에 다시 받음
-  const handleTransferClick = async () => {
-    await fetchRoomInfo()
-    setIsTransferOpen(true)
-  }
-  const handleDeleteClick = async () => {
-    await fetchRoomInfo()
-    setIsDeleteModalOpen(true)
-  }
+  const handleTransferClick = withFreshRoomInfo(() => setIsTransferOpen(true))
+  const handleDeleteClick = withFreshRoomInfo(() => setIsDeleteModalOpen(true))
 
   // 방에서 빠진 뒤: 안 읽음 지우고 내 방 목록 갱신, 화면 닫기
   const closeRoom = () => {
@@ -150,8 +131,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         onBack={onBack}
         onLeave={chat.type !== 'dm' && !isAloneOwner ? handleLeaveClick : undefined}
         onEdit={isOwner ? handleEditClick : undefined}
-        onInvite={chat.type === 'group' ? () => setIsInviteModalOpen(true) : undefined}
-        onInfo={chat.type !== 'dm' ? () => setIsPreviewOpen(true) : undefined}
+        onInvite={chat.type === 'group' ? withFreshRoomInfo(() => setIsInviteModalOpen(true)) : undefined}
+        onInfo={chat.type !== 'dm' ? withFreshRoomInfo(() => setIsPreviewOpen(true)) : undefined}
         onTransfer={isOwner && !isAloneOwner ? handleTransferClick : undefined}
         onDelete={isOwner ? handleDeleteClick : undefined}
       />
@@ -223,7 +204,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         memberIds={otherMemberIds}
         onTransferred={() => {
           if (user) useStore.getState().fetchJoinedRooms(user.id)
-          fetchRoomInfo()
+          refetchRoomInfo()
         }}
       />
 
@@ -235,7 +216,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         onSuccess={async () => {
           if (user) useStore.getState().fetchJoinedRooms(user.id)
           setIsEditModalOpen(false)
-          await fetchRoomInfo()
+          await refetchRoomInfo()
         }}
       />
 
@@ -245,14 +226,13 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         roomId={chat.id}
         currentMemberIds={memberIds}
         friends={acceptedFriends}
-        onSuccess={fetchRoomInfo}
+        onSuccess={() => refetchRoomInfo()}
       />
 
       <RoomPreviewModal
         isOpen={isPreviewOpen}
         onClose={() => setIsPreviewOpen(false)}
         room={roomData}
-        onJoin={() => setIsPreviewOpen(false)} // 이미 들어와 있으므로 그냥 닫기
       />
     </div>
   )
