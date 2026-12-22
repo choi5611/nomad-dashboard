@@ -16,98 +16,30 @@ export function fitWithin(width: number, height: number, max: number) {
   return { width: Math.round(width * scale), height: Math.round(height * scale) }
 }
 
-export function getRadianAngle(degreeValue: number) {
-  return (degreeValue * Math.PI) / 180
-}
-
 /**
- * Returns the rotated canvas size and context.
- */
-export function rotateSize(width: number, height: number, rotation: number) {
-  const rotRad = getRadianAngle(rotation)
-
-  return {
-    width:
-      Math.abs(Math.cos(rotRad) * width) + Math.abs(Math.sin(rotRad) * height),
-    height:
-      Math.abs(Math.sin(rotRad) * width) + Math.abs(Math.cos(rotRad) * height),
-  }
-}
-
-/**
- * This function was adapted from the one in the react-easy-crop helper lib.
- * crop: { x: number, y: number }
- * pixelCrop: { x: number, y: number, width: number, height: number }
- * rotation: number
+ * 원본 사진에서 자른 영역을 AVATAR_MAX_SIZE 이하로 줄여 webp로.
+ * sourceType: 고른 파일 형식 — webp를 못 만드는 브라우저(사파리)에서 JPEG 원본은 JPEG로 (compressImage와 같은 규칙)
  */
 export async function getCroppedImg(
   imageSrc: string,
   pixelCrop: { x: number, y: number, width: number, height: number },
-  rotation = 0,
-  flip = { horizontal: false, vertical: false },
-  maxSize = AVATAR_MAX_SIZE
+  sourceType = '',
 ): Promise<Blob | null> {
   const image = await createImage(imageSrc)
+  // 자른 영역을 결과 크기 canvas에 바로 그린다 — 원본 크기 canvas는 요즘 휴대폰 사진(2,400만 px)이면 iOS 한도(약 1,670만 px)를 넘어 실패
+  const out = fitWithin(pixelCrop.width, pixelCrop.height, AVATAR_MAX_SIZE)
   const canvas = document.createElement('canvas')
+  canvas.width = out.width
+  canvas.height = out.height
   const ctx = canvas.getContext('2d')
-
   if (!ctx) {
     return null
   }
+  ctx.drawImage(image, pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height, 0, 0, out.width, out.height)
 
-  const rotRad = getRadianAngle(rotation)
-
-  // calculate bounding box of the rotated image
-  const { width: bBoxWidth, height: bBoxHeight } = rotateSize(
-    image.width,
-    image.height,
-    rotation
-  )
-
-  // set canvas size to match the bounding box
-  canvas.width = bBoxWidth
-  canvas.height = bBoxHeight
-
-  // translate canvas context to a central point to allow rotating and flipping around the center
-  ctx.translate(bBoxWidth / 2, bBoxHeight / 2)
-  ctx.rotate(rotRad)
-  ctx.scale(flip.horizontal ? -1 : 1, flip.vertical ? -1 : 1)
-  ctx.translate(-image.width / 2, -image.height / 2)
-
-  // draw rotated image
-  ctx.drawImage(image, 0, 0)
-
-  // croppedAreaPixels values are bounding box relative
-  // extract the cropped image using these values
-  const data = ctx.getImageData(
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height
-  )
-
-  // set canvas width to final desired crop size - this will clear existing context
-  canvas.width = pixelCrop.width
-  canvas.height = pixelCrop.height
-
-  // paste generated rotate image at the top left corner
-  ctx.putImageData(data, 0, 0)
-
-  // 자른 영역 그대로(수천 px) 저장하면 수백 KB라 표시 크기에 맞춰 줄인다
-  const out = fitWithin(pixelCrop.width, pixelCrop.height, maxSize)
-  const target = document.createElement('canvas')
-  target.width = out.width
-  target.height = out.height
-  const targetCtx = target.getContext('2d')
-  if (!targetCtx) {
-    return null
-  }
-  targetCtx.drawImage(canvas, 0, 0, out.width, out.height)
-
-  // As a blob
-  return new Promise((resolve) => {
-    target.toBlob((file) => {
-      resolve(file)
-    }, 'image/webp', 0.8)
-  })
+  const encode = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.8))
+  const blob = await encode('image/webp')
+  // PNG로 나오면 10배쯤 커진다. 투명도가 있을 수 있는 PNG 원본만 그대로 둠
+  if (blob && blob.type !== 'image/webp' && sourceType === 'image/jpeg') return encode('image/jpeg')
+  return blob
 }

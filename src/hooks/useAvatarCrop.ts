@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { getCroppedImg } from "@/utils/cropImage"
@@ -13,6 +13,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
   const [zoom, setZoom] = useState(1)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [uploading, setUploading] = useState(false)
+  const sourceType = useRef("") // 고른 파일 형식 (사파리 PNG 대신 JPEG로 저장할지)
   const queryClient = useQueryClient()
 
   // 크롭할 사진 주소는 바뀌거나(취소·적용·다시 고름) 화면이 닫히면 해제
@@ -28,6 +29,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
       toast.error("사진 파일만 프로필 이미지로 쓸 수 있습니다.")
       return
     }
+    sourceType.current = file.type
     setImageSrc(URL.createObjectURL(file))
   }
 
@@ -41,7 +43,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
     setUploading(true)
     let orphanPath: string | null = null // 올렸지만 아직 프로필이 가리키지 않는 파일
     try {
-      const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels)
+      const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels, sourceType.current)
       if (!croppedImageBlob) throw new Error("이미지 크롭 실패")
 
       // 확장자·형식은 실제 blob 기준 (webp를 못 만드는 브라우저는 PNG를 줌)

@@ -32,7 +32,8 @@ vi.mock('@/lib/supabase', () => ({
     from: () => ({ update: () => ({ eq: async () => ({ error: h.updateError }) }) }),
   },
 }))
-vi.mock('@/utils/cropImage', () => ({ getCroppedImg: async () => h.cropped }))
+const crop = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => h.cropped))
+vi.mock('@/utils/cropImage', () => ({ getCroppedImg: crop }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const me = { id: 'me' } as User
@@ -54,6 +55,7 @@ describe('useAvatarCrop', () => {
     URL.createObjectURL = vi.fn(() => `blob:crop-${seq++}`)
     URL.revokeObjectURL = vi.fn()
     vi.mocked(toast.error).mockClear()
+    crop.mockClear()
   })
 
   it('고른 뒤 input을 비워 크롭을 취소하고 같은 사진을 다시 골라도 열림', () => {
@@ -98,6 +100,13 @@ describe('useAvatarCrop', () => {
     expect(h.uploads[0].contentType).toBe('image/png')
     expect(fetchProfile).toHaveBeenCalled()
     expect(h.removed).toEqual([])
+  })
+
+  it('자를 때 마지막에 고른 파일 형식을 넘김 (사파리에서 JPEG 사진은 JPEG로 저장하려고)', async () => {
+    const { result } = renderHook(() => useAvatarCrop(me, vi.fn(async () => {})), { wrapper })
+    act(() => result.current.handleFileChange(pick(new File(['x'], 'a.png', { type: 'image/png' })).event))
+    await cropAndApply(result) // a.jpg를 다시 고름
+    expect(crop).toHaveBeenLastCalledWith('blob:crop-1', { x: 0, y: 0, width: 10, height: 10 }, 'image/jpeg')
   })
 
   it('프로필 저장이 실패하면 방금 올린 파일을 지움', async () => {
