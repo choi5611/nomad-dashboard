@@ -20,14 +20,14 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
   const handleUserClick = async (userId: string) => {
     setSelectedUserId(userId)
     
-    // 유저의 최근 게시글이 있는 도시를 찾아 그리로 이동 (선택 사항)
+    // 유저의 최근 게시글이 있는 도시를 찾아 그리로 이동 (선택 사항, 글이 없으면 그대로 — single()은 0건이면 406)
     const { data: latestPost } = await supabase
       .from('posts')
       .select('city_id')
       .eq('author_id', userId)
       .order('created_at', { ascending: false })
       .limit(1)
-      .single()
+      .maybeSingle()
 
     if (latestPost && latestPost.city_id) {
       const city = cities.find(c => c.name.toLowerCase() === latestPost.city_id.toLowerCase())
