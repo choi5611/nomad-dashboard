@@ -4,17 +4,20 @@ import { useAuth } from "@/store/useAuth"
 import PostCard from "./PostCard"
 import { Loader2, FileText, Heart } from "lucide-react"
 import { postCategory } from "@/constants/categories"
+import ErrorState from "../common/ErrorState"
 
 export default function MyActivityList() {
   const [activeTab, setActiveTab] = useState<"posts" | "likes">("posts")
-  const { user } = useAuth()
+  const user = useAuth((state) => state.user)
 
   const {
     data,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    status
+    isFetchNextPageError,
+    status,
+    refetch
   } = useInfinitePosts({
     category: "all",
     authorId: activeTab === "posts" ? user?.id : undefined,
@@ -66,6 +69,9 @@ export default function MyActivityList() {
           <div className="flex items-center justify-center py-10">
             <Loader2 className="w-6 h-6 text-cyan-500 animate-spin" />
           </div>
+        ) : allPosts.length === 0 && status === "error" ? (
+          // 조회 실패를 '활동 없음'으로 보이지 않게 (BUG-03)
+          <ErrorState message="활동 내역을 불러오지 못했어요." onRetry={() => refetch()} />
         ) : allPosts.length === 0 ? (
           <div className="text-center py-10 border border-dashed border-white/10 rounded-2xl">
             <p className="text-sm text-white/20">활동 내역이 없습니다.</p>
@@ -88,8 +94,10 @@ export default function MyActivityList() {
               })}
             </div>
             
-            {/* Load More Button */}
-            {hasNextPage && (
+            {/* Load More Button (다음 페이지가 실패하면 불러온 글은 두고 실패를 알림) */}
+            {isFetchNextPageError ? (
+              <ErrorState message="다음 글을 불러오지 못했어요." onRetry={() => fetchNextPage()} />
+            ) : hasNextPage && (
               <div className="pt-8 pb-4">
                 <button
                   onClick={handleLoadMore}
