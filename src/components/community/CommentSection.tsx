@@ -10,13 +10,18 @@ import CommentInput from "./CommentInput"
 import ConfirmModal from "../ui/ConfirmModal"
 import UserProfileModal from "./UserProfileModal"
 
+// 알림으로 간 글·댓글의 강조를 보여 주는 시간 (그 뒤 이동 대상을 지운다, PostCard도 같이 씀)
+export const NAV_HIGHLIGHT_MS = 3000
+
 interface CommentSectionProps {
   postId: string
   onCommentCountChange?: (count: number) => void
   highlightCommentId?: string
+  // 강조할 댓글을 찾아 잠깐 보여 줬거나, 끝까지 불러와도 없을 때 (알림 이동 끝)
+  onHighlightDone?: () => void
 }
 
-export default function CommentSection({ postId, onCommentCountChange, highlightCommentId }: CommentSectionProps) {
+export default function CommentSection({ postId, onCommentCountChange, highlightCommentId, onHighlightDone }: CommentSectionProps) {
   const user = useAuth((state) => state.user)
   const {
     data,
@@ -52,6 +57,15 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
       fetchNextPage()
     }
   }, [inView, isHighlightMissing, hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  // 그 댓글을 찾았거나(CommentItem이 스크롤·강조) 지워져서 마지막 페이지까지 없으면, 잠시 뒤 알림 이동을 끝낸다
+  const highlightSettled = !!highlightCommentId && !isLoading && (!isHighlightMissing || !hasNextPage)
+  useEffect(() => {
+    if (!highlightSettled || !onHighlightDone) return
+    const t = setTimeout(onHighlightDone, NAV_HIGHLIGHT_MS)
+    return () => clearTimeout(t)
+  }, [highlightSettled, onHighlightDone])
+
   const totalCount = data?.pages[0]?.totalCount || 0
 
   useEffect(() => {

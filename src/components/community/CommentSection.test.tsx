@@ -1,12 +1,13 @@
-import { render, screen } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import CommentSection from './CommentSection'
+import { render, screen, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import CommentSection, { NAV_HIGHLIGHT_MS } from './CommentSection'
 
 // 댓글 페이지(오래된 순 10개씩)를 테스트가 정한다
 const h = vi.hoisted(() => ({
   pages: [] as { comments: unknown[]; totalCount: number }[],
   hasNextPage: false,
   isFetchingNextPage: false,
+  isLoading: false,
   fetchNextPage: vi.fn(),
 }))
 
@@ -14,11 +15,11 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: () => {}, inView: false }) }))
 vi.mock('@/hooks/useInfiniteComments', () => ({
   useInfiniteComments: () => ({
-    data: { pages: h.pages },
+    data: h.isLoading ? undefined : { pages: h.pages },
     fetchNextPage: h.fetchNextPage,
-    hasNextPage: h.hasNextPage,
+    hasNextPage: h.isLoading ? false : h.hasNextPage,
     isFetchingNextPage: h.isFetchingNextPage,
-    isLoading: false,
+    isLoading: h.isLoading,
   }),
 }))
 vi.mock('@/hooks/useCommentSubmit', () => ({ useCommentSubmit: () => ({ content: '', setContent: vi.fn(), submitting: false, handleSubmit: vi.fn() }) }))
@@ -41,6 +42,7 @@ beforeEach(() => {
   h.pages = [page(1)]
   h.hasNextPage = true
   h.isFetchingNextPage = false
+  h.isLoading = false
   h.fetchNextPage.mockClear()
 })
 
@@ -70,3 +72,59 @@ describe('CommentSection 알림으로 온 댓글', () => {
     expect(h.fetchNextPage).not.toHaveBeenCalled()
   })
 })
+
+describe('CommentSection 알림 이동 끝 (onHighlightDone)', () => {
+  const done = vi.fn()
+  beforeEach(() => {
+    vi.useFakeTimers()
+    done.mockClear()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('강조할 댓글을 찾으면 강조를 보여 줄 시간이 지난 뒤 한 번 끝낸다', () => {
+    const { rerender } = render(<CommentSection postId="p1" highlightCommentId="c3" onHighlightDone={done} />)
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS - 1))
+    expect(done).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(done).toHaveBeenCalledTimes(1)
+
+    rerender(<CommentSection postId="p1" highlightCommentId="c3" onHighlightDone={done} />)
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS * 2))
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 다음 페이지에 있을 수 있으면(아직 못 찾음)·불러오는 중이면 끝내지 않는다', () => {
+    render(<CommentSection postId="p1" highlightCommentId="c15" onHighlightDone={done} />)
+    h.isLoading = true
+    render(<CommentSection postId="p2" highlightCommentId="c3" onHighlightDone={done} />)
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS * 3))
+    expect(done).not.toHaveBeenCalled()
+  })
+
+  it('다음 페이지를 불러와 찾으면 그때부터 잠시 뒤 끝낸다', () => {
+    const { rerender } = render(<CommentSection postId="p1" highlightCommentId="c15" onHighlightDone={done} />)
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS))
+    h.pages = [page(1), page(11)]
+    rerender(<CommentSection postId="p1" highlightCommentId="c15" onHighlightDone={done} />)
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS))
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 지워진 댓글이라 마지막 페이지까지 없으면 기다리지 않고 끝낸다', () => {
+    h.hasNextPage = false
+    render(<CommentSection postId="p1" highlightCommentId="gone" onHighlightDone={done} />)
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS))
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 알림으로 온 댓글이 없거나, 끝나기 전에 닫히면(언마운트) 부르지 않는다', () => {
+    render(<CommentSection postId="p1" onHighlightDone={done} />)
+    const { unmount } = render(<CommentSection postId="p2" highlightCommentId="c3" onHighlightDone={done} />)
+    unmount()
+    act(() => vi.advanceTimersByTime(NAV_HIGHLIGHT_MS * 2))
+    expect(done).not.toHaveBeenCalled()
+  })
+})
+

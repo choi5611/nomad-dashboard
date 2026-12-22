@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, memo } from "react"
+import { useState, useEffect, useRef, memo, useCallback } from "react"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import { usePostLike } from "@/hooks/usePostLike"
@@ -8,7 +8,7 @@ import PostHeader from "./PostHeader"
 import PostContent from "./PostContent"
 import ImageCarousel from "./ImageCarousel"
 import PostActions from "./PostActions"
-import CommentSection from "./CommentSection"
+import CommentSection, { NAV_HIGHLIGHT_MS } from "./CommentSection"
 import ConfirmModal from "../ui/ConfirmModal"
 import UserProfileModal from "./UserProfileModal"
 import type { LucideIcon } from "lucide-react"
@@ -97,6 +97,19 @@ const PostCard = memo(function PostCard({
     }
   }, [navigationTarget, post.id])
 
+  // 알림 이동은 한 번만: 강조를 잠깐 보여 준 뒤 대상을 지워, 이 글이 다시 그려져도(탭 전환·새로고침) 다시 스크롤하지 않게
+  // setNavigationTarget(null)은 사이드바까지 닫아서 직접 비운다. 그 사이 새 알림으로 바뀌었으면 그건 남김
+  const finishNavigation = useCallback(() => {
+    if (useStore.getState().navigationTarget === navigationTarget) useStore.setState({ navigationTarget: null })
+  }, [navigationTarget])
+  // 댓글 알림이면 댓글 영역이 그 댓글을 찾아 강조한 뒤 끝낸다 (댓글을 접었으면 기다리지 않음)
+  const waitsForComment = !!navigationTarget?.commentId && showComments
+  useEffect(() => {
+    if (navigationTarget?.postId !== post.id || waitsForComment) return
+    const t = setTimeout(finishNavigation, NAV_HIGHLIGHT_MS)
+    return () => clearTimeout(t)
+  }, [navigationTarget, post.id, waitsForComment, finishNavigation])
+
   return (
     <div 
       ref={cardRef}
@@ -146,6 +159,7 @@ const PostCard = memo(function PostCard({
           postId={post.id}
           onCommentCountChange={setCommentCount}
           highlightCommentId={navigationTarget?.postId === post.id ? navigationTarget.commentId : undefined}
+          onHighlightDone={navigationTarget?.postId === post.id ? finishNavigation : undefined}
         />
       )}
 

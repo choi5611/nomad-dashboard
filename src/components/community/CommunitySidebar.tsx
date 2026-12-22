@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import { X, MapPin, Utensils, Coffee, Building2, AlertTriangle, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
+import { useAuth } from "@/store/useAuth"
 import { useInView } from "react-intersection-observer"
 import { useInfinitePosts, usePostById } from "@/hooks/useInfinitePosts"
 import { toast } from "sonner"
@@ -71,6 +72,15 @@ export default function CommunitySidebar() {
 
   const navigationTarget = useStore((state) => state.navigationTarget)
   const [prevNavTarget, setPrevNavTarget] = useState(navigationTarget)
+  // 알림으로 간 글 id는 여기 따로 둔다: 스토어의 이동 대상은 이동·강조가 끝나면 지워지지만(PostCard) 위에 붙인 글은 남아야 함
+  const [targetId, setTargetId] = useState(navigationTarget?.postId)
+  // 계정이 바뀌면(로그아웃 포함) 앞사람이 알림으로 간 글을 위에 남기지 않는다
+  const userId = useAuth((state) => state.user?.id)
+  const [prevUserId, setPrevUserId] = useState(userId)
+  if (userId !== prevUserId) {
+    setPrevUserId(userId)
+    setTargetId(undefined)
+  }
   // 네비게이션 발생 시 필터 초기화 (effect 대신 렌더 단계 조정 패턴)
   if (navigationTarget !== prevNavTarget) {
     setPrevNavTarget(navigationTarget)
@@ -78,6 +88,7 @@ export default function CommunitySidebar() {
       setActiveTab("all")
       setSelectedTag(null)
       setSearchQuery("")
+      setTargetId(navigationTarget.postId)
     }
   }
 
@@ -90,7 +101,6 @@ export default function CommunitySidebar() {
   const posts = data?.pages.flatMap((page) => page) || []
 
   // 알림으로 간 글이 불러온 목록(최신 10개씩)에 없으면 id로 가져와 목록 위에 붙인다
-  const targetId = navigationTarget?.postId
   const isPlainFeed = activeTab === "all" && !selectedTag && !debouncedSearchQuery
   const { data: targetPost, isError: isTargetError } = usePostById(
     targetId,
