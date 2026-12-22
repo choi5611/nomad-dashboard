@@ -9,6 +9,7 @@ import CommentList from "./CommentList"
 import CommentInput from "./CommentInput"
 import ConfirmModal from "../ui/ConfirmModal"
 import UserProfileModal from "./UserProfileModal"
+import ErrorState from "../common/ErrorState"
 
 // 알림으로 간 글·댓글의 강조를 보여 주는 시간 (그 뒤 이동 대상을 지운다, PostCard도 같이 씀)
 export const NAV_HIGHLIGHT_MS = 3000
@@ -28,7 +29,10 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    isLoading
+    isLoading,
+    isError,
+    isFetchNextPageError,
+    refetch
   } = useInfiniteComments(postId)
 
   const { ref, inView } = useInView()
@@ -52,14 +56,15 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
   // shortcut: 지워진 댓글이면 끝까지 다 불러옴, 댓글이 아주 많아지면 그 댓글이 있는 페이지만 가져오기
   const isHighlightMissing = !!highlightCommentId && !allComments.some(c => c.id === highlightCommentId)
 
+  // 다음 페이지가 실패하면 자동으로 다시 부르지 않는다 (실패할 때마다 다시 불러 끝없이 요청함) → 아래 '다시 시도'
   useEffect(() => {
-    if ((inView || isHighlightMissing) && hasNextPage && !isFetchingNextPage) {
+    if ((inView || isHighlightMissing) && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
       fetchNextPage()
     }
-  }, [inView, isHighlightMissing, hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [inView, isHighlightMissing, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   // 그 댓글을 찾았거나(CommentItem이 스크롤·강조) 지워져서 마지막 페이지까지 없으면, 잠시 뒤 알림 이동을 끝낸다
-  const highlightSettled = !!highlightCommentId && !isLoading && (!isHighlightMissing || !hasNextPage)
+  const highlightSettled = !!highlightCommentId && !isLoading && (!isHighlightMissing || !hasNextPage || !!isFetchNextPageError)
   useEffect(() => {
     if (!highlightSettled || !onHighlightDone) return
     const t = setTimeout(onHighlightDone, NAV_HIGHLIGHT_MS)
@@ -91,17 +96,25 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
     <div className="mt-4 pt-4 border-t border-white/10 space-y-4">
       {/* 댓글 목록 */}
       <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 no-scrollbar">
-        <CommentList
-          comments={allComments}
-          isLoading={isLoading}
-          currentUserId={user?.id}
-          onReply={(comment) => handleReplyClick(comment, setContent)}
-          onDelete={openDeleteModal}
-          onAvatarClick={openProfile}
-          sentinelRef={ref}
-          isFetchingNextPage={isFetchingNextPage}
-          highlightCommentId={highlightCommentId}
-        />
+        {isError && !data ? (
+          // 조회 실패를 '댓글 없음'으로 보이지 않게
+          <ErrorState message="댓글을 불러오지 못했어요." onRetry={() => refetch()} />
+        ) : (
+          <CommentList
+            comments={allComments}
+            isLoading={isLoading}
+            currentUserId={user?.id}
+            onReply={(comment) => handleReplyClick(comment, setContent)}
+            onDelete={openDeleteModal}
+            onAvatarClick={openProfile}
+            sentinelRef={ref}
+            isFetchingNextPage={isFetchingNextPage}
+            highlightCommentId={highlightCommentId}
+          />
+        )}
+        {isFetchNextPageError && (
+          <ErrorState message="다음 댓글을 불러오지 못했어요." onRetry={() => fetchNextPage()} />
+        )}
       </div>
 
       {/* 입력 폼 */}

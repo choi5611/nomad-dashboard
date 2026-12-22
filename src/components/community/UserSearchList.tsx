@@ -6,13 +6,14 @@ import UserProfileModal from "./UserProfileModal"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { avatarSrc } from "@/utils/media"
+import ErrorState from "../common/ErrorState"
 
 interface UserSearchListProps {
   searchQuery: string
 }
 
 export default function UserSearchList({ searchQuery }: UserSearchListProps) {
-  const { data: users, isLoading } = useUserSearch(searchQuery)
+  const { data: users, isLoading, isError, refetch } = useUserSearch(searchQuery)
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const setSelectedCity = useStore(state => state.setSelectedCity)
   const cities = useStore(state => state.cities)
@@ -53,6 +54,10 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
         <p className="text-sm">노마드 검색 중...</p>
       </div>
     )
+  }
+
+  if (isError) {
+    return <ErrorState message="노마드를 검색하지 못했어요." onRetry={() => refetch()} />
   }
 
   if (!users || users.length === 0) {

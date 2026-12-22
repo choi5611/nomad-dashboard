@@ -361,6 +361,35 @@ describe('CommunitySidebar 알림 이동은 한 번만 (N4)', () => {
   })
 })
 
+describe('CommunitySidebar 조회 실패 (BUG-03)', () => {
+  it('막혀야 함: 피드 조회가 실패하면 "글 없음" 대신 오류 카드, 다시 시도하면 불러온다', async () => {
+    h.failFeed = true
+    renderSidebar()
+    await screen.findByText('글을 불러오지 못했어요.')
+    expect(screen.queryByText(/아직 게시글이 없습니다/)).toBeNull()
+
+    h.failFeed = false
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    await screen.findByText('s0 내용')
+    expect(screen.queryByText('글을 불러오지 못했어요.')).toBeNull()
+  })
+
+  it('엣지: 다음 페이지가 실패하면 불러온 글은 두고 아래에 다시 시도, 저절로 다시 부르지 않는다', async () => {
+    h.inView = true // 목록 끝이 보이는 상태
+    h.failNextPage = true
+    await mount()
+    await screen.findByText('다음 글을 불러오지 못했어요.')
+    expect(shownIds()).toEqual(seoulFeed.map((p) => p.id))
+    await act(async () => {})
+    const requests = h.tables.length
+
+    h.failNextPage = false
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    await waitFor(() => expect(screen.queryByText('다음 글을 불러오지 못했어요.')).toBeNull())
+    expect(h.tables.length).toBe(requests + 1)
+  })
+})
+
 // 글이 하나도 없는 도시에서 빈 목록 문구를 기다린다
 const emptyCity = () => useStore.setState({ selectedCity: city('Empty') })
 const empty = (text: string) => screen.findByText(text, { exact: false })
