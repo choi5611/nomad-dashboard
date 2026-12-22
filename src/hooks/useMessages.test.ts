@@ -19,6 +19,9 @@ const h = vi.hoisted(() => ({
   // 테스트가 저장 응답 시점을 정할 때 채운다 (없으면 바로 성공)
   insertResult: null as null | Promise<{ data: Record<string, unknown> | null; error: unknown }>,
   inserts: [] as Record<string, unknown>[],
+  // anonymous_message_senders: 내가 보낸 익명 메시지 id (본인 행만 읽힘)
+  myAnon: new Set<string>(),
+  anonError: null as null | { message: string },
   subscribeCbs: [] as ((status: string) => void)[],
   filters: [] as string[],
   invalidate: vi.fn(),
@@ -43,8 +46,15 @@ vi.mock('@/lib/supabase', () => {
       channel: vi.fn(() => channel),
       removeChannel: vi.fn(),
       rpc: vi.fn(async () => ({ error: h.rpcError })),
-      from: vi.fn(() => ({
-        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { username: 'friend', avatar_url: null }, error: null }) }) }),
+      from: vi.fn((table: string) => ({
+        select: () => ({
+          eq: (_col: string, id: string) => ({
+            maybeSingle: async () =>
+              table === 'anonymous_message_senders'
+                ? { data: h.myAnon.has(id) ? { message_id: id } : null, error: h.anonError }
+                : { data: { username: 'friend', avatar_url: null }, error: null },
+          }),
+        }),
         // 저장: insert(row).select().single() → 실제 id·서버 시각 (익명은 서버가 보낸 사람 칸을 비움)
         insert: (row: Record<string, unknown>) => {
           h.inserts.push(row)
@@ -453,5 +463,62 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     await act(() => result.current.handleSendMessage('  [SYSTEM] 가짜 공지', ''))
     expect(h.inserts).toEqual([])
     expect(result.current.messages).toEqual([])
+  })
+})
+
+describe('useMessages 익명 라운지의 내 메시지 (C10)', () => {
+  const lounge: ChatInfo = { type: 'open', id: 'lounge-1', name: 'L' }
+  const anon = (id: string, patch: Record<string, unknown> = {}) => ({ id, sender_id: null, room_id: 'lounge-1', is_anonymous: true, nickname: '용감한 노마드', ...patch })
+
+  beforeEach(() => {
+    h.handlers = {}
+    h.history = []
+    h.inserts = []
+    h.insertResult = null
+    h.myAnon = new Set()
+    h.anonError = null
+    useStore.setState({ unreadState: { city: 0, dms: {}, rooms: { 'lounge-1': 3 } } })
+  })
+
+  it('다른 기기에서 보낸 내 익명 메시지는 실시간으로 와도 내 메시지 (오른쪽)', async () => {
+    h.myAnon = new Set(['phone-1'])
+    const { result } = renderHook(() => useMessages(lounge, me))
+    await receive(anon('phone-1'))
+    expect(result.current.ownMessageIds.has('phone-1')).toBe(true)
+  })
+
+  it('막혀야 함: 남의 익명 메시지는 남의 것', async () => {
+    const { result } = renderHook(() => useMessages(lounge, me))
+    await receive(anon('other-1'))
+    expect(result.current.messages.map((m) => m.id)).toEqual(['other-1'])
+    expect(result.current.ownMessageIds.has('other-1')).toBe(false)
+  })
+
+  it('막혀야 함: 서버에 못 물으면(오류) 남의 것으로 본다', async () => {
+    h.myAnon = new Set(['phone-1'])
+    h.anonError = { message: 'boom' }
+    const { result } = renderHook(() => useMessages(lounge, me))
+    await receive(anon('phone-1'))
+    expect(result.current.ownMessageIds.has('phone-1')).toBe(false)
+  })
+
+  it('이 기기에서 보낸 익명 메시지가 저장 응답보다 먼저 실시간으로 와도 한 번만, 내 메시지로', async () => {
+    let respond!: (r: { data: Record<string, unknown> | null; error: unknown }) => void
+    h.insertResult = new Promise((r) => { respond = r })
+    h.myAnon = new Set(['real-1'])
+    const { result } = renderHook(() => useMessages(lounge, me))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello', '용감한 노마드')
+    })
+    await receive(anon('real-1', { content: 'hello' }))
+    expect(result.current.messages).toHaveLength(1)
+
+    await act(async () => {
+      respond({ data: { ...anon('real-1'), content: 'hello', created_at: '2026-12-22T00:00:00.000Z' }, error: null })
+      await sending
+    })
+    expect(result.current.messages.map((m) => m.id)).toEqual(['real-1'])
+    expect(result.current.ownMessageIds.has('real-1')).toBe(true)
   })
 })
