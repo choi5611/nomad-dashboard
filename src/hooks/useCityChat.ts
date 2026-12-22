@@ -83,6 +83,8 @@ export function useCityChat(
   // 로그인 상태가 바뀌어도 채널을 다시 만들지 않도록 user id는 ref로 읽는다
   // (같은 이름 채널을 바로 다시 만들면 supabase-js가 닫히는 중인 채널을 돌려줘 구독이 조용히 죽음)
   const userIdRef = useRef(user?.id)
+  // 이 기기에서 insert 응답을 기다리는 내 메시지 수
+  const pendingSendsRef = useRef(0)
   useEffect(() => {
     userIdRef.current = user?.id
   }, [user?.id])
@@ -112,7 +114,6 @@ export function useCityChat(
         },
         async (payload) => {
           if (payload.new.city_id !== cityId) return
-          if (payload.new.author_id === userIdRef.current) return
 
           const { data } = await supabase
             .from("profiles")
@@ -142,8 +143,12 @@ export function useCityChat(
     // 200ms 배치 flush (렌더 폭주 방지)
     const timer = setInterval(() => {
       if (bufferRef.current.length > 0) {
-        const flushed = bufferRef.current
-        bufferRef.current = []
+        // 보내는 중이면 내 메시지는 insert 응답(실제 id)이 올 때까지 남겨 둔다
+        // — 실시간이 응답보다 먼저 와도 낙관적 메시지와 두 번 보이지 않게 (응답 뒤엔 아래 id 비교로 걸러짐)
+        const hold = (m: CityMessage) => pendingSendsRef.current > 0 && m.author_id === userIdRef.current
+        const flushed = bufferRef.current.filter((m) => !hold(m))
+        bufferRef.current = bufferRef.current.filter(hold)
+        if (flushed.length === 0) return
         setRealtimeMessages((prev) => {
           const existingIds = new Set(prev.map(m => m.id))
           const uniqueNewMessages = flushed.filter(m => !existingIds.has(m.id))
@@ -189,6 +194,7 @@ export function useCityChat(
     }
 
     setRealtimeMessages(prev => [...prev, optimisticMessage])
+    pendingSendsRef.current++
 
     try {
       const { data: inserted, error } = await supabase
@@ -209,6 +215,8 @@ export function useCityChat(
     } catch {
       setRealtimeMessages(prev => prev.filter(m => m.id !== tempId))
       toast.error("전송 실패")
+    } finally {
+      pendingSendsRef.current--
     }
   }
 

@@ -1,14 +1,17 @@
 import { renderHook, act } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { CityMessage } from '@/types/city-chat'
 import { supabase } from '@/lib/supabase'
 import { useCityChat } from './useCityChat'
 
-type Handler = (payload: { new: Record<string, unknown> }) => void
+type Handler = (payload: { new: Record<string, unknown> }) => Promise<void> | void
+type InsertResult = { data: Record<string, unknown> | null; error: { message: string } | null }
 const h = vi.hoisted(() => ({
   history: undefined as undefined | { pages: unknown[][] },
   handlers: {} as Record<string, Handler>,
+  // 테스트가 insert 응답 시점을 정할 때 채운다 (없으면 바로 성공)
+  insertResult: null as null | Promise<InsertResult>,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -31,9 +34,11 @@ vi.mock('@/lib/supabase', () => {
       from: vi.fn(() => ({
         insert: (row: Record<string, unknown>) => ({
           select: () => ({
-            single: async () => ({ data: { ...row, id: 'real-1', created_at: new Date().toISOString() }, error: null }),
+            single: async () => h.insertResult ?? { data: { ...row, id: 'real-1', created_at: new Date().toISOString() }, error: null },
           }),
         }),
+        // 실시간 메시지의 작성자 프로필 조회
+        select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'someone' } }) }) }),
       })),
     },
   }
@@ -99,5 +104,122 @@ describe('useCityChat 메시지 삭제', () => {
     await act(() => result.current.handleDeleteMessage('c1'))
     expect(supabase.rpc).toHaveBeenCalledWith('delete_own_message', { p_id: 'c1' })
     expect(result.current.messages[0]).toMatchObject({ id: 'c1', content: '삭제된 메시지입니다' })
+  })
+})
+
+describe('useCityChat 실시간으로 받은 내 메시지', () => {
+  const t = '2026-12-22T00:00:00.000Z'
+  const row = (id: string, author_id: string, city_id = 'seoul') => ({ id, author_id, city_id, content: id, created_at: t })
+  const keyOf = (m: CityMessage) => m.clientKey ?? m.id
+
+  async function receive(r: Record<string, unknown>) {
+    await act(async () => {
+      await h.handlers.INSERT({ new: r })
+    })
+    act(() => {
+      vi.advanceTimersByTime(200) // 실시간 버퍼 flush
+    })
+  }
+
+  // insert 응답을 테스트가 원할 때 돌려준다
+  function holdInsert() {
+    let respond!: (r: InsertResult) => void
+    h.insertResult = new Promise((r) => { respond = r })
+    return respond
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    h.history = { pages: [] }
+    h.insertResult = null
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('다른 기기(폰)에서 보낸 내 메시지가 다시 불러오지 않아도 한 번 보인다', async () => {
+    const { result, rerender } = renderHook(() => useCityChat('Seoul', me, null))
+    await receive(row('phone-1', 'me'))
+    expect(result.current.messages.map((m) => m.id)).toEqual(['phone-1'])
+
+    // 히스토리 재조회에 같은 메시지가 와도 하나
+    h.history = { pages: [[{ ...row('phone-1', 'me'), profiles: null }]] }
+    rerender()
+    expect(result.current.messages).toHaveLength(1)
+  })
+
+  it('같은 기기: insert 응답 뒤에 실시간이 와도 한 번만, key는 처음(임시 id) 그대로', async () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    await act(async () => {
+      await result.current.handleSendMessage('hello')
+    })
+    const key = keyOf(result.current.messages[0])
+
+    await receive(row('real-1', 'me'))
+    expect(result.current.messages).toHaveLength(1)
+    expect(result.current.messages[0].id).toBe('real-1')
+    expect(keyOf(result.current.messages[0])).toBe(key)
+  })
+
+  it('같은 기기: 실시간이 insert 응답보다 먼저 와도 한 번만, key는 처음(임시 id) 그대로', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello')
+    })
+    const key = keyOf(result.current.messages[0])
+
+    await receive(row('real-1', 'me'))
+    expect(result.current.messages).toHaveLength(1)
+    expect(keyOf(result.current.messages[0])).toBe(key)
+
+    await act(async () => {
+      respond({ data: { ...row('real-1', 'me'), content: 'hello' }, error: null })
+      await sending
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(result.current.messages).toHaveLength(1)
+    expect(result.current.messages[0].id).toBe('real-1')
+    expect(keyOf(result.current.messages[0])).toBe(key)
+  })
+
+  it('엣지: 내가 보내는 중에도 남의 메시지는 바로 보인다', async () => {
+    holdInsert()
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    act(() => {
+      void result.current.handleSendMessage('hello')
+    })
+    await receive(row('other-1', 'other'))
+    expect(result.current.messages.map((m) => m.id)).toContain('other-1')
+    expect(result.current.messages).toHaveLength(2)
+  })
+
+  it('엣지: 전송이 실패하면 잡아 두었던 (다른 기기의) 내 메시지가 풀려 보인다', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello')
+    })
+    await receive(row('phone-1', 'me'))
+    expect(result.current.messages.map((m) => m.content)).toEqual(['hello'])
+
+    await act(async () => {
+      respond({ data: null, error: { message: 'fail' } })
+      await sending
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(result.current.messages.map((m) => m.id)).toEqual(['phone-1'])
+  })
+
+  it('막혀야 함: 다른 도시의 내 메시지는 보이지 않는다', async () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    await receive(row('busan-1', 'me', 'busan'))
+    expect(result.current.messages).toHaveLength(0)
   })
 })
