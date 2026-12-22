@@ -1,4 +1,4 @@
-import Cropper from "react-easy-crop"
+import Cropper, { type Area } from "react-easy-crop"
 import { Loader2 } from "lucide-react"
 
 interface AvatarCropModalProps {
@@ -8,7 +8,7 @@ interface AvatarCropModalProps {
   uploading: boolean
   onCropChange: (crop: { x: number; y: number }) => void
   onZoomChange: (zoom: number) => void
-  onCropComplete: (croppedArea: any, croppedAreaPixels: any) => void
+  onCropComplete: (croppedArea: Area, croppedAreaPixels: Area) => void
   onCancel: () => void
   onConfirm: () => void
 }

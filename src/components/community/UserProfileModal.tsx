@@ -399,14 +399,14 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                       {friendStatus === 'accepted' && (
                           <button
                               onClick={() => {
-                                  const { setActiveChat } = (useStore as any).getState()
+                                  const { setActiveChat } = useStore.getState()
                                   
                                   // 1. 대화 상대 지정
                                   setActiveChat({
                                       type: 'dm',
                                       id: userId,
                                       name: profile.username,
-                                      avatar_url: profile.avatar_url
+                                      avatar_url: profile.avatar_url ?? undefined
                                   })
                                   
                                   // 2. 채팅창 열기 및 다른 창 정리

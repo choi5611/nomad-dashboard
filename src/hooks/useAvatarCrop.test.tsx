@@ -85,7 +85,7 @@ describe('useAvatarCrop', () => {
 
   async function cropAndApply(result: { current: ReturnType<typeof useAvatarCrop> }) {
     act(() => result.current.handleFileChange(pick(new File(['x'], 'a.jpg', { type: 'image/jpeg' })).event))
-    act(() => result.current.onCropComplete(null, { x: 0, y: 0, width: 10, height: 10 }))
+    act(() => result.current.onCropComplete({ x: 0, y: 0, width: 100, height: 100 }, { x: 0, y: 0, width: 10, height: 10 }))
     await act(() => result.current.handleAvatarUpload())
   }
 

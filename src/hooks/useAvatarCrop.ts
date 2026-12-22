@@ -5,12 +5,13 @@ import { getCroppedImg } from "@/utils/cropImage"
 import { extensionOf } from "@/utils/media"
 import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
+import type { Area } from "react-easy-crop"
 
 export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) => Promise<void>) {
   const [imageSrc, setImageSrc] = useState<string | null>(null)
   const [crop, setCrop] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null)
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [uploading, setUploading] = useState(false)
   const queryClient = useQueryClient()
 
@@ -30,7 +31,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
     setImageSrc(URL.createObjectURL(file))
   }
 
-  const onCropComplete = (_croppedArea: any, croppedAreaPixels: any) => {
+  const onCropComplete = (_croppedArea: Area, croppedAreaPixels: Area) => {
     setCroppedAreaPixels(croppedAreaPixels)
   }
 

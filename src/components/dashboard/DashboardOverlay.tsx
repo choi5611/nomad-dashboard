@@ -116,10 +116,7 @@ export default function DashboardOverlay() {
 
   const globalOnlineCount = useGlobalPresence()
 
-  // 임시 테스트용: 모든 도시에서 방문 인증이 가능하도록 국가 코드 체크 해제
-  // 실제 서비스 시에는: 
-  // profile?.country_code === selectedCity?.countryCode 로 복구 필요
-  // const canVerifyLocation = !!selectedCity
+  // 지금 있는 나라(프로필 국가, 앱이 IP로 채움)의 도시만 인증할 수 있다
   const canVerifyLocation = profile?.country_code === selectedCity?.countryCode
 
   return (
