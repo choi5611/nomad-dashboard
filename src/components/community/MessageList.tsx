@@ -1,13 +1,16 @@
+import { Fragment, useState } from "react"
 import { Loader2, ArrowDown } from "lucide-react"
 import MessageItem from "./MessageItem"
+import DayDivider from "./DayDivider"
+import { dayBreakLabel } from "@/utils/chatDate"
 import type { DMMessage } from "@/types/message"
 import type { RefObject } from "react"
 
 interface MessageListProps {
   messages: DMMessage[]
-  ownMessageIds?: Set<string> // 익명 라운지에서 내가 쓴 메시지 (sender_id가 비어 있음)
+  isOwn: (m: DMMessage) => boolean // 익명 라운지의 내 메시지는 보낸 사람 칸이 비어 있어 id로 판단
   loading: boolean
-  userId: string | undefined
+  isReconnecting: boolean
   isThemeAmber: boolean
   scrollRef: RefObject<HTMLDivElement | null>
   showNewMessageAlert: boolean
@@ -18,11 +21,13 @@ interface MessageListProps {
   onDeleteMessage: (id: string) => void
 }
 
+const senderName = (m: DMMessage) => (m.is_anonymous ? m.nickname : m.sender?.username || m.nickname) || "알 수 없음"
+
 export default function MessageList({
   messages,
-  ownMessageIds,
+  isOwn,
   loading,
-  userId,
+  isReconnecting,
   isThemeAmber,
   scrollRef,
   showNewMessageAlert,
@@ -32,8 +37,25 @@ export default function MessageList({
   isFetchingNextPage,
   onDeleteMessage
 }: MessageListProps) {
+  // 목록을 연 뒤에 온 메시지만 등장 애니메이션·스크린리더 안내 (기록·위로 불러온 옛 메시지는 조용히)
+  const [openedAt] = useState(() => Date.now())
+  const isNew = (m: DMMessage) => new Date(m.created_at).getTime() > openedAt
+  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m))
+  const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
+    ? lastIncoming.content.startsWith('[SYSTEM]')
+      ? lastIncoming.content.replace('[SYSTEM]', '').trim()
+      : `${senderName(lastIncoming)}: ${lastIncoming.content}`
+    : ""
+
   return (
     <>
+      {isReconnecting && (
+        <p role="status" className="px-4 py-1.5 text-[10px] font-mono text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
+          연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요
+        </p>
+      )}
+      {/* 새 메시지를 스크린리더가 읽는다 (A11Y-05). 목록 전체를 role="log"로 하면 위로 불러온 옛 메시지까지 읽어서 마지막 한 개만 */}
+      <p className="sr-only" aria-live="polite">{announce}</p>
       <div
         ref={scrollRef}
         onScroll={onScroll}
@@ -56,18 +78,19 @@ export default function MessageList({
               )}
             </div>
 
-            {messages.map((msg) => {
-              const senderId = msg.sender_id || msg.user_id
-              const isOwn = senderId === userId || !!ownMessageIds?.has(msg.id)
-
+            {messages.map((msg, i) => {
+              const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)
               return (
-                <MessageItem
-                  key={msg.id}
-                  message={msg}
-                  isOwn={isOwn}
-                  isThemeAmber={isThemeAmber}
-                  onDelete={() => onDeleteMessage(msg.id)}
-                />
+                <Fragment key={msg.clientKey ?? msg.id}>
+                  {day && <DayDivider label={day} />}
+                  <MessageItem
+                    message={msg}
+                    isOwn={isOwn(msg)}
+                    isThemeAmber={isThemeAmber}
+                    onDelete={onDeleteMessage}
+                    animate={isNew(msg)}
+                  />
+                </Fragment>
               )
             })}
           </>
@@ -89,3 +112,4 @@ export default function MessageList({
     </>
   )
 }
+

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Activity } from "lucide-react"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
@@ -35,6 +35,7 @@ export default function ChatSidebar() {
   const { 
     messages, 
     onlineCount, 
+    isReconnecting,
     handleSendMessage, 
     handleDeleteMessage,
     loading, 
@@ -50,10 +51,11 @@ export default function ChatSidebar() {
   // 탭 배지 (헤더·하단바 합계와 같은 규칙)
   const unreadCounts = selectUnreadCounts({ unreadState, joinedRooms })
 
-  const openProfile = (id: string) => {
+  // 메시지 항목(memo)이 다시 그려지지 않게 같은 함수 유지
+  const openProfile = useCallback((id: string) => {
     setSelectedProfileId(id)
     setIsProfileOpen(true)
-  }
+  }, [])
 
   // 화면에 보이는 대화의 안 읽음은 0 — 탭·목록·프로필 DM·채팅 다시 열기 등 어느 경로로 보이게 됐든
   useEffect(() => {
@@ -94,7 +96,7 @@ export default function ChatSidebar() {
             stiffness: 200,
             right: { duration: 0.3 }
           }}
-          className={`fixed top-0 right-0 h-full w-full md:w-[400px] bg-slate-900/95 border-l border-white/10 z-[49] flex flex-col shadow-[-20px_0_50px_rgba(0,0,0,0.5)] ${isMobile ? 'pb-[72px]' : ''}`}
+          className={`fixed top-0 right-0 h-full w-full md:w-[400px] bg-slate-900/95 border-l border-white/10 z-[49] flex flex-col shadow-[-20px_0_50px_rgba(0,0,0,0.5)] ${isMobile ? 'pb-[calc(72px+env(safe-area-inset-bottom))]' : ''}`}
         >
           {/* Header */}
           <div className="p-4 border-b border-cyan-500/20 bg-cyan-500/5">
@@ -135,6 +137,7 @@ export default function ChatSidebar() {
                 cityName={selectedCity?.name || ''}
                 messages={messages}
                 onlineCount={onlineCount}
+                isReconnecting={isReconnecting}
                 userId={user?.id}
                 onSendMessage={handleSendMessage}
                 onProfileClick={openProfile}

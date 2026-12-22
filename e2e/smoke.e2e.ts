@@ -70,13 +70,14 @@ test.describe('desktop', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('채팅 터미널이 열리고 로그인 전에는 입력이 막혀 있다', async ({ page }) => {
+  test('채팅 터미널이 열리고 로그인 전에는 입력창 대신 로그인 버튼이 있다', async ({ page }) => {
     await page.goto('/')
     await selectCity(page, 'Seoul')
     await page.getByTitle('실시간 채팅').click()
     await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
     await expect(page.getByText('CITY HUB')).toBeVisible()
-    await expect(page.getByPlaceholder('Enter message...')).toBeDisabled()
+    await expect(page.getByPlaceholder('Enter message...')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '로그인하고 대화에 참여하기' })).toBeVisible()
   })
 })
 
