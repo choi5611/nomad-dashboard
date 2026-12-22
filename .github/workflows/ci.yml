@@ -47,6 +47,25 @@ jobs:
           --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check seed list
+        # 기록 방식으로 바뀌기 전 main(migrate.sh가 없는 main)에 있던 마이그레이션은 옛 migrate job이 이미 운영에 적용했으므로
+        # migrate.sh의 채워 넣기 목록에 모두 있어야 다시 적용되지 않음. main push면 직전 main, 그 밖에는 origin/main과 비교
+        # shortcut: 전환용 검사, migrate.sh가 main에 들어간 뒤로는 항상 바로 통과하므로 그때 지워도 됨
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=origin/main
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then base=$BEFORE; fi
+          git cat-file -e "$base^{commit}" || { echo "::error::비교할 main 커밋($base)을 찾지 못함"; exit 1; }
+          if git cat-file -e "$base:supabase/migrate.sh" 2>/dev/null; then echo "이미 기록 방식"; exit 0; fi
+          missing=0
+          for f in $(git ls-tree --name-only "$base" supabase/migrations/ | grep '\.sql$'); do
+            v=$(basename "$f"); v=${v%%_*}
+            grep -q "('$v'," supabase/migrate.sh || { echo "::error file=supabase/migrate.sh::$f 는 옛 migrate job이 운영에 적용했는데 채워 넣기 목록에 없음"; missing=1; }
+          done
+          exit $missing
       - name: Load production schema
         id: schema
         env:

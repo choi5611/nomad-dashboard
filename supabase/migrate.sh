@@ -8,7 +8,7 @@ dir=$(dirname "$0")/migrations
 psql() { command psql "$db" -X -q -v ON_ERROR_STOP=1 "$@"; }
 
 # 기록을 남기기 전(main push의 git diff로 고르던 때)에 운영에 이미 적용된 버전. 이미 있으면 아무 일 없음
-# 이 목록 밖의 파일이 옛 방식으로 운영에 들어갔다면 여기에 추가해야 다시 적용되지 않는다
+# 이 목록 밖의 파일이 옛 방식으로 운영에 들어갔다면 여기에 추가해야 다시 적용되지 않는다 (CI db-test의 "Check seed list"가 검사)
 psql -c "insert into supabase_migrations.schema_migrations (version, name) values
   ('20261101090001', 'notifications_comment_id'),
   ('20261101090002', 'realtime_rooms_publication'),
@@ -31,6 +31,7 @@ psql -c "insert into supabase_migrations.schema_migrations (version, name) value
   ('20261222090000', 'room_owner_transfer_and_delete'),
   ('20261222090100', 'group_history_after_join'),
   ('20261222090200', 'delete_own_message_5min'),
+  ('20261222100000', 'lounge_owner_privacy'),
   ('20261222100100', 'mention_trailing_punctuation'),
   ('20261222110000', 'qa_test_accounts')
 on conflict (version) do nothing"
