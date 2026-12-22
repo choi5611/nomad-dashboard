@@ -394,6 +394,37 @@ describe('CommunitySidebar 조회 실패 (BUG-03)', () => {
 const emptyCity = () => useStore.setState({ selectedCity: city('Empty') })
 const empty = (text: string) => screen.findByText(text, { exact: false })
 
+describe('CommunitySidebar 빈 목록 문구 (UX-11)·인기 태그 (UX-14)', () => {
+  beforeEach(emptyCity)
+
+  it('걸러서 없을 때는 "첫 글을 써 달라" 대신 무엇으로 걸러서 없는지 알려 준다', async () => {
+    renderSidebar()
+    await empty('아직 게시글이 없습니다.')
+
+    fireEvent.click(screen.getByRole('button', { name: '맛집' }))
+    await empty('아직 맛집 글이 없어요.')
+    fireEvent.click(screen.getByRole('button', { name: '전체' }))
+
+    fireEvent.change(screen.getByPlaceholderText(/Search posts/), { target: { value: '없는말' } })
+    await empty("'없는말' 검색 결과가 없어요.")
+    expect(screen.queryByText(/첫 번째 소식/)).toBeNull()
+  })
+
+  it('인기 태그는 본문 태그처럼 TAG 필터로 건다 (검색창에 넣지 않음), 초기화하면 풀린다', async () => {
+    renderSidebar()
+    await empty('아직 게시글이 없습니다.')
+
+    fireEvent.click(screen.getByRole('button', { name: '#카페' }))
+    await empty('#카페 태그가 달린 글이 없어요.')
+    expect(screen.getByText('TAG:')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Search posts/)).toHaveValue('')
+    expect(h.ilikes).toEqual(['%#카페%'])
+
+    fireEvent.click(screen.getByRole('button', { name: '필터 초기화' }))
+    await empty('아직 게시글이 없습니다.')
+  })
+})
+
 describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
   beforeEach(emptyCity)
 
