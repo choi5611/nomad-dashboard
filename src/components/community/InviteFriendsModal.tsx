@@ -28,6 +28,8 @@ export default function InviteFriendsModal({
 
   // 이미 방에 있는 친구 제외
   const inviteableFriends = friends.filter(f => !currentMemberIds.includes(f.id))
+  // 고른 뒤 목록에서 빠진 친구(친구 끊김·먼저 초대됨)는 빼고 보냄 (하나라도 친구가 아니면 묶음 전체가 RLS로 실패)
+  const inviteIds = selectedIds.filter(id => inviteableFriends.some(f => f.id === id))
   
   const filteredFriends = inviteableFriends.filter(f => 
     f.username.toLowerCase().includes(searchTerm.toLowerCase())
@@ -40,11 +42,11 @@ export default function InviteFriendsModal({
   }
 
   const handleInvite = async () => {
-    if (selectedIds.length === 0) return
+    if (inviteIds.length === 0) return
     setIsInviting(true)
 
     try {
-      const newMembers = selectedIds.map(userId => ({
+      const newMembers = inviteIds.map(userId => ({
         room_id: roomId,
         user_id: userId
       }))
@@ -56,7 +58,7 @@ export default function InviteFriendsModal({
 
       if (error) throw error
 
-      toast.success(`${selectedIds.length}명의 친구를 초대했습니다!`)
+      toast.success(`${inviteIds.length}명의 친구를 초대했습니다!`)
       onSuccess()
       handleClose()
     } catch (err: any) {
@@ -158,11 +160,11 @@ export default function InviteFriendsModal({
           {/* Footer */}
           <div className="pt-6 mt-4 border-t border-white/5">
             <button
-              disabled={selectedIds.length === 0 || isInviting}
+              disabled={inviteIds.length === 0 || isInviting}
               onClick={handleInvite}
               className="w-full py-3 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2"
             >
-              {isInviting ? <Loader2 className="w-4 h-4 animate-spin" /> : `Send Invitations (${selectedIds.length})`}
+              {isInviting ? <Loader2 className="w-4 h-4 animate-spin" /> : `Send Invitations (${inviteIds.length})`}
             </button>
           </div>
         </motion.div>

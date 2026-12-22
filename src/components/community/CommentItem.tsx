@@ -36,10 +36,14 @@ export default function CommentItem({
 
   // @username 및 #hashtag 패턴을 모두 찾아 하이라이트 적용
   const formatContent = (content: string) => {
-    // @멘션과 #해시태그를 모두 캡처하는 정규식
-    const parts = content.split(/(@[\w.가-힣]+|#[^\s#]+)/)
+    // @멘션과 #해시태그를 모두 캡처하는 정규식. 멘션은 알림 트리거(notify_on_comment)와 같게 닉네임 글자(영문·숫자·_·한글)까지
+    const parts = content.split(/(@[\w가-힣]+|#[^\s#]+)/)
+    let offset = 0
     return parts.map((part, i) => {
-      if (part.startsWith("@")) {
+      const before = content[offset - 1] ?? ""
+      offset += part.length
+      // 앞이 영문·숫자·_ 면 이메일(a@b.com)이라 멘션 아님 (트리거의 lookbehind와 같음, JS lookbehind는 구형 Safari에서 문법 오류라 직접 검사)
+      if (part.startsWith("@") && !/\w/.test(before)) {
         return <span key={i} className="text-cyan-400 font-medium">{part}</span>
       }
       if (part.startsWith("#")) {

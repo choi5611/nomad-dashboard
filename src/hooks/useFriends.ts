@@ -46,6 +46,8 @@ export function useFriends(user: User | null, profile: Profile | null) {
       })
 
       setFriends(formattedFriends)
+      // 그룹 만들기로 고른 사람이 더 이상 수락된 친구가 아니면 선택에서 뺀다 (섞이면 멤버 insert 전체가 RLS로 실패)
+      setSelectedIds(prev => prev.filter(id => formattedFriends.some(f => f.id === id && f.status === 'accepted')))
     } catch (err) {
       console.error(err)
     } finally {

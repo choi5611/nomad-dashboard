@@ -37,7 +37,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   // 헤더 이름은 실시간 갱신되는 내 방 목록에서 읽는다 (목록과 같은 규칙: 나에게만 보이는 이름 우선). DM이거나 목록에 아직 없으면 열 때 받은 이름
   const joinedRoom = useStore((s) => chat.type === 'dm' ? undefined : s.joinedRooms.find((r) => r.id === chat.id))
   const displayName = joinedRoom ? joinedRoom.custom_name || joinedRoom.name : chat.name
-  const { friends } = useFriends(user, profile)
+  // 초대는 수락된 친구만 (요청 중인 사람이 섞이면 묶음 insert 전체가 RLS로 실패)
+  const { acceptedFriends } = useFriends(user, profile)
   const previousScrollHeightRef = useRef<number>(0)
   const previousScrollTopRef = useRef<number>(0)
 
@@ -269,7 +270,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         onClose={() => setIsInviteModalOpen(false)}
         roomId={chat.id}
         currentMemberIds={memberIds}
-        friends={friends}
+        friends={acceptedFriends}
         onSuccess={fetchRoomInfo}
       />
 
