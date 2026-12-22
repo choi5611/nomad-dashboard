@@ -117,6 +117,15 @@ export default function CommunitySidebar() {
     if (isTargetError) toast.error("글을 불러오지 못했어요")
   }, [isTargetError])
 
+  // 검색·태그·카테고리로 걸렀는데 없으면 '첫 글을 써 달라' 대신 걸러서 없다고 알려 준다
+  const emptyMessage = debouncedSearchQuery
+    ? `'${debouncedSearchQuery}' 검색 결과가 없어요.`
+    : selectedTag
+      ? `#${selectedTag} 태그가 달린 글이 없어요.`
+      : activeTab !== "all"
+        ? `아직 ${TABS.find((tab) => tab.id === activeTab)?.label} 글이 없어요.`
+        : null
+
   const renderPost = (post: (typeof posts)[number]) => {
     const TypeIcon = typeIcons[post.category as keyof typeof typeIcons] || Building2
     const typeLabel = typeLabels[post.category as keyof typeof typeLabels] || "기타"
@@ -224,7 +233,7 @@ export default function CommunitySidebar() {
           {POPULAR_TAGS.map(tag => (
             <button
               key={tag}
-              onClick={() => setSearchQuery(`#${tag}`)}
+              onClick={() => setSelectedTag(tag)}
               className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/5 text-white/40 hover:text-cyan-400 hover:border-cyan-500/30 hover:bg-cyan-500/5 transition-all"
             >
               #{tag}
@@ -307,7 +316,9 @@ export default function CommunitySidebar() {
             <ErrorState message="글을 불러오지 못했어요." onRetry={() => refetch()} />
           ) : (
             <div className="flex flex-col items-center justify-center h-40 text-white/30 text-center px-6">
-              <p className="text-sm">아직 게시글이 없습니다.<br/>첫 번째 소식을 들려주세요!</p>
+              <p className="text-sm">
+                {emptyMessage ?? <>아직 게시글이 없습니다.<br/>첫 번째 소식을 들려주세요!</>}
+              </p>
             </div>
           )}
         </div>
