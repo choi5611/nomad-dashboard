@@ -9,6 +9,9 @@ import { useMessageDeletion } from "./useMessageDeletion"
 import type { ChatInfo, DMMessage } from "@/types/message"
 import type { User } from "@supabase/supabase-js"
 
+// 정리 직후 같은 대화를 다시 열어도(StrictMode 포함) 채널 이름이 겹치지 않게 (RT-04)
+let channelSeq = 0
+
 export function useMessages(chat: ChatInfo, user: User | null) {
   const queryClient = useQueryClient()
   // 실시간으로 들어오는 메시지를 담는 버퍼 (캐시와 별개로 관리)
@@ -45,60 +48,57 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     )
   }, [data, realtimeBuffer, withDeleted])
 
-  // 3. 실시간 구독
+  // 3. 실시간 구독 — 서버 필터로 이 대화 것만 받는다 (RT-02, 예전엔 전 세계 direct_messages를 받아 앱에서 거름)
+  //    DM: 상대가 보낸 것 + 내가(어느 기기에서든) 상대에게 보낸 것 / 방: 이 방 것. RLS는 그대로 적용됨
   const joinedAt = membershipData?.joinedAt
   useEffect(() => {
     if (!user || !joinedAt) return
     let closed = false
+    const isDm = chat.type === 'dm'
+    const filters = isDm ? [`sender_id=eq.${chat.id}`, `receiver_id=eq.${chat.id}`] : [`room_id=eq.${chat.id}`]
 
-    const tableName = 'direct_messages' // 모든 채팅(DM, Group, Open)을 direct_messages 테이블로 통합
-    // 필터 제거: RLS 정책과 충돌 방지를 위해 모든 이벤트를 수신하고 내부에서 거름
-    const filterConfig = undefined 
+    const onInsert = async (row: Record<string, unknown>) => {
+      const newMessage = row as unknown as DMMessage
+      const senderId = newMessage.sender_id || newMessage.user_id
 
+      // 1. 방 ID 체크: DM 화면은 room_id 없는 행만, 방 화면은 이 방 행만 (DM이 방에 섞이지 않게)
+      if ((newMessage.room_id ?? null) !== (isDm ? null : chat.id)) return
 
-    const channel = supabase
-      .channel(`chat:${chat.id}:${Date.now()}`) // 매번 새로운 고유 채널 생성
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: tableName,
-        filter: filterConfig
-      }, async (payload) => {
-        const newMessage = payload.new as DMMessage
-        const senderId = newMessage.sender_id || newMessage.user_id
+      // 2. DM 보안 필터링
+      if (isDm) {
+        const isMyDM = (newMessage.sender_id === user.id && newMessage.receiver_id === chat.id) ||
+                       (newMessage.sender_id === chat.id && newMessage.receiver_id === user.id)
+        if (!isMyDM) return
+      }
 
-        // 1. 방 ID 체크: DM 화면은 room_id 없는 행만, 방 화면은 이 방 행만 (DM이 방에 섞이지 않게)
-        if ((newMessage.room_id ?? null) !== (chat.type === 'dm' ? null : chat.id)) return
+      // 익명(라운지) 메시지는 실명 프로필을 붙이지 않는다 — 아바타/국가코드로 익명성이 깨짐
+      if (!newMessage.sender && !newMessage.is_anonymous) {
+        const { data: p } = await supabase.from('profiles').select('username, avatar_url, country_code').eq('id', senderId!).single()
+        if (p) newMessage.sender = p
+      }
+      if (closed) return
 
-        // 2. DM 보안 필터링
-        if (chat.type === 'dm') {
-          const isMyDM = (newMessage.sender_id === user.id && newMessage.receiver_id === chat.id) ||
-                         (newMessage.sender_id === chat.id && newMessage.receiver_id === user.id);
-          if (!isMyDM) return;
-        }
+      // 실시간 버퍼 업데이트
+      setRealtimeBuffer(prev => {
+        if (prev.some(msg => msg.id === newMessage.id)) return prev
+        return [...prev, newMessage]
+      })
 
+      if (senderId !== user.id) {
+        useStore.getState().resetUnread(isDm ? 'dm' : 'room', chat.id)
+      }
+    }
 
-        // 익명(라운지) 메시지는 실명 프로필을 붙이지 않는다 — 아바타/국가코드로 익명성이 깨짐
-        if (!newMessage.sender && !newMessage.is_anonymous) {
-          const { data: p } = await supabase.from('profiles').select('username, avatar_url, country_code').eq('id', senderId!).single()
-          if (p) newMessage.sender = p
-        }
-
-        // 실시간 버퍼 업데이트
-        setRealtimeBuffer(prev => {
-            if (prev.some(msg => msg.id === newMessage.id)) return prev
-            return [...prev, newMessage]
+    const channel = supabase.channel(`chat:${chat.type}:${chat.id}:${++channelSeq}`)
+    for (const filter of filters) {
+      channel
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter }, (payload) => onInsert(payload.new))
+        // 메시지 UPDATE는 삭제(delete_own_message)뿐
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'direct_messages', filter }, (payload) => {
+          if (payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
         })
-        
-        if (senderId !== user.id) {
-          useStore.getState().resetUnread(chat.type === 'dm' ? 'dm' : 'room', chat.id)
-        }
-        
-      })
-      // 메시지 UPDATE는 삭제(delete_own_message)뿐. 다른 방 메시지 id는 이 목록에 없어 표시에 영향 없음
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: tableName }, (payload) => {
-        if (payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
-      })
+    }
+    channel
       .subscribe((status) => {
         if (closed) return
         if (status !== 'SUBSCRIBED') {
