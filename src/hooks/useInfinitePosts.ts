@@ -1,5 +1,6 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
+import { useAuth } from "@/store/useAuth"
 import { sanitizeSearchQuery, sanitizeHashtag } from "@/utils/sanitize"
 import type { SearchablePost } from "@/types/db"
 
@@ -14,19 +15,47 @@ interface UseInfinitePostsProps {
 
 const POSTS_PER_PAGE = 10
 
-// 뷰의 데이터를 기존 PostCard가 기대하는 구조로 변환 (likes_count, comments_count는 뷰에서 이미 숫자로 제공됨)
-const withProfiles = (post: SearchablePost) => ({
-  ...post,
+// 뷰의 데이터를 PostCard가 기대하는 구조로 변환 (likes_count, comments_count는 뷰에서 이미 숫자로 제공됨)
+// liked_by_me: 지금 로그인한 사람이 좋아요했는지
+const toPost = (row: SearchablePost, likedIds: Set<string>) => ({
+  ...row,
+  liked_by_me: likedIds.has(row.id),
   profiles: {
-    username: post.author_username,
-    avatar_url: post.author_avatar_url
+    username: row.author_username,
+    avatar_url: row.author_avatar_url
   }
 })
+export type FeedPost = ReturnType<typeof toPost>
+
+// 이 글들 중 내가 좋아요한 글을 한 번에 조회 (글마다 따로 물으면 한 페이지에 요청 11개). 로그아웃이면 조회 안 함
+async function fetchLikedIds(viewerId: string | undefined, postIds: string[]): Promise<Set<string>> {
+  if (!viewerId || postIds.length === 0) return new Set()
+  const { data, error } = await supabase
+    .from("likes")
+    .select("post_id")
+    .eq("user_id", viewerId)
+    .in("post_id", postIds)
+  if (error) throw error
+  return new Set((data ?? []).map((l: { post_id: string }) => l.post_id))
+}
+
+// 캐시에 있는 그 글(피드 페이지들·id로 가져온 글)을 모두 고친다. update가 null을 돌려주면 목록에서 뺀다
+export function updateCachedPost(queryClient: QueryClient, postId: string, update: (post: FeedPost) => FeedPost | null) {
+  queryClient.setQueriesData<unknown>({ queryKey: ["posts"] }, (old: unknown) => {
+    if (!old || typeof old !== "object") return old
+    if ("pages" in old) {
+      const data = old as InfiniteData<FeedPost[]>
+      return { ...data, pages: data.pages.map((page) => page.flatMap((p) => (p.id === postId ? (update(p) ?? []) : [p]))) }
+    }
+    return "id" in old && old.id === postId ? update(old as FeedPost) : old
+  })
+}
 
 // 알림으로 간 글이 불러온 목록에 없을 때 id로 한 번 가져온다 (지워졌으면 null)
 export function usePostById(postId: string | undefined, enabled: boolean) {
+  const viewerId = useAuth((state) => state.user?.id)
   return useQuery({
-    queryKey: ["posts", "byId", postId],
+    queryKey: ["posts", "byId", postId, viewerId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("searchable_posts")
@@ -34,7 +63,7 @@ export function usePostById(postId: string | undefined, enabled: boolean) {
         .eq("id", postId!)
         .maybeSingle<SearchablePost>()
       if (error) throw error
-      return data && withProfiles(data)
+      return data && toPost(data, await fetchLikedIds(viewerId, [data.id]))
     },
     enabled: !!postId && enabled,
   })
@@ -48,8 +77,10 @@ export function useInfinitePosts({
   authorId, 
   likedByUserId 
 }: UseInfinitePostsProps) {
+  // 로그인한 사람이 바뀌면 좋아요 표시(liked_by_me)를 다시 받도록 키에 넣는다
+  const viewerId = useAuth((state) => state.user?.id)
   return useInfiniteQuery({
-    queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId],
+    queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, viewerId],
     queryFn: async ({ pageParam }) => {
       // 일반 posts 테이블 대신, 댓글까지 합쳐진 searchable_posts 뷰를 조회합니다.
       // 커서 방식: 마지막 글보다 오래된 글만 가져와서, 스크롤 중 새 글이 올라와도 같은 글이 두 번 나오지 않음
@@ -109,7 +140,9 @@ export function useInfinitePosts({
 
       if (error) throw error
 
-      return (data || []).map(withProfiles)
+      const rows = data || []
+      const likedIds = await fetchLikedIds(viewerId, rows.map((r) => r.id))
+      return rows.map((row) => toPost(row, likedIds))
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {

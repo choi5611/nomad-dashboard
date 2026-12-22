@@ -27,6 +27,7 @@ interface PostCardProps {
     } | null
     likes_count?: number
     comments_count?: number
+    liked_by_me?: boolean
   }
   typeIcon: LucideIcon | React.ElementType
   typeLabel: string
@@ -56,12 +57,8 @@ const PostCard = memo(function PostCard({
   const formattedDate = new Date(post.created_at).toLocaleDateString()
   const isAuthor = user?.id === post.author_id
 
-  // 좋아요 훅
-  const { isLiked, likeCount, toggleLike } = usePostLike(
-    post.id,
-    user,
-    post.likes_count || 0
-  )
+  // 좋아요 훅 (좋아요 여부는 피드가 페이지마다 한 번에 받아 둔 값)
+  const { isLiked, likeCount, toggleLike } = usePostLike(post, user)
 
   // 이미지 캐러셀 훅
   const images = post.image_urls || []

@@ -1,0 +1,98 @@
+import { renderHook, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { createElement, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query'
+import type { User } from '@supabase/supabase-js'
+import { useAuth } from '@/store/useAuth'
+import { useInfinitePosts, updateCachedPost, type FeedPost } from './useInfinitePosts'
+
+// supabase.from(table)의 체인 호출을 기록하고, 테이블마다 테스트가 정한 행을 돌려준다 (sent: 실제로 보낸 요청 순서)
+type Call = { table: string; ops: unknown[][] }
+const h = vi.hoisted(() => ({ calls: [] as Call[], sent: [] as string[], rows: {} as Record<string, unknown[]> }))
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => {
+      const call: Call = { table, ops: [] }
+      h.calls.push(call)
+      const q: Record<string, unknown> = {}
+      for (const m of ['select', 'order', 'limit', 'lt', 'eq', 'in', 'ilike', 'returns']) {
+        q[m] = (...args: unknown[]) => {
+          call.ops.push([m, ...args])
+          return q
+        }
+      }
+      q.then = (resolve: (v: unknown) => void) => {
+        h.sent.push(table)
+        resolve({ data: h.rows[table] ?? [], error: null })
+      }
+      return q
+    },
+  },
+}))
+
+const row = (id: string, minute = 0) => ({
+  id, content: `${id} 내용`, category: 'tip', created_at: `2026-12-22T00:${String(minute).padStart(2, '0')}:00+00:00`,
+  author_id: 'a', author_username: 'writer', author_avatar_url: null, image_urls: null, likes_count: 1, comments_count: 0, city_id: 'seoul',
+})
+const ops = (table: string, op: string) => h.calls.filter((c) => c.table === table).flatMap((c) => c.ops.filter((o) => o[0] === op))
+
+function setup(props: Parameters<typeof useInfinitePosts>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+  return renderHook(() => useInfinitePosts(props), { wrapper })
+}
+
+beforeEach(() => {
+  h.calls = []
+  h.sent = []
+  h.rows = {}
+  useAuth.setState({ user: { id: 'me' } as User })
+})
+
+describe('useInfinitePosts 좋아요 여부 (PERF-05)', () => {
+  it('되어야 함: 한 페이지에 글 조회 1번 + 내 좋아요 조회 1번(그 페이지 글 id로), 글마다 liked_by_me', async () => {
+    h.rows = { searchable_posts: [row('p1'), row('p2'), row('p3')], likes: [{ post_id: 'p2' }] }
+    const { result } = setup({ category: 'all', cityId: 'seoul' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(result.current.data!.pages[0].map((p) => [p.id, p.liked_by_me])).toEqual([['p1', false], ['p2', true], ['p3', false]])
+    expect(h.sent).toEqual(['searchable_posts', 'likes'])
+    expect(ops('likes', 'eq')).toEqual([['eq', 'user_id', 'me']])
+    expect(ops('likes', 'in')).toEqual([['in', 'post_id', ['p1', 'p2', 'p3']]])
+  })
+
+  it('막혀야 함: 로그아웃이면 좋아요를 묻지 않고 모두 false', async () => {
+    useAuth.setState({ user: null })
+    h.rows = { searchable_posts: [row('p1')], likes: [{ post_id: 'p1' }] }
+    const { result } = setup({ category: 'all', cityId: 'seoul' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(result.current.data!.pages[0][0].liked_by_me).toBe(false)
+    expect(h.sent).toEqual(['searchable_posts'])
+  })
+
+})
+
+describe('updateCachedPost', () => {
+  const post = (id: string) => ({ id, likes_count: 1, liked_by_me: false }) as FeedPost
+
+  it('피드 페이지와 id로 가져온 글을 같이 고치고, null이면 빼며, 다른 글·다른 모양의 캐시는 그대로', () => {
+    const client = new QueryClient()
+    const feed: InfiniteData<FeedPost[]> = { pages: [[post('a'), post('b')], [post('c')]], pageParams: [null, 'x'] }
+    client.setQueryData(['posts', 'all'], feed)
+    client.setQueryData(['posts', 'byId', 'b'], post('b'))
+    client.setQueryData(['posts', 'count'], 7)
+
+    updateCachedPost(client, 'b', (p) => ({ ...p, liked_by_me: true }))
+    expect(client.getQueryData<InfiniteData<FeedPost[]>>(['posts', 'all'])!.pages[0][1].liked_by_me).toBe(true)
+    expect(client.getQueryData<FeedPost>(['posts', 'byId', 'b'])!.liked_by_me).toBe(true)
+
+    updateCachedPost(client, 'b', () => null)
+    const after = client.getQueryData<InfiniteData<FeedPost[]>>(['posts', 'all'])!
+    expect(after.pages.map((page) => page.map((p) => p.id))).toEqual([['a'], ['c']])
+    expect(after.pages[0][0]).toBe(feed.pages[0][0]) // 다른 글은 같은 객체 (카드 다시 그리기 없음)
+    expect(after.pageParams).toEqual([null, 'x'])
+    expect(client.getQueryData(['posts', 'byId', 'b'])).toBeNull()
+    expect(client.getQueryData(['posts', 'count'])).toBe(7)
+  })
+})
