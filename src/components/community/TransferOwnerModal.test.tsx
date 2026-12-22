@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
@@ -71,5 +71,17 @@ describe('TransferOwnerModal (실명 그룹 방장 넘기기)', () => {
     expect(toast.error).toHaveBeenCalledWith('방장을 넘기지 못했어요: 방에 있는 다른 멤버에게만 넘길 수 있어요')
     expect(onTransferred).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('dialog: 방장 넘기기 창 위 확인창에서 Esc는 확인창만 닫는다 (A11Y-01)', async () => {
+    const { onClose } = renderModal()
+    expect(screen.getByRole('dialog', { name: '방장 넘기기' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByText('name-b'))
+    expect(screen.getAllByRole('dialog', { name: '방장 넘기기' })).toHaveLength(2)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(h.rpc).not.toHaveBeenCalled()
   })
 })

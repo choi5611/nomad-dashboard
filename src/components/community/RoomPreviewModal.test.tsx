@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import type { ChatRoom } from '@/types/friend'
@@ -28,5 +28,20 @@ describe('RoomPreviewModal 방 종류별 문구 (BUG-06)', () => {
   it('막혀야 함: 이미 들어온 방(입장 동작 없음)에는 입장 버튼이 없다', () => {
     render(<RoomPreviewModal isOpen onClose={vi.fn()} room={lounge} />)
     expect(screen.queryByRole('button', { name: /Establish Connection/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('RoomPreviewModal dialog (A11Y-01)', () => {
+  it('방 이름이 창 이름, Esc로 닫힌다', () => {
+    const onClose = vi.fn()
+    render(<RoomPreviewModal isOpen onClose={onClose} room={lounge} />)
+    expect(screen.getByRole('dialog', { name: 'Lounge' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 닫혀 있으면 그리지 않는다', () => {
+    render(<RoomPreviewModal isOpen={false} onClose={vi.fn()} room={lounge} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

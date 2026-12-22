@@ -211,3 +211,16 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
     expect(h.rpcs[0][1]).not.toHaveProperty('custom_name')
   })
 })
+
+describe('CreateChatModal dialog (A11Y-01)', () => {
+  it('만들기 창은 이름 칸에 바로 포커스, 수정 창은 창에 포커스 (각각 이름이 붙은 dialog)', () => {
+    const { unmount } = render(<CreateChatModal isOpen onClose={vi.fn()} user={me} onSuccess={vi.fn()} />)
+    expect(screen.getByRole('dialog', { name: 'Create Channel' })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/서울노마드/)).toHaveFocus()
+    unmount()
+
+    const room: ChatRoom = { id: 'g1', name: 'Team', is_open: false, is_anonymous: false, description: null, tags: [] }
+    render(<CreateChatModal isOpen onClose={vi.fn()} user={me} onSuccess={vi.fn()} initialData={room} />)
+    expect(screen.getByRole('dialog', { name: 'Update Channel' })).toHaveFocus()
+  })
+})

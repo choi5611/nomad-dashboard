@@ -87,3 +87,18 @@ describe('InviteFriendsModal', () => {
     quiet.mockRestore()
   })
 })
+
+describe('InviteFriendsModal dialog (A11Y-01)', () => {
+  it('이름이 붙은 dialog, Esc로 닫으면 고른 친구를 비워 다음에 다시 열 때 남지 않는다', async () => {
+    const onClose = vi.fn()
+    const { rerender } = render(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
+    expect(screen.getByRole('dialog', { name: 'Invite Nomads' })).toBeInTheDocument()
+    await userEvent.click(screen.getByText('bob'))
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    rerender(<InviteFriendsModal {...props} isOpen={false} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
+    rerender(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Send Invitations (0)' })).toBeDisabled()
+  })
+})
