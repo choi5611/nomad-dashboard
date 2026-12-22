@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { supabase } from '@/lib/supabase'
 import { useStore, selectUnreadCounts } from './useStore'
+import { useAuth } from './useAuth'
 import type { City } from './useStore'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -31,6 +32,8 @@ describe('fetchJoinedRooms 방장', () => {
   const selects: [string, unknown][] = []
   function mockSupabase(owners: { data: unknown; error: unknown }, names: { data: unknown; error: unknown } = { data: [{ room_id: 'l', custom_name: '내 라운지' }], error: null }) {
     selects.length = 0
+    // 받는 사이 계정이 바뀌지 않은 경우 (바뀐 경우는 useStoreFetch.test.ts)
+    useAuth.setState({ user: { id: 'me' } as never })
     const data: Record<string, unknown> = {
       room_members: [{ room_id: 'g' }, { room_id: 'mine' }, { room_id: 'l' }],
       chat_rooms: [
