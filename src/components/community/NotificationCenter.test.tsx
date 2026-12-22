@@ -1,18 +1,28 @@
-import { render, act } from '@testing-library/react'
+import { render, act, fireEvent, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/store/useAuth'
+import { useStore } from '@/store/useStore'
 import NotificationCenter from './NotificationCenter'
 
 // 채널을 호출마다 새 객체로 만들어, 어떤 이름의 채널이 정리됐는지 추적한다
-const h = vi.hoisted(() => ({ channels: [] as { name: string }[] }))
+const h = vi.hoisted(() => ({
+  channels: [] as { name: string }[],
+  notifications: [] as Record<string, unknown>[],
+  // 알림을 눌렀을 때 글 조회(from('posts')...maybeSingle()) 결과
+  post: { data: null, error: null } as { data: { city_id: string } | null; error: { message: string } | null },
+}))
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 vi.mock('@/lib/supabase', () => {
-  // 알림 목록 조회: from().select().eq().order().limit() → { data: [], error: null }
+  // 알림 목록 조회: from().select().eq().order().limit() → { data: 알림, error: null } (읽음 처리 update도 같은 체인)
   const query: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'order', 'limit']) query[m] = () => query
-  query.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null })
+  for (const m of ['select', 'eq', 'order', 'limit', 'update']) query[m] = () => query
+  query.then = (resolve: (v: unknown) => void) => resolve({ data: h.notifications, error: null })
+  query.maybeSingle = async () => h.post
   return {
     supabase: {
       from: vi.fn(() => query),
@@ -40,6 +50,7 @@ async function mount() {
 describe('NotificationCenter 실시간 채널', () => {
   beforeEach(() => {
     h.channels = []
+    h.notifications = []
     vi.mocked(supabase.channel).mockClear()
     vi.mocked(supabase.removeChannel).mockClear()
     useAuth.setState({ user: me })
@@ -72,5 +83,52 @@ describe('NotificationCenter 실시간 채널', () => {
     useAuth.setState({ user: null })
     await mount()
     expect(supabase.channel).not.toHaveBeenCalled()
+  })
+})
+
+describe('NotificationCenter 글 알림 누르기', () => {
+  const city = (name: string) => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode: 'KR', currencyCode: 'KRW' })
+
+  beforeEach(() => {
+    h.notifications = [{
+      id: 'n1', type: 'comment', post_id: 'p1', comment_id: 'c1', sender_id: 's1', is_read: false,
+      created_at: new Date().toISOString(), sender_profile: { username: '친구', avatar_url: '' },
+    }]
+    vi.mocked(toast.error).mockClear()
+    useAuth.setState({ user: me })
+    useStore.setState({ cities: [city('Seoul'), city('Busan')], selectedCity: city('Seoul'), navigationTarget: null, isSidebarOpen: false })
+  })
+
+  async function clickNotification() {
+    await mount()
+    fireEvent.click(screen.getByLabelText('알림'))
+    await act(async () => {
+      fireEvent.click(screen.getByText('친구'))
+    })
+  }
+
+  it('다른 도시 글의 댓글 알림: 그 도시로 바꾸고 그 글·댓글로 이동', async () => {
+    h.post = { data: { city_id: 'busan' }, error: null }
+    await clickNotification()
+    const s = useStore.getState()
+    expect(s.selectedCity?.name).toBe('Busan')
+    expect(s.navigationTarget).toEqual({ postId: 'p1', commentId: 'c1' })
+    expect(s.isSidebarOpen).toBe(true)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 지워진 글이면 "삭제된 글이에요"만 띄우고 사이드바를 열지 않는다', async () => {
+    h.post = { data: null, error: null }
+    await clickNotification()
+    expect(toast.error).toHaveBeenCalledWith('삭제된 글이에요')
+    expect(useStore.getState()).toMatchObject({ navigationTarget: null, isSidebarOpen: false })
+    expect(useStore.getState().selectedCity?.name).toBe('Seoul')
+  })
+
+  it('엣지: 글을 못 가져오면(네트워크 등) "글을 불러오지 못했어요", 이동하지 않는다', async () => {
+    h.post = { data: null, error: { message: 'network' } }
+    await clickNotification()
+    expect(toast.error).toHaveBeenCalledWith('글을 불러오지 못했어요')
+    expect(useStore.getState()).toMatchObject({ navigationTarget: null, isSidebarOpen: false })
   })
 })

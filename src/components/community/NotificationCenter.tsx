@@ -4,6 +4,7 @@ import { Bell, Heart, MessageCircle, X, Circle, UserPlus, Reply, AtSign } from "
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
+import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
 import { ko } from "date-fns/locale"
 
@@ -126,14 +127,19 @@ export default function NotificationCenter() {
     
     if (n.post_id) {
       // 1. 포스트의 도시로 이동 (posts.city_id와 cities 사이에 FK가 없어 join 대신 스토어 도시 목록에서 찾음)
-      const { data: postData } = await supabase
+      const { data: postData, error } = await supabase
         .from('posts')
         .select('city_id')
         .eq('id', n.post_id)
         .maybeSingle()
+      // 못 가져오면 사이드바를 빈 채로 열지 않고 알린다
+      if (error || !postData) {
+        toast.error(error ? "글을 불러오지 못했어요" : "삭제된 글이에요")
+        return
+      }
 
       const { cities, selectedCity, setSelectedCity } = useStore.getState()
-      const city = cities.find(c => c.name.toLowerCase() === postData?.city_id)
+      const city = cities.find(c => c.name.toLowerCase() === postData.city_id)
       if (city && selectedCity?.name !== city.name) {
         setSelectedCity(city)
       }
