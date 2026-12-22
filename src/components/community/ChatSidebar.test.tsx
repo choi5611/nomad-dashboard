@@ -2,12 +2,16 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useState } from 'react'
 import { useStore } from '@/store/useStore'
+import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import ChatSidebar from './ChatSidebar'
 
 const h = vi.hoisted(() => ({ mounts: [] as string[], cityArgs: [] as (string | undefined)[] }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/store/useAuth', () => ({ useAuth: () => ({ user: null, profile: null }) }))
+vi.mock('@/store/useAuth', () => {
+  const state = { user: null, profile: null }
+  return { useAuth: (select?: (s: typeof state) => unknown) => (select ? select(state) : state) }
+})
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/hooks/useCityChat', () => ({
   useCityChat: (city: string | undefined) => (h.cityArgs.push(city), { messages: [], onlineCount: 0, handleSendMessage: vi.fn(), loading: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() }),
@@ -144,5 +148,29 @@ describe('ChatSidebar 도시 채팅 (PERF-12)', () => {
     expect(h.cityArgs.at(-1)).toBe('Seoul')
     act(() => useStore.setState({ isChatOpen: false }))
     expect(h.cityArgs.at(-1)).toBeUndefined()
+  })
+})
+
+// 스토어 전체를 구독하면 지구본을 돌릴 때마다(lastInteraction·isAutoRotating) 채팅 화면 전체가 다시 그려진다
+describe('ChatSidebar 다시 그리기 (PERF-11)', () => {
+  it('막혀야 함: 채팅이 열린 채 지구본을 돌려도 다시 그리지 않는다', () => {
+    const counted = renderCountingUpdates(<ChatSidebar />)
+    rotateGlobe(10)
+    expect(counted.updates).toBe(0)
+  })
+
+  it('되어야 함: 탭 배지 숫자·보는 탭이 바뀌면 다시 그린다', () => {
+    useStore.setState({ activeTab: 'friends' })
+    const counted = renderCountingUpdates(<ChatSidebar />)
+    act(() => useStore.getState().incrementUnread('dm', 'A'))
+    expect(counted.updates).toBe(1)
+    act(() => useStore.getState().setActiveTab('open'))
+    expect(counted.updates).toBe(2)
+  })
+
+  it('막혀야 함: 합계가 그대로인 안 읽음 변화(나간 방의 수)에는 다시 그리지 않는다', () => {
+    const counted = renderCountingUpdates(<ChatSidebar />)
+    act(() => useStore.getState().incrementUnread('room', 'left-room'))
+    expect(counted.updates).toBe(0)
   })
 })

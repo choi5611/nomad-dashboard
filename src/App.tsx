@@ -25,7 +25,7 @@ const Scene = lazy(() => import("@/components/canvas/Scene"))
 
 function App() {
   const setSession = useAuth((state) => state.setSession)
-  const { user } = useAuth()
+  const user = useAuth((state) => state.user)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const fetchCities = useStore((state) => state.fetchCities)
   // 핀을 하나도 못 받았을 때만 (이미 받은 목록이 있으면 다시 받다 실패해도 그대로 둠)

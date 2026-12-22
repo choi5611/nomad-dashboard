@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Activity } from "lucide-react"
+import { useShallow } from "zustand/react/shallow"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
 import { useCityChat } from "@/hooks/useCityChat"
@@ -13,20 +14,24 @@ import OpenChatRoomList from "./OpenChatRoomList"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
 export default function ChatSidebar() {
-  const { 
-    isChatOpen, 
-    closeChat, 
-    selectedCity, 
-    isSidebarOpen, 
-    activeChat, 
-    setActiveChat,
-    unreadState, 
-    resetUnread, 
-    activeTab, 
-    setActiveTab,
-    joinedRooms 
-  } = useStore()
-  const { user, profile } = useAuth()
+  // 쓰는 값만 구독: 스토어 전체를 구독하면 지구본을 돌릴 때마다(lastInteraction) 채팅 화면 전체가 다시 그려진다 (PERF-11)
+  const { isChatOpen, closeChat, selectedCity, isSidebarOpen, activeChat, setActiveChat, resetUnread, activeTab, setActiveTab } =
+    useStore(
+      useShallow((s) => ({
+        isChatOpen: s.isChatOpen,
+        closeChat: s.closeChat,
+        selectedCity: s.selectedCity,
+        isSidebarOpen: s.isSidebarOpen,
+        activeChat: s.activeChat,
+        setActiveChat: s.setActiveChat,
+        resetUnread: s.resetUnread,
+        activeTab: s.activeTab,
+        setActiveTab: s.setActiveTab,
+      })),
+    )
+  // 탭 배지 (헤더·하단바 합계와 같은 규칙) — 숫자가 바뀔 때만 다시 그린다
+  const unreadCounts = useStore(useShallow(selectUnreadCounts))
+  const { user, profile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile })))
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
@@ -47,9 +52,6 @@ export default function ChatSidebar() {
     user,
     profile
   )
-
-  // 탭 배지 (헤더·하단바 합계와 같은 규칙)
-  const unreadCounts = selectUnreadCounts({ unreadState, joinedRooms })
 
   // 메시지 항목(memo)이 다시 그려지지 않게 같은 함수 유지
   const openProfile = useCallback((id: string) => {
@@ -155,7 +157,6 @@ export default function ChatSidebar() {
             ) : (
               <OpenChatRoomList
                 user={user}
-                unreadState={unreadState}
                 onRoomClick={handleOpenRoomClick}
                 onRoomCreated={handleRoomCreated}
               />

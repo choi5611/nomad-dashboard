@@ -26,8 +26,7 @@ interface Notification {
 }
 
 export default function NotificationCenter() {
-  const { user } = useAuth()
-  const userId = user?.id
+  const userId = useAuth((state) => state.user?.id)
   const queryClient = useQueryClient()
   const setNavigationTarget = useStore(state => state.setNavigationTarget)
   const triggerRef = useRef<HTMLButtonElement>(null)

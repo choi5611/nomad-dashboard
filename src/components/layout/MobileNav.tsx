@@ -1,11 +1,14 @@
 import { Globe, MessageSquare, Users, Settings } from "lucide-react"
+import { useShallow } from "zustand/react/shallow"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { motion } from "framer-motion"
 
 type View = 'globe' | 'community' | 'chat' | 'settings'
 
 export default function MobileNav() {
-  const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView } = useStore()
+  const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView } = useStore(
+    useShallow((s) => ({ isSidebarOpen: s.isSidebarOpen, isChatOpen: s.isChatOpen, isSettingsOpen: s.isSettingsOpen, setActiveView: s.setActiveView })),
+  )
   const totalUnread = useStore((s) => selectUnreadCounts(s).total)
   
   // 현재 어떤 뷰가 활성화되어 있는지 판단

@@ -4,6 +4,7 @@ import ExchangeRateWidget from "./ExchangeRateWidget"
 import WeatherWidget from "./WeatherWidget"
 import { MessageSquare, MapPin, CheckCircle2, Search, X, Globe as GlobeIcon, Loader2 } from "lucide-react"
 import { useStore, selectUnreadCounts, type City } from "@/store/useStore"
+import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
 import NotificationCenter from "../community/NotificationCenter"
 import { useState, useCallback } from "react"
@@ -32,7 +33,7 @@ export default function DashboardOverlay() {
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const unreadTotal = useStore((state) => selectUnreadCounts(state).total)
 
-  const { user, profile, fetchProfile } = useAuth()
+  const { user, profile, fetchProfile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile, fetchProfile: s.fetchProfile })))
   const queryClient = useQueryClient()
   // 방문 기록은 메달·여행 기록과 같은 캐시(['visits', 사용자])를 한 번 받아 도시마다 찾는다.
   // 사용자별 키라 계정을 바꾼 직후 앞사람 값이 보이지 않고, 도시를 바꿔도 다시 요청하지 않는다

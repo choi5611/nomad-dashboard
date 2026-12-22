@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import { Loader2, Heart, Users, MessageSquare, Pencil, Check, Sparkles } from "lucide-react"
@@ -114,7 +115,7 @@ function ChatRoomItem({
 }
 
 export default function FriendsList() {
-  const { user, profile } = useAuth()
+  const { user, profile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile })))
   
   const {
     loading,

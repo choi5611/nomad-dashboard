@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion"
 import { X, User, Loader2 } from "lucide-react"
+import { useShallow } from "zustand/react/shallow"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
 import { toast } from "sonner"
@@ -13,8 +14,11 @@ import TravelLog from "@/components/community/TravelLog"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
 export default function SettingsSidebar() {
-  const { isSettingsOpen, closeSettings } = useStore()
-  const { profile, fetchProfile, user, signOut, loading: authLoading } = useAuth()
+  const isSettingsOpen = useStore((s) => s.isSettingsOpen)
+  const closeSettings = useStore((s) => s.closeSettings)
+  const { profile, fetchProfile, user, signOut, loading: authLoading } = useAuth(
+    useShallow((s) => ({ profile: s.profile, fetchProfile: s.fetchProfile, user: s.user, signOut: s.signOut, loading: s.loading })),
+  )
   const isMobile = useMediaQuery("(max-width: 767px)")
 
   // 프로필 업데이트 훅

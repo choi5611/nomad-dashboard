@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useStore } from '@/store/useStore'
 import { useAuth } from '@/store/useAuth'
 import type { User } from '@supabase/supabase-js'
+import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import CommunitySidebar from './CommunitySidebar'
 import { NAV_HIGHLIGHT_MS } from './CommentSection'
 
@@ -518,5 +519,20 @@ describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
     await screen.findByText('일치하는 노마드가 없습니다.')
     expect(h.tables.filter((t) => t === 'profiles')).toHaveLength(1)
     expect(new Set(h.ilikes)).toEqual(new Set(['%노마드킴%'])) // 중간 입력('노마', '노마드')으로는 묻지 않음
+  })
+})
+
+describe('CommunitySidebar 다시 그리기 (PERF-11)', () => {
+  it('막혀야 함: 피드를 연 채 지구본을 돌려도 피드·글 카드를 다시 그리지 않는다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const counted = renderCountingUpdates(
+      <QueryClientProvider client={client}>
+        <CommunitySidebar />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('s0 내용')
+    counted.updates = 0
+    rotateGlobe(10)
+    expect(counted.updates).toBe(0)
   })
 })
