@@ -1,4 +1,5 @@
 import { render, screen, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
@@ -10,9 +11,12 @@ import { useStore } from '@/store/useStore'
 import { toast } from 'sonner'
 import DirectMessageView from './DirectMessageView'
 
-// 방 정보 조회(fetchRoomInfo): single()은 방, 목록은 멤버 user_id(라운지는 RLS로 내 행만). rpc(인원 세기·방장 넘기기·삭제)는 기록
+// 방 정보 조회(useRoomInfo): maybeSingle()은 방, 목록은 멤버 user_id(라운지는 RLS로 내 행만). rpc(인원 세기·방장 넘기기·삭제)는 기록
 const h = vi.hoisted(() => ({
   memberIds: [] as string[],
+  room: null as null | Record<string, unknown>,
+  roomError: null as null | { code?: string; message: string },
+  messages: [] as Record<string, unknown>[],
   tables: [] as string[],
   rpc: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ data: null, error: null })) as Mock<(...args: unknown[]) => Promise<unknown>>,
 }))
@@ -22,7 +26,7 @@ vi.mock('@/lib/supabase', () => ({
       h.tables.push(table)
       const builder: Record<string, unknown> = {}
       for (const m of ['select', 'eq']) builder[m] = () => builder
-      builder.single = async () => ({ data: null, error: null })
+      builder.maybeSingle = async () => ({ data: h.room, error: h.roomError })
       builder.then = (resolve: (v: unknown) => void) => resolve({ data: h.memberIds.map((user_id) => ({ user_id })), error: null })
       return builder
     },
@@ -33,7 +37,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 
 vi.mock('@/hooks/useMessages', () => ({
   useMessages: () => ({
-    messages: [],
+    messages: h.messages,
     ownMessageIds: new Set(),
     loading: false,
     fetchNextPage: vi.fn(),
@@ -66,7 +70,10 @@ vi.mock('./CreateChatModal', () => ({ default: () => null }))
 vi.mock('./InviteFriendsModal', () => ({
   default: ({ isOpen, friends }: { isOpen: boolean; friends: { id: string }[] }) => (isOpen ? <div>invite-list:{friends.map((f) => f.id).join(',')}</div> : null),
 }))
-vi.mock('./RoomPreviewModal', () => ({ default: () => null }))
+vi.mock('./RoomPreviewModal', () => ({
+  default: ({ isOpen, room, onJoin }: { isOpen: boolean; room: { name: string } | null; onJoin?: unknown }) =>
+    isOpen && room ? <div>room-info:{room.name}{onJoin ? ':join' : ''}</div> : null,
+}))
 // 그룹 넘기기 멤버 선택창은 TransferOwnerModal.test.tsx에서 따로 본다
 vi.mock('./TransferOwnerModal', () => ({
   default: ({ isOpen, memberIds }: { isOpen: boolean; memberIds: string[] }) => (isOpen ? <div>member-picker:{memberIds.join(',')}</div> : null),
@@ -83,11 +90,18 @@ const room = (patch: Partial<ChatRoom> = {}): ChatRoom => ({
 })
 const groupChat: ChatInfo = { type: 'group', id: 'r1', name: 'Opened Name' }
 const heading = () => screen.getByRole('heading', { level: 3 })
-// 방 정보 조회(비동기 setState)까지 끝난 뒤 검사한다
+const flush = () => act(() => new Promise((r) => setTimeout(r, 0)))
+// 방 정보 조회(Query)까지 끝난 뒤 검사한다
 const renderView = async (chat: ChatInfo, onBack = vi.fn()) => {
-  await act(async () => {
-    render(<DirectMessageView chat={chat} onBack={onBack} />)
-  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <DirectMessageView chat={chat} onBack={onBack} />
+    </QueryClientProvider>,
+  )
+  await flush()
+  await flush()
+  return { ...view, client }
 }
 
 describe('DirectMessageView 헤더 이름', () => {
@@ -289,5 +303,130 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     await renderView(groupChat)
     await userEvent.click(transferButton()!)
     expect(screen.getByText('member-picker:b,c')).toBeInTheDocument()
+  })
+})
+
+describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
+  const infoButton = () => heading() // 헤더의 방 이름을 누르면 정보 창
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.memberIds = ['me', 'b']
+    h.room = { id: 'r1', name: 'Server Name', is_open: false, is_anonymous: false }
+    h.roomError = null
+    h.messages = []
+    h.rpc = vi.fn(async () => ({ data: null, error: null }))
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ joinedRooms: [room({ created_by: 'me' })], fetchJoinedRooms: vi.fn() })
+  })
+
+  it('정보 창은 최신 방 정보로 열고, 이미 들어온 방이라 입장 버튼이 없다', async () => {
+    await renderView(groupChat)
+    h.room = { id: 'r1', name: 'Renamed', is_open: false, is_anonymous: false }
+    await userEvent.click(infoButton())
+    expect(screen.getByText('room-info:Renamed')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 방 정보를 못 받으면 정보·삭제 창을 빈 채로 열지 않고 이유를 알린다', async () => {
+    h.roomError = { code: '42501', message: 'permission denied' }
+    await renderView(groupChat)
+    await userEvent.click(infoButton())
+    expect(screen.queryByText(/room-info/)).not.toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalledWith('방 정보를 불러오지 못했어요: 이 작업을 할 권한이 없어요')
+
+    await userEvent.click(screen.getByTitle('방 삭제'))
+    expect(screen.queryByText(/방을 삭제할까요/)).not.toBeInTheDocument()
+  })
+
+  it('엣지: 처음에 실패해도 다시 누르면(성공하면) 열린다', async () => {
+    h.roomError = { message: 'network' }
+    await renderView(groupChat)
+    h.roomError = null
+    await userEvent.click(infoButton())
+    expect(screen.getByText('room-info:Server Name')).toBeInTheDocument()
+  })
+
+  it('엣지: 인원을 받기 전에는 방장을 "혼자"로 보지 않는다 (나가기·넘기기가 삭제로 바뀌지 않음)', async () => {
+    h.rpc = vi.fn(() => new Promise(() => {})) // 인원 세기가 끝나지 않음
+    await renderView(groupChat)
+    expect(screen.getByTitle(/Leave Group/)).toBeInTheDocument()
+    expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
+  })
+})
+
+// 라운지 참여자는 남의 room_members 행이 안 보여 입장이 실시간으로 오지 않는다 (RLS)
+describe('DirectMessageView 혼자인 라운지 방장에게 누가 들어오면 (N9)', () => {
+  const lounge: ChatInfo = { type: 'open', id: 'r1', name: 'Lounge' }
+  let count = 1
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    count = 1
+    h.memberIds = ['me']
+    h.room = { id: 'r1', name: 'Server Name', is_open: true, is_anonymous: true }
+    h.roomError = null
+    h.messages = []
+    h.rpc = vi.fn(async (fn: unknown) => ({ data: fn === 'room_member_count' ? count : null, error: null }))
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ joinedRooms: [room({ created_by: 'me', is_open: true, is_anonymous: true })], fetchJoinedRooms: vi.fn() })
+  })
+
+  it('남의 메시지가 오면 인원을 다시 세어 나가기·넘기기가 나타난다', async () => {
+    const { rerender, client } = await renderView(lounge)
+    expect(screen.queryByTitle('방장 넘기기')).not.toBeInTheDocument()
+
+    count = 2
+    h.messages = [{ id: 'm1', sender_id: null, room_id: 'r1', content: 'hi', created_at: '2026-12-22T00:00:00Z', is_anonymous: true }]
+    rerender(
+      <QueryClientProvider client={client}>
+        <DirectMessageView chat={lounge} onBack={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await flush()
+    await flush()
+    expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
+    expect(screen.getByTitle(/Exit Lounge/)).toBeInTheDocument()
+  })
+
+  it('말이 없어도 30초마다 다시 센다 (혼자인 동안만)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      await renderView(lounge)
+      const counts = () => h.rpc.mock.calls.filter(([fn]) => fn === 'room_member_count').length
+      const before = counts()
+      count = 2
+      act(() => {
+        vi.advanceTimersByTime(30_000)
+      })
+      await flush()
+      await flush()
+      expect(counts()).toBe(before + 1)
+      expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
+
+      // 둘이 되면 폴링을 멈춘다
+      act(() => {
+        vi.advanceTimersByTime(60_000)
+      })
+      await flush()
+      expect(counts()).toBe(before + 1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('막혀야 함: 혼자가 아닌 방장·방장 아닌 참여자는 폴링하지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      useStore.setState({ joinedRooms: [room({ created_by: 'other', is_open: true, is_anonymous: true })] })
+      await renderView(lounge)
+      const before = h.rpc.mock.calls.length
+      act(() => {
+        vi.advanceTimersByTime(90_000)
+      })
+      await flush()
+      expect(h.rpc.mock.calls.length).toBe(before)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
