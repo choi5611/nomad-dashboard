@@ -10,8 +10,9 @@ import CreateChatModal from './CreateChatModal'
 type Op = [string, ...unknown[]]
 const h = vi.hoisted(() => ({
   queries: [] as { table: string; ops: [string, ...unknown[]][] }[],
-  // 방 INSERT가 실패할 때의 오류 (없으면 성공)
+  // 방 만들기(rpc create_chat_room)가 실패할 때의 오류 (없으면 성공)
   insertError: null as null | { code: string; message: string },
+  rpcs: [] as [string, unknown][],
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -33,6 +34,10 @@ vi.mock('@/lib/supabase', () => ({
       builder.then = (resolve: (v: unknown) => void) => resolve({ data: [{ id: 'row' }], error: null })
       return builder
     },
+    rpc: async (fn: string, args: unknown) => {
+      h.rpcs.push([fn, args])
+      return h.insertError ? { data: null, error: h.insertError } : { data: 'new-room', error: null }
+    },
   },
 }))
 
@@ -47,36 +52,40 @@ function renderModal(initialData?: ChatRoom) {
   return { onSuccess, user: userEvent.setup() }
 }
 
-describe('CreateChatModal 만들기: 익명 여부를 만들 때 고정', () => {
+describe('CreateChatModal 만들기: 방과 내 멤버 행을 서버 함수 한 번으로 (익명 여부는 만들 때 고정)', () => {
   beforeEach(() => {
     h.queries = []
+    h.rpcs = []
   })
 
-  it('라운지(기본)로 만들면 is_open·is_anonymous가 둘 다 true', async () => {
+  it('라운지(기본): create_chat_room 한 번, 방·멤버를 직접 insert하지 않는다 (끊겨도 멤버 0명 방이 안 남음)', async () => {
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
     await user.click(screen.getByRole('button', { name: 'Initialize' }))
 
-    expect(firstOp('chat_rooms', 'insert')?.ops[0][1]).toEqual({
-      name: 'Lounge',
-      description: null,
-      tags: [],
-      is_open: true,
-      is_anonymous: true,
-      created_by: 'me',
-    })
-    expect(firstOp('room_members', 'insert')?.ops[0][1]).toEqual({ room_id: 'new-room', user_id: 'me' })
+    expect(h.rpcs).toEqual([['create_chat_room', { p_name: 'Lounge', p_description: null, p_tags: [], p_is_lounge: true }]])
+    expect(h.queries).toEqual([])
     expect(onSuccess).toHaveBeenCalledWith('new-room', 'Lounge', true)
   })
 
-  it('비공개 그룹으로 만들면 is_open·is_anonymous가 둘 다 false (실명 그룹)', async () => {
+  it('비공개 그룹(토글 끔): p_is_lounge=false (실명 그룹)', async () => {
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Crew')
     await user.click(screen.getByRole('switch', { name: 'Public Lounge' }))
     await user.click(screen.getByRole('button', { name: 'Initialize' }))
 
-    expect(firstOp('chat_rooms', 'insert')?.ops[0][1]).toMatchObject({ is_open: false, is_anonymous: false })
+    expect(h.rpcs).toEqual([['create_chat_room', expect.objectContaining({ p_name: 'Crew', p_is_lounge: false })]])
     expect(onSuccess).toHaveBeenCalledWith('new-room', 'Crew', false)
+  })
+
+  it('엣지: 이름·설명 앞뒤 공백은 빼고, 태그는 쉼표·공백으로 나누고 # 제거', async () => {
+    const { user } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), '  Lounge  ')
+    await user.type(screen.getByPlaceholderText(/어떤 이야기/), '  Desc  ')
+    await user.type(screen.getByPlaceholderText(/공백이나 쉼표/), '#dev, travel  #서울')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+
+    expect(h.rpcs[0][1]).toEqual({ p_name: 'Lounge', p_description: 'Desc', p_tags: ['dev', 'travel', '서울'], p_is_lounge: true })
   })
 })
 
@@ -94,14 +103,14 @@ describe('CreateChatModal 만들기 실패 문구', () => {
   it.each([
     [{ code: 'P0001', message: 'rate_limited:chat_rooms' }, '생성 실패: 방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
     [{ code: '23514', message: 'new row for relation "chat_rooms" violates check constraint "rooms_len"' }, '생성 실패: 방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
-  ])('원문(rate_limited:chat_rooms 등) 대신 안내, 멤버 추가는 하지 않는다: %o', async (err, expected) => {
+  ])('원문(rate_limited:chat_rooms 등) 대신 안내, 따로 멤버를 넣지 않는다: %o', async (err, expected) => {
     h.insertError = err
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
     await user.click(screen.getByRole('button', { name: 'Initialize' }))
 
     expect(toast.error).toHaveBeenCalledWith(expected)
-    expect(firstOp('room_members', 'insert')).toBeUndefined()
+    expect(h.queries).toEqual([])
     expect(onSuccess).not.toHaveBeenCalled()
   })
 })
@@ -193,12 +202,12 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
     expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
   })
 
-  it('만들기 경로는 그대로: room_members INSERT(방장 가입)는 하고 custom_name은 넣지 않는다', async () => {
+  it('만들기 경로는 서버 함수만: room_members를 직접 건드리지 않고 custom_name도 보내지 않는다', async () => {
+    h.rpcs = []
     const { user } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
     await user.click(screen.getByRole('button', { name: 'Initialize' }))
-    const members = h.queries.filter((q) => q.table === 'room_members')
-    expect(members.map((q) => q.ops[0][0])).toEqual(['insert'])
-    expect(members[0].ops[0][1]).toEqual({ room_id: 'new-room', user_id: 'me' })
+    expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
+    expect(h.rpcs[0][1]).not.toHaveProperty('custom_name')
   })
 })
