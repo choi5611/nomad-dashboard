@@ -90,6 +90,22 @@ describe('useMessages 실시간 필터', () => {
     await receive({ id: 'our-dm', sender_id: 'friend', receiver_id: 'me', room_id: null })
     expect(result.current.messages.map(m => m.id)).toEqual(['our-dm'])
   })
+
+  it('다른 기기에서 보낸 내 메시지(그룹·DM)도 실시간으로 한 번 보인다', async () => {
+    const group = renderHook(() => useMessages(groupChat, me))
+    await receive({ id: 'my-room-msg', sender_id: 'me', room_id: 'room-1' })
+    expect(group.result.current.messages.map(m => m.id)).toEqual(['my-room-msg'])
+
+    // 다시 불러온 히스토리와 겹쳐도 하나
+    h.history = [{ id: 'my-room-msg', sender_id: 'me', room_id: 'room-1', created_at: new Date().toISOString() }]
+    group.rerender()
+    expect(group.result.current.messages).toHaveLength(1)
+
+    h.history = []
+    const dm = renderHook(() => useMessages(dmChat, me))
+    await receive({ id: 'my-dm', sender_id: 'me', receiver_id: 'friend', room_id: null })
+    expect(dm.result.current.messages.map(m => m.id)).toEqual(['my-dm'])
+  })
 })
 
 describe('useMessages 방 나가기', () => {
