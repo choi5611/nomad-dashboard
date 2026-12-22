@@ -14,7 +14,9 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   // 실시간으로 들어오는 메시지를 담는 버퍼 (캐시와 별개로 관리)
   const [realtimeBuffer, setRealtimeBuffer] = useState<DMMessage[]>([])
   const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
-  
+  // 실시간 연결이 끊김 (supabase-js가 알아서 다시 붙는다). 대화를 바꾸면 화면(DirectMessageView)이 새로 그려져 초기화
+  const [isReconnecting, setIsReconnecting] = useState(false)
+
   // 1. 기존 메시지 데이터 로드
   const {
     data,
@@ -44,8 +46,10 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   }, [data, realtimeBuffer, withDeleted])
 
   // 3. 실시간 구독
+  const joinedAt = membershipData?.joinedAt
   useEffect(() => {
-    if (!user || !membershipData) return
+    if (!user || !joinedAt) return
+    let closed = false
 
     const tableName = 'direct_messages' // 모든 채팅(DM, Group, Open)을 direct_messages 테이블로 통합
     // 필터 제거: RLS 정책과 충돌 방지를 위해 모든 이벤트를 수신하고 내부에서 거름
@@ -95,14 +99,23 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: tableName }, (payload) => {
         if (payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
       })
-      .subscribe(() => {
-          // 객체 자체를 찍으면 브라우저 콘솔에서 [object Object]로 보일 수 있으므로 문자열로 찍기
+      .subscribe((status) => {
+        if (closed) return
+        if (status !== 'SUBSCRIBED') {
+          setIsReconnecting(true) // CHANNEL_ERROR · TIMED_OUT · CLOSED
+          return
+        }
+        setIsReconnecting(false)
+        // 처음 붙을 때(닫혀 있던 동안)와 다시 붙을 때(끊긴 동안) 놓친 메시지를 다시 받는다 (RT-01)
+        queryClient.invalidateQueries({ queryKey: ["messages", chat.type, chat.id] })
+        if (chat.type === 'open') queryClient.invalidateQueries({ queryKey: ["ownAnonMessages", chat.id] })
       })
-    
-    return () => { 
-        supabase.removeChannel(channel);
+
+    return () => {
+      closed = true
+      supabase.removeChannel(channel)
     }
-  }, [user, chat.id, chat.type, membershipData?.joinedAt, markDeleted]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
+  }, [user, chat.id, chat.type, joinedAt, markDeleted, queryClient]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
 
   // 익명 라운지 메시지는 sender_id가 비어 있으므로, 내가 쓴 메시지 id는 본인만 읽을 수 있는 테이블에서 가져온다
   const { data: ownMessageIds } = useQuery({
@@ -191,6 +204,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   return {
     messages,
     ownMessageIds,
+    isReconnecting,
     loading: isLoading,
     fetchNextPage,
     hasNextPage,

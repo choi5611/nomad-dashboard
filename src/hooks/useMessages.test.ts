@@ -16,6 +16,10 @@ const h = vi.hoisted(() => ({
   history: [] as Record<string, unknown>[],
   deleteCount: 1 as number | null,
   insertError: null as null | { code: string; message: string },
+  subscribeCbs: [] as ((status: string) => void)[],
+  invalidate: vi.fn(),
+  // useQueryClient는 실제처럼 늘 같은 객체 (effect 의존성)
+  client: {} as Record<string, unknown>,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -24,7 +28,10 @@ vi.mock('@/lib/supabase', () => {
       h.handlers[filter.event] = cb
       return channel
     }),
-    subscribe: vi.fn(() => channel),
+    subscribe: vi.fn((cb: (status: string) => void) => {
+      h.subscribeCbs.push(cb)
+      return channel
+    }),
   }
   return {
     supabase: {
@@ -44,7 +51,7 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate }),
   useQuery: () => ({ data: undefined }),
 }))
 
@@ -226,3 +233,39 @@ describe('useMessages 보내기 실패 문구', () => {
   })
 })
 
+
+describe('useMessages 끊겼다 다시 붙으면 (RT-01)', () => {
+  beforeEach(() => {
+    h.subscribeCbs = []
+    h.invalidate.mockClear()
+  })
+
+  it('붙을 때마다 이 대화 기록을 다시 받고, 끊긴 동안은 isReconnecting', () => {
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    const [cb] = h.subscribeCbs
+    act(() => cb('SUBSCRIBED'))
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['messages', 'dm', 'friend'] })
+
+    act(() => cb('CHANNEL_ERROR'))
+    expect(result.current.isReconnecting).toBe(true)
+    act(() => cb('SUBSCRIBED'))
+    expect(result.current.isReconnecting).toBe(false)
+    expect(h.invalidate).toHaveBeenCalledTimes(2)
+  })
+
+  it('라운지는 내 익명 메시지 목록도 다시 받는다 (다른 기기에서 보낸 것)', () => {
+    renderHook(() => useMessages({ type: 'open', id: 'lounge-1', name: 'L' }, me))
+    act(() => h.subscribeCbs[0]('SUBSCRIBED'))
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['ownAnonMessages', 'lounge-1'] })
+  })
+
+  it('막혀야 함: 정리된 채널의 상태 알림(CLOSED)은 무시한다', () => {
+    const { result, unmount } = renderHook(() => useMessages(groupChat, me))
+    const [cb] = h.subscribeCbs
+    unmount()
+    cb('CLOSED')
+    cb('SUBSCRIBED')
+    expect(result.current.isReconnecting).toBe(false)
+    expect(h.invalidate).not.toHaveBeenCalled()
+  })
+})
