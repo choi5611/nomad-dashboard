@@ -1,14 +1,16 @@
 import { motion } from "framer-motion"
 import type { CityMessage } from "@/types/city-chat"
 import { getFlagEmoji } from "@/types/city-chat"
+import DeletableBubble from "./DeletableBubble"
 
 interface CityMessageItemProps {
   message: CityMessage
   isOwn: boolean
   onProfileClick: () => void
+  onDelete: () => void
 }
 
-export default function CityMessageItem({ message, isOwn, onProfileClick }: CityMessageItemProps) {
+export default function CityMessageItem({ message, isOwn, onProfileClick, onDelete }: CityMessageItemProps) {
   return (
     <motion.div
       initial={{ opacity: 0, x: isOwn ? 20 : -20 }}
@@ -45,13 +47,15 @@ export default function CityMessageItem({ message, isOwn, onProfileClick }: City
             {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         </div>
-        <div className={`p-3 rounded-2xl text-xs font-mono leading-relaxed ${
-          isOwn
-            ? 'bg-cyan-500/20 text-cyan-50 border border-cyan-500/30 rounded-tr-none'
-            : 'bg-white/5 text-white/90 border border-white/10 rounded-tl-none'
-        }`}>
-          {message.content}
-        </div>
+        <DeletableBubble createdAt={message.created_at} onDelete={isOwn && !message.deleted_at ? onDelete : undefined}>
+          <div className={`p-3 rounded-2xl text-xs font-mono leading-relaxed ${
+            isOwn
+              ? 'bg-cyan-500/20 text-cyan-50 border border-cyan-500/30 rounded-tr-none'
+              : 'bg-white/5 text-white/90 border border-white/10 rounded-tl-none'
+          }`}>
+            {message.deleted_at ? <span className="italic text-white/40">삭제된 메시지입니다</span> : message.content}
+          </div>
+        </DeletableBubble>
       </div>
     </motion.div>
   )

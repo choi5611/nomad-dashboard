@@ -2,19 +2,24 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { ChatInfo } from '@/types/message'
+import { toast } from 'sonner'
+import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store/useStore'
 import { useMessages } from './useMessages'
 
-// 실시간 INSERT 콜백을 잡아서 테스트에서 직접 payload를 넣는다
+// 실시간 콜백을 이벤트(INSERT·UPDATE)별로 잡아서 테스트에서 직접 payload를 넣는다
+type Handler = (payload: { new: Record<string, unknown> }) => Promise<void> | void
 const h = vi.hoisted(() => ({
-  insertHandler: null as null | ((payload: { new: Record<string, unknown> }) => Promise<void>),
+  handlers: {} as Record<string, Handler>,
   deleteError: null as null | { message: string },
+  rpcError: null as null | { message: string },
+  history: [] as Record<string, unknown>[],
 }))
 
 vi.mock('@/lib/supabase', () => {
   const channel = {
-    on: vi.fn((_type: string, _filter: unknown, cb: typeof h.insertHandler) => {
-      h.insertHandler = cb
+    on: vi.fn((_type: string, filter: { event: string }, cb: Handler) => {
+      h.handlers[filter.event] = cb
       return channel
     }),
     subscribe: vi.fn(() => channel),
@@ -23,6 +28,7 @@ vi.mock('@/lib/supabase', () => {
     supabase: {
       channel: vi.fn(() => channel),
       removeChannel: vi.fn(),
+      rpc: vi.fn(async () => ({ error: h.rpcError })),
       from: vi.fn(() => ({
         select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'friend', avatar_url: null } }) }) }),
         // 방 나가기: from('room_members').delete().eq().eq()
@@ -41,7 +47,7 @@ vi.mock('@tanstack/react-query', () => ({
 
 vi.mock('./useInfiniteMessages', () => ({
   useInfiniteMessages: () => ({
-    data: { pages: [] },
+    data: { pages: [{ messages: h.history }] },
     isLoading: false,
     membershipData: { joinedAt: '1970-01-01T00:00:00.000Z' },
   }),
@@ -53,13 +59,14 @@ const dmChat: ChatInfo = { type: 'dm', id: 'friend', name: 'Friend' }
 
 async function receive(row: Record<string, unknown>) {
   await act(async () => {
-    await h.insertHandler!({ new: { created_at: new Date().toISOString(), content: 'hi', ...row } })
+    await h.handlers.INSERT({ new: { created_at: new Date().toISOString(), content: 'hi', ...row } })
   })
 }
 
 describe('useMessages 실시간 필터', () => {
   beforeEach(() => {
-    h.insertHandler = null
+    h.handlers = {}
+    h.history = []
   })
 
   it('그룹방을 보는 중 친구가 보낸 DM은 방 메시지로 보이지 않는다', async () => {
@@ -108,5 +115,57 @@ describe('useMessages 방 나가기', () => {
 
     expect(useStore.getState().unreadState.rooms['room-1']).toBe(4)
     expect(onBack).not.toHaveBeenCalled()
+  })
+})
+
+describe('useMessages 메시지 삭제', () => {
+  const t = '2026-12-22T00:00:00.000Z'
+  beforeEach(() => {
+    h.handlers = {}
+    h.rpcError = null
+    h.history = [
+      { id: 'm1', sender_id: 'friend', receiver_id: 'me', content: '안녕', created_at: t, sender: { username: 'friend', avatar_url: null } },
+      { id: 'm2', sender_id: 'me', receiver_id: 'friend', content: '반가워', created_at: t },
+    ]
+    vi.mocked(supabase.rpc).mockClear()
+    vi.mocked(toast.error).mockClear()
+  })
+
+  it('상대가 지운 UPDATE 이벤트가 오면 그 메시지만 삭제 상태로 바뀐다 (보낸 사람 정보는 유지)', async () => {
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    await act(async () => {
+      await h.handlers.UPDATE({ new: { id: 'm1', sender_id: 'friend', receiver_id: 'me', content: '삭제된 메시지입니다', deleted_at: t, created_at: t } })
+    })
+    const [m1, m2] = result.current.messages
+    expect(m1).toMatchObject({ id: 'm1', deleted_at: t, content: '삭제된 메시지입니다', sender: { username: 'friend' } })
+    expect(m2).toMatchObject({ id: 'm2', content: '반가워' })
+    expect(m2.deleted_at).toBeUndefined()
+  })
+
+  it('deleted_at이 없는 UPDATE는 무시한다', async () => {
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    await act(async () => {
+      await h.handlers.UPDATE({ new: { id: 'm1', content: '안녕', deleted_at: null, created_at: t } })
+    })
+    expect(result.current.messages[0]).toMatchObject({ id: 'm1', content: '안녕' })
+    expect(result.current.messages[0].deleted_at).toBeUndefined()
+  })
+
+  it('내 메시지 삭제: 서버 함수에 id를 넘기고, 성공하면 바로 삭제 상태', async () => {
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    await act(() => result.current.handleDeleteMessage('m2'))
+    expect(supabase.rpc).toHaveBeenCalledWith('delete_own_message', { p_id: 'm2' })
+    expect(result.current.messages[1]).toMatchObject({ id: 'm2', content: '삭제된 메시지입니다' })
+    expect(result.current.messages[1].deleted_at).toBeTruthy()
+    expect(result.current.messages[0].deleted_at).toBeUndefined()
+  })
+
+  it('서버가 거부하면(5분 지남) 토스트만 띄우고 메시지는 그대로', async () => {
+    h.rpcError = { message: 'delete_window_expired' }
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    await act(() => result.current.handleDeleteMessage('m2'))
+    expect(toast.error).toHaveBeenCalledWith('보낸 지 5분이 지난 메시지는 삭제할 수 없어요')
+    expect(result.current.messages[1]).toMatchObject({ id: 'm2', content: '반가워' })
+    expect(result.current.messages[1].deleted_at).toBeUndefined()
   })
 })

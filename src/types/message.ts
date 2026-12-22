@@ -8,6 +8,7 @@ export interface DMMessage {
   is_anonymous?: boolean
   nickname?: string
   created_at: string
+  deleted_at?: string | null // 보낸 사람이 5분 안에 지운 메시지 (content는 표시 문구로 바뀜)
   // Joined fields
   sender?: {
     username: string

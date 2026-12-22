@@ -1,14 +1,16 @@
 import { motion } from "framer-motion"
 import { LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
+import DeletableBubble from "./DeletableBubble"
 
 interface MessageItemProps {
   message: DMMessage
   isOwn: boolean
   isThemeAmber: boolean
+  onDelete: () => void
 }
 
-export default function MessageItem({ message, isOwn, isThemeAmber }: MessageItemProps) {
+export default function MessageItem({ message, isOwn, isThemeAmber, onDelete }: MessageItemProps) {
   // [SYSTEM] 메시지 처리
   if (message.content.startsWith('[SYSTEM]')) {
     return (
@@ -50,15 +52,17 @@ export default function MessageItem({ message, isOwn, isThemeAmber }: MessageIte
         </div>
       )}
       <div className={`max-w-[85%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
-        <div className={`px-4 py-2.5 rounded-2xl text-xs font-mono shadow-lg border ${
-          isOwn
-            ? isThemeAmber
-              ? 'bg-gradient-to-br from-amber-600/30 to-orange-700/30 text-amber-50 border-amber-500/40 rounded-tr-none'
-              : 'bg-gradient-to-br from-indigo-500/20 to-blue-600/20 text-indigo-50 border-indigo-500/30 rounded-tr-none'
-            : 'bg-white/5 text-white/90 border-white/10 rounded-tl-none'
-        }`}>
-          {message.content}
-        </div>
+        <DeletableBubble createdAt={message.created_at} onDelete={isOwn && !message.deleted_at ? onDelete : undefined}>
+          <div className={`px-4 py-2.5 rounded-2xl text-xs font-mono shadow-lg border ${
+            isOwn
+              ? isThemeAmber
+                ? 'bg-gradient-to-br from-amber-600/30 to-orange-700/30 text-amber-50 border-amber-500/40 rounded-tr-none'
+                : 'bg-gradient-to-br from-indigo-500/20 to-blue-600/20 text-indigo-50 border-indigo-500/30 rounded-tr-none'
+              : 'bg-white/5 text-white/90 border-white/10 rounded-tl-none'
+          }`}>
+            {message.deleted_at ? <span className="italic text-white/40">삭제된 메시지입니다</span> : message.content}
+          </div>
+        </DeletableBubble>
         <span className="text-[8px] text-white/20 font-mono mt-1 px-1">
           {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>

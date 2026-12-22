@@ -17,6 +17,7 @@ interface CityChatProps {
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onFetchNextPage: () => void
+  onDeleteMessage: (id: string) => void
 }
 
 export default function CityChat({
@@ -30,7 +31,8 @@ export default function CityChat({
   loading,
   hasNextPage,
   isFetchingNextPage,
-  onFetchNextPage
+  onFetchNextPage,
+  onDeleteMessage
 }: CityChatProps) {
   const [inputValue, setInputValue] = useState("")
   const isInitialLoadDoneRef = useRef(false)
@@ -129,6 +131,7 @@ export default function CityChat({
                 message={msg}
                 isOwn={msg.author_id === userId}
                 onProfileClick={() => onProfileClick(msg.author_id)}
+                onDelete={() => onDeleteMessage(msg.id)}
               />
             ))}
           </>

@@ -36,6 +36,7 @@ export default function ChatSidebar() {
     messages, 
     onlineCount, 
     handleSendMessage, 
+    handleDeleteMessage,
     loading, 
     hasNextPage, 
     isFetchingNextPage, 
@@ -161,6 +162,7 @@ export default function ChatSidebar() {
                 hasNextPage={hasNextPage}
                 isFetchingNextPage={isFetchingNextPage}
                 onFetchNextPage={fetchNextPage}
+                onDeleteMessage={handleDeleteMessage}
               />
             ) : activeTab === 'friends' ? (
               <div className="flex-1 flex flex-col p-4 overflow-hidden">

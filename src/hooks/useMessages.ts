@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { useStore } from "@/store/useStore"
 import { useInfiniteMessages } from "./useInfiniteMessages"
+import { useMessageDeletion } from "./useMessageDeletion"
 import type { ChatInfo, DMMessage } from "@/types/message"
 import type { User } from "@supabase/supabase-js"
 
@@ -11,6 +12,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   const queryClient = useQueryClient()
   // 실시간으로 들어오는 메시지를 담는 버퍼 (캐시와 별개로 관리)
   const [realtimeBuffer, setRealtimeBuffer] = useState<DMMessage[]>([])
+  const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
   
   // 1. 기존 메시지 데이터 로드
   const {
@@ -35,10 +37,10 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     combined.forEach(m => uniqueMap.set(m.id, m))
     
     // 전체를 시간순으로 정렬 (오래된 것 -> 최신 것)
-    return Array.from(uniqueMap.values()).sort(
+    return Array.from(uniqueMap.values()).map(withDeleted).sort(
       (a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     )
-  }, [data, realtimeBuffer])
+  }, [data, realtimeBuffer, withDeleted])
 
   // 3. 실시간 구독
   useEffect(() => {
@@ -88,6 +90,10 @@ export function useMessages(chat: ChatInfo, user: User | null) {
         }
         
       })
+      // 메시지 UPDATE는 삭제(delete_own_message)뿐. 다른 방 메시지 id는 이 목록에 없어 표시에 영향 없음
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: tableName }, (payload) => {
+        if (payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
+      })
       .subscribe(() => {
           // 객체 자체를 찍으면 브라우저 콘솔에서 [object Object]로 보일 수 있으므로 문자열로 찍기
       })
@@ -95,7 +101,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     return () => { 
         supabase.removeChannel(channel);
     }
-  }, [user, chat.id, chat.type, membershipData?.joinedAt]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
+  }, [user, chat.id, chat.type, membershipData?.joinedAt, markDeleted]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
 
   // 익명 라운지 메시지는 sender_id가 비어 있으므로, 내가 쓴 메시지 id는 본인만 읽을 수 있는 테이블에서 가져온다
   const { data: ownMessageIds } = useQuery({
@@ -184,6 +190,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     hasNextPage,
     isFetchingNextPage,
     handleSendMessage,
+    handleDeleteMessage: deleteMessage,
     handleLeaveChat
   }
 }

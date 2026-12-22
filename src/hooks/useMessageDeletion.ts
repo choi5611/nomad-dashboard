@@ -1,0 +1,32 @@
+import { useCallback, useState } from "react"
+import { toast } from "sonner"
+import { supabase } from "@/lib/supabase"
+
+// DB 함수(delete_own_message)가 원문 대신 넣는 문구와 같게
+const DELETED_CONTENT = '삭제된 메시지입니다'
+
+// 보낸 지 5분 안 내 메시지 삭제 + 삭제 상태 표시 (DM·방은 useMessages, 도시는 useCityChat)
+// 내 삭제와 실시간 UPDATE 이벤트를 id → deleted_at 하나로 모아, 히스토리 캐시든 실시간 버퍼든 같은 메시지를 삭제 상태로 보여 준다
+export function useMessageDeletion() {
+  const [deletedAt, setDeletedAt] = useState<Record<string, string>>({})
+
+  const markDeleted = useCallback((id: string, at: string) => {
+    setDeletedAt(prev => (prev[id] ? prev : { ...prev, [id]: at }))
+  }, [])
+
+  const withDeleted = useCallback(<T extends { id: string; content: string; deleted_at?: string | null }>(m: T): T =>
+    deletedAt[m.id] && !m.deleted_at ? { ...m, content: DELETED_CONTENT, deleted_at: deletedAt[m.id] } : m,
+  [deletedAt])
+
+  // 5분 판정은 화면에서도 하지만 최종 판단은 서버
+  const deleteMessage = async (id: string) => {
+    const { error } = await supabase.rpc('delete_own_message', { p_id: id })
+    if (error) {
+      toast.error(error.message.includes('delete_window_expired') ? '보낸 지 5분이 지난 메시지는 삭제할 수 없어요' : '메시지를 삭제하지 못했어요')
+      return
+    }
+    markDeleted(id, new Date().toISOString())
+  }
+
+  return { markDeleted, withDeleted, deleteMessage }
+}

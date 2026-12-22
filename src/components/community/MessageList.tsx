@@ -16,6 +16,7 @@ interface MessageListProps {
   onDismissAlert: () => void
   sentinelRef: (node?: Element | null) => void
   isFetchingNextPage: boolean
+  onDeleteMessage: (id: string) => void
 }
 
 export default function MessageList({
@@ -30,7 +31,8 @@ export default function MessageList({
   onScrollToBottom,
   onDismissAlert,
   sentinelRef,
-  isFetchingNextPage
+  isFetchingNextPage,
+  onDeleteMessage
 }: MessageListProps) {
   return (
     <>
@@ -66,6 +68,7 @@ export default function MessageList({
                   message={msg}
                   isOwn={isOwn}
                   isThemeAmber={isThemeAmber}
+                  onDelete={() => onDeleteMessage(msg.id)}
                 />
               )
             })}

@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import type { CityMessage } from "@/types/city-chat"
 import type { RealtimeChannel, User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
+import { useMessageDeletion } from "./useMessageDeletion"
 
 const PAGE_SIZE = 30
 
@@ -38,6 +39,7 @@ export function useCityChat(
   // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리)
   const [realtimeMessages, setRealtimeMessages] = useState<CityMessage[]>([])
   const bufferRef = useRef<CityMessage[]>([])
+  const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
 
   // 1. 히스토리 로드 (도시별 캐싱 — 재방문 시 캐시 즉시 표시 후 백그라운드 갱신)
   const {
@@ -67,10 +69,10 @@ export function useCityChat(
       // 히스토리가 다시 불러와져도 내 메시지의 key가 바뀌지 않게
       else if (m.clientKey) uniqueMap.set(m.id, { ...fromHistory, clientKey: m.clientKey })
     }
-    return Array.from(uniqueMap.values()).sort(
+    return Array.from(uniqueMap.values()).map(withDeleted).sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     )
-  }, [data, realtimeMessages])
+  }, [data, realtimeMessages, withDeleted])
 
   // 도시 변경 시 이전 도시의 실시간 메시지/버퍼 초기화
   useEffect(() => {
@@ -122,6 +124,10 @@ export function useCityChat(
           bufferRef.current.push(newMessage)
         }
       )
+      // 메시지 UPDATE는 삭제(delete_own_message)뿐
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
+        if (payload.new.city_id === cityId && payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
+      })
       .on('presence', { event: 'sync' }, () => {
         const newState = channel.presenceState()
         const count = Object.keys(newState).length
@@ -153,7 +159,7 @@ export function useCityChat(
       supabase.removeChannel(channel)
       clearInterval(timer)
     }
-  }, [cityId])
+  }, [cityId, markDeleted])
 
   // 스텔스 설정이 바뀌면 채널은 그대로 두고 트래킹만 켜고 끈다
   useEffect(() => {
@@ -218,6 +224,7 @@ export function useCityChat(
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage: handleFetchNextPage,
-    handleSendMessage
+    handleSendMessage,
+    handleDeleteMessage: deleteMessage
   }
 }
