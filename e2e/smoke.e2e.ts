@@ -55,10 +55,10 @@ test.describe('desktop', () => {
 test.describe('service worker', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop에서 한 번만')
 
-  test('Supabase API 응답은 캐시에 저장하지 않는다', async ({ page }) => {
+  test('오프라인 안내 페이지 말고는 캐시에 저장하지 않는다 (Supabase 응답, 배포마다 바뀌는 JS)', async ({ page }) => {
     await page.goto('/')
     await page.waitForFunction(() => navigator.serviceWorker?.controller != null)
-    await selectCity(page, 'Tokyo') // 서비스 워커가 제어하는 상태에서 Supabase 요청 발생
+    await selectCity(page, 'Tokyo') // 서비스 워커가 제어하는 상태에서 Supabase·JS 요청 발생
     await expect(page.getByText('게시글을 불러오는 중...')).toHaveCount(0)
 
     const cachedUrls = await page.evaluate(async () => {
@@ -69,8 +69,15 @@ test.describe('service worker', () => {
       }
       return urls
     })
-    expect(cachedUrls.length).toBeGreaterThan(0) // 같은 출처 파일은 캐시됨 (서비스 워커 동작 확인)
-    expect(cachedUrls.filter((u) => u.includes('supabase.co'))).toEqual([])
+    expect(cachedUrls.map((u) => new URL(u).pathname)).toEqual(['/offline.html'])
+  })
+
+  test('오프라인에서 새로고침하면 오프라인 안내 페이지가 뜬다', async ({ page, context }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => navigator.serviceWorker?.controller != null)
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Connection Lost' })).toBeVisible()
   })
 })
 
