@@ -47,6 +47,7 @@ test.describe('desktop', () => {
     const errors = collectPageErrors(page)
     await page.goto('/')
     await selectCity(page, 'Tokyo')
+    await expect(page).toHaveTitle('Tokyo · Nomad Dashboard')
     await expect(page.getByText('게시글을 불러오는 중...')).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -66,6 +67,12 @@ test.describe('desktop', () => {
     await expect(page.getByText('CITY HUB')).toBeVisible()
     await expect(page.getByPlaceholder('Enter message...')).toBeDisabled()
   })
+})
+
+test('robots.txt를 준다', async ({ request }) => {
+  const res = await request.get('/robots.txt')
+  expect(res.ok()).toBe(true)
+  expect(await res.text()).toContain('User-agent: *')
 })
 
 test.describe('service worker', () => {
@@ -94,6 +101,60 @@ test.describe('service worker', () => {
     await context.setOffline(true)
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Connection Lost' })).toBeVisible()
+  })
+
+  test('오프라인에서 쿼리 붙은 주소로 열어도 오프라인 안내 페이지가 뜬다', async ({ page, context }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => navigator.serviceWorker?.controller != null)
+    await context.setOffline(true)
+    await page.goto('/?tab=chat')
+    await expect(page.getByRole('heading', { name: 'Connection Lost' })).toBeVisible()
+  })
+})
+
+test.describe('배포 뒤 옛 페이지', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop에서 한 번만')
+  // 서비스 워커가 페이지를 넘겨받는 시점에 따라 page.route가 요청을 못 잡을 수 있어 막는다 (여기선 앱 코드만 검사)
+  test.use({ serviceWorkers: 'block' })
+
+  test('지구본 청크가 사라져 로드에 실패하면 한 번만 새로고침한다', async ({ page }) => {
+    await page.route('**/assets/Scene-*.js', (route) => route.fulfill({ status: 404 }))
+    let loads = 0
+    page.on('load', () => loads++)
+    await page.goto('/')
+    await expect.poll(() => loads).toBe(2)
+    // 새로고침한 페이지에서도 실패하지만 더 새로고침하지 않는다 (무한 새로고침 방지)
+    await page.waitForTimeout(3_000)
+    expect(loads).toBe(2)
+  })
+
+  test('탭으로 돌아왔을 때 새 배포가 있으면 새로고침 안내를 띄운다', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByText(/nomads online/)).toBeVisible()
+    const notice = page.locator('[data-sonner-toast]', { hasText: '새 버전이 있어요' })
+    const backToTab = async () => {
+      const checked = page.waitForResponse((r) => new URL(r.url()).pathname === '/' && r.request().resourceType() === 'fetch')
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await checked
+    }
+
+    // 같은 버전이면 안내 없음 (확인 응답 뒤 토스트가 뜰 틈을 준 다음 본다)
+    await backToTab()
+    await page.waitForTimeout(500)
+    await expect(notice).toHaveCount(0)
+
+    // index.html이 다른 진입 파일을 가리키면(새 배포) 안내 → 누르면 새로고침
+    await page.route('/', (route) =>
+      route.request().resourceType() === 'fetch'
+        ? route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-NEW.js"></script>' })
+        : route.fallback(),
+    )
+    await backToTab()
+    await expect(notice).toBeVisible()
+    await Promise.all([
+      page.waitForRequest((r) => r.isNavigationRequest()),
+      notice.getByRole('button', { name: '새로고침' }).click(),
+    ])
   })
 })
 
