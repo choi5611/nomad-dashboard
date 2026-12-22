@@ -106,14 +106,16 @@ export function useRealtimeSync(user: User | null) {
     const channel = supabase.channel(uniqueTopic('my-rooms'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, async (payload) => {
         if (payload.new.sender_id === user.id) return
+        // 세지 않을 메시지인지 (가입한 방이 아니거나 지금 보고 있음) — 서버에 묻기 전에 싼 검사부터
+        const skip = () => {
+          const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
+          // 라운지는 친구 탭에서도 열린다 → 탭이 아니라 열린 대화로 판정
+          return !joinedRooms.some((r) => r.id === payload.new.room_id) || (isChatOpen && activeChat?.id === payload.new.room_id)
+        }
+        if (skip()) return
         // 익명 라운지는 보낸 사람 칸이 비어 있어, 다른 기기에서 보낸 내 메시지인지 서버에 묻는다 (C10)
         if (payload.new.is_anonymous && (await isOwnAnonymousMessage(payload.new.id))) return
-        const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
-        // 내가 실제로 가입한 방인지 엄격하게 체크
-        if (!joinedRooms.some((r) => r.id === payload.new.room_id)) return
-        // 라운지는 친구 탭에서도 열린다 → 탭이 아니라 열린 대화로 판정
-        const isVisible = isChatOpen && activeChat?.id === payload.new.room_id
-        if (!isVisible) incrementUnread('room', payload.new.room_id)
+        if (!skip()) incrementUnread('room', payload.new.room_id)
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_rooms', filter: `id=${inMyRooms}` }, () => fetchJoinedRooms(user.id))
       .subscribe()
