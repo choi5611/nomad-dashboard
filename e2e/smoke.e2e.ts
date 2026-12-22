@@ -55,7 +55,7 @@ test.describe('desktop', () => {
   test('로그인 버튼을 누르면 로그인 모달이 열린다', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Login', exact: true }).click()
-    await expect(page.getByText('Hello Trabler!')).toBeVisible()
+    await expect(page.getByText('Hello Traveler!')).toBeVisible()
     await expect(page.getByPlaceholder('이메일 주소')).toBeVisible()
   })
 
