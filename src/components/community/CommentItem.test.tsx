@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import CommentItem from './CommentItem'
@@ -191,5 +192,24 @@ describe('CommentItem 아바타 (N22)', () => {
 
   it('엣지: 사진이 없으면 작성자 id로 만든 기본 그림', () => {
     expect(renderAvatar(null)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u-a')
+  })
+})
+
+describe('CommentItem 작성자 프로필 (A11Y-02)', () => {
+  it('되어야 함: 키보드로 작성자 이름에 가서 Enter를 누르면 프로필을 연다', async () => {
+    const onAvatarClick = vi.fn()
+    render(
+      <CommentItem
+        comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
+        onReply={vi.fn()}
+        onDelete={vi.fn()}
+        onAvatarClick={onAvatarClick}
+      />,
+    )
+    const user = userEvent.setup()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'alice' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onAvatarClick).toHaveBeenCalledTimes(1)
   })
 })
