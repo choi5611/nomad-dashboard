@@ -16,6 +16,7 @@ import MobileNav from "@/components/layout/MobileNav"
 import { useInitialLocation } from "@/hooks/useInitialLocation"
 import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
+import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
 
 // three.js(지구본)를 별도 청크로 분리: 헤더·피드·채팅이 three.js 다운로드를 기다리지 않고 먼저 뜸
@@ -30,9 +31,22 @@ function App() {
   // 비밀번호 재설정 메일의 링크로 들어옴 → 새 비밀번호 창
   const [isRecovering, setRecovering] = useState(false)
 
+  const isOnline = useOnlineStatus()
+
   // 1. 초기 도시 데이터 로드
   useEffect(() => {
     fetchCities()
+  }, [fetchCities])
+
+  // 다시 연결되면 Query 밖(스토어)에서 받는 도시·내 방 목록도 다시 (Query 데이터는 refetchOnReconnect)
+  useEffect(() => {
+    const refetch = () => {
+      fetchCities()
+      const userId = useAuth.getState().user?.id
+      if (userId) useStore.getState().fetchJoinedRooms(userId)
+    }
+    window.addEventListener('online', refetch)
+    return () => window.removeEventListener('online', refetch)
   }, [fetchCities])
 
   // 2. 초기 위치 감지 및 설정 (Hook)
@@ -114,6 +128,14 @@ function App() {
       {isRecovering && <NewPasswordModal onClose={() => setRecovering(false)} />}
       <SettingsSidebar />
       {isMobile && <MobileNav />}
+      {/* 알림 영역은 늘 두고 글만 바꿔야 스크린리더가 읽음 */}
+      <div role="status" className="fixed inset-x-0 top-0 z-[110] flex justify-center pointer-events-none pt-[env(safe-area-inset-top)]">
+        {!isOnline && (
+          <p className="mt-2 px-4 py-2 rounded-full bg-amber-400 text-slate-900 text-sm font-medium shadow-lg">
+            오프라인이에요. 연결되면 자동으로 다시 불러와요.
+          </p>
+        )}
+      </div>
       {/* 홈 화면 앱(상태 표시줄 black-translucent)에선 화면이 노치 밑까지 올라가므로 안전 영역만큼 내림 (sonner 기본 24px·휴대폰 16px) */}
       <Toaster
         position="top-center"

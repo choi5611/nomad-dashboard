@@ -13,6 +13,8 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 1000 * 60, // 1 minute
       refetchOnWindowFocus: false,
+      // 다시 연결되면 화면에 있는 데이터는 신선도와 상관없이 다시 받음 (끊긴 사이 실시간 이벤트를 놓쳤을 수 있음)
+      refetchOnReconnect: 'always',
     },
   },
 })
