@@ -95,7 +95,7 @@ function PlainEarth() {
   )
 }
 
-export default function Globe() {
+export default function Globe({ reducedMotion = false }: { reducedMotion?: boolean }) {
   const groupRef = useRef<THREE.Group>(null)
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
@@ -165,6 +165,7 @@ export default function Globe() {
           lng={city.lng} 
           label={isFar ? (COUNTRY_NAMES[city.countryCode] || city.name) : city.name} 
           activityCount={activities[city.name.toLowerCase()] || 0}
+          reducedMotion={reducedMotion}
           onSelect={() => setSelectedCity(city)} 
         />
       ))}

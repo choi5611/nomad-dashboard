@@ -3,13 +3,24 @@ import { render, act } from '@testing-library/react'
 import type { CanvasProps } from '@react-three/fiber'
 import { renderR3F } from '@/test/r3f'
 import { useStore } from '@/store/useStore'
-import Scene from './Scene'
+import { CameraControlsImpl } from '@react-three/drei'
+import Scene, { SceneContent } from './Scene'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('./Globe', () => ({ default: () => null }))
+// 지구본이 받은 '동작 줄이기' 값
+let globeReduced: boolean | undefined
+vi.mock('./Globe', () => ({
+  default: ({ reducedMotion }: { reducedMotion?: boolean }) => {
+    globeReduced = reducedMotion
+    return null
+  },
+}))
 
 let mobile = false
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => mobile }))
+let reduced = false
+vi.mock('@/hooks/useMediaQuery', () => ({
+  useMediaQuery: (q: string) => (q.includes('prefers-reduced-motion') ? reduced : mobile),
+}))
 
 // Canvas가 받은 마지막 props
 let canvas: CanvasProps
@@ -32,6 +43,7 @@ const set = (s: Partial<ReturnType<typeof useStore.getState>>) => act(() => { us
 
 beforeEach(() => {
   mobile = false
+  reduced = false
   hidden = false
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
   useStore.setState({ isSidebarOpen: false, isChatOpen: false, isSettingsOpen: false, isLoginModalOpen: false })
@@ -152,5 +164,58 @@ describe('Scene 가려지면 그리기 멈춤 (PERF-02)', () => {
     const { unmount } = render(<Scene />)
     unmount()
     expect(remove).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+  })
+})
+
+describe('Scene 동작 줄이기 (A11Y-04)', () => {
+  const seoul = { name: 'Seoul', lat: 37.5, lng: 127, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
+
+  async function renderContent() {
+    vi.useRealTimers()
+    const r = await renderR3F(<SceneContent />)
+    await r.step(2)
+    return r
+  }
+
+  it('기본은 자동 회전으로 카메라가 돈다', async () => {
+    useStore.setState({ selectedCity: null, isAutoRotating: true })
+    const r = await renderContent()
+    const before = r.state().camera.position.clone()
+    await r.step(60)
+    expect(r.state().camera.position.distanceTo(before)).toBeGreaterThan(0.01)
+    await r.unmount()
+  })
+
+  it('막혀야 함: 동작 줄이기면 자동 회전하지 않는다', async () => {
+    reduced = true
+    useStore.setState({ selectedCity: null, isAutoRotating: true })
+    const r = await renderContent()
+    const before = r.state().camera.position.clone()
+    await r.step(60)
+    expect(r.state().camera.position.distanceTo(before)).toBeLessThan(1e-6)
+    await r.unmount()
+  })
+
+  // R3F 테스트 프레임은 delta가 커서 전환이 한 프레임에 끝나므로, 전환 여부는 setLookAt의 마지막 인자로 확인
+  it('도시를 고르면 기본은 부드럽게 날아가고, 동작 줄이기면 바로 그 자리로 옮긴다', async () => {
+    const setLookAt = vi.spyOn(CameraControlsImpl.prototype, 'setLookAt')
+    for (const r of [false, true]) {
+      reduced = r
+      useStore.setState({ selectedCity: null })
+      const view = await renderContent()
+      setLookAt.mockClear()
+      await act(async () => useStore.setState({ selectedCity: seoul }))
+      expect(setLookAt).toHaveBeenCalledTimes(1)
+      expect(setLookAt.mock.calls[0][6]).toBe(!r)
+      await view.unmount()
+    }
+    setLookAt.mockRestore()
+  })
+
+  it('지구본(핀 맥동)에도 같은 값을 넘긴다', async () => {
+    reduced = true
+    const r = await renderContent()
+    expect(globeReduced).toBe(true)
+    await r.unmount()
   })
 })

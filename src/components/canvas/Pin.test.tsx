@@ -193,3 +193,33 @@ describe('Pin 지구 뒤편 핀 (같이 고친 것)', () => {
     await r.unmount()
   })
 })
+
+describe('Pin 동작 줄이기 (A11Y-04)', () => {
+  // 활동 있는 정면 핀의 글로우 크기를 프레임마다 기록
+  async function glowScales(reducedMotion: boolean) {
+    const r = await renderR3F(<Pin {...FRONT} label="A" activityCount={4} reducedMotion={reducedMotion} />)
+    const glow = meshesOf(pinGroups(r.state().scene)[0]).find((m) => m.visible)!
+    const scales: number[] = []
+    for (let i = 0; i < 5; i++) {
+      await r.step()
+      scales.push(glow.scale.x)
+    }
+    const opacity = (glow.material as THREE.MeshBasicMaterial).opacity
+    const dot = document.querySelector('.blur-md')!
+    await r.unmount()
+    return { scales, opacity, dot }
+  }
+
+  it('기본은 글로우가 맥동한다 (프레임마다 크기가 바뀜)', async () => {
+    const { scales, dot } = await glowScales(false)
+    expect(new Set(scales).size).toBeGreaterThan(1)
+    expect(dot).toHaveClass('motion-safe:animate-pulse')
+  })
+
+  it('동작 줄이기면 글로우가 맥동 없이 기본 크기·투명도로 멈춘다 (보이기는 함)', async () => {
+    const { scales, opacity } = await glowScales(true)
+    expect(new Set(scales).size).toBe(1)
+    expect(scales[0]).toBeCloseTo(0.8 + 4 / 8) // 맥동 1배 × (0.8 + 활동량 비율)
+    expect(opacity).toBeCloseTo(0.25)
+  })
+})

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
@@ -24,7 +25,10 @@ createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <App />
+          {/* OS '동작 줄이기'(A11Y-04)면 framer-motion의 이동·확대 애니메이션을 끔 (투명도 변화는 유지) */}
+          <MotionConfig reducedMotion="user">
+            <App />
+          </MotionConfig>
         </QueryClientProvider>
       </ErrorBoundary>
     </StrictMode>

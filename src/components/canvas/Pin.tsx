@@ -10,6 +10,8 @@ interface PinProps {
   lng: number
   label: string
   activityCount?: number
+  // '동작 줄이기': 글로우를 맥동 없이 가운데 크기로 멈춤
+  reducedMotion?: boolean
   onSelect?: (pos: THREE.Vector3) => void
 }
 
@@ -17,7 +19,7 @@ interface PinProps {
 const GLOW_GEOMETRY = new THREE.SphereGeometry(0.22, 16, 16)
 const HITBOX_GEOMETRY = new THREE.SphereGeometry(0.3, 16, 16)
 
-export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: PinProps) {
+export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion = false, onSelect }: PinProps) {
   const groupRef = useRef<THREE.Group>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<THREE.Mesh>(null)
@@ -59,7 +61,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
 
     // 3. 활동량에 따른 글로우 맥동 애니메이션 (Glow Pulsing)
     if (glowRef.current && activityCount > 0) {
-      const time = clock.getElapsedTime()
+      const time = reducedMotion ? 0 : clock.getElapsedTime() // sin(0) = 0 → 맥동 없는 기본 크기·투명도
       const pulse = 1 + Math.sin(time * 4) * 0.15
       const intensity = Math.min(activityCount / 8, 1.5)
       // 입체적인 구체 스케일 조절
@@ -129,7 +131,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
           {/* 위치 핀 아이콘 (발광 효과 추가) */}
           <div className="mt-0.5 relative flex items-center justify-center">
             {activityCount > 0 && (
-              <div className="absolute w-4 h-4 bg-cyan-400 rounded-full blur-md animate-pulse opacity-60" />
+              <div className="absolute w-4 h-4 bg-cyan-400 rounded-full blur-md motion-safe:animate-pulse opacity-60" />
             )}
             <MapPin 
               className={`w-3.5 h-3.5 ${
