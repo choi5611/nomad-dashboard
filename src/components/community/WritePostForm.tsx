@@ -1,4 +1,4 @@
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { X, Send, Loader2, ImagePlus } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
@@ -6,12 +6,22 @@ import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
-import { compressImage } from "@/utils/media"
+import { compressImage, extensionOf, mediaFileError } from "@/utils/media"
 
 interface WritePostFormProps {
   onClose: () => void;
   onPostCreate: () => void;
   tabs: { id: string, label: string }[];
+}
+
+type Upload = { bucket: 'post-images' | 'post-videos'; path: string }
+
+// 글 저장이 실패하면 이미 올린 파일을 지운다. 정리 실패는 원래 오류를 가리지 않게 기록만
+async function removeUploads(uploads: Upload[]) {
+  for (const bucket of new Set(uploads.map(u => u.bucket))) {
+    const { error } = await supabase.storage.from(bucket).remove(uploads.filter(u => u.bucket === bucket).map(u => u.path))
+    if (error) console.error("업로드 파일 정리 실패:", error)
+  }
 }
 
 export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePostFormProps) {
@@ -21,6 +31,8 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
   const [images, setImages] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // 만든 미리보기 주소 전부. 창이 닫히면(글을 올려도) 한 번에 해제
+  const createdUrlsRef = useRef<string[]>([])
   const isMobile = useMediaQuery("(max-width: 767px)")
   
   const user = useAuth((state) => state.user)
@@ -28,8 +40,23 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
   const discoveredCity = useStore((state) => state.discoveredCity)
   const registerCity = useStore((state) => state.registerCity)
 
+  useEffect(() => {
+    const urls = createdUrlsRef.current
+    return () => urls.forEach(url => URL.revokeObjectURL(url))
+  }, [])
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || [])
+    const picked = Array.from(e.target.files || [])
+    e.target.value = "" // 같은 파일을 다시 골라도 onChange가 오게
+
+    const files: File[] = []
+    for (const file of picked) {
+      const error = mediaFileError(file)
+      if (error) toast.error(error)
+      else files.push(file)
+    }
+    if (files.length === 0) return
+
     if (files.length + images.length > 12) {
       toast.error("미디어는 최대 12개까지 업로드할 수 있습니다.")
       return
@@ -38,25 +65,25 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
     setImages(prev => [...prev, ...files])
 
     const newPreviews = files.map(file => URL.createObjectURL(file))
+    createdUrlsRef.current.push(...newPreviews)
     setPreviews(prev => [...prev, ...newPreviews])
   }
 
   const removeImage = (index: number) => {
+    // 메모리 누수 방지를 위해 URL 해제
+    URL.revokeObjectURL(previews[index])
     setImages(prev => prev.filter((_, i) => i !== index))
-    setPreviews(prev => {
-      // 메모리 누수 방지를 위해 URL 해제
-      URL.revokeObjectURL(prev[index])
-      return prev.filter((_, i) => i !== index)
-    })
+    setPreviews(prev => prev.filter((_, i) => i !== index))
   }
 
-  const uploadImages = async () => {
-    const uploadPromises = images.map(async (file) => {
+  // 하나라도 실패하면 이미 올라간 것을 지우고 실패를 던진다
+  const uploadImages = async (userId: string): Promise<Upload[]> => {
+    const results = await Promise.allSettled(images.map(async (file): Promise<Upload> => {
       const isVideo = file.type.startsWith('video/')
       let finalFile = file
 
-      // 이미지일 경우에만 압축 진행
-      if (!isVideo) {
+      // 사진만 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
+      if (!isVideo && file.type !== 'image/gif') {
         try {
           finalFile = await compressImage(file, { maxWidth: 1200, quality: 0.7 })
         } catch (err) {
@@ -64,26 +91,26 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
         }
       }
 
-      const fileExt = finalFile.name.split('.').pop()
-      const fileName = `${crypto.randomUUID()}.${fileExt}`
-      const filePath = `${user?.id}/${fileName}`
-
-      const bucketName = isVideo ? 'post-videos' : 'post-images'
+      const upload: Upload = {
+        bucket: isVideo ? 'post-videos' : 'post-images',
+        path: `${userId}/${crypto.randomUUID()}.${extensionOf(finalFile.type)}`,
+      }
 
       const { error: uploadError } = await supabase.storage
-        .from(bucketName)
-        .upload(filePath, finalFile)
+        .from(upload.bucket)
+        .upload(upload.path, finalFile, { contentType: finalFile.type })
 
       if (uploadError) throw uploadError
+      return upload
+    }))
 
-      const { data: { publicUrl } } = supabase.storage
-        .from(bucketName)
-        .getPublicUrl(filePath)
-
-      return publicUrl
-    })
-
-    return Promise.all(uploadPromises)
+    const uploaded = results.flatMap(r => r.status === 'fulfilled' ? [r.value] : [])
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) {
+      await removeUploads(uploaded)
+      throw failed.reason
+    }
+    return uploaded
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -95,12 +122,11 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
     if (!content.trim()) return
 
     setLoading(true)
+    let uploads: Upload[] = []
     try {
       // 1. 이미지 업로드
-      let imageUrls: string[] = []
-      if (images.length > 0) {
-        imageUrls = await uploadImages()
-      }
+      uploads = await uploadImages(user.id)
+      const imageUrls = uploads.map(u => supabase.storage.from(u.bucket).getPublicUrl(u.path).data.publicUrl)
 
       // 2. 게시글 저장 전: 임시 탐사 상태인지 체크하여 공식 등록
       let finalCityId = selectedCity?.name?.toLowerCase() || "unknown"
@@ -131,6 +157,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       onPostCreate() // 목록 새로고침
       onClose()
     } catch (error: any) {
+      await removeUploads(uploads)
       toast.error("업로드 중 오류가 발생했습니다: " + error.message)
     } finally {
       setLoading(false)

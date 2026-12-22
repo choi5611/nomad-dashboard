@@ -5,6 +5,7 @@ import { useState } from "react"
 import UserProfileModal from "./UserProfileModal"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
+import { avatarSrc } from "@/utils/media"
 
 interface UserSearchListProps {
   searchQuery: string
@@ -77,7 +78,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
           >
             <div className="relative">
               <img
-                src={user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`}
+                src={avatarSrc(user.avatar_url, user.username)}
                 alt={user.username}
                 className="w-12 h-12 rounded-xl object-cover border border-white/10"
               />

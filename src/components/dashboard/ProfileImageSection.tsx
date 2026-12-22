@@ -2,6 +2,7 @@ import { Camera } from "lucide-react"
 import NomadRankBadge from "./NomadRankBadge"
 import MedalCollection from "./MedalCollection"
 import { Award } from "lucide-react"
+import { avatarSrc } from "@/utils/media"
 
 interface ProfileImageSectionProps {
   email: string | undefined
@@ -25,7 +26,7 @@ export default function ProfileImageSection({
       <div className="relative group">
         <div className="w-24 h-24 rounded-full border-4 border-cyan-500/20 shadow-xl overflow-hidden relative">
           <img
-            src={avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userId}`}
+            src={avatarSrc(avatarUrl, userId)}
             alt="Profile"
             className="w-full h-full object-cover"
           />

@@ -2,6 +2,7 @@ import { motion } from "framer-motion"
 import { LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
 import DeletableBubble from "./DeletableBubble"
+import { isAllowedAvatarUrl } from "@/utils/media"
 
 interface MessageItemProps {
   message: DMMessage
@@ -42,7 +43,7 @@ export default function MessageItem({ message, isOwn, isThemeAmber, onDelete }: 
     >
       {!isOwn && (
         <div className="flex items-center gap-2 mb-1 px-1">
-          {avatarUrl && (
+          {isAllowedAvatarUrl(avatarUrl) && (
             <img alt="" src={avatarUrl} className="w-4 h-4 rounded-full bg-slate-800 object-cover" />
           )}
           <span className="text-[9px] font-bold text-white/50 uppercase tracking-widest flex items-center gap-1">

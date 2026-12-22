@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { getCroppedImg } from "@/utils/cropImage"
+import { extensionOf } from "@/utils/media"
 import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 
@@ -13,12 +14,20 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
   const [uploading, setUploading] = useState(false)
   const queryClient = useQueryClient()
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const file = e.target.files[0]
-      const imageDataUrl = URL.createObjectURL(file)
-      setImageSrc(imageDataUrl)
+  // 크롭할 사진 주소는 바뀌거나(취소·적용·다시 고름) 화면이 닫히면 해제
+  useEffect(() => () => {
+    if (imageSrc) URL.revokeObjectURL(imageSrc)
+  }, [imageSrc])
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = "" // 크롭을 취소하고 같은 사진을 다시 골라도 onChange가 오게
+    if (!file) return
+    if (!file.type.startsWith("image/")) {
+      toast.error("사진 파일만 프로필 이미지로 쓸 수 있습니다.")
+      return
     }
+    setImageSrc(URL.createObjectURL(file))
   }
 
   const onCropComplete = (_croppedArea: any, croppedAreaPixels: any) => {
@@ -29,27 +38,29 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
     if (!imageSrc || !croppedAreaPixels || !user) return
 
     setUploading(true)
+    let orphanPath: string | null = null // 올렸지만 아직 프로필이 가리키지 않는 파일
     try {
       const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels)
       if (!croppedImageBlob) throw new Error("이미지 크롭 실패")
 
-      const fileName = `${user.id}/${crypto.randomUUID()}.webp`
-      const filePath = fileName
+      // 확장자·형식은 실제 blob 기준 (webp를 못 만드는 브라우저는 PNG를 줌)
+      const path = `${user.id}/${crypto.randomUUID()}.${extensionOf(croppedImageBlob.type)}`
 
       // Storage 업로드
       const { error: uploadError } = await supabase.storage
         .from("avatars")
-        .upload(filePath, croppedImageBlob, {
-          contentType: "image/webp",
+        .upload(path, croppedImageBlob, {
+          contentType: croppedImageBlob.type,
           upsert: true,
         })
 
       if (uploadError) throw uploadError
+      orphanPath = path
 
       // Public URL 가져오기
       const { data: { publicUrl } } = supabase.storage
         .from("avatars")
-        .getPublicUrl(filePath)
+        .getPublicUrl(path)
 
       // Profiles 테이블 업데이트
       const { error: updateError } = await supabase
@@ -58,6 +69,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
         .eq("id", user.id)
 
       if (updateError) throw updateError
+      orphanPath = null
 
       await fetchProfile(user.id)
 
@@ -69,6 +81,11 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
       setImageSrc(null) // 크롭 모달 닫기
     } catch (error: any) {
       console.error(error)
+      // 프로필에 연결하지 못한 새 파일은 지움 (정리 실패는 원래 오류를 가리지 않게 기록만)
+      if (orphanPath) {
+        const { error: removeError } = await supabase.storage.from("avatars").remove([orphanPath])
+        if (removeError) console.error("아바타 파일 정리 실패:", removeError)
+      }
       toast.error("이미지 업로드 실패: " + error.message)
     } finally {
       setUploading(false)
