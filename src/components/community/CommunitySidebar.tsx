@@ -3,7 +3,8 @@ import { X, MapPin, Utensils, Coffee, Building2, AlertTriangle, Plus, Loader2, M
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
 import { useInView } from "react-intersection-observer"
-import { useInfinitePosts } from "@/hooks/useInfinitePosts"
+import { useInfinitePosts, usePostById } from "@/hooks/useInfinitePosts"
+import { toast } from "sonner"
 import PostCard from "./PostCard"
 import WritePostForm from "./WritePostForm"
 import UserSearchList from "./UserSearchList"
@@ -54,6 +55,7 @@ export default function CommunitySidebar() {
   // Search Debounce (300ms)
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
 
+  const cityId = selectedCity?.name?.toLowerCase()
   const { 
     data, 
     fetchNextPage, 
@@ -62,7 +64,7 @@ export default function CommunitySidebar() {
     status 
   } = useInfinitePosts({ 
     category: activeTab, 
-    cityId: selectedCity?.name?.toLowerCase(),
+    cityId,
     hashtag: selectedTag,
     searchQuery: debouncedSearchQuery
   })
@@ -86,6 +88,41 @@ export default function CommunitySidebar() {
   }, [inView, hasNextPage, fetchNextPage])
 
   const posts = data?.pages.flatMap((page) => page) || []
+
+  // 알림으로 간 글이 불러온 목록(최신 10개씩)에 없으면 id로 가져와 목록 위에 붙인다
+  const targetId = navigationTarget?.postId
+  const isPlainFeed = activeTab === "all" && !selectedTag && !debouncedSearchQuery
+  const { data: targetPost, isError: isTargetError } = usePostById(
+    targetId,
+    isPlainFeed && status === "success" && !posts.some((p) => p.id === targetId)
+  )
+  // 한 번 붙인 글은 스크롤로 목록에 들어와도 위에 그대로 둔다 (자리가 바뀌며 화면이 튀지 않게)
+  const pinnedPost = isPlainFeed && targetPost?.city_id === cityId ? targetPost : null
+  const listPosts = pinnedPost ? posts.filter((p) => p.id !== pinnedPost.id) : posts
+
+  useEffect(() => {
+    if (isTargetError) toast.error("글을 불러오지 못했어요")
+  }, [isTargetError])
+
+  const renderPost = (post: (typeof posts)[number]) => {
+    const TypeIcon = typeIcons[post.category as keyof typeof typeIcons] || Building2
+    const typeLabel = typeLabels[post.category as keyof typeof typeLabels] || "기타"
+
+    return (
+      <PostCard 
+        key={post.id} 
+        post={post} 
+        typeIcon={TypeIcon} 
+        typeLabel={typeLabel} 
+        onDelete={async () => {
+          await queryClient.resetQueries({ queryKey: ["posts"] })
+          // 만약 가상 뷰 싱크가 느릴 경우를 대비해 1초 뒤 한 번 더 무효화
+          setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1000)
+        }}
+        onTagClick={(tag) => setSelectedTag(tag)}
+      />
+    )
+  }
 
   return (
     <div
@@ -245,25 +282,8 @@ export default function CommunitySidebar() {
             </div>
           ) : posts.length > 0 ? (
             <>
-              {posts.map((post) => {
-                const TypeIcon = typeIcons[post.category as keyof typeof typeIcons] || Building2
-                const typeLabel = typeLabels[post.category as keyof typeof typeLabels] || "기타"
-
-                return (
-                  <PostCard 
-                    key={post.id} 
-                    post={post} 
-                    typeIcon={TypeIcon} 
-                    typeLabel={typeLabel} 
-                    onDelete={async () => {
-                      await queryClient.resetQueries({ queryKey: ["posts"] })
-                      // 만약 가상 뷰 싱크가 느릴 경우를 대비해 1초 뒤 한 번 더 무효화
-                      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["posts"] }), 1000)
-                    }}
-                    onTagClick={(tag) => setSelectedTag(tag)}
-                  />
-                )
-              })}
+              {pinnedPost && renderPost(pinnedPost)}
+              {listPosts.map(renderPost)}
                {/* Infinite Scroll Trigger */}
               <div ref={ref} className="h-10 flex justify-center items-center">
                 {isFetchingNextPage && <Loader2 className="w-6 h-6 animate-spin text-cyan-500" />}

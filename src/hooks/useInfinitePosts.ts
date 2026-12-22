@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { sanitizeSearchQuery, sanitizeHashtag } from "@/utils/sanitize"
 import type { SearchablePost } from "@/types/db"
@@ -13,6 +13,32 @@ interface UseInfinitePostsProps {
 }
 
 const POSTS_PER_PAGE = 10
+
+// 뷰의 데이터를 기존 PostCard가 기대하는 구조로 변환 (likes_count, comments_count는 뷰에서 이미 숫자로 제공됨)
+const withProfiles = (post: SearchablePost) => ({
+  ...post,
+  profiles: {
+    username: post.author_username,
+    avatar_url: post.author_avatar_url
+  }
+})
+
+// 알림으로 간 글이 불러온 목록에 없을 때 id로 한 번 가져온다 (지워졌으면 null)
+export function usePostById(postId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["posts", "byId", postId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("searchable_posts")
+        .select("*")
+        .eq("id", postId!)
+        .maybeSingle<SearchablePost>()
+      if (error) throw error
+      return data && withProfiles(data)
+    },
+    enabled: !!postId && enabled,
+  })
+}
 
 export function useInfinitePosts({ 
   category, 
@@ -83,15 +109,7 @@ export function useInfinitePosts({
 
       if (error) throw error
 
-      // 뷰의 데이터를 기존 PostCard가 기대하는 구조로 변환해줍니다.
-      return (data || []).map((post) => ({
-        ...post,
-        profiles: {
-          username: post.author_username,
-          avatar_url: post.author_avatar_url
-        }
-        // likes_count, comments_count는 뷰에서 이미 숫자로 제공됨
-      }))
+      return (data || []).map(withProfiles)
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {

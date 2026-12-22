@@ -44,12 +44,12 @@ const PostCard = memo(function PostCard({
   disableProfileClick 
 }: PostCardProps) {
   const user = useAuth((state) => state.user)
-  const [showComments, setShowComments] = useState(false)
+  const navigationTarget = useStore((state) => state.navigationTarget)
+  // 알림 이동 뒤에 그려진 카드(다른 도시 목록·위에 붙인 글)도 댓글을 펼친 채 시작
+  const [showComments, setShowComments] = useState(navigationTarget?.postId === post.id)
   const [commentCount, setCommentCount] = useState(post.comments_count || 0)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
-
-  const navigationTarget = useStore((state) => state.navigationTarget)
 
   const authorName = post.profiles?.username || "익명"
   const avatarUrl = post.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.id}`
