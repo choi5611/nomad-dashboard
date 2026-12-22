@@ -1,4 +1,4 @@
-import { motion } from "framer-motion"
+import { memo } from "react"
 import { LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
 import DeletableBubble from "./DeletableBubble"
@@ -8,38 +8,38 @@ interface MessageItemProps {
   message: DMMessage
   isOwn: boolean
   isThemeAmber: boolean
-  onDelete: () => void
+  onDelete: (id: string) => void
+  animate?: boolean // 목록을 연 뒤에 온 메시지만 등장 애니메이션 (PERF-10)
 }
 
-export default function MessageItem({ message, isOwn, isThemeAmber, onDelete }: MessageItemProps) {
+// 목록이 다시 그려져도 바뀐 메시지만 다시 그린다 (PERF-10)
+export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelete, animate = false }: MessageItemProps) {
   // [SYSTEM] 메시지 처리
   if (message.content.startsWith('[SYSTEM]')) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex justify-center my-4"
-      >
+      <div className={`flex justify-center my-4 ${animate ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2' : ''}`}>
         <span className="px-3 py-1 bg-white/5 rounded-full text-[10px] text-white/30 font-mono tracking-tighter border border-white/5 flex items-center gap-2">
           <LogOut className="w-3 h-3" />
           {message.content.replace('[SYSTEM]', '').trim()}
         </span>
-      </motion.div>
+      </div>
     )
   }
 
   // 익명(라운지) 메시지는 실명 프로필을 절대 사용하지 않는다
   // (히스토리 쿼리가 sender를 join해 오므로, 여기서 걸러야 실명 아바타/국가가 노출되지 않음)
-  const senderProfile = message.is_anonymous ? null : (message.sender || (message.profiles as any))
+  const senderProfile = message.is_anonymous ? null : (message.sender || message.profiles)
   const username = senderProfile?.username || message.nickname || 'Unknown'
   const avatarUrl = senderProfile?.avatar_url
   const countryCode = senderProfile?.country_code
+  // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음
+  const canDelete = isOwn && !message.deleted_at && !message.pending
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}
+    <div
+      className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${
+        animate ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:zoom-in-95' : ''
+      }`}
     >
       {!isOwn && (
         <div className="flex items-center gap-2 mb-1 px-1">
@@ -53,8 +53,9 @@ export default function MessageItem({ message, isOwn, isThemeAmber, onDelete }: 
         </div>
       )}
       <div className={`max-w-[85%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
-        <DeletableBubble createdAt={message.created_at} onDelete={isOwn && !message.deleted_at ? onDelete : undefined}>
-          <div className={`px-4 py-2.5 rounded-2xl text-xs font-mono shadow-lg border ${
+        <DeletableBubble createdAt={message.created_at} onDelete={canDelete ? () => onDelete(message.id) : undefined}>
+          {/* 긴 단어·URL도 말풍선 안에서 줄바꿈 (BUG-31) */}
+          <div className={`px-4 py-2.5 rounded-2xl text-xs font-mono shadow-lg border [overflow-wrap:anywhere] ${message.pending ? 'opacity-60' : ''} ${
             isOwn
               ? isThemeAmber
                 ? 'bg-gradient-to-br from-amber-600/30 to-orange-700/30 text-amber-50 border-amber-500/40 rounded-tr-none'
@@ -65,9 +66,9 @@ export default function MessageItem({ message, isOwn, isThemeAmber, onDelete }: 
           </div>
         </DeletableBubble>
         <span className="text-[8px] text-white/20 font-mono mt-1 px-1">
-          {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>
-    </motion.div>
+    </div>
   )
-}
+})

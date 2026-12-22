@@ -1,4 +1,4 @@
-import { motion } from "framer-motion"
+import { memo } from "react"
 import type { CityMessage } from "@/types/city-chat"
 import { getFlagEmoji } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
@@ -7,29 +7,35 @@ import { avatarSrc } from "@/utils/media"
 interface CityMessageItemProps {
   message: CityMessage
   isOwn: boolean
-  onProfileClick: () => void
-  onDelete: () => void
+  onProfileClick: (userId: string) => void
+  onDelete: (id: string) => void
+  animate?: boolean // 목록을 연 뒤에 온 메시지만 등장 애니메이션 (PERF-10)
 }
 
-export default function CityMessageItem({ message, isOwn, onProfileClick, onDelete }: CityMessageItemProps) {
+// 목록이 다시 그려져도 바뀐 메시지만 다시 그린다 (PERF-10)
+export default memo(function CityMessageItem({ message, isOwn, onProfileClick, onDelete, animate = false }: CityMessageItemProps) {
+  // 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)
+  const flag = getFlagEmoji(message.profiles?.country_code ?? "")
+  const openProfile = () => onProfileClick(message.author_id)
+  // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음
+  const canDelete = isOwn && !message.deleted_at && !message.pending
+
   return (
-    <motion.div
-      initial={{ opacity: 0, x: isOwn ? 20 : -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      className={`flex items-start gap-3 ${isOwn ? 'flex-row-reverse' : ''}`}
+    <div
+      className={`flex items-start gap-3 ${isOwn ? 'flex-row-reverse' : ''} ${
+        animate ? `motion-safe:animate-in motion-safe:fade-in ${isOwn ? 'motion-safe:slide-in-from-right-5' : 'motion-safe:slide-in-from-left-5'}` : ''
+      }`}
     >
       <img
         src={avatarSrc(message.profiles?.avatar_url, message.author_id)}
         className="w-8 h-8 rounded-lg border border-white/10 bg-slate-800 cursor-pointer hover:ring-2 hover:ring-cyan-500/50 transition-all"
         alt="Avatar"
-        onClick={onProfileClick}
+        onClick={openProfile}
       />
       <div className={`max-w-[75%] flex flex-col ${isOwn ? 'items-end' : ''}`}>
         <div className="flex items-center gap-1.5 mb-1">
           <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 rounded text-[9px] group relative">
-            <span className="drop-shadow-sm">
-              {getFlagEmoji(message.profiles?.country_code || 'KR')}
-            </span>
+            {flag && <span className="drop-shadow-sm">{flag}</span>}
             <span className="text-cyan-400/80 font-mono font-bold tracking-tighter uppercase">
               Signal
             </span>
@@ -40,16 +46,17 @@ export default function CityMessageItem({ message, isOwn, onProfileClick, onDele
           </div>
           <span
             className="text-[10px] font-bold text-white/50 hover:text-white cursor-pointer uppercase tracking-widest pl-1 transition-colors"
-            onClick={onProfileClick}
+            onClick={openProfile}
           >
             {message.profiles?.username || 'Unknown'}
           </span>
           <span className="text-[8px] text-white/20 font-mono">
-            {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         </div>
-        <DeletableBubble createdAt={message.created_at} onDelete={isOwn && !message.deleted_at ? onDelete : undefined}>
-          <div className={`p-3 rounded-2xl text-xs font-mono leading-relaxed ${
+        <DeletableBubble createdAt={message.created_at} onDelete={canDelete ? () => onDelete(message.id) : undefined}>
+          {/* 긴 단어·URL도 말풍선 안에서 줄바꿈 (BUG-31) */}
+          <div className={`p-3 rounded-2xl text-xs font-mono leading-relaxed [overflow-wrap:anywhere] ${message.pending ? 'opacity-60' : ''} ${
             isOwn
               ? 'bg-cyan-500/20 text-cyan-50 border border-cyan-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border border-white/10 rounded-tl-none'
@@ -58,6 +65,6 @@ export default function CityMessageItem({ message, isOwn, onProfileClick, onDele
           </div>
         </DeletableBubble>
       </div>
-    </motion.div>
+    </div>
   )
-}
+})

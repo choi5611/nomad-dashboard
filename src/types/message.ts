@@ -1,6 +1,6 @@
 export interface DMMessage {
   id: string
-  sender_id?: string  // DM
+  sender_id?: string | null // DM. 익명 라운지는 비어 있다 (내 것인지는 anonymous_message_senders)
   user_id?: string    // Group
   receiver_id?: string
   room_id?: string

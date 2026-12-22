@@ -19,15 +19,15 @@ export function useMessageDeletion() {
     deletedAt[m.id] && !m.deleted_at ? { ...m, content: DELETED_CONTENT, deleted_at: deletedAt[m.id] } : m,
   [deletedAt])
 
-  // 5분 판정은 화면에서도 하지만 최종 판단은 서버
-  const deleteMessage = async (id: string) => {
+  // 5분 판정은 화면에서도 하지만 최종 판단은 서버. 메시지 항목(memo)이 다시 그려지지 않게 같은 함수 유지
+  const deleteMessage = useCallback(async (id: string) => {
     const { error } = await supabase.rpc('delete_own_message', { p_id: id })
     if (error) {
       toast.error(`메시지를 삭제하지 못했어요: ${userErrorMessage(error)}`)
       return
     }
     markDeleted(id, new Date().toISOString())
-  }
+  }, [markDeleted])
 
   return { markDeleted, withDeleted, deleteMessage }
 }
