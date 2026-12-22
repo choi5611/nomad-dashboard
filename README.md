@@ -98,7 +98,8 @@
 - 모바일 디바이스를 위한 네이티브 스타일 하단 네비게이션 바
 - 터치 인터랙션에 최적화된 전체 화면 사이드바
 - 콘텐츠 업데이트를 위한 Pull-to-Refresh 구현
-- 서비스 워커 등록을 통한 PWA 지원 (오프라인 안내 페이지만 저장, 다른 응답은 캐시하지 않음)
+- 서비스 워커 등록을 통한 PWA 지원 (운영 빌드에서만 등록, 오프라인 안내 페이지만 저장, 다른 응답은 캐시하지 않음)
+- 배포 뒤 열어 둔 탭: 탭으로 돌아오면 "새 버전이 있어요 · 새로고침" 안내, 없어진 청크를 부르다 실패하면 한 번만 자동 새로고침
 - 아이콘 전용 버튼에 `aria-label`, 토글에 `role="switch"`·`aria-checked`를 달아 스크린리더 지원
 
 ---
@@ -321,7 +322,7 @@ npm install
 
 3. 환경 변수 설정
 
-루트 디렉토리에 `.env` 파일 생성:
+`.env.example`을 `.env`로 복사해 채움 (없으면 앱 대신 설정 안내 화면이 뜸):
 
 ```env
 VITE_SUPABASE_URL=your_supabase_url
@@ -362,7 +363,8 @@ npm run preview
 npm run test          # watch 모드로 테스트 실행
 npm run test:ui       # Vitest UI 열기
 npm run test:run      # 한 번 실행
-npm run test:e2e      # Playwright e2e (dev 서버 자동 실행, 로그인 없이 읽기만)
+npm run test:coverage # 커버리지 (vite.config.ts의 기준선 아래면 실패, 리포트는 coverage/)
+npm run test:e2e      # Playwright e2e (빌드 후 vite preview를 4173 포트로 자동 실행, 로그인 없이 읽기만)
 ```
 
 ### 테스트 구성
@@ -378,11 +380,13 @@ Vitest 6개 파일, 37개 테스트 케이스:
 | `utils/nicknameUtils.test.ts` | 3 | 익명 닉네임 생성 |
 | `hooks/useMessages.test.ts` | 3 | 채팅 실시간 필터 (DM·그룹방 메시지가 섞이지 않는지) |
 
-Playwright 1개 파일, 7개 시나리오 (`e2e/smoke.e2e.ts`, Desktop Chrome·Pixel 7):
+Playwright 1개 파일, 11개 시나리오 (`e2e/smoke.e2e.ts`, Desktop Chrome·Pixel 7). 배포와 같은 빌드 결과(`vite preview`)로 돌리고, Supabase 말고 외부 API(ipapi·open-meteo·frankfurter·photon·dicebear)는 고정 응답:
 
-- 데스크톱: 앱 로딩과 지구본·헤더 표시, 도시 검색 → 피드 열림, 로그인 모달, 로그인 전 채팅 입력 차단
-- 서비스 워커: 오프라인 안내 페이지 말고는 캐시에 저장되지 않는지, 오프라인에서 새로고침하면 안내 페이지가 뜨는지
+- 데스크톱: 앱 로딩과 지구본·헤더 표시, 도시 검색 → 피드 열림·문서 제목, 로그인 모달, 로그인 전 채팅 입력 차단
+- 서비스 워커: 오프라인 안내 페이지 말고는 캐시에 저장되지 않는지, 오프라인에서 새로고침하거나 쿼리 붙은 주소로 열면 안내 페이지가 뜨는지
+- 배포 뒤 옛 페이지: 지구본 청크 로드 실패 시 한 번만 새로고침, 새 배포가 있으면 새로고침 안내
 - 모바일: 하단 내비게이션으로 Chat / Me 화면 이동
+- `robots.txt` 응답
 
 ### 테스트 전략
 
@@ -396,9 +400,11 @@ Playwright 1개 파일, 7개 시나리오 (`e2e/smoke.e2e.ts`, Desktop Chrome·P
 
 1. `npm ci`
 2. `npm run lint`
-3. `npm run test:run`
+3. `npm run test:coverage` (커버리지가 기준선 아래로 떨어지면 실패)
 4. `npm run build`
-5. `npx playwright install --with-deps chromium` → `npm run test:e2e` (실패 시 결과를 아티팩트로 7일 보관)
+5. Playwright 브라우저(버전별 캐시) → `npm run test:e2e` (빌드 결과로, 재시도로 통과한 테스트는 실행 화면에 주석으로 표시, 실패 시 결과를 아티팩트로 7일 보관)
+
+같은 브랜치·PR에 연속으로 push하면 앞 실행은 취소됩니다 (main push는 `migrate`가 끊기지 않게 취소하지 않음).
 
 main에 push되면 위 검사를 통과한 뒤 `migrate` job이 `supabase/migrate.sh`로 운영 DB의 `supabase_migrations.schema_migrations`에 기록이 없는 `supabase/migrations/*.sql`만 파일 이름 순으로 적용합니다 (파일 하나마다 적용과 기록을 한 트랜잭션으로, 실패한 파일은 고쳐서 다시 push하면 다시 시도). `db-test` job은 같은 스크립트로 운영 스키마 복사본에 먼저 적용해 봅니다. `ping-supabase.yml`은 매일 한 번 Supabase에 쓰기 요청을 보내 프로젝트 휴면을 막습니다.
 
