@@ -4,13 +4,13 @@ import { useState } from 'react'
 import { useStore } from '@/store/useStore'
 import ChatSidebar from './ChatSidebar'
 
-const h = vi.hoisted(() => ({ mounts: [] as string[] }))
+const h = vi.hoisted(() => ({ mounts: [] as string[], cityArgs: [] as (string | undefined)[] }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/store/useAuth', () => ({ useAuth: () => ({ user: null, profile: null }) }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/hooks/useCityChat', () => ({
-  useCityChat: () => ({ messages: [], onlineCount: 0, handleSendMessage: vi.fn(), loading: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() }),
+  useCityChat: (city: string | undefined) => (h.cityArgs.push(city), { messages: [], onlineCount: 0, handleSendMessage: vi.fn(), loading: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() }),
 }))
 vi.mock('./UserProfileModal', () => ({ default: () => null }))
 vi.mock('./FriendsList', () => ({ default: () => null }))
@@ -121,5 +121,28 @@ describe('ChatSidebar 보고 있는 채팅의 안 읽음', () => {
 
     act(() => useStore.getState().setActiveChat(null))
     expect(unread().city).toBe(0)
+  })
+})
+
+// 채팅이 닫혀 있으면 도시 채팅 기록·접속자·실시간을 받지 않는다
+describe('ChatSidebar 도시 채팅 (PERF-12)', () => {
+  beforeEach(() => {
+    h.cityArgs = []
+    useStore.setState({ selectedCity: { name: 'Seoul' } as ReturnType<typeof useStore.getState>['selectedCity'] })
+  })
+
+  it('막혀야 함: 채팅이 닫혀 있으면 도시를 넘기지 않는다', () => {
+    useStore.setState({ isChatOpen: false })
+    render(<ChatSidebar />)
+    expect(h.cityArgs.every((c) => c === undefined)).toBe(true)
+  })
+
+  it('채팅을 열면 그 도시, 닫으면 다시 끊는다', () => {
+    useStore.setState({ isChatOpen: false })
+    render(<ChatSidebar />)
+    act(() => useStore.setState({ isChatOpen: true }))
+    expect(h.cityArgs.at(-1)).toBe('Seoul')
+    act(() => useStore.setState({ isChatOpen: false }))
+    expect(h.cityArgs.at(-1)).toBeUndefined()
   })
 })
