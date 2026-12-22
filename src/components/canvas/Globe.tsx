@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo, Suspense } from "react"
+import { useState, useMemo, Suspense } from "react"
 import { useFrame } from "@react-three/fiber"
 import { useTexture } from "@react-three/drei"
 import * as THREE from "three"
@@ -96,14 +96,11 @@ function PlainEarth() {
 }
 
 export default function Globe({ reducedMotion = false }: { reducedMotion?: boolean }) {
-  const groupRef = useRef<THREE.Group>(null)
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
   const activities = useCityActivity()
   // 카메라 거리가 25를 넘는지 (시작 거리 20). 핀 목록·라벨은 이것만 보므로 이 경계를 지날 때만 다시 렌더링
   const [isFar, setIsFar] = useState(false)
-
-  // 텍스처 로드
 
   // 현재 줌 레벨에 따라 보여줄 핀 필터링
   const visibleCities = useMemo(() => {
@@ -125,7 +122,7 @@ export default function Globe({ reducedMotion = false }: { reducedMotion?: boole
   })
 
   return (
-    <group ref={groupRef}>
+    <group>
       {/* 1. 지구본 본체 */}
       {/* 텍스처를 받는 동안 단색 구를 먼저 그려 별·핀·그리드가 바로 보이게 (예전엔 텍스처가 올 때까지 화면 전체가 검정) */}
       <Suspense fallback={<PlainEarth />}>
