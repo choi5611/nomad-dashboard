@@ -140,6 +140,22 @@ describe('useScrollBehavior 옛 메시지 불러오기 (CH-02)', () => {
     expect(t.box.scrollTop).toBe(savedTop + 600)
   })
 
+  it('엣지: 불러오는 사이 아래에 새 메시지가 붙어도 위에 붙은 만큼만 내린다 (맨 위 메시지 기준)', () => {
+    h.inView = true
+    const anchor = { offsetTop: 16, isConnected: true }
+    const t = setup({ messages: [msg('b')], hasNextPage: false })
+    act(() => t.result.current.sentinelRef({ nextElementSibling: anchor } as unknown as Element))
+    t.rerender({ messages: [msg('b')], hasNextPage: true })
+    expect(t.fetchNextPage).toHaveBeenCalledTimes(1)
+    t.rerender({ messages: [msg('b')], hasNextPage: true, isFetchingNextPage: true })
+
+    anchor.offsetTop = 16 + 600 // 위에 옛 메시지 600px
+    t.box.scrollHeight = 1000 + 600 + 200 // 아래에 새 메시지 200px
+    h.inView = false
+    t.rerender({ messages: [msg('a'), msg('b'), msg('c')], hasNextPage: true, isFetchingNextPage: false })
+    expect(t.box.scrollTop).toBe(1000 + 600)
+  })
+
   it('막혀야 함: 더 불러올 게 없거나 이미 불러오는 중이면 부르지 않는다', () => {
     h.inView = true
     expect(setup({ messages: [msg('a')], hasNextPage: false }).fetchNextPage).not.toHaveBeenCalled()

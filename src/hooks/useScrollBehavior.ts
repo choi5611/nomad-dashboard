@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef } from "react"
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react"
 import { useInView } from "react-intersection-observer"
 
 interface ChatScrollOptions<T> {
@@ -63,23 +63,30 @@ export function useScrollBehavior<T extends { id: string; clientKey?: string }>(
     else if (isOwn(last) || !isScrolledUp) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
   }, [last, loading, isOwn, isScrolledUp])
 
-  // 위 끝(센티널)이 보이면 옛 메시지를 불러오고, 그 전 높이·위치를 기억
-  const { ref: sentinelRef, inView } = useInView({ threshold: 0 })
-  const savedRef = useRef<{ height: number; top: number } | null>(null)
+  // 위 끝(센티널)이 보이면 옛 메시지를 불러오고, 그 전 위치와 맨 위 메시지(기준점) 위치를 기억
+  const { ref: inViewRef, inView } = useInView({ threshold: 0 })
+  const sentinelNode = useRef<Element | null>(null)
+  const sentinelRef = useCallback((node?: Element | null) => {
+    inViewRef(node)
+    sentinelNode.current = node ?? null
+  }, [inViewRef])
+  const savedRef = useRef<{ anchor: HTMLElement | null; anchorTop: number; height: number; top: number } | null>(null)
   useEffect(() => {
     if (loading || !inView || !hasNextPage || isFetchingNextPage) return
     const el = scrollRef.current
-    if (el) savedRef.current = { height: el.scrollHeight, top: el.scrollTop }
+    const anchor = (sentinelNode.current?.nextElementSibling as HTMLElement | null) ?? null
+    if (el) savedRef.current = { anchor, anchorTop: anchor?.offsetTop ?? 0, height: el.scrollHeight, top: el.scrollTop }
     fetchNextPage()
   }, [loading, inView, hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  // 불러오기가 끝나면 위에 붙은 만큼 내려 보던 메시지가 제자리에 (그리기 전에)
+  // 불러오기가 끝나면 위에 붙은 만큼 내려 보던 메시지가 제자리에 (그리기 전에).
+  // 기준점이 밀린 만큼만 — 그사이 아래에 붙은 새 메시지 높이까지 더하면 튄다. 기준점이 없으면 전체 높이 차이
   useLayoutEffect(() => {
     const el = scrollRef.current
     const saved = savedRef.current
     if (isFetchingNextPage || !el || !saved) return
     savedRef.current = null
-    const added = el.scrollHeight - saved.height
+    const added = saved.anchor?.isConnected ? saved.anchor.offsetTop - saved.anchorTop : el.scrollHeight - saved.height
     if (added > 0) el.scrollTop = saved.top + added
   }, [isFetchingNextPage])
 
