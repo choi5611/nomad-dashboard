@@ -34,6 +34,8 @@ vi.mock('@/lib/supabase', () => ({
         )
       return builder
     },
+    // fetchJoinedRooms의 방장 조회 (이 테스트는 방장과 무관)
+    rpc: async () => ({ data: [], error: null }),
   },
 }))
 

@@ -34,6 +34,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [roomData, setRoomData] = useState<ChatRoom | null>(null)
   const [memberIds, setMemberIds] = useState<string[]>([])
+  // 라운지는 다른 참여자의 멤버십 행이 안 보여서(방장 추정 방지) 인원은 서버가 센다. 못 받으면 보이는 멤버 수
+  const [serverMemberCount, setServerMemberCount] = useState<number | null>(null)
   // 헤더 이름은 실시간 갱신되는 내 방 목록에서 읽는다 (목록과 같은 규칙: 나에게만 보이는 이름 우선). DM이거나 목록에 아직 없으면 열 때 받은 이름
   const joinedRoom = useStore((s) => chat.type === 'dm' ? undefined : s.joinedRooms.find((r) => r.id === chat.id))
   const displayName = joinedRoom ? joinedRoom.custom_name || joinedRoom.name : chat.name
@@ -48,17 +50,18 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
     const { data: room } = await supabase
       .from('chat_rooms')
-      .select('*')
+      .select('id, name, description, is_open, is_anonymous, tags')
       .eq('id', chat.id)
       .single()
 
     if (room) setRoomData(room)
 
-    const { data: members } = await supabase
-      .from('room_members')
-      .select('user_id')
-      .eq('room_id', chat.id)
+    const [{ data: members }, { data: count }] = await Promise.all([
+      supabase.from('room_members').select('user_id').eq('room_id', chat.id),
+      supabase.rpc('room_member_count', { rid: chat.id }),
+    ])
     if (members) setMemberIds(members.map(m => m.user_id))
+    setServerMemberCount(typeof count === 'number' ? count : null)
   }
 
   useEffect(() => {
@@ -67,7 +70,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   }, [chat.id, chat.type])
 
   // 익명 닉네임 관리
-  const anonNickname = useAnonymousNickname(chat.id, chat.type, profile?.country_code)
+  const anonNickname = useAnonymousNickname(chat.id, chat.type)
 
   const { messages, ownMessageIds, loading, fetchNextPage, hasNextPage, isFetchingNextPage, handleSendMessage, handleDeleteMessage, handleLeaveChat } = useMessages(chat, user)
 
@@ -110,11 +113,12 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
   const isThemeAmber = chat.type === 'open'
 
-  // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게), 목록에 아직 없으면 열 때 받은 방 정보
-  const isOwner = !!user && (joinedRoom?.created_by ?? roomData?.created_by) === user.id
+  // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게). chat_rooms.created_by는 못 읽어 목록이 서버(my_room_owners)에서 받아 둠
+  const isOwner = !!user && joinedRoom?.created_by === user.id
   const otherMemberIds = memberIds.filter((id) => id !== user?.id)
+  const memberCount = serverMemberCount ?? memberIds.length
   // 혼자 남은 방장은 넘길 사람이 없으니 "나가기" 자리에 "방 삭제"
-  const isAloneOwner = isOwner && otherMemberIds.length === 0
+  const isAloneOwner = isOwner && memberCount <= 1
 
   // 수정 모달 열기 전에 최신 데이터 가져오기
   const handleEditClick = async () => {
@@ -222,8 +226,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         title={chat.type === 'open' ? "라운지 삭제" : "방 삭제"}
         message={
           chat.type === 'open'
-            ? `'${displayName}' 라운지를 삭제할까요? 참여자 ${memberIds.length}명의 익명 대화가 모두 삭제되고 라운지 목록에서도 사라져요. 되돌릴 수 없어요.`
-            : `'${displayName}' 방을 삭제할까요? 멤버 ${memberIds.length}명 모두에게서 방이 사라지고, 지금까지 주고받은 메시지가 모두 삭제돼요. 삭제하면 되돌릴 수 없어요.`
+            ? `'${displayName}' 라운지를 삭제할까요? 참여자 ${memberCount}명의 익명 대화가 모두 삭제되고 라운지 목록에서도 사라져요. 되돌릴 수 없어요.`
+            : `'${displayName}' 방을 삭제할까요? 멤버 ${memberCount}명 모두에게서 방이 사라지고, 지금까지 주고받은 메시지가 모두 삭제돼요. 삭제하면 되돌릴 수 없어요.`
         }
         confirmText="삭제하기"
         cancelText="취소"

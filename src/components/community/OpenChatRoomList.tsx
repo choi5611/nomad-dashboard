@@ -45,7 +45,7 @@ export default function OpenChatRoomList({
       // 2. 공개 방 목록 가져오기
       const { data, error } = await supabase
         .from("chat_rooms")
-        .select("*")
+        .select("id, name, description, is_open, is_anonymous, tags")
         .eq("is_open", true)
         .order("created_at", { ascending: false });
 

@@ -16,13 +16,14 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
         return { isCreator: false, joinedAt: new Date(0).toISOString(), memberInfo: null }
       }
 
-      // 방 정보(생성자, 공개 여부)와 멤버십 정보 병렬 조회
-      const [roomResult, memberResult] = await Promise.all([
-        supabase.from('chat_rooms').select('created_by, is_anonymous').eq('id', chat.id).maybeSingle(), // single() 대신 maybeSingle()로 안전하게 조회
+      // 방 정보(익명 여부)·방장 여부(created_by는 못 읽어 서버에 물음)·멤버십 정보 병렬 조회
+      const [roomResult, ownerResult, memberResult] = await Promise.all([
+        supabase.from('chat_rooms').select('is_anonymous').eq('id', chat.id).maybeSingle(), // single() 대신 maybeSingle()로 안전하게 조회
+        supabase.rpc('is_room_owner', { rid: chat.id }),
         supabase.from('room_members').select('*').eq('room_id', chat.id).eq('user_id', userId).maybeSingle()
       ])
 
-      const isCreator = roomResult.data?.created_by === userId
+      const isCreator = ownerResult.data === true
       const isAnonymousRoom = roomResult.data?.is_anonymous
       const memberInfo = memberResult.data
       

@@ -67,7 +67,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
           .from('chat_rooms')
           .update(initialData.is_anonymous ? { ...roomData, is_open: isOpenChat } : roomData)
           .eq('id', initialData.id)
-          .select()
+          .select('id')
 
 
         if (updateError) {
@@ -92,7 +92,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
             is_anonymous: isOpenChat,
             created_by: user.id
           })
-          .select()
+          .select('id, name, is_anonymous')
           .single()
 
         if (error) throw error

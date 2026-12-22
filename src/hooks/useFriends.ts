@@ -122,7 +122,7 @@ export function useFriends(user: User | null, profile: Profile | null) {
       const { data: room, error: roomError } = await supabase
         .from('chat_rooms')
         .insert({ name: roomName, created_by: user.id })
-        .select()
+        .select('id')
         .single()
 
       if (roomError) throw roomError

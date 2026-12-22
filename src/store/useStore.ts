@@ -208,17 +208,23 @@ export const useStore = create<AppState>((set, get) => ({
       const roomIds = memberData.map(r => r.room_id)
       const customNames = new Map(memberData.map(r => [r.room_id, r.custom_name]))
 
-      const { data: rooms } = await supabase
-        .from('chat_rooms')
-        .select('*')
-        .in('id', roomIds)
-        .order('created_at', { ascending: false })
+      const [{ data: rooms }, { data: owners }] = await Promise.all([
+        supabase
+          .from('chat_rooms')
+          .select('id, name, description, is_open, is_anonymous, tags')
+          .in('id', roomIds)
+          .order('created_at', { ascending: false }),
+        // 방장은 chat_rooms에서 못 읽는다. 실패해도(마이그레이션 전 등) 방 목록은 채우고 방장만 비움
+        supabase.rpc('my_room_owners'),
+      ])
+      const ownerOf = new Map(((owners ?? []) as { room_id: string; owner_id: string | null }[]).map((o) => [o.room_id, o.owner_id]))
 
       if (rooms) {
         const roomsWithCustomName = rooms.map(room => ({
           ...room,
           // shortcut: 마이그레이션(20261221233000) 전 DB에는 is_anonymous가 없어 is_open으로 대신함, 운영 적용 후 제거 가능
           is_anonymous: room.is_anonymous ?? room.is_open,
+          created_by: ownerOf.get(room.id) ?? null,
           custom_name: customNames.get(room.id) || null
         }))
         set({ joinedRooms: roomsWithCustomName })
