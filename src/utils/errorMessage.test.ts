@@ -20,6 +20,7 @@ describe('userErrorMessage', () => {
     ['comments', 'comments_len', '댓글은 1000자까지 쓸 수 있어요'],
     ['chat_rooms', 'rooms_len', '방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
     ['chat_rooms', 'chat_rooms_listed_only_anonymous', '실명 그룹은 라운지 목록에 올릴 수 없어요'],
+    ['profiles', 'profiles_username_format', '닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요'],
   ])('길이 등 CHECK 제약: %s.%s', (table, check, expected) => {
     expect(userErrorMessage(pg('23514', `new row for relation "${table}" violates check constraint "${check}"`))).toBe(expected)
   })
@@ -32,6 +33,7 @@ describe('userErrorMessage', () => {
     [pg('42501', 'only the room owner can delete the room'), '방장만 방을 삭제할 수 있어요'],
     [pg('42501', 'only the room owner can transfer ownership'), '방장만 방장을 넘길 수 있어요'],
     [pg('P0001', 'new owner must be another member of the room'), '방에 있는 다른 멤버에게만 넘길 수 있어요'],
+    [pg('P0001', 'username can be changed once every 30 days'), '닉네임은 30일에 한 번만 바꿀 수 있어요'],
     [pg('42501', 'new row violates row-level security policy for table "room_members"'), '이 작업을 할 권한이 없어요'],
     [pg('42501', 'permission denied for table chat_rooms'), '이 작업을 할 권한이 없어요'],
     [pg('23505', 'duplicate key value violates unique constraint "room_members_room_id_user_id_key"'), '이미 처리된 요청이에요'],
