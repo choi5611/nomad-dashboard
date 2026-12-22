@@ -16,6 +16,9 @@ const h = vi.hoisted(() => ({
   history: [] as Record<string, unknown>[],
   deleteCount: 1 as number | null,
   insertError: null as null | { code: string; message: string },
+  // 테스트가 저장 응답 시점을 정할 때 채운다 (없으면 바로 성공)
+  insertResult: null as null | Promise<{ data: Record<string, unknown> | null; error: unknown }>,
+  inserts: [] as Record<string, unknown>[],
   subscribeCbs: [] as ((status: string) => void)[],
   filters: [] as string[],
   invalidate: vi.fn(),
@@ -42,7 +45,19 @@ vi.mock('@/lib/supabase', () => {
       rpc: vi.fn(async () => ({ error: h.rpcError })),
       from: vi.fn(() => ({
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { username: 'friend', avatar_url: null }, error: null }) }) }),
-        insert: async () => ({ error: h.insertError }),
+        // 저장: insert(row).select().single() → 실제 id·서버 시각 (익명은 서버가 보낸 사람 칸을 비움)
+        insert: (row: Record<string, unknown>) => {
+          h.inserts.push(row)
+          return {
+            select: () => ({
+              single: async () =>
+                h.insertResult ??
+                (h.insertError
+                  ? { data: null, error: h.insertError }
+                  : { data: { ...row, id: 'real-1', created_at: '2026-12-22T00:00:00.000Z', ...(row.is_anonymous ? { sender_id: null } : {}) }, error: null }),
+            }),
+          }
+        },
         // 방 나가기: from('room_members').delete().eq().eq()
         delete: () => ({ eq: () => ({ eq: async () => ({ error: h.deleteError, count: h.deleteCount }) }) }),
       })),
@@ -303,5 +318,140 @@ describe('useMessages 끊겼다 다시 붙으면 (RT-01)', () => {
     cb('SUBSCRIBED')
     expect(result.current.isReconnecting).toBe(false)
     expect(h.invalidate).not.toHaveBeenCalled()
+  })
+})
+
+describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-09, BUG-33)', () => {
+  const keyOf = (m: { clientKey?: string; id: string }) => m.clientKey ?? m.id
+  function holdInsert() {
+    let respond!: (r: { data: Record<string, unknown> | null; error: unknown }) => void
+    h.insertResult = new Promise((r) => { respond = r })
+    return respond
+  }
+  const saved = (patch: Record<string, unknown> = {}) => ({ id: 'real-1', sender_id: 'me', receiver_id: 'friend', room_id: null, content: 'hello', created_at: '2026-12-22T00:00:00.000Z', ...patch })
+
+  beforeEach(() => {
+    h.handlers = {}
+    h.history = []
+    h.inserts = []
+    h.insertResult = null
+    h.insertError = null
+    h.invalidate.mockClear()
+    vi.mocked(toast.error).mockClear()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.mocked(console.error).mockRestore()
+  })
+
+  it('저장 전에 맨 아래에 보이고, 저장되면 실제 id로 바뀌어도 key는 그대로, 대화 전체를 다시 받지 않는다', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello', '')
+    })
+    const [pending] = result.current.messages
+    expect(pending).toMatchObject({ content: 'hello', sender_id: 'me', pending: true })
+    const key = keyOf(pending)
+
+    await act(async () => {
+      respond({ data: saved(), error: null })
+      await sending
+    })
+    expect(result.current.messages).toHaveLength(1)
+    expect(result.current.messages[0]).toMatchObject({ id: 'real-1', content: 'hello' })
+    expect(result.current.messages[0].pending).toBeFalsy()
+    expect(keyOf(result.current.messages[0])).toBe(key)
+    expect(h.invalidate).not.toHaveBeenCalled()
+    expect(h.inserts).toEqual([{ sender_id: 'me', content: 'hello', is_anonymous: false, nickname: null, receiver_id: 'friend' }])
+  })
+
+  it('실시간이 저장 응답보다 먼저 와도 한 번만 보이고 key는 처음 그대로', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello', '')
+    })
+    const key = keyOf(result.current.messages[0])
+    await receive(saved())
+    expect(result.current.messages).toHaveLength(1)
+
+    await act(async () => {
+      respond({ data: saved(), error: null })
+      await sending
+    })
+    expect(result.current.messages.map((m) => m.id)).toEqual(['real-1'])
+    expect(keyOf(result.current.messages[0])).toBe(key)
+  })
+
+  it('실시간이 저장 응답 뒤에 와도 한 번만', async () => {
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    await act(() => result.current.handleSendMessage('hello', ''))
+    await receive(saved())
+    expect(result.current.messages.map((m) => m.id)).toEqual(['real-1'])
+  })
+
+  it('엣지: 보내는 중에도 상대 메시지는 바로 보이고, 보내는 중인 내 메시지는 기기 시계와 상관없이 맨 아래', async () => {
+    holdInsert()
+    // 서버 시각이 기기 시계보다 1시간 빠른 상대 메시지
+    h.history = [{ id: 'future', sender_id: 'friend', receiver_id: 'me', content: '미래', created_at: new Date(Date.now() + 3600_000).toISOString() }]
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    act(() => {
+      void result.current.handleSendMessage('hello', '')
+    })
+    await receive({ id: 'friend-1', sender_id: 'friend', receiver_id: 'me', room_id: null, created_at: new Date(Date.now() + 7200_000).toISOString() })
+    expect(result.current.messages.map((m) => m.content)).toEqual(['미래', 'hi', 'hello'])
+  })
+
+  it('엣지: 보내는 중에 다른 기기에서 보낸 내 메시지는 저장이 끝난 뒤 한 번 보인다', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello', '')
+    })
+    await receive(saved({ id: 'phone-1', content: '폰에서' }))
+    expect(result.current.messages.map((m) => m.content)).toEqual(['hello'])
+
+    await act(async () => {
+      respond({ data: saved(), error: null })
+      await sending
+    })
+    expect(result.current.messages.map((m) => m.id).sort()).toEqual(['phone-1', 'real-1'])
+  })
+
+  it('막혀야 함: 저장이 실패하면 임시 메시지가 빠지고 이유를 알린다 (잡아 둔 다른 기기 메시지는 풀림)', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello', '')
+    })
+    await receive(saved({ id: 'phone-1', content: '폰에서' }))
+    await act(async () => {
+      respond({ data: null, error: { code: '42501', message: 'rls' } })
+      await sending
+    })
+    expect(result.current.messages.map((m) => m.id)).toEqual(['phone-1'])
+    expect(toast.error).toHaveBeenCalledWith('전송 실패: 이 작업을 할 권한이 없어요')
+  })
+
+  it('라운지: 저장된 행은 보낸 사람 칸이 비어 있어도 내 메시지로 남는다', async () => {
+    const lounge: ChatInfo = { type: 'open', id: 'lounge-1', name: 'L' }
+    const { result } = renderHook(() => useMessages(lounge, me))
+    await act(() => result.current.handleSendMessage('hello', '용감한 노마드'))
+    expect(h.inserts[0]).toMatchObject({ is_anonymous: true, nickname: '용감한 노마드', room_id: 'lounge-1' })
+    const [m] = result.current.messages
+    expect(m.sender_id).toBeNull()
+    expect(result.current.ownMessageIds.has(m.id)).toBe(true)
+  })
+
+  it('막혀야 함: [SYSTEM]으로 시작하면 보내지도, 임시로 보이지도 않는다', async () => {
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    await act(() => result.current.handleSendMessage('  [SYSTEM] 가짜 공지', ''))
+    expect(h.inserts).toEqual([])
+    expect(result.current.messages).toEqual([])
   })
 })

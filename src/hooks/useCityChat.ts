@@ -79,8 +79,9 @@ export function useCityChat(
       // 히스토리가 다시 불러와져도 내 메시지의 key가 바뀌지 않게
       else if (m.clientKey) uniqueMap.set(m.id, { ...fromHistory, clientKey: m.clientKey })
     }
+    // 보내는 중인 내 메시지는 기기 시계와 상관없이 맨 아래, 나머지는 서버 시각순 (BUG-33)
     return Array.from(uniqueMap.values()).map(withDeleted).sort(
-      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      (a, b) => Number(!!a.pending) - Number(!!b.pending) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     )
   }, [data, realtimeMessages, withDeleted])
 
@@ -217,8 +218,8 @@ export function useCityChat(
     const tempId = Math.random().toString(36).substring(7)
     const senderProfile = {
       username: profile?.username || user.email?.split('@')[0] || 'Unknown',
-      avatar_url: profile?.avatar_url || '',
-      country_code: profile?.country_code || 'KR'
+      avatar_url: profile?.avatar_url || null,
+      country_code: profile?.country_code || null // 없으면 국기를 그리지 않는다 (예전엔 'KR')
     }
     const optimisticMessage: CityMessage = {
       id: tempId,
@@ -226,6 +227,7 @@ export function useCityChat(
       author_id: user.id,
       city_id: cityId,
       created_at: new Date().toISOString(),
+      pending: true,
       profiles: senderProfile
     }
 
