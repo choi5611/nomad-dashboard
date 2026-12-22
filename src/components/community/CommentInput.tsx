@@ -1,4 +1,5 @@
 import { Send, Loader2, X } from "lucide-react"
+import type { User } from "@supabase/supabase-js"
 import type { Comment } from "@/types/comment"
 
 interface CommentInputProps {
@@ -9,7 +10,7 @@ interface CommentInputProps {
   onSubmit: (e: React.FormEvent) => void
   onCancelReply: () => void
   inputRef: React.RefObject<HTMLInputElement | null>
-  user: any
+  user: User | null
 }
 
 export default function CommentInput({

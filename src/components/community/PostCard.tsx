@@ -30,7 +30,7 @@ interface PostCardProps {
     comments_count?: number
     liked_by_me?: boolean
   }
-  typeIcon: LucideIcon | React.ElementType
+  typeIcon: LucideIcon
   typeLabel: string
   onDelete?: () => void
   onTagClick?: (tag: string) => void
