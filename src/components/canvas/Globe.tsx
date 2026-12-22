@@ -100,7 +100,8 @@ export default function Globe() {
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
   const activities = useCityActivity()
-  const [cameraDistance, setCameraDistance] = useState(20)
+  // 카메라 거리가 25를 넘는지 (시작 거리 20). 핀 목록·라벨은 이것만 보므로 이 경계를 지날 때만 다시 렌더링
+  const [isFar, setIsFar] = useState(false)
 
   // 텍스처 로드
 
@@ -108,30 +109,19 @@ export default function Globe() {
   const visibleCities = useMemo(() => {
     // 줌 거리에 상관없이 '스팟(priority 3)' 단위의 작은 도시는 핀을 표시하지 않음
     // 사용자 요청: 작은 도시들이 너무 많아지는 것을 방지하고 검색을 통해서만 진입하게 함
-    if (cameraDistance > 25) {
+    if (isFar) {
       return cities.filter(c => (c.priority || 3) === 1)
     }
     // 최대 줌에서도 priority 2(주요 도시)까지만 표시
     return cities.filter(c => (c.priority || 3) <= 2)
-  }, [cameraDistance, cities])
+  }, [isFar, cities])
 
   useFrame(({ camera }) => {
     // 자동 회전은 이제 Scene.tsx의 CameraControls가 담당합니다.
     // 여기서는 LOD(거리별 핀 표시)만 계산합니다.
 
-    const dist = camera.position.length()
-    const getRange = (d: number) => {
-      if (d > 25) return 30 
-      if (d > 15) return 20 
-      return 10 
-    }
-
-    const currentRange = getRange(dist)
-    const prevRange = getRange(cameraDistance)
-
-    if (currentRange !== prevRange) {
-      setCameraDistance(dist)
-    }
+    const far = camera.position.length() > 25
+    if (far !== isFar) setIsFar(far)
   })
 
   return (
@@ -173,7 +163,7 @@ export default function Globe() {
           key={city.name}
           lat={city.lat} 
           lng={city.lng} 
-          label={cameraDistance > 25 ? (COUNTRY_NAMES[city.countryCode] || city.name) : city.name} 
+          label={isFar ? (COUNTRY_NAMES[city.countryCode] || city.name) : city.name} 
           activityCount={activities[city.name.toLowerCase()] || 0}
           onSelect={() => setSelectedCity(city)} 
         />
