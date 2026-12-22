@@ -1,6 +1,6 @@
 import { render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
 import { useStore } from '@/store/useStore'
@@ -12,6 +12,10 @@ const h = vi.hoisted(() => ({
   queries: [] as { table: string; ops: [string, ...unknown[]][] }[],
   members: [] as Record<string, unknown>[],
   rooms: [] as Record<string, unknown>[],
+  // useFriends가 돌려줄 값 (테스트가 바꿈)
+  friendsError: false,
+  acceptedFriends: [] as unknown[],
+  refetch: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -44,13 +48,15 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/hooks/useFriends', () => ({
   useFriends: () => ({
     loading: false,
+    isError: h.friendsError,
+    refetch: h.refetch,
     processingId: null,
     isSelectionMode: false,
     setIsSelectionMode: vi.fn(),
     selectedIds: [],
     isCreating: false,
     pendingRequests: [],
-    acceptedFriends: [],
+    acceptedFriends: h.acceptedFriends,
     sentRequests: [],
     handleAction: vi.fn(),
     handleDeleteFriend: vi.fn(),
@@ -180,5 +186,34 @@ describe('FriendsList 방 분류 (익명 여부 기준)', () => {
 
     expect(within(sectionOf('Joined Lounges')).getByText('OldLounge')).toBeInTheDocument()
     expect(within(sectionOf('My Crews')).getByText('OldGroup')).toBeInTheDocument()
+  })
+})
+
+describe('FriendsList 친구 목록 조회 실패', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.acceptedFriends = []
+    h.refetch.mockClear()
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+  })
+  afterEach(() => {
+    h.friendsError = false
+  })
+
+  it('막혀야 함: 실패하면 오류 카드와 다시 시도 (방 목록은 그대로)', async () => {
+    h.friendsError = true
+    const user = userEvent.setup()
+    render(<FriendsList />)
+    await loadRooms([othersGroup])
+
+    expect(screen.getByRole('alert')).toHaveTextContent('친구 목록을 불러오지 못했어요')
+    expect(screen.getByText('Crew')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /다시 시도/ }))
+    expect(h.refetch).toHaveBeenCalled()
+  })
+
+  it('성공하면 오류 카드가 없다', async () => {
+    render(<FriendsList />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

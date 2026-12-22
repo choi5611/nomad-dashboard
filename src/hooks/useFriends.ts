@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
@@ -7,18 +8,21 @@ import type { Friend } from "@/types/friend"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
 
+type Buddy = { id: string; username: string | null; avatar_url: string | null }
+type FriendshipRow = { id: string; status: Friend['status']; user_id: string; friend_id: string; requester: Buddy; recipient: Buddy }
+
 export function useFriends(user: User | null, profile: Profile | null) {
-  const [friends, setFriends] = useState<Friend[]>([])
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const myId = user?.id
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [isCreating, setIsCreating] = useState(false)
 
-  const fetchFriends = async (isInitial = false) => {
-    if (!user) return
-    if (isInitial) setLoading(true)
-    try {
+  // 친구 목록 화면과 DM 화면이 같은 캐시를 쓴다 (화면을 바꿔도 다시 받지 않음)
+  const friendsQuery = useQuery({
+    queryKey: ['friends', myId],
+    queryFn: async () => {
       const { data, error } = await supabase
         .from('friendships')
         .select(`
@@ -29,12 +33,12 @@ export function useFriends(user: User | null, profile: Profile | null) {
           requester:profiles!user_id(id, username, avatar_url),
           recipient:profiles!friend_id(id, username, avatar_url)
         `)
-        .or(`user_id.eq.${user.id},friend_id.eq.${user.id}`)
+        .or(`user_id.eq.${myId},friend_id.eq.${myId}`)
 
       if (error) throw error
 
-      const formattedFriends: Friend[] = data.map((f: any) => {
-        const isRequester = f.user_id === user.id
+      return (data as unknown as FriendshipRow[]).map((f): Friend => {
+        const isRequester = f.user_id === myId
         const buddy = isRequester ? f.recipient : f.requester
         return {
           id: buddy.id,
@@ -45,16 +49,17 @@ export function useFriends(user: User | null, profile: Profile | null) {
           isRequester
         }
       })
+    },
+    enabled: !!myId,
+  })
+  const friends = friendsQuery.data ?? []
+  const refreshFriends = () => queryClient.invalidateQueries({ queryKey: ['friends', myId] })
 
-      setFriends(formattedFriends)
-      // 그룹 만들기로 고른 사람이 더 이상 수락된 친구가 아니면 선택에서 뺀다 (섞이면 멤버 insert 전체가 RLS로 실패)
-      setSelectedIds(prev => prev.filter(id => formattedFriends.some(f => f.id === id && f.status === 'accepted')))
-    } catch (err) {
-      console.error(err)
-    } finally {
-      if (isInitial) setLoading(false)
-    }
-  }
+  const pendingRequests = friends.filter(f => f.status === 'pending' && !f.isRequester)
+  const acceptedFriends = friends.filter(f => f.status === 'accepted')
+  const sentRequests = friends.filter(f => f.status === 'pending' && f.isRequester)
+  // 그룹 만들기로 고른 사람이 더 이상 수락된 친구가 아니면 선택에서 뺀다 (섞이면 그룹 만들기 전체가 RLS로 실패)
+  const validSelectedIds = selectedIds.filter(id => acceptedFriends.some(f => f.id === id))
 
   const handleAction = async (friendshipId: string, action: 'accepted' | 'rejected') => {
     if (processingId) return
@@ -77,7 +82,7 @@ export function useFriends(user: User | null, profile: Profile | null) {
         toast.success("친구 요청을 수락했습니다!")
       }
 
-      await fetchFriends(false)
+      await refreshFriends()
     } catch (err) {
       toast.error(`처리하지 못했어요. ${userErrorMessage(err)}`)
     } finally {
@@ -99,7 +104,7 @@ export function useFriends(user: User | null, profile: Profile | null) {
       if (error) throw error
 
       toast.success(`${friendName}님과의 친구 관계가 해제되었습니다.`)
-      await fetchFriends(false)
+      await refreshFriends()
     } catch (err) {
       toast.error(`친구를 끊지 못했어요. ${userErrorMessage(err)}`)
     } finally {
@@ -108,20 +113,19 @@ export function useFriends(user: User | null, profile: Profile | null) {
   }
 
   const toggleSelection = (friendId: string) => {
-    setSelectedIds(prev =>
-      prev.includes(friendId)
-        ? prev.filter(id => id !== friendId)
-        : [...prev, friendId]
-    )
+    setSelectedIds(prev => {
+      const valid = prev.filter(id => acceptedFriends.some(f => f.id === id))
+      return valid.includes(friendId) ? valid.filter(id => id !== friendId) : [...valid, friendId]
+    })
   }
 
   const handleCreateGroup = async (fetchChatRooms: () => Promise<void>) => {
-    if (selectedIds.length === 0 || !user || !profile) return
+    if (validSelectedIds.length === 0 || !user || !profile) return
     setIsCreating(true)
     try {
       const roomName = `${profile.username}님의 그룹`
       // 방과 멤버(나 + 고른 친구)를 서버가 한 트랜잭션으로 만든다 (멤버 넣기가 실패하면 빈 방도 안 남음)
-      const { data: roomId, error } = await supabase.rpc('create_group_room', { p_name: roomName, p_member_ids: selectedIds })
+      const { data: roomId, error } = await supabase.rpc('create_group_room', { p_name: roomName, p_member_ids: validSelectedIds })
 
       if (error) throw error
 
@@ -143,42 +147,39 @@ export function useFriends(user: User | null, profile: Profile | null) {
     }
   }
 
+  // 실시간: 내가 낀 친구 관계만 받는다 (Realtime 필터는 or를 못 써서 두 줄씩).
+  // DELETE는 payload.old에 PK만 있어 필터가 안 먹으므로 전부 받고, 내 목록에 있는 관계일 때만 다시 받는다
   useEffect(() => {
-    if (!user) {
-      setLoading(false)
-      return
-    }
-
-    fetchFriends(true)
+    if (!myId) return
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['friends', myId] })
+    const mine = (id: unknown) => queryClient.getQueryData<Friend[]>(['friends', myId])?.some(f => f.friendship_id === id)
 
     const friendsChannel = supabase
       // 고유 이름: 친구 목록 ↔ DM 화면이 교체될 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
       .channel(`friendships_changes:${crypto.randomUUID()}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'friendships'
-      }, () => {
-        fetchFriends(false)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friendships', filter: `user_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friendships', filter: `friend_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friendships', filter: `user_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friendships', filter: `friend_id=eq.${myId}` }, refresh)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'friendships' }, ({ old }) => {
+        if (mine(old.id)) refresh()
       })
       .subscribe()
 
     return () => {
       supabase.removeChannel(friendsChannel)
     }
-  }, [user])
-
-  const pendingRequests = friends.filter(f => f.status === 'pending' && !f.isRequester)
-  const acceptedFriends = friends.filter(f => f.status === 'accepted')
-  const sentRequests = friends.filter(f => f.status === 'pending' && f.isRequester)
+  }, [myId, queryClient])
 
   return {
     friends,
-    loading,
+    loading: friendsQuery.isLoading,
+    isError: friendsQuery.isError,
+    refetch: friendsQuery.refetch,
     processingId,
     isSelectionMode,
     setIsSelectionMode,
-    selectedIds,
+    selectedIds: validSelectedIds,
     isCreating,
     pendingRequests,
     acceptedFriends,
