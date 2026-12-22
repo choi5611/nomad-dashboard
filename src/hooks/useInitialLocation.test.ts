@@ -3,9 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useStore, type City } from '@/store/useStore'
 import { useAuth } from '@/store/useAuth'
+import type { Profile } from '@/types/profile'
 import { useInitialLocation } from './useInitialLocation'
 
-const h = vi.hoisted(() => ({ updates: [] as Array<{ id: string; country_code: string }> }))
+const h = vi.hoisted(() => ({
+  updates: [] as Array<{ id: string; country_code: string }>,
+  // 프로필 저장 응답 (테스트가 늦추거나 실패시킬 수 있게)
+  updateResult: (): Promise<{ error: unknown }> => Promise.resolve({ error: null }),
+}))
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -13,7 +18,7 @@ vi.mock('@/lib/supabase', () => ({
       update: (values: { country_code: string }) => ({
         eq: (_col: string, id: string) => {
           h.updates.push({ id, ...values })
-          return Promise.resolve({ error: null })
+          return h.updateResult()
         },
       }),
     }),
@@ -47,11 +52,15 @@ const selected = () => useStore.getState().selectedCity?.name
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 const loadCities = (cities: City[] = CITIES) => act(() => useStore.setState({ cities }))
 
+const fetchProfile = vi.fn(async () => {})
+
 beforeEach(() => {
   sessionStorage.clear()
   h.updates = []
+  h.updateResult = () => Promise.resolve({ error: null })
+  fetchProfile.mockClear()
   useStore.setState({ cities: [], selectedCity: SEOUL, isAutoRotating: true })
-  useAuth.setState({ user: null })
+  useAuth.setState({ user: null, profile: null, fetchProfile })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -190,5 +199,118 @@ describe('useInitialLocation', () => {
     loadCities([...CITIES])
 
     expect(selected()).toBe('Seoul')
+  })
+
+  describe('브라우저 언어로 추측한 나라 검사 (BUG-41)', () => {
+    it.each([
+      ['zh-Hans-CN', 'CN'],
+      ['zh-Hant-TW', 'TW'],
+      ['en-us', 'US'],
+    ])('되어야 함: %s → 지역 칸 %s', async (locale, expected) => {
+      vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+      signIn()
+      const ipapi = stubIpapi()
+      renderHook(() => useInitialLocation(U1))
+
+      await ipapi.fail()
+
+      await waitFor(() => expect(h.updates).toEqual([{ id: 'u1', country_code: expected }]))
+      expect(sessionStorage.getItem(KEY)).toBe(expected)
+    })
+
+    it.each(['en', 'ko', 'es-419', 'x-y-z', 'ko_KR', ''])(
+      '막혀야 함: %j 는 나라를 모르는 것으로 (세션·프로필에 저장 안 함, 오류 없이 기본 도시)',
+      async (locale) => {
+        vi.spyOn(navigator, 'language', 'get').mockReturnValue(locale)
+        useStore.setState({ cities: CITIES })
+        signIn()
+        const ipapi = stubIpapi()
+        renderHook(() => useInitialLocation(U1))
+
+        await ipapi.fail()
+        await flush()
+
+        expect(selected()).toBe('Seoul')
+        expect(sessionStorage.getItem(KEY)).toBeNull()
+        expect(h.updates).toEqual([])
+      },
+    )
+
+    it.each([['HANS'], ['kr'], [123], ['']])('막혀야 함: ipapi가 두 글자 대문자가 아닌 %j 를 주면 저장하지 않는다', async (code) => {
+      signIn()
+      const ipapi = stubIpapi()
+      renderHook(() => useInitialLocation(U1))
+
+      await ipapi.respond({ country_code: code })
+      await flush()
+
+      expect(sessionStorage.getItem(KEY)).toBeNull()
+      expect(h.updates).toEqual([])
+    })
+
+    it('엣지: 예전 버전이 세션에 남긴 깨진 값(HANS)은 버리고 다시 감지한다', async () => {
+      sessionStorage.setItem(KEY, 'HANS')
+      signIn()
+      const ipapi = stubIpapi()
+      renderHook(() => useInitialLocation(U1))
+
+      await ipapi.respond({ country_code: 'JP' })
+
+      await waitFor(() => expect(h.updates).toEqual([{ id: 'u1', country_code: 'JP' }]))
+      expect(ipapi.fetchMock).toHaveBeenCalledTimes(1)
+      expect(sessionStorage.getItem(KEY)).toBe('JP')
+    })
+  })
+
+  describe('나라를 저장한 뒤 화면의 내 프로필 (BUG-40)', () => {
+    it('되어야 함: 저장이 끝나면 내 프로필을 조용히 다시 불러온다', async () => {
+      sessionStorage.setItem(KEY, 'JP')
+      signIn()
+      useAuth.setState({ profile: { id: 'u1', country_code: 'KR' } as Profile })
+      renderHook(() => useInitialLocation(U1))
+
+      await waitFor(() => expect(fetchProfile).toHaveBeenCalledWith('u1', true))
+      expect(fetchProfile).toHaveBeenCalledTimes(1)
+    })
+
+    it('엣지: 화면의 프로필이 이미 그 나라면 다시 부르지 않는다', async () => {
+      sessionStorage.setItem(KEY, 'JP')
+      signIn()
+      useAuth.setState({ profile: { id: 'u1', country_code: 'JP' } as Profile })
+      renderHook(() => useInitialLocation(U1))
+
+      await waitFor(() => expect(h.updates).toHaveLength(1))
+      await flush()
+      expect(fetchProfile).not.toHaveBeenCalled()
+    })
+
+    it('막혀야 함: 저장이 실패하면 다시 불러오지 않는다', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      h.updateResult = () => Promise.resolve({ error: { message: 'denied' } })
+      sessionStorage.setItem(KEY, 'JP')
+      signIn()
+      renderHook(() => useInitialLocation(U1))
+
+      await waitFor(() => expect(h.updates).toHaveLength(1))
+      await flush()
+      expect(fetchProfile).not.toHaveBeenCalled()
+    })
+
+    it('막혀야 함: 저장 응답 전에 로그아웃하면 앞사람 프로필을 다시 불러오지 않는다', async () => {
+      let resolve!: (v: { error: unknown }) => void
+      h.updateResult = () => new Promise((r) => { resolve = r })
+      sessionStorage.setItem(KEY, 'JP')
+      signIn()
+      const { rerender } = renderHook(({ user }) => useInitialLocation(user), {
+        initialProps: { user: U1 as { id: string } | null },
+      })
+      await waitFor(() => expect(h.updates).toHaveLength(1))
+
+      act(() => useAuth.setState({ user: null }))
+      rerender({ user: null })
+      await act(async () => resolve({ error: null }))
+
+      expect(fetchProfile).not.toHaveBeenCalled()
+    })
   })
 })

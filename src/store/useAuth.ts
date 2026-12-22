@@ -46,6 +46,8 @@ export const useAuth = create<AuthState>((set) => ({
         .maybeSingle() // .single() 대신 .maybeSingle()을 사용하여 데이터가 없어도 에러를 내지 않습니다.
 
       if (error && error.code !== 'PGRST116') throw error
+      // 기다리는 사이 로그아웃·계정 전환이 있었으면 앞사람 프로필을 다시 넣지 않는다
+      if (useAuth.getState().user?.id !== userId) return
       set({ profile: data || null, loading: false })
     } catch (error) {
       console.error('Error fetching profile:', error)

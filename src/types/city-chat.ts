@@ -15,7 +15,8 @@ export interface CityMessage {
 }
 
 export const getFlagEmoji = (countryCode: string) => {
-  if (!countryCode) return ""
+  // 두 글자 국가 코드가 아니면(빈 값, 예전에 저장된 HANS·419 등) 깨진 글자 대신 아무것도 안 그린다
+  if (!/^[A-Za-z]{2}$/.test(countryCode ?? "")) return ""
   const codePoints = countryCode
     .toUpperCase()
     .split("")
