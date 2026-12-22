@@ -1,8 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Plus, Loader2, Search } from "lucide-react";
 import OpenChatRoomItem from "./OpenChatRoomItem";
+import ErrorState from "@/components/common/ErrorState";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/store/useStore";
+import { useOpenRooms } from "@/hooks/useOpenRooms";
+import { useDebounce } from "@/hooks/useDebounce";
 import { toast } from "sonner";
 import { userErrorMessage } from "@/utils/errorMessage";
 import type { ChatRoom } from "@/types/friend";
@@ -23,57 +27,18 @@ export default function OpenChatRoomList({
   onRoomClick,
   onRoomCreated,
 }: OpenChatRoomListProps) {
-  const [rooms, setRooms] = useState<ChatRoom[]>([]);
   // 들어간 방은 스토어가 실시간으로 갖고 있다 (useRealtimeSync가 room_members를 구독)
   const joinedRooms = useStore((s) => s.joinedRooms);
-  const [loading, setLoading] = useState(true);
+  const openLoginModal = useStore((s) => s.openLoginModal);
+  const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const fetchRooms = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("chat_rooms")
-        .select("id, name, description, is_open, is_anonymous, tags")
-        .eq("is_open", true)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setRooms(data || []);
-    } catch (err) {
-      console.error("Error fetching open rooms:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchRooms();
-
-    // 실시간 구독
-    const channel = supabase
-      // 고유 이름: 탭을 오가며 다시 마운트될 때 닫히는 중인 같은 이름 채널을 돌려받아 구독이 죽는 것을 방지
-      .channel(`open_rooms_changes:${crypto.randomUUID()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "chat_rooms",
-          filter: "is_open=eq.true",
-        },
-        () => {
-          fetchRooms();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  // 검색은 서버가 (이름·설명·태그), 입력이 멈추면 보냄
+  const searched = useDebounce(searchTerm.trim(), 300);
+  const { data: rooms = [], isPending, isError, refetch } = useOpenRooms(searched);
 
   const handleRoomClick = (room: ChatRoom) => {
     // 이미 참여 중인 방이면 미리보기 없이 바로 입장
@@ -86,7 +51,12 @@ export default function OpenChatRoomList({
   };
 
   const handleJoin = async (roomId: string, roomName: string) => {
-    if (!user) return;
+    // 비로그인: 아무 반응 없이 끝나지 않게 로그인 창을 연다
+    if (!user) {
+      setIsPreviewOpen(false);
+      openLoginModal();
+      return;
+    }
 
     // room_members에 추가 — 중복 가입(23505)만 통과, 그 외 실패 시 입장 중단
     // (멤버십 없이 입장하면 히스토리가 잠긴 빈 방으로 보임)
@@ -97,21 +67,14 @@ export default function OpenChatRoomList({
     if (error && error.code !== "23505") {
       console.error("Join error:", error);
       toast.error("입장 실패: " + userErrorMessage(error));
+      // 그 사이 내려가거나 지워진 라운지면 목록에서도 빠지게
+      queryClient.invalidateQueries({ queryKey: ["open-rooms"] });
       return;
     }
 
     setIsPreviewOpen(false);
     onRoomClick(roomId, roomName);
   };
-
-  const filteredRooms = rooms.filter(
-    (room) =>
-      room.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      room.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      room.tags?.some((tag) =>
-        tag.toLowerCase().includes(searchTerm.toLowerCase()),
-      ),
-  );
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -122,7 +85,7 @@ export default function OpenChatRoomList({
             <Sparkles className="w-3 h-3" /> <span>Anonymous Lounges</span>
           </h3>
           <button
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => (user ? setIsModalOpen(true) : openLoginModal())}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 rounded-xl text-[10px] font-bold transition-all group"
           >
             <Plus className="w-3 h-3 group-hover:rotate-90 transition-transform" />
@@ -147,29 +110,33 @@ export default function OpenChatRoomList({
 
       {/* List */}
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3 no-scrollbar">
-        {loading ? (
+        {isPending ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 grayscale opacity-50">
             <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
             <p className="text-[10px] text-white font-mono tracking-widest uppercase">
               Syncing Lounges...
             </p>
           </div>
-        ) : filteredRooms.length === 0 ? (
+        ) : isError ? (
+          <ErrorState message="라운지 목록을 불러오지 못했어요" onRetry={() => refetch()} />
+        ) : rooms.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center gap-4 border border-dashed border-white/5 rounded-3xl bg-white/[0.02]">
             <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
               <Sparkles className="w-6 h-6 text-white/10" />
             </div>
             <div>
               <p className="text-xs text-white/40 font-bold">
-                검색 결과가 없습니다.
+                {searched ? "검색 결과가 없습니다." : "아직 라운지가 없습니다."}
               </p>
-              <p className="text-[9px] text-white/20 uppercase mt-1">
-                Be the first to create a lounge!
-              </p>
+              {!searched && (
+                <p className="text-[9px] text-white/20 uppercase mt-1">
+                  Be the first to create a lounge!
+                </p>
+              )}
             </div>
           </div>
         ) : (
-          filteredRooms.map((room) => (
+          rooms.map((room) => (
             <OpenChatRoomItem
               key={room.id}
               name={room.name}
@@ -194,7 +161,7 @@ export default function OpenChatRoomList({
           } else {
             onRoomClick(id, name);
           }
-          fetchRooms();
+          queryClient.invalidateQueries({ queryKey: ["open-rooms"] });
         }}
       />
 
