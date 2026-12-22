@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
+import { useAuth } from "@/store/useAuth"
 import { toast } from "sonner"
 import type { User } from "@supabase/supabase-js"
 import { isOwnAnonymousMessage } from "./messageSenders"
@@ -8,6 +9,10 @@ import { isOwnAnonymousMessage } from "./messageSenders"
 // 같은 이름 채널을 정리 직후 다시 만들면 supabase-js가 나가는 중인 채널을 돌려줘 구독이 조용히 죽는다 (RT-04) → 이름 끝에 일련번호
 let channelSeq = 0
 const uniqueTopic = (name: string) => `${name}:${++channelSeq}`
+
+// 로그아웃·계정 전환 뒤 구독을 정리하기 전에 온(또는 서버 답을 기다리던) 앞사람 메시지는 세지 않는다
+// — 로그아웃 때 비운 안 읽음이 다시 차서 다음 계정에 보이지 않게 (BUG-28)
+const isStale = (userId: string) => useAuth.getState().user?.id !== userId
 
 // 방이 지워지면(방장 삭제·마지막 멤버 퇴장) 그 방을 열어 둔 화면을 닫는다
 // DELETE는 필터·RLS 없이 모든 방 삭제가 오고 old에 id만 있어서, 이름은 갱신 전 내 방 목록에서 찾는다
@@ -73,7 +78,7 @@ export function useRealtimeSync(user: User | null) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
         const { isChatOpen, selectedCity, activeTab, activeChat } = useStore.getState()
         // 내가 보고 있는 도시의 남의 메시지만 센다 (다른 도시 메시지는 City Hub에 보이지 않음)
-        if (payload.new.author_id === currentUserId || payload.new.city_id !== selectedCity?.name.toLowerCase()) return
+        if (isStale(currentUserId) || payload.new.author_id === currentUserId || payload.new.city_id !== selectedCity?.name.toLowerCase()) return
         // 열린 대화가 있으면 탭과 무관하게 대화 화면이 그려져 도시 채팅은 안 보인다 (ChatSidebar 리셋 effect와 같은 규칙)
         if (!(isChatOpen && !activeChat && activeTab === 'city')) incrementUnread('city')
       })
@@ -82,7 +87,7 @@ export function useRealtimeSync(user: User | null) {
     // DM: 나에게 온 것만 서버가 보낸다 (RT-02)
     const dmChannel = supabase.channel(uniqueTopic('global-dm-tracker'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `receiver_id=eq.${currentUserId}` }, (payload) => {
-        if (payload.new.sender_id === currentUserId || payload.new.room_id) return
+        if (isStale(currentUserId) || payload.new.sender_id === currentUserId || payload.new.room_id) return
         const { isChatOpen, activeChat } = useStore.getState()
         // 보이는 중 = 채팅이 열려 있고 그 대화가 activeChat (프로필 DM은 어느 탭에서도 열림)
         const isVisible = isChatOpen && activeChat?.type === 'dm' && activeChat?.id === payload.new.sender_id
@@ -108,6 +113,7 @@ export function useRealtimeSync(user: User | null) {
         if (payload.new.sender_id === user.id) return
         // 세지 않을 메시지인지 (가입한 방이 아니거나 지금 보고 있음) — 서버에 묻기 전에 싼 검사부터
         const skip = () => {
+          if (isStale(user.id)) return true
           const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
           // 라운지는 친구 탭에서도 열린다 → 탭이 아니라 열린 대화로 판정
           return !joinedRooms.some((r) => r.id === payload.new.room_id) || (isChatOpen && activeChat?.id === payload.new.room_id)
