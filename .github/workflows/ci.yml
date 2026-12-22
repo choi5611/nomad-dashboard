@@ -34,7 +34,7 @@ jobs:
           retention-days: 7
 
   db-test:
-    # DB 규칙(RLS·컬럼 grant·트리거) 테스트: 운영 public 스키마 구조(권한 포함, 데이터 없음) + 아직 운영에 없는 마이그레이션 위에서
+    # DB 규칙(RLS·컬럼 grant·트리거) 테스트: 운영 public·private 스키마 구조(권한 포함, 데이터 없음) + 아직 운영에 없는 마이그레이션 위에서
     # supabase/tests/*.test.sql 실행. 운영 DB는 덤프·조회로 읽기만 하고, 테스트는 이 job의 빈 postgres:17에서만 돈다
     # 마이그레이션은 migrate job과 같은 스크립트·같은 기록(운영 schema_migrations의 버전)으로 골라서, main에서 적용될 것을 미리 돌려 보는 셈
     runs-on: ubuntu-latest
@@ -81,7 +81,8 @@ jobs:
           docker cp supabase "$PG":/supabase
           # pg_dump는 서버(17)와 같은 메이저여야 해서 서비스 컨테이너(postgres:17)의 것을 씀
           # 공개 저장소라 덤프는 컨테이너 안에만 두고 로그·artifact로 내보내지 않음 (데이터는 --schema-only로 안 받음)
-          docker exec -e DATABASE_URL "$PG" bash -c 'pg_dump "$DATABASE_URL" --schema-only --schema=public --no-owner > /tmp/schema.sql'
+          # private: 마이그레이션이 남긴 백업 테이블 (테스트가 API에 안 보이는지 확인함, 구조만 받음)
+          docker exec -e DATABASE_URL "$PG" bash -c 'pg_dump "$DATABASE_URL" --schema-only --schema=public --schema=private --no-owner > /tmp/schema.sql'
           # pg_dump --schema=public은 CREATE SCHEMA public을 넣는데 빈 DB에도 public이 이미 있어서 그 한 줄만 뺌
           docker exec "$PG" sed -i '/^CREATE SCHEMA public;$/d' /tmp/schema.sql
           sql() { docker exec -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -U postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
