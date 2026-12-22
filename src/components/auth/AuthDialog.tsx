@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
 import { X } from "lucide-react"
 
 interface AuthDialogProps {
@@ -17,33 +17,46 @@ export default function AuthDialog({ title, description, onClose, children }: Au
   const descId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
+  // 닫으면 열기 전 자리(로그인 버튼 등)로 포커스를 돌려줌
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
-    // 입력칸이 아니라 창에 포커스: 휴대폰에서 열자마자 키보드가 올라와 구글·깃허브 버튼을 가리지 않게
-    panelRef.current?.focus()
     return () => opener?.focus()
   }, [])
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.stopPropagation()
-      onClose()
-      return
+  // 열릴 때와 화면이 바뀔 때(로그인 ↔ 비밀번호 찾기) 창에 포커스: 누른 버튼이 사라져 포커스가 body로 빠지지 않게.
+  // 입력칸이 아니라 창에 주는 건 휴대폰에서 열자마자 키보드가 올라와 구글·깃허브 버튼을 가리지 않게
+  useEffect(() => {
+    panelRef.current?.focus()
+  }, [title])
+
+  // document에서 들음: 포커스가 어디 있든 Esc로 닫히고, 창 밖으로 빠진 Tab은 창 안으로 되돌림
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const panel = panelRef.current
+      if (e.key === "Escape" && !e.isComposing) {
+        onClose()
+        return
+      }
+      if (e.key !== "Tab" || !panel) return
+      const items = panel.querySelectorAll<HTMLElement>(FOCUSABLE)
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (!panel.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
     }
-    if (e.key !== "Tab" || !panelRef.current) return
-    const items = panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)
-    if (items.length === 0) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    const active = document.activeElement
-    if (e.shiftKey && (active === first || active === panelRef.current)) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
+    document.addEventListener("keydown", handleKeyDown)
+    return () => document.removeEventListener("keydown", handleKeyDown)
+  }, [onClose])
 
   return (
     // 누르기 시작한 곳이 배경일 때만 닫음 (입력칸에서 글자를 끌어 고르다 바깥에서 놓아도 안 닫히게)
@@ -59,7 +72,6 @@ export default function AuthDialog({ title, description, onClose, children }: Au
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
         className="relative w-full max-w-md max-h-full overflow-y-auto bg-slate-900 border border-white/10 rounded-2xl p-8 shadow-2xl outline-none"
       >
         <button

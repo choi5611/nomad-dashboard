@@ -195,6 +195,26 @@ describe('LoginModal 비밀번호 찾기 (UX-02)', () => {
     expect(auth.resetPasswordForEmail).not.toHaveBeenCalled()
   })
 
+  it('화면을 바꾸면(누른 버튼이 사라져도) 포커스가 창에 남아 Esc·Tab이 계속 동작한다', async () => {
+    const { user, onClose } = await openForgot()
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: '닫기' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 포커스가 창 밖(body)으로 빠져도 Tab은 창 안 첫 버튼으로, Esc는 닫기', async () => {
+    const { user, onClose } = renderOpen()
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.body).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: '닫기' })).toHaveFocus()
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('로그인하기로 돌아갈 수 있다', async () => {
     const { user } = await openForgot()
     await user.click(screen.getByRole('button', { name: '로그인하기' }))
