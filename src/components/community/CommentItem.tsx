@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { Reply, Trash2 } from "lucide-react"
 import type { Comment } from "@/types/comment"
+import { avatarSrc } from "@/utils/media"
 
 interface CommentItemProps {
   comment: Comment
@@ -65,7 +66,7 @@ export default function CommentItem({
     >
       <img
         alt=""
-        src={comment.author.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.author.id}`}
+        src={avatarSrc(comment.author.avatar_url, comment.author.id)}
         className="w-8 h-8 rounded-full bg-slate-700 mt-1 cursor-pointer hover:ring-2 hover:ring-cyan-500/50 transition-all"
         onClick={onAvatarClick}
       />
