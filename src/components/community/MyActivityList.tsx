@@ -2,23 +2,8 @@ import { useState } from "react"
 import { useInfinitePosts } from "@/hooks/useInfinitePosts"
 import { useAuth } from "@/store/useAuth"
 import PostCard from "./PostCard"
-import { Loader2, FileText, Heart, MapPin, Utensils, Coffee, AlertTriangle, Building2 } from "lucide-react"
-
-const typeIcons = {
-  experience: MapPin,
-  restaurant: Utensils,
-  tip: Coffee,
-  emergency: AlertTriangle,
-  recruitment: Building2
-}
-
-const typeLabels = {
-  experience: "경험담",
-  restaurant: "맛집",
-  tip: "팁",
-  emergency: "긴급",
-  recruitment: "구인"
-}
+import { Loader2, FileText, Heart } from "lucide-react"
+import { postCategory } from "@/constants/categories"
 
 export default function MyActivityList() {
   const [activeTab, setActiveTab] = useState<"posts" | "likes">("posts")
@@ -89,15 +74,14 @@ export default function MyActivityList() {
           <>
             <div className="space-y-4 pt-2">
               {allPosts.map((post) => {
-                 const TypeIcon = typeIcons[post.category as keyof typeof typeIcons] || Building2
-                 const typeLabel = typeLabels[post.category as keyof typeof typeLabels] || "기타"
-                 
+                 const { icon, label } = postCategory(post.category)
+
                  return (
                    <div key={post.id} className="w-full">
                       <PostCard 
                         post={post} 
-                        typeIcon={TypeIcon}
-                        typeLabel={typeLabel}
+                        typeIcon={icon}
+                        typeLabel={label}
                       />
                    </div>
                  )

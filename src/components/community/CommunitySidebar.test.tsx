@@ -425,6 +425,23 @@ describe('CommunitySidebar 빈 목록 문구 (UX-11)·인기 태그 (UX-14)', ()
   })
 })
 
+describe('CommunitySidebar 카테고리 배지 (CH-02)', () => {
+  it('카테고리 라벨은 공용 정의에서, 모르는 값은 "기타"', async () => {
+    h.feed = [{ ...post('s0', 'seoul', 20), category: 'tip' }, { ...post('s1', 'seoul', 19), category: 'cafe' }, { ...post('s2', 'seoul', 18), category: 'users' }]
+    await mount()
+    expect(within(card('s0')).getByText('팁')).toBeInTheDocument()
+    expect(within(card('s1')).getByText('카페')).toBeInTheDocument()
+    expect(within(card('s2')).getByText('기타')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: category가 "constructor"인 글(API로 넣을 수 있음)이 있어도 피드가 깨지지 않는다', async () => {
+    h.feed = [{ ...post('s0', 'seoul', 20), category: 'constructor' }, post('s1', 'seoul', 19)]
+    await mount()
+    expect(within(card('s0')).getByText('기타')).toBeInTheDocument()
+    expect(screen.getByText('s1 내용')).toBeInTheDocument()
+  })
+})
+
 describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
   beforeEach(emptyCity)
 
