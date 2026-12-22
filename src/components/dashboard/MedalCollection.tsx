@@ -1,6 +1,7 @@
 import { Loader2, Award } from "lucide-react"
 import { motion } from "framer-motion"
 import { useVisits } from "@/hooks/useVisits"
+import { formatDate } from "@/utils/formatDate"
 
 interface MedalCollectionProps {
   userId: string
@@ -75,7 +76,7 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
                    Base: {visit.city_id.toUpperCase()}
                  </p>
                  <p className="text-[9px] text-white/40 font-mono mt-1">
-                   Lat-Trace: {visit.created_at ? new Date(visit.created_at).toLocaleDateString() : 'Unknown Date'}
+                   Lat-Trace: {formatDate(visit.created_at) || 'Unknown Date'}
                  </p>
               </div>
               {/* Tooltip Arrow */}

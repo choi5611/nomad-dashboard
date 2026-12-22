@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { Reply, Trash2 } from "lucide-react"
 import type { Comment } from "@/types/comment"
 import { avatarSrc } from "@/utils/media"
+import { formatDate } from "@/utils/formatDate"
 
 interface CommentItemProps {
   comment: Comment
@@ -77,7 +78,7 @@ export default function CommentItem({
           <button type="button" onClick={onAvatarClick} className="text-sm font-medium text-white hover:text-cyan-400 transition-colors">
             {displayName}
           </button>
-          <span className="text-xs text-white/40">{new Date(comment.created_at).toLocaleDateString()}</span>
+          <span className="text-xs text-white/40">{formatDate(comment.created_at)}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">
           {formatContent(comment.content)}

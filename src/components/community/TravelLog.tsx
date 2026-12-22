@@ -2,6 +2,7 @@ import { motion } from "framer-motion"
 import { MapPin, Calendar, Loader2, Award } from "lucide-react"
 import { useVisits } from "@/hooks/useVisits"
 import { useStore } from "@/store/useStore"
+import { formatDate } from "@/utils/formatDate"
 
 interface TravelLogProps {
   userId: string
@@ -61,9 +62,7 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
                     <span>{visit.city?.name || 'Unknown City'}</span>
                   </h4>
                   <span className="text-[10px] text-white/20 font-mono shrink-0">
-                    {visit.created_at 
-                      ? new Date(visit.created_at).toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }).replace(/\. /g, '.')
-                      : 'Unknown Date'}
+                    {formatDate(visit.created_at) || 'Unknown Date'}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 mt-1 text-[10px] text-white/40 uppercase font-bold tracking-tighter">

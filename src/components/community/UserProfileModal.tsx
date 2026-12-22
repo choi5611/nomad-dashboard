@@ -17,6 +17,7 @@ import PostCard from "./PostCard"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { getFlagEmoji } from "@/types/city-chat"
 import type { Profile } from "@/types/profile"
+import { formatDate } from "@/utils/formatDate"
 
 interface UserProfileModalProps {
   userId: string
@@ -246,7 +247,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                                 </div>
                                 <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
                                     <p className="text-[10px] text-white/40 mb-1 font-extrabold tracking-widest uppercase">Verified Since</p>
-                                    <p className="text-sm font-bold text-white mt-1">{new Date(profile?.created_at).toLocaleDateString()}</p>
+                                    <p className="text-sm font-bold text-white mt-1">{formatDate(profile?.created_at) || '—'}</p>
                                 </div>
                             </div>
 

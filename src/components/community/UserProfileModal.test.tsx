@@ -290,6 +290,21 @@ describe('UserProfileModal', () => {
     expect(supabase.channel).not.toHaveBeenCalled()
   })
 
+  it('BUG-39: 가입일은 공통 날짜 표기', async () => {
+    renderModal('a')
+    await screen.findByText('name-a')
+    expect(screen.getByText('Verified Since').nextElementSibling).toHaveTextContent(new Date('2026-01-01T00:00:00Z').toLocaleDateString(undefined, { dateStyle: 'medium' }))
+  })
+
+  it('BUG-39 막혀야 함: 가입일이 없으면 "Invalid Date" 대신 —', async () => {
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), created_at: null }, error: null }) : defaultRespond(table, calls)
+    renderModal('a')
+    await screen.findByText('name-a')
+    expect(screen.getByText('Verified Since').nextElementSibling).toHaveTextContent(/^—$/)
+    expect(screen.queryByText(/Invalid Date/)).toBeNull()
+  })
+
   it('A11Y-09: 보고 있는 탭만 aria-pressed=true, 누르면 옮겨 간다', async () => {
     renderModal('a')
     await screen.findByText('name-a')
