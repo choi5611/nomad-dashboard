@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store/useStore'
+import { useAuth } from '@/store/useAuth'
 import type { User } from '@supabase/supabase-js'
 import type { ChatRoom } from '@/types/friend'
 import { useRealtimeSync } from './useRealtimeSync'
@@ -60,6 +61,7 @@ beforeEach(() => {
   h.myAnon = new Set()
   h.anonError = null
   vi.clearAllMocks()
+  useAuth.setState({ user: me })
 })
 
 describe('useRealtimeSync 내 방 목록', () => {
@@ -263,6 +265,49 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
     useStore.setState({ isChatOpen: true, activeChat: { type: 'open', id: 'lounge', name: 'L' } })
     await act(async () => {})
     expect(unread().rooms.lounge).toBeUndefined()
+  })
+})
+
+// App은 로그아웃(SIGNED_OUT)·계정 전환을 받으면 사용자를 바꾸고 안 읽음을 비운다. 구독 정리(effect cleanup)는 그 뒤에 일어난다
+describe('useRealtimeSync 로그아웃 직후 늦게 온 메시지 (BUG-28)', () => {
+  const lounge: ChatRoom = { id: 'lounge', name: 'L', created_by: null, is_open: true, is_anonymous: true }
+  const seoul = { name: 'Seoul', lat: 0, lng: 0, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
+  const empty = { city: 0, dms: {}, rooms: {} }
+  const unread = () => useStore.getState().unreadState
+  const signOut = () => act(() => {
+    useAuth.setState({ user: null })
+    useStore.setState({ unreadState: empty, joinedRooms: [] })
+  })
+
+  beforeEach(() => {
+    useStore.setState({ fetchJoinedRooms: vi.fn(), joinedRooms: [lounge], unreadState: empty, selectedCity: seoul, isChatOpen: false, activeChat: null })
+    renderHook(() => useRealtimeSync(me))
+  })
+
+  it('되어야 함: 로그인 중에는 도시·DM·방 메시지를 센다', async () => {
+    emit('messages', 'INSERT', { author_id: 'other', city_id: 'seoul' })
+    emit('direct_messages', 'INSERT', { sender_id: 'friend', receiver_id: 'me', room_id: null })
+    emit('direct_messages', 'INSERT', { id: 'm1', sender_id: 'other', receiver_id: null, room_id: 'lounge' })
+    await act(async () => {})
+    expect(unread()).toEqual({ city: 1, dms: { friend: 1 }, rooms: { lounge: 1 } })
+  })
+
+  it('막혀야 함: 로그아웃 뒤 구독을 정리하기 전에 온 메시지는 비운 안 읽음을 다시 채우지 않는다', async () => {
+    signOut()
+    emit('messages', 'INSERT', { author_id: 'other', city_id: 'seoul' })
+    emit('direct_messages', 'INSERT', { sender_id: 'friend', receiver_id: 'me', room_id: null })
+    await act(async () => {})
+    expect(unread()).toEqual(empty)
+  })
+
+  it('경쟁: 익명 메시지를 서버에 묻는 사이 다른 계정으로 바뀌면(같은 라운지에 있어도) 앞사람 몫으로 세지 않는다', async () => {
+    emit('direct_messages', 'INSERT', { id: 'other-1', sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true })
+    act(() => {
+      useAuth.setState({ user: { id: 'next' } as User })
+      useStore.setState({ unreadState: empty, joinedRooms: [lounge] })
+    })
+    await act(async () => {})
+    expect(unread()).toEqual(empty)
   })
 })
 
