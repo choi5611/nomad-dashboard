@@ -1,13 +1,17 @@
-import { useState } from "react"
-import { Send, Loader2, ArrowDown } from "lucide-react"
+import { Fragment, useState } from "react"
+import { Send, Loader2, ArrowDown, LogIn } from "lucide-react"
 import { useScrollBehavior } from "@/hooks/useScrollBehavior"
+import { useStore } from "@/store/useStore"
+import { dayBreakLabel } from "@/utils/chatDate"
 import CityMessageItem from "./CityMessageItem"
+import DayDivider from "./DayDivider"
 import type { CityMessage } from "@/types/city-chat"
 
 interface CityChatProps {
   cityName: string
   messages: CityMessage[]
   onlineCount: number
+  isReconnecting: boolean
   userId: string | undefined
   onSendMessage: (content: string) => void
   onProfileClick: (userId: string) => void
@@ -23,6 +27,7 @@ export default function CityChat({
   cityName,
   messages,
   onlineCount,
+  isReconnecting,
   userId,
   onSendMessage,
   onProfileClick,
@@ -34,11 +39,20 @@ export default function CityChat({
   onDeleteMessage
 }: CityChatProps) {
   const [inputValue, setInputValue] = useState("")
+  const openLoginModal = useStore((s) => s.openLoginModal)
+  // 목록을 연 뒤에 온 메시지만 등장 애니메이션·스크린리더 안내 (기록·위로 불러온 옛 메시지는 조용히)
+  const [openedAt] = useState(() => Date.now())
+  const isNew = (m: CityMessage) => new Date(m.created_at).getTime() > openedAt
+  const isOwn = (m: CityMessage) => m.author_id === userId
+  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m))
+  const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
+    ? `${lastIncoming.profiles?.username || "알 수 없음"}: ${lastIncoming.content}`
+    : ""
 
   // 스크롤·옛 메시지 불러오기 (도시가 바뀌면 ChatSidebar가 key로 새로 그린다)
   const { scrollRef, sentinelRef, handleScroll, showNewMessageAlert, scrollToBottom } = useScrollBehavior({
     messages,
-    isOwn: (m) => m.author_id === userId,
+    isOwn,
     loading,
     hasNextPage,
     isFetchingNextPage,
@@ -60,6 +74,13 @@ export default function CityChat({
         </p>
       </div>
       
+      {isReconnecting && (
+        <p role="status" className="px-4 py-1.5 text-[10px] font-mono text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
+          연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요
+        </p>
+      )}
+      {/* 새 메시지를 스크린리더가 읽는다 (A11Y-05). 목록 전체를 role="log"로 하면 위로 불러온 옛 메시지까지 읽어서 마지막 한 개만 */}
+      <p className="sr-only" aria-live="polite">{announce}</p>
       <div
         ref={scrollRef}
         onScroll={handleScroll}
@@ -82,15 +103,21 @@ export default function CityChat({
               )}
             </div>
 
-            {messages.map((msg, idx) => (
-              <CityMessageItem
-                key={msg.clientKey ?? (msg.id || idx)}
-                message={msg}
-                isOwn={msg.author_id === userId}
-                onProfileClick={() => onProfileClick(msg.author_id)}
-                onDelete={() => onDeleteMessage(msg.id)}
-              />
-            ))}
+            {messages.map((msg, i) => {
+              const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)
+              return (
+                <Fragment key={msg.clientKey ?? msg.id}>
+                  {day && <DayDivider label={day} />}
+                  <CityMessageItem
+                    message={msg}
+                    isOwn={isOwn(msg)}
+                    onProfileClick={onProfileClick}
+                    onDelete={onDeleteMessage}
+                    animate={isNew(msg)}
+                  />
+                </Fragment>
+              )
+            })}
           </>
         )}
       </div>
@@ -108,27 +135,38 @@ export default function CityChat({
         </div>
       )}
 
-      {/* Input Area */}
+      {/* Input Area — 로그인 전에는 꺼진 입력창 대신 이유와 로그인 버튼 (UX-12) */}
       <div className="p-4 border-t border-white/10 bg-black/20 shrink-0">
-        <form onSubmit={handleSubmit} className="relative">
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            maxLength={1000}
-            placeholder="Enter message..."
-            className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-cyan-500/50 transition-all font-mono text-sm leading-none"
-            disabled={disabled}
-          />
+        {disabled ? (
           <button
-            aria-label="메시지 전송"
-            type="submit"
-            disabled={!inputValue.trim() || disabled}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
+            type="button"
+            onClick={openLoginModal}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 text-sm font-bold transition-colors"
           >
-            <Send className="w-5 h-5" />
+            <LogIn className="w-4 h-4" />
+            로그인하고 대화에 참여하기
           </button>
-        </form>
+        ) : (
+          <form onSubmit={handleSubmit} className="relative">
+            <input
+              type="text"
+              aria-label="메시지"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              maxLength={1000}
+              placeholder="Enter message..."
+              className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-cyan-500/50 transition-all font-mono text-sm leading-none"
+            />
+            <button
+              aria-label="메시지 전송"
+              type="submit"
+              disabled={!inputValue.trim()}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
+            >
+              <Send className="w-5 h-5" />
+            </button>
+          </form>
+        )}
       </div>
     </div>
   )
