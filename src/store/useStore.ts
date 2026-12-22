@@ -192,7 +192,7 @@ export const useStore = create<AppState>((set, get) => ({
     try {
       const { data: memberData, error: memberError } = await supabase
         .from('room_members')
-        .select('room_id, custom_name')
+        .select('room_id')
         .eq('user_id', userId)
 
       if (memberError) {
@@ -206,9 +206,8 @@ export const useStore = create<AppState>((set, get) => ({
       }
 
       const roomIds = memberData.map(r => r.room_id)
-      const customNames = new Map(memberData.map(r => [r.room_id, r.custom_name]))
 
-      const [{ data: rooms }, { data: owners }] = await Promise.all([
+      const [{ data: rooms }, { data: owners }, { data: names }] = await Promise.all([
         supabase
           .from('chat_rooms')
           .select('id, name, description, is_open, is_anonymous, tags')
@@ -216,8 +215,11 @@ export const useStore = create<AppState>((set, get) => ({
           .order('created_at', { ascending: false }),
         // 방장은 chat_rooms에서 못 읽는다. 실패해도(마이그레이션 전 등) 방 목록은 채우고 방장만 비움
         supabase.rpc('my_room_owners'),
+        // 나에게만 보이는 방 이름은 본인 것만 서버가 준다 (room_members.custom_name은 못 읽음). 실패하면 원래 이름
+        supabase.rpc('my_room_custom_names'),
       ])
       const ownerOf = new Map(((owners ?? []) as { room_id: string; owner_id: string | null }[]).map((o) => [o.room_id, o.owner_id]))
+      const customNames = new Map(((names ?? []) as { room_id: string; custom_name: string }[]).map((n) => [n.room_id, n.custom_name]))
 
       if (rooms) {
         const roomsWithCustomName = rooms.map(room => ({

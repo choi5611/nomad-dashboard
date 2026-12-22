@@ -20,7 +20,8 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
       const [roomResult, ownerResult, memberResult] = await Promise.all([
         supabase.from('chat_rooms').select('is_anonymous').eq('id', chat.id).maybeSingle(), // single() 대신 maybeSingle()로 안전하게 조회
         supabase.rpc('is_room_owner', { rid: chat.id }),
-        supabase.from('room_members').select('*').eq('room_id', chat.id).eq('user_id', userId).maybeSingle()
+        // custom_name은 컬럼 권한이 없어 '*'로 읽으면 권한 오류
+        supabase.from('room_members').select('created_at').eq('room_id', chat.id).eq('user_id', userId).maybeSingle()
       ])
 
       const isCreator = ownerResult.data === true

@@ -34,8 +34,8 @@ vi.mock('@/lib/supabase', () => ({
         )
       return builder
     },
-    // fetchJoinedRooms의 방장 조회 (이 테스트는 방장과 무관)
-    rpc: async () => ({ data: [], error: null }),
+    // fetchJoinedRooms: 방장 조회는 이 테스트와 무관, 나에게만 보이는 이름은 my_room_custom_names
+    rpc: async (fn: string) => ({ data: fn === 'my_room_custom_names' ? h.members.filter((m) => m.custom_name) : [], error: null }),
   },
 }))
 
@@ -102,7 +102,8 @@ describe('FriendsList 나에게만 보이는 방 이름 (연필)', () => {
     expect(updates()).toEqual([
       {
         table: 'room_members',
-        ops: [['update', { custom_name: '우리 크루' }], ['eq', 'room_id', 'g1'], ['eq', 'user_id', 'me'], ['select']],
+        // 돌려받지 않음 (.select()는 RETURNING *이라 읽을 수 없는 custom_name 때문에 권한 오류)
+        ops: [['update', { custom_name: '우리 크루' }], ['eq', 'room_id', 'g1'], ['eq', 'user_id', 'me']],
       },
     ])
   })

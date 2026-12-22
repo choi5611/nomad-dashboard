@@ -21,7 +21,6 @@ export function useChatRooms(user: User | null) {
         .update({ custom_name: editingName.trim() })
         .eq('room_id', roomId)
         .eq('user_id', user.id)
-        .select()
 
       if (error) throw error
 

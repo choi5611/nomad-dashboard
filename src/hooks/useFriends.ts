@@ -119,30 +119,16 @@ export function useFriends(user: User | null, profile: Profile | null) {
     setIsCreating(true)
     try {
       const roomName = `${profile.username}님의 그룹`
-      const { data: room, error: roomError } = await supabase
-        .from('chat_rooms')
-        .insert({ name: roomName, created_by: user.id })
-        .select('id')
-        .single()
+      // 방과 멤버(나 + 고른 친구)를 서버가 한 트랜잭션으로 만든다 (멤버 넣기가 실패하면 빈 방도 안 남음)
+      const { data: roomId, error } = await supabase.rpc('create_group_room', { p_name: roomName, p_member_ids: selectedIds })
 
-      if (roomError) throw roomError
-
-      const members = [user.id, ...selectedIds].map(id => ({
-        room_id: room.id,
-        user_id: id
-      }))
-
-      const { error: memberError } = await supabase
-        .from('room_members')
-        .insert(members)
-
-      if (memberError) throw memberError
+      if (error) throw error
 
       toast.success("그룹 채팅방이 생성되었습니다!")
 
       useStore.getState().setActiveChat({
         type: 'group',
-        id: room.id,
+        id: roomId as string,
         name: roomName
       })
 

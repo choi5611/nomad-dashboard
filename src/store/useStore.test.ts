@@ -27,10 +27,12 @@ describe('setSelectedCity', () => {
 })
 
 describe('fetchJoinedRooms 방장', () => {
-  // room_members → 내 방, chat_rooms → 방 정보(created_by는 못 읽음), rpc('my_room_owners') → 방장
-  function mockSupabase(owners: { data: unknown; error: unknown }) {
+  // room_members → 내 방(room_id만), chat_rooms → 방 정보(created_by는 못 읽음), rpc('my_room_owners') → 방장, rpc('my_room_custom_names') → 내 방 이름
+  const selects: [string, unknown][] = []
+  function mockSupabase(owners: { data: unknown; error: unknown }, names: { data: unknown; error: unknown } = { data: [{ room_id: 'l', custom_name: '내 라운지' }], error: null }) {
+    selects.length = 0
     const data: Record<string, unknown> = {
-      room_members: [{ room_id: 'g', custom_name: null }, { room_id: 'mine', custom_name: null }, { room_id: 'l', custom_name: '내 라운지' }],
+      room_members: [{ room_id: 'g' }, { room_id: 'mine' }, { room_id: 'l' }],
       chat_rooms: [
         { id: 'g', name: 'G', is_open: false, is_anonymous: false },
         { id: 'mine', name: 'Mine', is_open: true, is_anonymous: true },
@@ -40,11 +42,15 @@ describe('fetchJoinedRooms 방장', () => {
     Object.assign(supabase, {
       from: (table: string) => {
         const builder: Record<string, unknown> = {}
-        for (const m of ['select', 'eq', 'in', 'order']) builder[m] = () => builder
+        for (const m of ['eq', 'in', 'order']) builder[m] = () => builder
+        builder.select = (cols: unknown) => {
+          selects.push([table, cols])
+          return builder
+        }
         builder.then = (resolve: (v: unknown) => void) => resolve({ data: data[table], error: null })
         return builder
       },
-      rpc: async (fn: string) => (fn === 'my_room_owners' ? owners : { data: null, error: null }),
+      rpc: async (fn: string) => (fn === 'my_room_owners' ? owners : fn === 'my_room_custom_names' ? names : { data: null, error: null }),
     })
   }
 
@@ -62,6 +68,23 @@ describe('fetchJoinedRooms 방장', () => {
     mockSupabase({ data: null, error: { message: 'Could not find the function' } })
     await useStore.getState().fetchJoinedRooms('me')
     expect(useStore.getState().joinedRooms.map((r) => [r.id, r.created_by])).toEqual([
+      ['g', null],
+      ['mine', null],
+      ['l', null],
+    ])
+  })
+
+  it('나에게만 보이는 이름은 my_room_custom_names에서 받고, room_members에서는 custom_name을 읽지 않는다 (권한 오류로 목록 전체가 비지 않게)', async () => {
+    mockSupabase({ data: [], error: null })
+    await useStore.getState().fetchJoinedRooms('me')
+    expect(selects.find(([t]) => t === 'room_members')).toEqual(['room_members', 'room_id'])
+    expect(useStore.getState().joinedRooms.find((r) => r.id === 'l')?.custom_name).toBe('내 라운지')
+  })
+
+  it('엣지: 이름 조회가 실패해도(마이그레이션 전 등) 방 목록은 채우고 원래 이름을 쓴다', async () => {
+    mockSupabase({ data: [], error: null }, { data: null, error: { message: 'Could not find the function' } })
+    await useStore.getState().fetchJoinedRooms('me')
+    expect(useStore.getState().joinedRooms.map((r) => [r.id, r.custom_name])).toEqual([
       ['g', null],
       ['mine', null],
       ['l', null],

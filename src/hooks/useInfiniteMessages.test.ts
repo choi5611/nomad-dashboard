@@ -99,6 +99,12 @@ describe('useInfiniteMessages 기록 범위 (익명 여부 기준)', () => {
     expect(gteOf(await messagesQuery({ ...room, type: 'open' }))).toBe(EPOCH)
     expect(h.rpcs).toContainEqual(['is_room_owner', { rid: 'r1' }])
   })
+
+  it("내 멤버십은 입장 시각만 읽는다 (custom_name은 읽을 권한이 없어 '*'면 권한 오류로 라운지 기록이 잠김)", async () => {
+    h.room = { is_open: true, is_anonymous: true }
+    await messagesQuery({ ...room, type: 'open' })
+    expect(h.queries.find((q) => q.table === 'room_members')?.ops[0]).toEqual(['select', 'created_at'])
+  })
 })
 
 describe('useInfiniteMessages 보낸 사람 정보', () => {
