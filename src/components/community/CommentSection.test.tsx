@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import CommentSection, { NAV_HIGHLIGHT_MS } from './CommentSection'
 
@@ -8,18 +8,24 @@ const h = vi.hoisted(() => ({
   hasNextPage: false,
   isFetchingNextPage: false,
   isLoading: false,
+  isError: false, // 첫 페이지 실패 (data 없음)
+  isFetchNextPageError: false,
   fetchNextPage: vi.fn(),
+  refetch: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: () => {}, inView: false }) }))
 vi.mock('@/hooks/useInfiniteComments', () => ({
   useInfiniteComments: () => ({
-    data: h.isLoading ? undefined : { pages: h.pages },
+    data: h.isLoading || h.isError ? undefined : { pages: h.pages },
     fetchNextPage: h.fetchNextPage,
-    hasNextPage: h.isLoading ? false : h.hasNextPage,
+    hasNextPage: h.isLoading || h.isError ? false : h.hasNextPage,
     isFetchingNextPage: h.isFetchingNextPage,
     isLoading: h.isLoading,
+    isError: h.isError || h.isFetchNextPageError,
+    isFetchNextPageError: h.isFetchNextPageError,
+    refetch: h.refetch,
   }),
 }))
 vi.mock('@/hooks/useCommentSubmit', () => ({ useCommentSubmit: () => ({ content: '', setContent: vi.fn(), submitting: false, handleSubmit: vi.fn() }) }))
@@ -43,7 +49,10 @@ beforeEach(() => {
   h.hasNextPage = true
   h.isFetchingNextPage = false
   h.isLoading = false
+  h.isError = false
+  h.isFetchNextPageError = false
   h.fetchNextPage.mockClear()
+  h.refetch.mockClear()
 })
 
 describe('CommentSection 알림으로 온 댓글', () => {
@@ -128,3 +137,24 @@ describe('CommentSection 알림 이동 끝 (onHighlightDone)', () => {
   })
 })
 
+describe('CommentSection 조회 실패 (BUG-03)', () => {
+  it('막혀야 함: 댓글 조회가 실패하면 "첫 댓글을 남겨보세요" 대신 오류 카드, 다시 시도 → 다시 조회', () => {
+    h.isError = true
+    render(<CommentSection postId="p1" />)
+    expect(screen.getByText('댓글을 불러오지 못했어요.')).toBeInTheDocument()
+    expect(screen.queryByText('첫 번째 댓글을 남겨보세요!')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(h.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 다음 페이지가 실패하면 저절로 다시 부르지 않고(끝없는 요청 방지) 불러온 댓글 아래 다시 시도', () => {
+    h.isFetchNextPageError = true
+    render(<CommentSection postId="p1" highlightCommentId="c15" />)
+    expect(h.fetchNextPage).not.toHaveBeenCalled()
+    expect(screen.getByText('댓글 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(h.fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+})

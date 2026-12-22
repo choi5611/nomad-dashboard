@@ -12,6 +12,7 @@ import UserSearchList from "./UserSearchList"
 import { useQueryClient } from "@tanstack/react-query"
 import PullToRefresh from "./PullToRefresh"
 import LeaderboardModal from "./LeaderboardModal"
+import ErrorState from "../common/ErrorState"
 import { useDebounce } from "@/hooks/useDebounce"
 
 const typeIcons = {
@@ -62,7 +63,9 @@ export default function CommunitySidebar() {
     fetchNextPage, 
     hasNextPage, 
     isFetchingNextPage, 
-    status 
+    isFetchNextPageError,
+    status,
+    refetch
   } = useInfinitePosts({ 
     category: activeTab, 
     cityId,
@@ -290,11 +293,18 @@ export default function CommunitySidebar() {
             <>
               {pinnedPost && renderPost(pinnedPost)}
               {listPosts.map(renderPost)}
-               {/* Infinite Scroll Trigger */}
-              <div ref={ref} className="h-10 flex justify-center items-center">
-                {isFetchingNextPage && <Loader2 className="w-6 h-6 animate-spin text-cyan-500" />}
-              </div>
+              {isFetchNextPageError ? (
+                <ErrorState message="다음 글을 불러오지 못했어요." onRetry={() => fetchNextPage()} />
+              ) : (
+                // Infinite Scroll Trigger
+                <div ref={ref} className="h-10 flex justify-center items-center">
+                  {isFetchingNextPage && <Loader2 className="w-6 h-6 animate-spin text-cyan-500" />}
+                </div>
+              )}
             </>
+          ) : status === 'error' ? (
+            // 조회 실패를 '글 없음'으로 보이지 않게
+            <ErrorState message="글을 불러오지 못했어요." onRetry={() => refetch()} />
           ) : (
             <div className="flex flex-col items-center justify-center h-40 text-white/30 text-center px-6">
               <p className="text-sm">아직 게시글이 없습니다.<br/>첫 번째 소식을 들려주세요!</p>
