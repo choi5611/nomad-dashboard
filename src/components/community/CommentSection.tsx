@@ -42,13 +42,16 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
     }
   }, [user])
 
+  const allComments = data?.pages.flatMap(page => page.comments) || []
+  // 알림으로 온 댓글이 아직 안 불러온 페이지(오래된 순 10개씩)에 있으면 찾을 때까지 이어서 불러온다
+  // shortcut: 지워진 댓글이면 끝까지 다 불러옴, 댓글이 아주 많아지면 그 댓글이 있는 페이지만 가져오기
+  const isHighlightMissing = !!highlightCommentId && !allComments.some(c => c.id === highlightCommentId)
+
   useEffect(() => {
-    if (inView && hasNextPage && !isFetchingNextPage) {
+    if ((inView || isHighlightMissing) && hasNextPage && !isFetchingNextPage) {
       fetchNextPage()
     }
-  }, [inView, hasNextPage, isFetchingNextPage])
-
-  const allComments = data?.pages.flatMap(page => page.comments) || []
+  }, [inView, isHighlightMissing, hasNextPage, isFetchingNextPage, fetchNextPage])
   const totalCount = data?.pages[0]?.totalCount || 0
 
   useEffect(() => {
