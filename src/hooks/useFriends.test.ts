@@ -1,4 +1,6 @@
-import { renderHook, act } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import { renderHook, act, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
@@ -7,12 +9,17 @@ import { useStore } from '@/store/useStore'
 import { toast } from 'sonner'
 import type { Profile } from '@/types/profile'
 
+type Sub = { event: string; table: string; filter?: string }
+type Payload = { old?: Record<string, unknown> }
+
 // 채널을 호출마다 새 객체로 만들어, 어떤 이름의 채널이 정리됐는지 추적한다
-// 친구 목록 행(rows)은 테스트가 정하고, 마지막 채널의 변경 콜백(onChange)으로 실시간 갱신을 흉내 낸다
+// 친구 목록 행(rows)·조회 오류(error)는 테스트가 정하고, 구독 조건과 콜백(subs)으로 실시간 갱신을 흉내 낸다
 const h = vi.hoisted(() => ({
   channels: [] as { name: string }[],
   rows: [] as unknown[],
-  onChange: () => {},
+  error: null as null | { message: string },
+  reads: 0,
+  subs: [] as { opts: Sub; cb: (p: Payload) => void }[],
   tables: [] as string[],
   rpc: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ data: null, error: null })),
 }))
@@ -21,7 +28,10 @@ vi.mock('@/lib/supabase', () => {
   // 친구 목록 조회: from().select().or() → { data: rows, error: null }
   const query: Record<string, unknown> = {}
   for (const m of ['select', 'or']) query[m] = () => query
-  query.then = (resolve: (v: unknown) => void) => resolve({ data: h.rows, error: null })
+  query.then = (resolve: (v: unknown) => void) => {
+    h.reads++
+    resolve(h.error ? { data: null, error: h.error } : { data: h.rows, error: null })
+  }
   return {
     supabase: {
       from: vi.fn((table: string) => {
@@ -32,8 +42,8 @@ vi.mock('@/lib/supabase', () => {
       channel: vi.fn((name: string) => {
         const ch = {
           name,
-          on: vi.fn((_event: string, _filter: unknown, cb: () => void) => {
-            h.onChange = cb
+          on: vi.fn((_type: string, opts: Sub, cb: (p: Payload) => void) => {
+            h.subs.push({ opts, cb })
             return ch
           }),
           subscribe: vi.fn(() => ch),
@@ -50,14 +60,33 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const me = { id: 'u1' } as User
 
-// 첫 친구 목록 조회의 setState까지 act 안에서 끝낸다
+// 테스트마다 새 캐시. 같은 테스트 안에서 두 번 마운트하면(친구 목록 + DM 화면) 캐시를 같이 쓴다
+let client: QueryClient
+const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+beforeEach(() => {
+  // main.tsx와 같은 staleTime(1분)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } })
+  h.subs = []
+  h.error = null
+  h.reads = 0
+})
+
+// 첫 친구 목록 조회가 끝날 때까지 기다린다
 async function mount(user: User | null = me, profile: Profile | null = null) {
   let r!: ReturnType<typeof renderHook<ReturnType<typeof useFriends>, unknown>>
   await act(async () => {
-    r = renderHook(() => useFriends(user, profile))
+    r = renderHook(() => useFriends(user, profile), { wrapper })
   })
+  if (user) await waitFor(() => expect(r.result.current.loading).toBe(false))
   return r
 }
+
+// 실시간 이벤트를 흉내 내고 다시 받은 목록이 반영될 때까지 기다린다
+const fire = (event: string, payload: Payload = {}) =>
+  act(async () => {
+    h.subs.filter((s) => s.opts.event === event).forEach((s) => s.cb(payload))
+    await new Promise((r) => setTimeout(r, 0))
+  })
 
 describe('useFriends 실시간 채널', () => {
   beforeEach(() => {
@@ -106,6 +135,68 @@ const row = (id: string, status = 'accepted') => ({
   recipient: { id, username: id, avatar_url: null },
 })
 
+describe('useFriends 실시간: 내가 낀 친구 관계만 (RT-02)', () => {
+  beforeEach(() => {
+    h.rows = [row('bob'), row('carol', 'pending')]
+  })
+
+  it('INSERT·UPDATE는 user_id·friend_id가 나인 행만 받고, DELETE는 필터가 안 먹어 전부 받는다', async () => {
+    await mount()
+    expect(h.subs.map((s) => s.opts)).toEqual([
+      { event: 'INSERT', schema: 'public', table: 'friendships', filter: 'user_id=eq.u1' },
+      { event: 'INSERT', schema: 'public', table: 'friendships', filter: 'friend_id=eq.u1' },
+      { event: 'UPDATE', schema: 'public', table: 'friendships', filter: 'user_id=eq.u1' },
+      { event: 'UPDATE', schema: 'public', table: 'friendships', filter: 'friend_id=eq.u1' },
+      { event: 'DELETE', schema: 'public', table: 'friendships' },
+    ])
+  })
+
+  it('남의 친구 관계 삭제는 무시하고(다시 받지 않음), 내 관계가 지워지면 다시 받는다', async () => {
+    const { result } = await mount()
+    const reads = h.reads
+
+    await fire('DELETE', { old: { id: 'f-someone-else' } })
+    expect(h.reads).toBe(reads)
+
+    h.rows = [row('carol', 'pending')]
+    await fire('DELETE', { old: { id: 'f-bob' } })
+    await waitFor(() => expect(result.current.acceptedFriends).toEqual([]))
+    expect(h.reads).toBe(reads + 1)
+  })
+
+  it('받은 요청이 수락되면(UPDATE) 다시 받아 친구로 옮긴다', async () => {
+    const { result } = await mount()
+    h.rows = [row('bob'), row('carol')]
+    await fire('UPDATE')
+    await waitFor(() => expect(result.current.acceptedFriends.map((f) => f.id)).toEqual(['bob', 'carol']))
+  })
+})
+
+describe('useFriends 조회 실패·캐시', () => {
+  it('막혀야 함: 조회가 실패하면 빈 목록이 아니라 isError, 다시 시도하면 목록', async () => {
+    h.error = { message: 'Failed to fetch' }
+    h.rows = [row('bob')]
+    const { result } = await mount()
+    expect(result.current.isError).toBe(true)
+    expect(result.current.loading).toBe(false)
+
+    h.error = null
+    await act(async () => {
+      await result.current.refetch()
+    })
+    await waitFor(() => expect(result.current.acceptedFriends.map((f) => f.id)).toEqual(['bob']))
+    expect(result.current.isError).toBe(false)
+  })
+
+  it('친구 목록 화면과 DM 화면이 같이 써도 한 번만 받는다 (같은 캐시)', async () => {
+    h.rows = [row('bob')]
+    await mount()
+    const second = await mount()
+    expect(h.reads).toBe(1)
+    expect(second.result.current.acceptedFriends.map((f) => f.id)).toEqual(['bob'])
+  })
+})
+
 describe('useFriends 그룹 만들기 선택', () => {
   beforeEach(() => {
     h.rows = [row('bob'), row('carol')]
@@ -120,8 +211,8 @@ describe('useFriends 그룹 만들기 선택', () => {
     expect(result.current.selectedIds).toEqual(['bob', 'carol'])
 
     h.rows = [row('carol')]
-    await act(async () => h.onChange())
-    expect(result.current.selectedIds).toEqual(['carol'])
+    await fire('UPDATE')
+    await waitFor(() => expect(result.current.selectedIds).toEqual(['carol']))
   })
 
   it('막혀야 함: 수락 대기로 남은 관계도 선택에서 빠진다', async () => {
@@ -129,9 +220,9 @@ describe('useFriends 그룹 만들기 선택', () => {
     act(() => result.current.toggleSelection('bob'))
 
     h.rows = [row('bob', 'pending'), row('carol')]
-    await act(async () => h.onChange())
+    await fire('UPDATE')
+    await waitFor(() => expect(result.current.acceptedFriends.map((f) => f.id)).toEqual(['carol']))
     expect(result.current.selectedIds).toEqual([])
-    expect(result.current.acceptedFriends.map((f) => f.id)).toEqual(['carol'])
   })
 })
 

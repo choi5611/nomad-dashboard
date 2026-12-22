@@ -5,6 +5,7 @@ import { motion } from "framer-motion"
 import { useFriends } from "@/hooks/useFriends"
 import { useChatRooms } from "@/hooks/useChatRooms"
 import FriendItem from "./FriendItem"
+import ErrorState from "@/components/common/ErrorState"
 import type { ChatRoom } from "@/types/friend"
 
 // 개별 채팅방 아이템 컴포넌트
@@ -115,6 +116,8 @@ export default function FriendsList() {
   
   const {
     loading,
+    isError,
+    refetch,
     processingId,
     isSelectionMode,
     setIsSelectionMode,
@@ -232,6 +235,8 @@ export default function FriendsList() {
           )}
         </div>
       )}
+
+      {isError && <ErrorState message="친구 목록을 불러오지 못했어요" onRetry={() => refetch()} />}
 
       {/* Pending Requests */}
       {pendingRequests.length > 0 && (
