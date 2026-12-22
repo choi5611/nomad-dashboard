@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react"
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
@@ -39,6 +39,7 @@ export function useCityChat(
   profile: Profile | null
 ) {
   const cityId = cityName?.toLowerCase()
+  const queryClient = useQueryClient()
 
   const [onlineCount, setOnlineCount] = useState(1)
   // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리)
@@ -60,7 +61,10 @@ export function useCityChat(
       lastPage.length === PAGE_SIZE ? allPages.length : undefined,
     initialPageParam: 0,
     enabled: !!cityId,
-    staleTime: 0,
+    // 0이면 다시 열 때마다 불러온 모든 페이지를 재요청 (PERF-18). 최신은 실시간 + (재)연결 때 무효화로 받는다
+    staleTime: 60 * 1000,
+    // 화면을 껐다 켜거나 탭으로 돌아오면(1분 지났을 때) 다시 받는다 — 앱 기본값(false)과 다름 (RT-01)
+    refetchOnWindowFocus: true,
   })
 
   // 2. 히스토리(내림차순 페이지) + 실시간 버퍼 병합, 중복 제거 후 시간순 정렬
@@ -99,6 +103,8 @@ export function useCityChat(
   const isStealthRef = useRef(isStealth)
   const channelRef = useRef<RealtimeChannel | null>(null)
   const joinedRef = useRef(false)
+  // 실시간 연결이 끊긴 도시 (supabase-js가 알아서 다시 붙는다). 도시를 바꾸면 그 도시 기준으로 다시 판단
+  const [lostCityId, setLostCityId] = useState<string | null>(null)
 
   // 3. 실시간 구독 + 프레즌스
   useEffect(() => {
@@ -149,7 +155,14 @@ export function useCityChat(
           setOnlineCount(count)
         })
         .subscribe(async (status) => {
-          if (status !== 'SUBSCRIBED' || closed) return
+          if (closed) return
+          if (status !== 'SUBSCRIBED') {
+            setLostCityId(cityId) // CHANNEL_ERROR · TIMED_OUT · CLOSED
+            return
+          }
+          setLostCityId(null)
+          // 처음 붙을 때(닫혀 있던 동안)와 다시 붙을 때(끊긴 동안) 놓친 메시지를 다시 받는다 (RT-01)
+          queryClient.invalidateQueries({ queryKey: ["cityMessages", cityId] })
           joinedRef.current = true
           if (!isStealthRef.current) await ch.track({ online_at: new Date().toISOString() })
         })
@@ -189,7 +202,7 @@ export function useCityChat(
         if (leavingChannels.get(topic) === done) leavingChannels.delete(topic)
       })
     }
-  }, [cityId, markDeleted])
+  }, [cityId, markDeleted, queryClient])
 
   // 스텔스 설정이 바뀌면 채널은 그대로 두고 트래킹만 켜고 끈다
   useEffect(() => {
@@ -253,6 +266,7 @@ export function useCityChat(
   return {
     messages,
     onlineCount,
+    isReconnecting: !!cityId && lostCityId === cityId,
     loading: isLoading,
     hasNextPage,
     isFetchingNextPage,

@@ -8,22 +8,29 @@ import { useRealtimeSync } from './useRealtimeSync'
 
 // 채널에 걸린 실시간 핸들러를 잡아서 테스트에서 직접 이벤트를 넣는다
 type Binding = { filter: { event: string; table: string; filter?: string }; cb: (payload?: unknown) => void }
-const h = vi.hoisted(() => ({ bindings: [] as Binding[] }))
+const h = vi.hoisted(() => ({ bindings: [] as Binding[], subscribeCbs: {} as Record<string, (status: string) => void> }))
 
 vi.mock('@/lib/supabase', () => {
-  const channel = {
-    on: vi.fn((_type: string, filter: Binding['filter'], cb: Binding['cb']) => {
-      h.bindings.push({ filter, cb })
-      return channel
-    }),
-    subscribe: vi.fn(() => channel),
+  const channel = (topic: string) => {
+    const ch = {
+      on: vi.fn((_type: string, filter: Binding['filter'], cb: Binding['cb']) => {
+        h.bindings.push({ filter, cb })
+        return ch
+      }),
+      subscribe: vi.fn((cb?: (status: string) => void) => {
+        if (cb) h.subscribeCbs[topic.replace(/:\d+$/, '')] = cb
+        return ch
+      }),
+    }
+    return ch
   }
-  return { supabase: { channel: vi.fn(() => channel), removeChannel: vi.fn() } }
+  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn() } }
 })
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 
 beforeEach(() => {
   h.bindings = []
+  h.subscribeCbs = {}
   vi.clearAllMocks()
 })
 
@@ -39,6 +46,21 @@ describe('useRealtimeSync 내 방 목록', () => {
     expect(onDelete?.filter.filter).toBeUndefined()
     onDelete!.cb()
     expect(fetchJoinedRooms).toHaveBeenCalledWith('me')
+  })
+
+  it('끊겼다 다시 붙으면 그 사이 바뀐 내 방 목록을 다시 받는다 (처음 붙을 땐 한 번만) (RT-01)', () => {
+    const fetchJoinedRooms = vi.fn()
+    useStore.setState({ fetchJoinedRooms })
+    renderHook(() => useRealtimeSync({ id: 'me' }))
+    const status = h.subscribeCbs['joined-rooms-sync']
+    expect(fetchJoinedRooms).toHaveBeenCalledTimes(1)
+
+    status('SUBSCRIBED')
+    expect(fetchJoinedRooms).toHaveBeenCalledTimes(1)
+    status('CHANNEL_ERROR')
+    expect(fetchJoinedRooms).toHaveBeenCalledTimes(1)
+    status('SUBSCRIBED')
+    expect(fetchJoinedRooms).toHaveBeenCalledTimes(2)
   })
 
   it('엣지: 로그아웃 상태면 채널을 만들지 않고 내 방 목록을 비운다', () => {

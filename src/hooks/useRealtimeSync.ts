@@ -31,6 +31,7 @@ export function useRealtimeSync(user: any) {
     
     const { fetchJoinedRooms } = useStore.getState()
     fetchJoinedRooms(user.id)
+    let subscribedOnce = false
 
     // 멤버십 또는 방 정보 변경 시 동기화
     const channel = supabase.channel(uniqueTopic('joined-rooms-sync'))
@@ -42,7 +43,12 @@ export function useRealtimeSync(user: any) {
         if (payload.eventType === 'DELETE') closeDeletedRoom(payload.old.id as string, user.id)
         fetchJoinedRooms(user.id)
       })
-      .subscribe()
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return
+        // 끊겼다 다시 붙으면 그 사이 바뀐 내 방 목록을 다시 받는다 (RT-01). 처음 붙을 땐 위에서 이미 받음
+        if (subscribedOnce) fetchJoinedRooms(user.id)
+        subscribedOnce = true
+      })
 
     return () => {
       supabase.removeChannel(channel)

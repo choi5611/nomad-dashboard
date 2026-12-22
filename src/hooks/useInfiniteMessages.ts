@@ -43,12 +43,10 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
         console.warn(' - Final Result: NO MEMBERSHIP found. History locked to NULL.');
       }
 
-      console.groupEnd();
-
       return { isCreator, joinedAt, memberInfo }
     },
     enabled: !!userId && !!chat.id,
-    staleTime: 0,
+    staleTime: 60 * 1000,
   })
 
   // 2. 메시지 조회 (멤버십 정보가 로드된 후에만 실행)
@@ -103,8 +101,10 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
     getNextPageParam: (lastPage) => lastPage.nextPage,
     initialPageParam: 0,
     enabled: !!userId && !!chat.id && (chat.type === 'dm' || isMembershipLoaded),
-    // 캐시된 메시지를 즉시 보여주고, 마운트 시 백그라운드에서 최신 데이터로 갱신
-    staleTime: 0,
+    // 0이면 다시 열 때마다 불러온 모든 페이지를 재요청 (PERF-18). 캐시를 바로 보여 주고, 최신은 실시간 + (재)연결 때 무효화(useMessages)로
+    staleTime: 60 * 1000,
+    // 화면을 껐다 켜거나 탭으로 돌아오면(1분 지났을 때) 다시 받는다 — 앱 기본값(false)과 다름 (RT-01)
+    refetchOnWindowFocus: true,
   })
 
   return {

@@ -46,9 +46,9 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return createElement(QueryClientProvider, { client }, children)
+  return createElement(QueryClientProvider, { client: newClient() }, children)
 }
 
 const room: ChatInfo = { type: 'group', id: 'r1', name: 'Room' }
@@ -122,5 +122,26 @@ describe('useInfiniteMessages 보낸 사람 정보', () => {
   it('DM 기록에도 국가 코드를 받는다', async () => {
     const select = (await messagesQuery({ type: 'dm', id: 'friend', name: 'Friend' })).ops.find(([m]) => m === 'select')?.[1]
     expect(select).toMatch(/sender:profiles!sender_id\([^)]*country_code/)
+  })
+})
+
+describe('useInfiniteMessages 다시 열기 (PERF-18)', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.member = { room_id: 'r1', user_id: 'me', created_at: JOINED }
+    h.room = { is_open: false, is_anonymous: false }
+  })
+
+  it('방금 본 대화를 닫았다 다시 열면 캐시를 쓰고 다시 요청하지 않는다 (최신은 실시간 구독이 붙을 때 받음)', async () => {
+    const client = newClient()
+    const shared = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const first = renderHook(() => useInfiniteMessages(room, 'me'), { wrapper: shared })
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true))
+    first.unmount()
+
+    const second = renderHook(() => useInfiniteMessages(room, 'me'), { wrapper: shared })
+    expect(second.result.current.isSuccess).toBe(true)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(h.queries.filter((q) => q.table === 'direct_messages')).toHaveLength(1)
   })
 })

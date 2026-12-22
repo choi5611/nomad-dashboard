@@ -17,6 +17,12 @@ const h = vi.hoisted(() => ({
   // 채널 나가기(removeChannel)가 끝나는 시점 (없으면 바로)
   removeResult: undefined as undefined | Promise<void>,
   channel: null as null | { subscribe: ReturnType<typeof vi.fn> },
+  // 구독할 때 넘긴 상태 콜백 (구독 순서대로)
+  subscribeCbs: [] as ((status: string) => Promise<void> | void)[],
+  invalidate: vi.fn(),
+  // useQueryClient는 실제처럼 늘 같은 객체 (effect 의존성)
+  client: {} as Record<string, unknown>,
+  queryOptions: {} as Record<string, unknown>,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -26,7 +32,10 @@ vi.mock('@/lib/supabase', () => {
       h.handlers[filter.event] = cb
       return channel
     }),
-    subscribe: vi.fn(() => channel),
+    subscribe: vi.fn((cb: (status: string) => Promise<void> | void) => {
+      h.subscribeCbs.push(cb)
+      return channel
+    }),
     presenceState: vi.fn(() => ({})),
     track: vi.fn(),
     untrack: vi.fn(),
@@ -56,7 +65,8 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
-  useInfiniteQuery: () => ({
+  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate }),
+  useInfiniteQuery: (options: Record<string, unknown>) => (h.queryOptions = options, {
     data: h.history,
     fetchNextPage: vi.fn(),
     hasNextPage: false,
@@ -297,5 +307,63 @@ describe('useCityChat 도시를 빨리 오가도 구독이 살아 있다 (RT-04)
   it('나가는 중인 채널이 없으면 바로 만든다', () => {
     renderHook(() => useCityChat('Seoul', me, null))
     expect(h.topics).toEqual(['chat:seoul'])
+  })
+})
+
+describe('useCityChat 끊겼다 다시 붙으면 (RT-01)', () => {
+  const status = async (cb: (s: string) => Promise<void> | void, s: string) => {
+    await act(async () => {
+      await cb(s)
+    })
+  }
+  beforeEach(() => {
+    h.history = { pages: [] }
+    h.subscribeCbs = []
+    h.invalidate.mockClear()
+  })
+
+  it('붙을 때마다(처음·다시) 이 도시 기록을 다시 받고, 끊긴 동안은 isReconnecting', async () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    const [cb] = h.subscribeCbs
+    expect(result.current.isReconnecting).toBe(false)
+
+    await status(cb, 'SUBSCRIBED')
+    expect(h.invalidate).toHaveBeenCalledWith({ queryKey: ['cityMessages', 'seoul'] })
+
+    await status(cb, 'CHANNEL_ERROR')
+    expect(result.current.isReconnecting).toBe(true)
+
+    h.invalidate.mockClear()
+    await status(cb, 'SUBSCRIBED')
+    expect(result.current.isReconnecting).toBe(false)
+    expect(h.invalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['TIMED_OUT', 'CLOSED'])('%s도 끊김으로 보인다', async (s) => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    await status(h.subscribeCbs[0], s)
+    expect(result.current.isReconnecting).toBe(true)
+    expect(h.invalidate).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 다른 도시로 옮기면 옛 도시의 끊김 표시가 남지 않고, 정리된 옛 채널의 상태 알림은 무시', async () => {
+    const { result, rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    const [seoulCb] = h.subscribeCbs
+    await status(seoulCb, 'CHANNEL_ERROR')
+    expect(result.current.isReconnecting).toBe(true)
+
+    rerender({ city: 'Busan' })
+    expect(result.current.isReconnecting).toBe(false)
+    // 정리될 때 supabase-js가 CLOSED를 알리고, 늦게 온 SUBSCRIBED도 옛 도시 기록을 건드리지 않는다
+    await status(seoulCb, 'CLOSED')
+    await status(seoulCb, 'SUBSCRIBED')
+    expect(result.current.isReconnecting).toBe(false)
+    expect(h.invalidate).not.toHaveBeenCalled()
+  })
+
+  it('다시 열 때 불러온 페이지를 전부 재요청하지 않게 staleTime이 0이 아니고, 화면으로 돌아오면 다시 받는다 (PERF-18)', () => {
+    renderHook(() => useCityChat('Seoul', me, null))
+    expect(h.queryOptions.staleTime).toBeGreaterThan(0)
+    expect(h.queryOptions.refetchOnWindowFocus).toBe(true)
   })
 })
