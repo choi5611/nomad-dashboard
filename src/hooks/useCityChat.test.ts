@@ -512,3 +512,20 @@ describe('useCityChat 오래 켜 둔 채팅 (PERF-10)', () => {
     expect(trim(undefined)).toBeUndefined()
   })
 })
+
+describe('useCityChat 접속자 수', () => {
+  it('막혀야 함: 도시를 옮긴 뒤 나가는 중인 옛 도시 채널의 접속자 수가 새 도시 수를 덮지 않는다', () => {
+    h.history = { pages: [] }
+    const { result, rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    const seoulSync = h.handlers.sync as unknown as () => void
+    rerender({ city: 'Busan' })
+    const ch = h.channel as unknown as { presenceState: () => object }
+    const original = ch.presenceState
+    ch.presenceState = () => ({ a: [], b: [], c: [] })
+    act(() => seoulSync())
+    expect(result.current.onlineCount).toBe(1)
+    act(() => (h.handlers.sync as unknown as () => void)())
+    expect(result.current.onlineCount).toBe(3)
+    ch.presenceState = original
+  })
+})

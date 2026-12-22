@@ -154,6 +154,7 @@ export function useCityChat(
           if (payload.new.city_id === cityId && payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
         })
         .on('presence', { event: 'sync' }, () => {
+          if (closed) return // 나가는 중인 옛 도시 채널이 새 도시 접속자 수를 덮지 않게
           const newState = ch.presenceState()
           const count = Object.keys(newState).length
           setOnlineCount(count)

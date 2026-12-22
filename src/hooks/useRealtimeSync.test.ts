@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   // anonymous_message_senders: 내가 보낸 익명 메시지 id (본인 행만 읽힘)
   myAnon: new Set<string>(),
   anonError: null as null | { message: string },
+  anonQueries: 0,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -33,7 +34,7 @@ vi.mock('@/lib/supabase', () => {
     return ch
   }
   const from = () => ({
-    select: () => ({ eq: (_c: string, id: string) => ({ maybeSingle: async () => ({ data: h.myAnon.has(id) ? { message_id: id } : null, error: h.anonError }) }) }),
+    select: () => ({ eq: (_c: string, id: string) => ({ maybeSingle: async () => (h.anonQueries++, { data: h.myAnon.has(id) ? { message_id: id } : null, error: h.anonError }) }) }),
   })
   return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn((ch: { removed: boolean }) => { ch.removed = true }), from } }
 })
@@ -247,6 +248,21 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
     h.anonError = { message: 'boom' }
     await anonMessage('phone-1')
     expect(unread().rooms.lounge).toBe(1)
+  })
+
+  it('엣지: 지금 보고 있는 라운지면 서버에 묻지 않는다 (세지도 않음)', async () => {
+    h.anonQueries = 0
+    useStore.setState({ isChatOpen: true, activeChat: { type: 'open', id: 'lounge', name: 'L' } })
+    await anonMessage('other-1')
+    expect(h.anonQueries).toBe(0)
+    expect(unread().rooms.lounge).toBeUndefined()
+  })
+
+  it('경쟁: 서버에 묻는 사이 그 라운지를 열면 세지 않는다', async () => {
+    emit('direct_messages', 'INSERT', { id: 'other-1', sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true })
+    useStore.setState({ isChatOpen: true, activeChat: { type: 'open', id: 'lounge', name: 'L' } })
+    await act(async () => {})
+    expect(unread().rooms.lounge).toBeUndefined()
   })
 })
 
