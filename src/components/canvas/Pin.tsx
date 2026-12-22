@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react'
+import { useRef, useMemo, useEffect } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { getPositionFromLatLon } from './math'
@@ -22,6 +22,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
   const contentRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<THREE.Mesh>(null)
   const labelShownRef = useRef<boolean | null>(null)
+  const hoveredRef = useRef(false)
   
   // 지표면에서 약간 띄우기
   const position = useMemo(() => getPositionFromLatLon(lat, lng, 5.05), [lat, lng])
@@ -49,6 +50,11 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
       labelShownRef.current = isVisible
       contentRef.current.style.visibility = isVisible ? 'visible' : 'hidden'
       contentRef.current.style.opacity = isVisible ? '1' : '0'
+      // 가리킨 채로 지구 뒤로 돌아가면 더는 누를 수 없으므로 커서도 되돌림
+      if (!isVisible && hoveredRef.current) {
+        hoveredRef.current = false
+        document.body.style.cursor = 'auto'
+      }
     }
 
     // 3. 활동량에 따른 글로우 맥동 애니메이션 (Glow Pulsing)
@@ -66,7 +72,14 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
     }
   })
 
+  // 가리키던 핀이 줌 단계 전환 등으로 사라지면 onPointerOut이 오지 않아 손가락 커서가 남음
+  useEffect(() => () => {
+    if (hoveredRef.current) document.body.style.cursor = 'auto'
+  }, [])
+
+  // 지구 뒤편(라벨이 숨은) 핀은 지구본에 가려 안 보이지만 레이캐스트에는 걸림 → 커서·클릭을 받지 않음
   const handleClick = () => {
+    if (!labelShownRef.current) return
     if (onSelect && groupRef.current) {
       const worldPos = new THREE.Vector3()
       groupRef.current.getWorldPosition(worldPos)
@@ -132,8 +145,8 @@ export default function Pin({ lat, lng, label, activityCount = 0, onSelect }: Pi
       <mesh 
         visible={false} 
         geometry={HITBOX_GEOMETRY}
-        onPointerOver={() => { document.body.style.cursor = 'pointer' }} 
-        onPointerOut={() => { document.body.style.cursor = 'auto' }}
+        onPointerOver={() => { if (!labelShownRef.current) return; hoveredRef.current = true; document.body.style.cursor = 'pointer' }} 
+        onPointerOut={() => { if (!hoveredRef.current) return; hoveredRef.current = false; document.body.style.cursor = 'auto' }}
       />
     </group>
   );
