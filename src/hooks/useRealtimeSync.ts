@@ -3,6 +3,10 @@ import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 
+// 같은 이름 채널을 정리 직후 다시 만들면 supabase-js가 나가는 중인 채널을 돌려줘 구독이 조용히 죽는다 (RT-04) → 이름 끝에 일련번호
+let channelSeq = 0
+const uniqueTopic = (name: string) => `${name}:${++channelSeq}`
+
 // 방이 지워지면(방장 삭제·마지막 멤버 퇴장) 그 방을 열어 둔 화면을 닫는다
 // DELETE는 필터·RLS 없이 모든 방 삭제가 오고 old에 id만 있어서, 이름은 갱신 전 내 방 목록에서 찾는다
 function closeDeletedRoom(roomId: string, userId: string) {
@@ -29,7 +33,7 @@ export function useRealtimeSync(user: any) {
     fetchJoinedRooms(user.id)
 
     // 멤버십 또는 방 정보 변경 시 동기화
-    const channel = supabase.channel('joined-rooms-sync')
+    const channel = supabase.channel(uniqueTopic('joined-rooms-sync'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `user_id=eq.${user.id}` }, () => fetchJoinedRooms(user.id))
       // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
       // shortcut: room_members DELETE마다 내 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
@@ -52,7 +56,7 @@ export function useRealtimeSync(user: any) {
     const currentUserId = user.id
 
     // City Chat Notifications
-    const cityChannel = supabase.channel('global-chat-tracker')
+    const cityChannel = supabase.channel(uniqueTopic('global-chat-tracker'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
         const { isChatOpen, selectedCity, activeTab, activeChat } = useStore.getState()
         // 내가 보고 있는 도시의 남의 메시지만 센다 (다른 도시 메시지는 City Hub에 보이지 않음)
@@ -63,7 +67,7 @@ export function useRealtimeSync(user: any) {
       .subscribe()
 
     // DM Notifications
-    const dmChannel = supabase.channel('global-dm-tracker')
+    const dmChannel = supabase.channel(uniqueTopic('global-dm-tracker'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, async (payload) => {
         const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
         if (payload.new.sender_id !== currentUserId) {
