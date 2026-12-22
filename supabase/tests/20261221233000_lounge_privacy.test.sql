@@ -13,9 +13,9 @@ insert into friendships (user_id, friend_id, status) values
 
 -- 방 만들기 (CreateChatModal.tsx: 라운지는 is_open·is_anonymous 둘 다 true, useFriends.ts: 그룹은 name·created_by만)
 select tests.login(tests.id('alice'));
-select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('라운지', null, '{}', true, true, tests.id('alice')) returning *$$, 1);
-select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('숨긴 라운지', null, '{}', false, true, tests.id('alice')) returning *$$, 1);
-select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('그룹', tests.id('alice')) returning *$$, 1);
+select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('라운지', null, '{}', true, true, tests.id('alice')) returning id, name, is_anonymous$$, 1);
+select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('숨긴 라운지', null, '{}', false, true, tests.id('alice')) returning id, name, is_anonymous$$, 1);
+select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('그룹', tests.id('alice')) returning id$$, 1);
 -- 개설자는 자기 방에 들어감 (숨긴 라운지도)
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.room('라운지'), tests.id('alice')), (tests.room('숨긴 라운지'), tests.id('alice')), (tests.room('그룹'), tests.id('alice'))$$, 3);
 select tests.logout();

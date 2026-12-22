@@ -20,8 +20,8 @@ select tests.expect_rows($$insert into messages (content, author_id, city_id) va
 select tests.expect_rows($$insert into direct_messages (sender_id, content, is_anonymous, nickname, receiver_id) values (tests.id('alice'), 'DM', false, null, tests.id('bob'))$$, 1);
 select tests.expect_rows($$insert into direct_messages (sender_id, content, is_anonymous, nickname, room_id) values (tests.id('alice'), '그룹 메시지', false, null, tests.id('group'))$$, 1);
 -- CreateChatModal.tsx (.select().single()) / useFriends.ts 그룹 만들기
-select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('새 라운지', '설명', '{여행}', true, true, tests.id('alice')) returning *$$, 1);
-select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('새 그룹', tests.id('alice')) returning *$$, 1);
+select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('새 라운지', '설명', '{여행}', true, true, tests.id('alice')) returning id, name, is_anonymous$$, 1);
+select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('새 그룹', tests.id('alice')) returning id$$, 1);
 -- OpenChatRoomList.tsx 입장 / InviteFriendsModal.tsx 초대 (upsert ignoreDuplicates = ON CONFLICT DO NOTHING, 이미 멤버인 alice는 건너뜀)
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('lounge'), tests.id('alice'))$$, 1);
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('group'), tests.id('alice')), (tests.id('group'), tests.id('bob')) on conflict (room_id, user_id) do nothing$$, 1);

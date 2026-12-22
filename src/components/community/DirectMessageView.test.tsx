@@ -10,11 +10,11 @@ import { useStore } from '@/store/useStore'
 import { toast } from 'sonner'
 import DirectMessageView from './DirectMessageView'
 
-// 방 정보 조회(fetchRoomInfo): single()은 방, 목록은 멤버 user_id. rpc(방장 넘기기·삭제)는 기록
+// 방 정보 조회(fetchRoomInfo): single()은 방, 목록은 멤버 user_id(라운지는 RLS로 내 행만). rpc(인원 세기·방장 넘기기·삭제)는 기록
 const h = vi.hoisted(() => ({
   memberIds: [] as string[],
   tables: [] as string[],
-  rpc: null as unknown as Mock<(...args: unknown[]) => Promise<unknown>>,
+  rpc: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ data: null, error: null })) as Mock<(...args: unknown[]) => Promise<unknown>>,
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -221,6 +221,26 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     expect(useStore.getState().unreadState.rooms.r1).toBe(0)
   })
 
+  it('라운지: 다른 참여자 행이 안 보여도(내 멤버십만) 서버가 센 인원으로 방장 메뉴·삭제 문구를 정한다', async () => {
+    h.memberIds = ['me']
+    h.rpc = vi.fn(async (fn: unknown) => ({ data: fn === 'room_member_count' ? 3 : null, error: null }))
+    await renderView(lounge)
+    expect(h.rpc).toHaveBeenCalledWith('room_member_count', { rid: 'r1' })
+    expect(transferButton()).toBeInTheDocument()
+    expect(leaveButton()).toBeInTheDocument()
+    await userEvent.click(deleteButton()!)
+    expect(screen.getByText("'Server Name' 라운지를 삭제할까요? 참여자 3명의 익명 대화가 모두 삭제되고 라운지 목록에서도 사라져요. 되돌릴 수 없어요.")).toBeInTheDocument()
+  })
+
+  it('엣지: 라운지에 나만 남으면(서버 인원 1) 나가기 자리에 삭제', async () => {
+    h.memberIds = ['me']
+    h.rpc = vi.fn(async (fn: unknown) => ({ data: fn === 'room_member_count' ? 1 : null, error: null }))
+    await renderView(lounge)
+    expect(leaveButton()).not.toBeInTheDocument()
+    expect(transferButton()).not.toBeInTheDocument()
+    expect(deleteButton()).toBeInTheDocument()
+  })
+
   it('라운지 삭제 확인창 문구', async () => {
     await renderView(lounge)
     await userEvent.click(deleteButton()!)
@@ -232,7 +252,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     await renderView(groupChat, onBack)
     await userEvent.click(deleteButton()!)
     await userEvent.click(screen.getByRole('button', { name: '취소' }))
-    expect(h.rpc).not.toHaveBeenCalled()
+    expect(h.rpc).not.toHaveBeenCalledWith('delete_room', expect.anything())
     expect(onBack).not.toHaveBeenCalled()
   })
 

@@ -6,11 +6,14 @@ import type { ChatInfo } from '@/types/message'
 import { useInfiniteMessages } from './useInfiniteMessages'
 
 // supabase.from() 체인을 기록한다. chat_rooms는 select한 컬럼만 돌려준다 (없는 컬럼을 읽으면 undefined)
+// 방장 여부는 rpc('is_room_owner')만 안다 (chat_rooms.created_by는 못 읽음)
 type Op = [string, ...unknown[]]
 const h = vi.hoisted(() => ({
   queries: [] as { table: string; ops: [string, ...unknown[]][] }[],
   room: {} as Record<string, unknown>,
   member: null as null | Record<string, unknown>,
+  owner: false,
+  rpcs: [] as unknown[][],
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -36,6 +39,10 @@ vi.mock('@/lib/supabase', () => ({
       }
       return builder
     },
+    rpc: async (...args: unknown[]) => {
+      h.rpcs.push(args)
+      return { data: args[0] === 'is_room_owner' ? h.owner : null, error: null }
+    },
   },
 }))
 
@@ -60,6 +67,8 @@ const gteOf = (q: { ops: Op[] }) => q.ops.find(([m]) => m === 'gte')?.[2]
 describe('useInfiniteMessages 기록 범위 (익명 여부 기준)', () => {
   beforeEach(() => {
     h.queries = []
+    h.rpcs = []
+    h.owner = false
     h.member = { room_id: 'r1', user_id: 'me', created_at: JOINED }
   })
 
@@ -67,12 +76,12 @@ describe('useInfiniteMessages 기록 범위 (익명 여부 기준)', () => {
     ['목록에 보이는 라운지', true],
     ['목록에서 숨긴 라운지', false],
   ])('%s는 입장 시점(1시간 여유)부터만 보인다', async (_label, isOpen) => {
-    h.room = { created_by: 'other', is_open: isOpen, is_anonymous: true }
+    h.room = { is_open: isOpen, is_anonymous: true }
     expect(gteOf(await messagesQuery({ ...room, type: 'open' }))).toBe(JOINED_MINUS_1H)
   })
 
   it('막혀야 함: 숨긴 라운지에 멤버십이 없으면 과거 기록을 받지 않는다 (지금 이후만)', async () => {
-    h.room = { created_by: 'other', is_open: false, is_anonymous: true }
+    h.room = { is_open: false, is_anonymous: true }
     h.member = null
     const before = Date.now()
     const since = gteOf(await messagesQuery({ ...room, type: 'open' })) as string
@@ -80,13 +89,15 @@ describe('useInfiniteMessages 기록 범위 (익명 여부 기준)', () => {
   })
 
   it('실명 그룹은 늦게 들어와도 기록 전체가 보인다', async () => {
-    h.room = { created_by: 'other', is_open: false, is_anonymous: false }
+    h.room = { is_open: false, is_anonymous: false }
     expect(gteOf(await messagesQuery(room))).toBe(EPOCH)
   })
 
-  it('엣지: 라운지 방장은 기록 전체가 보인다', async () => {
-    h.room = { created_by: 'me', is_open: false, is_anonymous: true }
+  it('엣지: 라운지 방장(넘겨받은 방장 포함)은 기록 전체가 보인다 (서버에 방장인지 묻는다)', async () => {
+    h.room = { is_open: false, is_anonymous: true }
+    h.owner = true
     expect(gteOf(await messagesQuery({ ...room, type: 'open' }))).toBe(EPOCH)
+    expect(h.rpcs).toContainEqual(['is_room_owner', { rid: 'r1' }])
   })
 })
 
@@ -94,7 +105,7 @@ describe('useInfiniteMessages 보낸 사람 정보', () => {
   beforeEach(() => {
     h.queries = []
     h.member = { room_id: 'r1', user_id: 'me', created_at: JOINED }
-    h.room = { created_by: 'other', is_open: false, is_anonymous: false }
+    h.room = { is_open: false, is_anonymous: false }
   })
 
   it('그룹방 기록에도 보낸 사람 국가 코드를 함께 받는다', async () => {
