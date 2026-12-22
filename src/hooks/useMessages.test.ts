@@ -25,6 +25,9 @@ const h = vi.hoisted(() => ({
   subscribeCbs: [] as ((status: string) => void)[],
   filters: [] as string[],
   invalidate: vi.fn(),
+  hasNextPage: false,
+  // 떠날 때 캐시 페이지 정리 (filters, updater)
+  setQueriesData: vi.fn(),
   // useQueryClient는 실제처럼 늘 같은 객체 (effect 의존성)
   client: {} as Record<string, unknown>,
 }))
@@ -79,13 +82,15 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
   // fetchQuery는 캐시 없이 바로 queryFn (캐시 동작은 messageSenders.test.ts)
-  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
+  useQueryClient: () =>
+    Object.assign(h.client, { invalidateQueries: h.invalidate, setQueriesData: h.setQueriesData, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
   useQuery: () => ({ data: undefined }),
 }))
 
 vi.mock('./useInfiniteMessages', () => ({
   useInfiniteMessages: () => ({
     data: { pages: [{ messages: h.history }] },
+    hasNextPage: h.hasNextPage,
     isLoading: false,
     membershipData: { joinedAt: '1970-01-01T00:00:00.000Z' },
   }),
@@ -520,5 +525,44 @@ describe('useMessages 익명 라운지의 내 메시지 (C10)', () => {
     })
     expect(result.current.messages.map((m) => m.id)).toEqual(['real-1'])
     expect(result.current.ownMessageIds.has('real-1')).toBe(true)
+  })
+})
+
+describe('useMessages 오래 켜 둔 대화 (PERF-10)', () => {
+  beforeEach(() => {
+    h.handlers = {}
+    h.hasNextPage = true
+    h.setQueriesData.mockClear()
+  })
+  afterEach(() => {
+    h.hasNextPage = false
+  })
+
+  it('실시간으로 500개를 넘게 받으면 최근 500개만, 그 전 기록은 숨기고 위로 더 불러오지 않는다', async () => {
+    h.history = [{ id: 'old', sender_id: 'friend', receiver_id: 'me', content: '옛', created_at: '2026-01-01T00:00:00.000Z' }]
+    const { result } = renderHook(() => useMessages(dmChat, me))
+    const base = Date.parse('2026-12-22T00:00:00.000Z')
+    const msg = (i: number) => ({ new: { id: `m${i}`, sender_id: 'friend', receiver_id: 'me', room_id: null, content: `${i}`, created_at: new Date(base + i * 1000).toISOString() } })
+    await act(async () => {
+      for (let i = 0; i < 500; i++) await h.handlers.INSERT(msg(i))
+    })
+    expect(result.current.messages).toHaveLength(501)
+    expect(result.current.hasNextPage).toBe(true)
+
+    await act(async () => {
+      await h.handlers.INSERT(msg(500))
+    })
+    const ids = result.current.messages.map((m) => m.id)
+    expect(ids).toHaveLength(500)
+    expect([ids[0], ids.at(-1)]).toEqual(['m1', 'm500'])
+    expect(result.current.hasNextPage).toBe(false)
+  })
+
+  it('대화를 떠나면 위로 불러온 옛 페이지는 버리고 최신 한 페이지만 캐시에 남긴다 (내 캐시만)', () => {
+    h.history = []
+    renderHook(() => useMessages(dmChat, me)).unmount()
+    expect(h.setQueriesData).toHaveBeenCalledWith({ queryKey: ['messages', 'dm', 'friend', 'me'] }, expect.any(Function))
+    const trim = h.setQueriesData.mock.calls[0][1]
+    expect(trim({ pages: [{ messages: [1] }, { messages: [2] }], pageParams: [0, 1] })).toEqual({ pages: [{ messages: [1] }], pageParams: [0] })
   })
 })

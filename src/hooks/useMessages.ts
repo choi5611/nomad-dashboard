@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
@@ -7,6 +7,7 @@ import { useStore } from "@/store/useStore"
 import { useInfiniteMessages } from "./useInfiniteMessages"
 import { useMessageDeletion } from "./useMessageDeletion"
 import { fetchSenderProfile, isOwnAnonymousMessage } from "./messageSenders"
+import { capRealtime, keptAfterCut, firstPageOnly, type RealtimeList } from "./chatBuffer"
 import type { ChatInfo, DMMessage } from "@/types/message"
 import type { User } from "@supabase/supabase-js"
 
@@ -21,7 +22,12 @@ const chatOrder = (a: DMMessage, b: DMMessage) =>
 export function useMessages(chat: ChatInfo, user: User | null) {
   const queryClient = useQueryClient()
   // 실시간으로 들어오는 메시지를 담는 버퍼 (캐시와 별개로 관리)
-  const [realtimeBuffer, setRealtimeBuffer] = useState<DMMessage[]>([])
+  // 최근 MAX_REALTIME개만 (넘치면 잘린 지점 전 기록은 숨김)
+  const [realtime, setRealtime] = useState<RealtimeList<DMMessage>>({ list: [], cutMs: null })
+  const setRealtimeBuffer = useCallback(
+    (update: (list: DMMessage[]) => DMMessage[]) => setRealtime(s => capRealtime(s, update(s.list))),
+    []
+  )
   const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
   // 실시간 연결이 끊김 (supabase-js가 알아서 다시 붙는다). 대화를 바꾸면 화면(DirectMessageView)이 새로 그려져 초기화
   const [isReconnecting, setIsReconnecting] = useState(false)
@@ -38,7 +44,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       const fresh = list.filter(m => !ids.has(m.id))
       return fresh.length ? [...prev, ...fresh] : prev
     })
-  }, [])
+  }, [setRealtimeBuffer])
 
   // 1. 기존 메시지 데이터 로드
   const {
@@ -53,14 +59,14 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   // 2. 기록(내림차순 페이지) + 실시간 버퍼 병합, 중복 제거 후 정렬
   const messages = useMemo(() => {
     const byId = new Map<string, DMMessage>()
-    for (const page of data?.pages ?? []) for (const m of page.messages) byId.set(m.id, m)
-    for (const m of realtimeBuffer) {
+    for (const page of data?.pages ?? []) for (const m of page.messages) if (keptAfterCut(realtime.cutMs, m)) byId.set(m.id, m)
+    for (const m of realtime.list) {
       const fromHistory = byId.get(m.id)
       // 기록에 이미 있으면 기록 것을 쓰되, 내가 보낸 메시지의 key(임시 id)는 유지 (다시 마운트 방지)
       byId.set(m.id, fromHistory ? (m.clientKey ? { ...fromHistory, clientKey: m.clientKey } : fromHistory) : m)
     }
     return Array.from(byId.values()).map(withDeleted).sort(chatOrder)
-  }, [data, realtimeBuffer, withDeleted])
+  }, [data, realtime, withDeleted])
 
   // 3. 실시간 구독 — 서버 필터로 이 대화 것만 받는다 (RT-02, 예전엔 전 세계 direct_messages를 받아 앱에서 거름)
   //    DM: 상대가 보낸 것 + 내가(어느 기기에서든) 상대에게 보낸 것 / 방: 이 방 것. RLS는 그대로 적용됨
@@ -135,6 +141,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     return () => {
       closed = true
       supabase.removeChannel(channel)
+      queryClient.setQueriesData<InfiniteData<{ messages: DMMessage[] }>>({ queryKey: ["messages", chat.type, chat.id, user.id] }, firstPageOnly)
     }
   }, [user, chat.id, chat.type, joinedAt, markDeleted, queryClient, addToBuffer, addOwnAnon]) // 가입 정보가 바뀌면(방장 권한 획득 등) 재구독 하는 것이 안전함
 
@@ -155,7 +162,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
 
   // 방을 바꿀 때마다 실시간 버퍼 초기화
   useEffect(() => {
-    setRealtimeBuffer([])
+    setRealtime({ list: [], cutMs: null })
   }, [chat.id])
 
   // 메시지 전송 로직
@@ -236,7 +243,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     isReconnecting,
     loading: isLoading,
     fetchNextPage,
-    hasNextPage,
+    // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)
+    hasNextPage: hasNextPage && realtime.cutMs === null,
     isFetchingNextPage,
     handleSendMessage,
     handleDeleteMessage: deleteMessage,
