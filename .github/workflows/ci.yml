@@ -126,6 +126,31 @@ jobs:
             fi
           done
           exit $fail
+      - name: Rebuild schema from repo only
+        # 운영 없이 저장소만으로(supabase/baseline.sql + 그 뒤 마이그레이션) 같은 서버의 빈 DB에 스키마를 만들어, 위의 운영 덤프 DB와 pg_dump가 같은지 비교 (OPS-02)
+        # 다르면 운영을 마이그레이션 밖에서 바꿨거나 baseline이 틀린 것. 공개 로그라 다른 객체의 이름만 출력
+        # main push에서는 돌리지 않음: migrate job이 이 비교 결과에 묶이지 않게
+        if: ${{ !cancelled() && steps.schema.outputs.skip != 'true' && github.ref != 'refs/heads/main' }}
+        run: |
+          set -o pipefail
+          sql() { docker exec -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -U postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
+          sql -c 'create database repo'
+          sql -d repo -f /supabase/tests/setup/00_supabase_stub.sql
+          sql -d repo -f /supabase/baseline.sql
+          docker exec -e PGOPTIONS='-c client_min_messages=warning' "$PG" bash /supabase/migrate.sh 'dbname=repo user=postgres'
+          # 줄 끝 공백·CR(함수 본문의 CRLF)과 pg_dump의 무작위 \restrict 줄은 빼고, 각 줄 앞에 그 줄이 속한 객체(-- Name: …)를 붙여 비교
+          dump() {
+            docker exec "$PG" pg_dump -U postgres -d "$1" --schema-only --schema=public --schema=private --no-owner \
+              | sed 's/[[:space:]]*$//' | grep -Ev '^\\(un)?restrict ' | awk '/^-- Name: /{n=$0} {print n "\t" $0}'
+          }
+          dump postgres > /tmp/prod.txt
+          dump repo > /tmp/repo.txt
+          if ! cmp -s /tmp/prod.txt /tmp/repo.txt; then
+            echo "::error file=supabase/baseline.sql::저장소만으로 만든 스키마가 운영(+이번 마이그레이션)과 다름. 다른 객체 (< 운영, > 저장소):"
+            diff /tmp/prod.txt /tmp/repo.txt | grep '^[<>]' | cut -f1 | sort -u
+            exit 1
+          fi
+          echo "저장소만으로 만든 스키마가 운영(+이번 마이그레이션)과 같음 ($(wc -l < /tmp/repo.txt)줄)"
 
   migrate:
     # 운영 DB의 supabase_migrations.schema_migrations에 기록이 없는 supabase/migrations/*.sql을 파일 이름 순으로 적용
