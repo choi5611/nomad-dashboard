@@ -205,7 +205,7 @@ export default function CommunitySidebar() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search posts, users, tags..."
-            className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus:border-cyan-500/50 transition-all placeholder:text-white/20"
+            className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all placeholder:text-white/20"
           />
           {searchQuery && (
             <button

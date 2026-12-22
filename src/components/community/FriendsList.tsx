@@ -68,7 +68,7 @@ function ChatRoomItem({
                 }}
                 placeholder="나에게만 보이는 이름"
                 aria-label="나에게만 보이는 방 이름"
-                className="bg-white/10 border border-purple-500/50 rounded-lg px-2 py-1 text-sm text-white w-32 focus:outline-none focus:border-purple-400"
+                className="bg-white/10 border border-purple-500/50 rounded-lg px-2 py-1 text-sm text-white w-32 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/40 focus:border-purple-400"
                 autoFocus
               />
               <button

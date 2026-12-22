@@ -107,7 +107,7 @@ export default function InviteFriendsModal({
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
           placeholder="Search nomads..."
-          className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500/50 transition-all"
+          className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus:border-indigo-500/50 transition-all"
         />
       </div>
 

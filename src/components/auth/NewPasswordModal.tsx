@@ -33,7 +33,7 @@ export default function NewPasswordModal({ onClose }: NewPasswordModalProps) {
     onClose()
   }
 
-  const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-white placeholder:text-white/20 focus:outline-none focus:border-cyan-500/50 transition-all text-sm"
+  const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all text-sm"
 
   return (
     <AuthDialog title="새 비밀번호 설정" description="앞으로 로그인할 때 쓸 비밀번호를 입력해 주세요." onClose={onClose}>

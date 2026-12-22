@@ -103,7 +103,7 @@ export default function OpenChatRoomList({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by name, description, tags..."
-            className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-[11px] text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50 transition-all font-mono"
+            className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-[11px] text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all font-mono"
           />
         </div>
       </div>

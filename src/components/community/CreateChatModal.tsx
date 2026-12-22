@@ -159,7 +159,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="예: 서울노마드 (최대 10자)"
-              className="relative w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50 transition-all text-sm"
+              className="relative w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
               autoFocus={!isEditMode}
             />
           </div>
@@ -173,7 +173,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
             value={description}
             onChange={e => setDescription(e.target.value)}
             placeholder="어떤 이야기를 나누는 곳인가요? (최대 100자)"
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50 transition-all text-sm h-24 resize-none"
+            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm h-24 resize-none"
           />
         </div>
 
@@ -187,7 +187,7 @@ export default function CreateChatModal({ isOpen, onClose, user, onSuccess, init
             value={tags}
             onChange={e => setTags(e.target.value)}
             placeholder="공백이나 쉼표로 구분 (예: 개발, 여행, 서울)"
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50 transition-all text-sm"
+            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
           />
         </div>
 

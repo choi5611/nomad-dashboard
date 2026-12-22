@@ -214,7 +214,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
             value={content}
             onChange={(e) => setContent(e.target.value)}
             disabled={loading}
-            className="w-full h-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white placeholder:text-white/20 focus:outline-none focus:border-cyan-500/50 resize-none transition-all leading-relaxed"
+            className="w-full h-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 resize-none transition-all leading-relaxed"
           />
         </div>
 

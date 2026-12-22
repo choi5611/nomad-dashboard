@@ -29,8 +29,8 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
           maxLength={1000}
           placeholder={chat.type === 'open' ? `${anonNickname}(으)로 메시지 보내기...` : "Send an encrypted message..."}
           autoFocus
-          className={`w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/20 focus:outline-none transition-all font-mono text-xs ${
-            isThemeAmber ? 'focus:border-amber-500/50' : 'focus:border-indigo-500/50'
+          className={`w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/20 focus:outline-none focus-visible:ring-2 transition-all font-mono text-xs ${
+            isThemeAmber ? 'focus:border-amber-500/50 focus-visible:ring-amber-500/40' : 'focus:border-indigo-500/50 focus-visible:ring-indigo-500/40'
           }`}
         />
         <button

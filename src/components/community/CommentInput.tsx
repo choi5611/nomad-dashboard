@@ -41,7 +41,7 @@ export default function CommentInput({
           onChange={(e) => setContent(e.target.value)}
           placeholder={user ? "댓글을 입력하세요..." : "로그인이 필요합니다."}
           disabled={!user || submitting}
-          className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500/50 disabled:opacity-50"
+          className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 disabled:opacity-50"
         />
         <button
           aria-label="댓글 등록"

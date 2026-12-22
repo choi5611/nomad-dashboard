@@ -40,7 +40,7 @@ export default function ProfileEditForm({
           placeholder="새로운 닉네임 (2~15자, 한글/영문/숫자/_)"
           aria-invalid={!!name && !valid}
           aria-describedby="profile-username-hint"
-          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
+          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
         />
         <div className="flex justify-between gap-3 px-1 text-xs">
           <p id="profile-username-hint" aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/40"}>
