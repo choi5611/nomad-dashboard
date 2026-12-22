@@ -56,3 +56,7 @@ $$;
 
 -- Realtime: 덤프의 ALTER PUBLICATION supabase_realtime ADD TABLE이 붙을 대상 (wal_level 경고는 테스트와 무관)
 create publication supabase_realtime;
+
+-- 마이그레이션 기록: supabase/migrate.sh가 읽고 쓰는 컬럼만 (운영은 statements 등 컬럼이 더 있음). 운영의 version은 CI가 복사해 넣음
+create schema supabase_migrations;
+create table supabase_migrations.schema_migrations (version text primary key, name text);

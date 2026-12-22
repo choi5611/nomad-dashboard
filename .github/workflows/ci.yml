@@ -35,7 +35,8 @@ jobs:
 
   db-test:
     # DB 규칙(RLS·컬럼 grant·트리거) 테스트: 운영 public 스키마 구조(권한 포함, 데이터 없음) + 아직 운영에 없는 마이그레이션 위에서
-    # supabase/tests/*.test.sql 실행. 운영 DB는 덤프로 읽기만 하고, 테스트는 이 job의 빈 postgres:17에서만 돈다
+    # supabase/tests/*.test.sql 실행. 운영 DB는 덤프·조회로 읽기만 하고, 테스트는 이 job의 빈 postgres:17에서만 돈다
+    # 마이그레이션은 migrate job과 같은 스크립트·같은 기록(운영 schema_migrations의 버전)으로 골라서, main에서 적용될 것을 미리 돌려 보는 셈
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -46,8 +47,6 @@ jobs:
           --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: Load production schema
         id: schema
         env:
@@ -70,26 +69,12 @@ jobs:
           sql -f /supabase/tests/setup/00_supabase_stub.sql
           sql -o /dev/null -f /tmp/schema.sql
           sql -f /supabase/tests/setup/01_helpers.sql
-          echo "운영 스키마 로드: 테이블 $(sql -Atc "select count(*) from pg_tables where schemaname = 'public'")개"
+          # 운영에 적용된 마이그레이션 버전만 복사 (version 컬럼만 읽음)
+          docker exec -e DATABASE_URL "$PG" bash -c 'set -o pipefail; psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations" | psql -U postgres -X -q -v ON_ERROR_STOP=1 -c "\copy supabase_migrations.schema_migrations (version) from stdin"'
+          echo "운영 스키마 로드: 테이블 $(sql -Atc "select count(*) from pg_tables where schemaname = 'public'")개, 마이그레이션 기록 $(sql -Atc 'select count(*) from supabase_migrations.schema_migrations')개"
       - name: Apply migrations not yet in production
         if: steps.schema.outputs.skip != 'true'
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          # 운영에는 main에 머지된 마이그레이션까지 들어가 있음 (migrate job)
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            range="origin/main...HEAD"
-          elif [ "$GITHUB_REF" = refs/heads/main ]; then
-            range="$BEFORE $GITHUB_SHA" # 이번 push로 들어와 migrate job이 적용할 것
-          else
-            range="origin/main HEAD"
-          fi
-          files=$(git diff --name-only --diff-filter=A $range -- 'supabase/migrations/*.sql' | sort)
-          [ -n "$files" ] || echo "운영에 없는 마이그레이션 없음"
-          for f in $files; do
-            echo "적용: $f"
-            docker exec -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -U postgres -X -q -v ON_ERROR_STOP=1 --single-transaction -f "/$f"
-          done
+        run: docker exec -e PGOPTIONS='-c client_min_messages=warning' "$PG" bash /supabase/migrate.sh 'dbname=postgres user=postgres'
       - name: Run DB tests
         if: steps.schema.outputs.skip != 'true'
         run: |
@@ -105,8 +90,8 @@ jobs:
           exit $fail
 
   migrate:
-    # main에 새로 들어온 supabase/migrations/*.sql만 운영 DB에 적용 (검사·DB 테스트 통과 후, 한 번에 하나씩)
-    # shortcut: Supabase의 마이그레이션 기록 테이블에는 남기지 않음(git 기록이 이력), supabase CLI db push로 바꾸려면 기록 repair 필요
+    # 운영 DB의 supabase_migrations.schema_migrations에 기록이 없는 supabase/migrations/*.sql을 파일 이름 순으로 적용
+    # (검사·DB 테스트 통과 후, 파일마다 적용+기록을 트랜잭션 하나로). 실패한 파일은 고쳐서 다시 push하거나 재실행하면 다시 시도됨
     needs: [checks, db-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -115,26 +100,13 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Apply new migrations
+      - name: Apply pending migrations
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
-          BEFORE: ${{ github.event.before }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
             echo "::warning::SUPABASE_DB_URL secret이 없어 마이그레이션을 건너뜀"
             exit 0
           fi
-          # 새 마이그레이션이 없어도 접속은 매번 확인 (secret이 틀리면 실제 마이그레이션 때가 아니라 지금 실패)
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtAc 'select 1' >/dev/null
-          echo "DB 접속 확인"
-          files=$(git diff --name-only --diff-filter=A "$BEFORE" "$GITHUB_SHA" -- 'supabase/migrations/*.sql' | sort)
-          if [ -z "$files" ]; then
-            echo "새 마이그레이션 없음"
-            exit 0
-          fi
-          for f in $files; do
-            echo "적용: $f"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f "$f"
-          done
+          # 적용할 게 없어도 매번 접속·기록 테이블을 건드리므로 secret이 틀리면 지금 실패함
+          bash supabase/migrate.sh "$DATABASE_URL"
