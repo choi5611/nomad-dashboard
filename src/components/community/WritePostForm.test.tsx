@@ -12,7 +12,10 @@ const h = vi.hoisted(() => ({
   inserts: [] as Record<string, unknown>[],
   // 이 버킷으로의 업로드는 실패 (사진은 압축을 기다려서 업로드 순서가 고른 순서와 다름)
   failBucket: null as null | string,
-  insertError: null as null | { message: string },
+  insertError: null as null | { message: string; code?: string },
+  // 지구본에서 새로 찾은(아직 등록 안 된) 도시와 등록 결과
+  discoveredCity: null as null | { name: string },
+  registerCity: vi.fn(async () => true),
   compress: vi.fn(async (file: File) => new File(['small'], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' })),
 }))
 
@@ -53,7 +56,11 @@ vi.mock('@/store/useAuth', () => {
 })
 
 vi.mock('@/store/useStore', () => {
-  const state = { selectedCity: { name: 'Seoul' }, discoveredCity: null, registerCity: vi.fn() }
+  const state = {
+    selectedCity: { name: 'Seoul' },
+    get discoveredCity() { return h.discoveredCity },
+    registerCity: h.registerCity,
+  }
   return { useStore: (sel: (s: typeof state) => unknown) => sel(state) }
 })
 
@@ -89,6 +96,8 @@ describe('WritePostForm 첨부', () => {
     h.inserts = []
     h.failBucket = null
     h.insertError = null
+    h.discoveredCity = null
+    h.registerCity.mockReset().mockResolvedValue(true)
     h.compress.mockClear()
     vi.mocked(toast.error).mockClear()
     urlSeq = 0
@@ -145,7 +154,7 @@ describe('WritePostForm 첨부', () => {
     await user.upload(input, [file('a.jpg', 'image/jpeg'), file('b.mp4', 'video/mp4')])
     await writeAndSubmit(user)
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('업로드 실패')))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('글을 올리지 못했어요. 잠시 후 다시 시도해 주세요'))
     const image = h.uploads.find((u) => u.bucket === 'post-images')!
     expect(h.removed).toEqual([{ bucket: 'post-images', paths: [image.path] }])
     expect(h.inserts).toEqual([])
@@ -183,5 +192,72 @@ describe('WritePostForm 첨부', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview-0')
     expect(screen.getByText('사진/동영상 (1/12)')).toBeInTheDocument()
+  })
+})
+
+describe('WritePostForm 새 도시 등록 (N21)', () => {
+  beforeEach(() => {
+    h.uploads = []
+    h.removed = []
+    h.inserts = []
+    h.failBucket = null
+    h.insertError = null
+    h.discoveredCity = { name: 'Seoul' }
+    h.registerCity.mockReset().mockResolvedValue(true)
+    vi.mocked(toast.error).mockClear()
+    vi.mocked(toast.success).mockClear()
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+  })
+
+  it('되어야 함: 새로 찾은 도시를 등록한 뒤 그 도시로 글을 저장하고 최초 발견 축하', async () => {
+    const { user, onPostCreate } = setup()
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.registerCity).toHaveBeenCalledWith({ name: 'Seoul' })
+    expect(h.inserts).toEqual([expect.objectContaining({ city_id: 'seoul' })])
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('최초 발견자'))
+  })
+
+  it('막혀야 함: 도시 등록이 실패하면 글을 저장하지 않고, 올린 파일을 지우고, 창은 열어 둔다', async () => {
+    h.registerCity.mockResolvedValue(false)
+    const { input, user, onClose, onPostCreate } = setup()
+    await user.upload(input, file('a.jpg', 'image/jpeg'))
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('새 도시를 등록하지 못해 글을 올리지 않았어요. 잠시 후 다시 시도해 주세요.'))
+    expect(h.inserts).toEqual([])
+    expect(h.removed).toEqual([{ bucket: 'post-images', paths: [h.uploads[0].path] }])
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onPostCreate).not.toHaveBeenCalled()
+    // 다시 누를 수 있게 로딩이 풀린다
+    expect(screen.getByRole('button', { name: /게시물 올리기/ })).toBeEnabled()
+  })
+
+  it('엣지: 이미 있는 도시(새로 찾은 도시가 아님)면 등록하지 않고 그 도시로 저장', async () => {
+    h.discoveredCity = { name: 'Busan' } // 예전에 찾아 둔 다른 도시
+    const { user, onPostCreate } = setup()
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.registerCity).not.toHaveBeenCalled()
+    expect(h.inserts).toEqual([expect.objectContaining({ city_id: 'seoul' })])
+  })
+})
+
+describe('WritePostForm 저장 실패 문구', () => {
+  beforeEach(() => {
+    h.inserts = []
+    h.discoveredCity = null
+    vi.mocked(toast.error).mockClear()
+  })
+
+  it('서버 원문(rate_limited:posts) 대신 한국어 이유', async () => {
+    h.insertError = { message: 'rate_limited:posts', code: 'P0001' }
+    const { user } = setup()
+    await writeAndSubmit(user)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('글을 올리지 못했어요. 글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'))
   })
 })
