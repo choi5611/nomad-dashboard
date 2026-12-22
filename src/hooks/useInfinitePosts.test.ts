@@ -118,6 +118,19 @@ describe('useInfinitePosts 좋아요한 글 (PERF-07)', () => {
   })
 })
 
+describe('useInfinitePosts 검색 (PERF-08)', () => {
+  it('막혀야 함: 검색어·해시태그의 %, _ 는 와일드카드가 아니라 글자 그대로 찾는다', async () => {
+    const { result } = setup({ category: 'all', cityId: 'seoul', hashtag: 'tag_1', searchQuery: '100% a_b' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(ops('searchable_posts', 'ilike')).toEqual([
+      ['ilike', 'search_blob', '%#tag\\_1%'],
+      ['ilike', 'search_blob', '%100\\%%'],
+      ['ilike', 'search_blob', '%a\\_b%'],
+    ])
+  })
+})
+
 describe('updateCachedPost', () => {
   const post = (id: string) => ({ id, likes_count: 1, liked_by_me: false }) as FeedPost
 

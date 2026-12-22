@@ -280,7 +280,7 @@ export default function CommunitySidebar() {
       >
         <div className="p-4 space-y-4">
           {activeTab === "users" ? (
-            <UserSearchList searchQuery={searchQuery} />
+            <UserSearchList searchQuery={debouncedSearchQuery} />
           ) : status === 'pending' ? (
             <div className="flex flex-col items-center justify-center h-40 text-white/30 gap-3">
               <Loader2 className="w-8 h-8 animate-spin" />

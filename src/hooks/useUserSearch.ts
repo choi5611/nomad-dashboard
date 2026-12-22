@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import type { Profile } from "@/types/profile"
+import { sanitizeSearchQuery, escapeLikePattern } from "@/utils/sanitize"
 
 export function useUserSearch(query: string) {
   return useQuery({
@@ -11,7 +12,7 @@ export function useUserSearch(query: string) {
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
-        .ilike("username", `%${query}%`)
+        .ilike("username", `%${escapeLikePattern(sanitizeSearchQuery(query))}%`)
         .limit(20)
 
       if (error) throw error

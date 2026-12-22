@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
-import { sanitizeSearchQuery, sanitizeHashtag } from "@/utils/sanitize"
+import { sanitizeSearchQuery, sanitizeHashtag, escapeLikePattern } from "@/utils/sanitize"
 import type { SearchablePost } from "@/types/db"
 
 interface UseInfinitePostsProps {
@@ -127,7 +127,7 @@ export function useInfinitePosts({
 
       if (hashtag) {
         const sanitizedHashtag = sanitizeHashtag(hashtag)
-        query = query.ilike("search_blob", `%#${sanitizedHashtag}%`)
+        query = query.ilike("search_blob", `%#${escapeLikePattern(sanitizedHashtag)}%`)
       }
 
       if (authorId) {
@@ -139,8 +139,8 @@ export function useInfinitePosts({
         const terms = sanitizedQuery.trim().split(/\s+/)
         terms.forEach(term => {
           if (term) {
-            // 게시글 본문 + 모든 댓글 + 작성자명이 합쳐진 'search_blob'에서 검색!
-            query = query.ilike("search_blob", `%${term}%`)
+            // 게시글 본문 + 모든 댓글 + 작성자명이 합쳐진 'search_blob'에서 검색! (%, _ 는 글자 그대로 찾음)
+            query = query.ilike("search_blob", `%${escapeLikePattern(term)}%`)
           }
         })
       }

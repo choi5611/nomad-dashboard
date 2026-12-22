@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sanitizeSearchQuery, sanitizeHashtag } from './sanitize'
+import { sanitizeSearchQuery, sanitizeHashtag, escapeLikePattern } from './sanitize'
 
 describe('sanitize utilities', () => {
   describe('sanitizeSearchQuery', () => {
@@ -32,6 +32,23 @@ describe('sanitize utilities', () => {
 
     it('should remove special characters', () => {
       expect(sanitizeHashtag('hello!@#$world')).toBe('helloworld')
+    })
+  })
+
+  describe('escapeLikePattern (PERF-08)', () => {
+    it('되어야 함: 보통 글자·한글은 그대로', () => {
+      expect(escapeLikePattern('맛집 cafe')).toBe('맛집 cafe')
+    })
+
+    it('막혀야 함: %, _ 는 와일드카드가 아니라 글자 그대로 찾게 이스케이프', () => {
+      expect(escapeLikePattern('100%')).toBe('100\\%')
+      expect(escapeLikePattern('a_b')).toBe('a\\_b')
+    })
+
+    it('엣지: 백슬래시는 먼저 이스케이프, *는 한 글자 와일드카드로 (PostgREST가 *를 %로 바꿈)', () => {
+      expect(escapeLikePattern('a\\%')).toBe('a\\\\\\%')
+      expect(escapeLikePattern('a*b')).toBe('a_b')
+      expect(escapeLikePattern('')).toBe('')
     })
   })
 })
