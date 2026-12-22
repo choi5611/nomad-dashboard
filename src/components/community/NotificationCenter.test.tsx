@@ -228,18 +228,32 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     expect(screen.getByRole('status')).toHaveTextContent('안 읽은 알림 1개')
   })
 
-  it('처음 연결될 때는 다시 받지 않고, 끊겼다 다시 연결되면 그 사이 알림을 받는다', async () => {
+  it('연결될 때마다(처음·끊겼다 다시) 그 사이 온 알림을 받는다, 끊길 때는 받지 않는다', async () => {
     await mount()
     const reads = h.lists
-    await tick(() => h.channels[0].status!('SUBSCRIBED'))
-    expect(h.lists).toBe(reads)
-
-    await tick(() => h.channels[0].status!('CHANNEL_ERROR'))
-    expect(h.lists).toBe(reads)
-    h.unread = 2
+    h.unread = 1
     await tick(() => h.channels[0].status!('SUBSCRIBED'))
     expect(h.lists).toBe(reads + 1)
+    expect(bell()).toHaveAccessibleName('알림 (안 읽음 1)')
+
+    await tick(() => h.channels[0].status!('CHANNEL_ERROR'))
+    await tick(() => h.channels[0].status!('TIMED_OUT'))
+    expect(h.lists).toBe(reads + 1)
+    h.unread = 2
+    await tick(() => h.channels[0].status!('SUBSCRIBED'))
+    expect(h.lists).toBe(reads + 2)
     expect(bell()).toHaveAccessibleName('알림 (안 읽음 2)')
+  })
+
+  it('엣지: 캐시가 있어 다시 마운트 때 조회를 건너뛰어도, 구독이 붙으면 비어 있던 동안의 알림을 받는다', async () => {
+    const first = await mount()
+    first.unmount()
+    const reads = h.lists
+    await mount()
+    expect(h.lists).toBe(reads)
+    h.unread = 4
+    await tick(() => h.channels[1].status!('SUBSCRIBED'))
+    expect(bell()).toHaveAccessibleName('알림 (안 읽음 4)')
   })
 
   it('다시 마운트돼도(화면 폭이 바뀜) 수가 0으로 깜빡이지 않는다', async () => {

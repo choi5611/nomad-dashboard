@@ -72,7 +72,6 @@ export default function NotificationCenter() {
     if (!userId) return
     // 새 알림·재연결: 목록과 수를 다시 받는다 (보낸 사람 이름·사진도 목록 조회가 같이 가져옴)
     const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications', userId] })
-    let joined = false
 
     // 실시간 알림 구독
     const channel = supabase
@@ -88,11 +87,9 @@ export default function NotificationCenter() {
         },
         refresh
       )
-      // 끊겼다 다시 붙으면(화면 껐다 켬 등) 그 사이 온 알림을 받는다. 처음 붙을 때는 방금 받았으니 건너뜀
+      // 붙을 때마다 다시 받는다: 재연결(화면 껐다 켬 등) 사이, 처음 조회(또는 캐시)와 구독 사이에 온 알림이 빠지지 않게
       .subscribe((status) => {
-        if (status !== "SUBSCRIBED") return
-        if (joined) refresh()
-        joined = true
+        if (status === "SUBSCRIBED") refresh()
       })
 
     return () => {
