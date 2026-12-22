@@ -57,14 +57,19 @@ describe('LoginModal 닫기·포커스 (UX-17)', () => {
 
   it('바깥(흐린 배경)을 누르면 닫힌다', () => {
     const { onClose } = renderOpen()
-    fireEvent.mouseDown(screen.getByTestId('auth-dialog-backdrop'))
+    const backdrop = screen.getByTestId('dialog-backdrop')
+    fireEvent.pointerDown(backdrop)
+    fireEvent.click(backdrop)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('막혀야 함: 창 안을 누르거나 입력칸에서 시작한 드래그는 닫지 않는다', () => {
+  it('막혀야 함: 창 안을 누르거나 입력칸에서 시작해 배경에서 뗀 드래그는 닫지 않는다', () => {
     const { onClose } = renderOpen()
-    fireEvent.mouseDown(screen.getByRole('dialog'))
-    fireEvent.mouseDown(screen.getByLabelText('이메일 주소'))
+    const backdrop = screen.getByTestId('dialog-backdrop')
+    fireEvent.pointerDown(screen.getByRole('dialog'))
+    fireEvent.click(screen.getByRole('dialog'))
+    fireEvent.pointerDown(screen.getByLabelText('이메일 주소'))
+    fireEvent.click(backdrop)
     expect(onClose).not.toHaveBeenCalled()
   })
 
