@@ -22,7 +22,7 @@ export function useInfiniteComments(postId: string) {
             username,
             avatar_url
           )
-        `, { count: "exact" })
+        `, { count: pageParam === 0 ? "exact" : undefined }) // 전체 개수는 첫 페이지에서만 센다 (페이지마다 세면 매번 전체를 훑음)
         .eq("post_id", postId)
         .order("created_at", { ascending: true }) // 댓글은 보통 오래된 순서대로 보여줍니다.
         .range(from, to)
