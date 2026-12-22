@@ -89,6 +89,19 @@ describe('useProfileUpdate 닉네임 변경', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
+  it('엣지: 자모가 분리된(NFD) 한글을 붙여 넣어도 NFC로 저장 (서버 CHECK 가-힣에 맞게)', async () => {
+    const r = mount(profileOf())
+    expect(await save(r, '노마드'.normalize('NFD'))).toBe(true)
+    expect(h.updates).toEqual([expect.objectContaining({ username: '노마드' })])
+    expect((h.updates[0] as { username: string }).username).toHaveLength(3)
+  })
+
+  it('막혀야 함: 16자는 보내지 않는다 (서버 CHECK 2~15자와 같은 범위)', async () => {
+    const r = mount(profileOf())
+    expect(await save(r, 'abcdefghijklmnop')).toBe(false)
+    expect(h.updates).toEqual([])
+  })
+
   it('회귀: 다른 이유로 프로필을 다시 불러와도(국가·XP 갱신) 입력 중인 닉네임은 지워지지 않는다', () => {
     const r = mount(profileOf())
     expect(r.result.current.username).toBe('old_name')
@@ -99,5 +112,26 @@ describe('useProfileUpdate 닉네임 변경', () => {
 
     r.rerender({ p: profileOf({ username: 'renamed' }) })
     expect(r.result.current.username).toBe('renamed')
+  })
+})
+
+describe('useProfileUpdate 공개 설정', () => {
+  it('되어야 함: 켜면 그 칸만 보내고 조용히 다시 불러온다', async () => {
+    const r = mount(profileOf())
+    await act(async () => {
+      expect(await r.result.current.handleUpdatePrivacy('is_stealth_mode', true)).toBe(true)
+    })
+    expect(h.updates).toEqual([{ is_stealth_mode: true }])
+    expect(fetchProfile).toHaveBeenCalledWith('u1', true)
+  })
+
+  it('막혀야 함: 실패하면 서버 원문 대신 한국어 이유', async () => {
+    h.error = { code: '42501', message: 'permission denied for table profiles' }
+    const r = mount(profileOf())
+    await act(async () => {
+      expect(await r.result.current.handleUpdatePrivacy('is_private_log', true)).toBe(false)
+    })
+    expect(toast.error).toHaveBeenCalledWith('설정 변경 실패: 이 작업을 할 권한이 없어요')
+    expect(fetchProfile).not.toHaveBeenCalled()
   })
 })

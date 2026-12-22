@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { normalizeUsername, USERNAME_PATTERN } from "@/utils/nicknameUtils"
 
 const DAY_MS = 1000 * 60 * 60 * 24
 
@@ -23,14 +24,14 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
 
   const handleUpdateProfile = async () => {
     if (!user) return false
-    if (!username.trim()) {
+    const name = normalizeUsername(username)
+    if (!name) {
       toast.error("닉네임을 입력해주세요.")
       return false
     }
 
     // 닉네임 규칙: 2~15자, 한글/영문/숫자/밑줄(_)만 허용
-    const nicknameRegex = /^[a-zA-Z0-9가-힣_]{2,15}$/
-    if (!nicknameRegex.test(username.trim())) {
+    if (!USERNAME_PATTERN.test(name)) {
       toast.error("닉네임은 2~15자의 한글, 영문, 숫자, _ 만 가능합니다.")
       return false
     }
@@ -51,7 +52,7 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
       const { error } = await supabase
         .from("profiles")
         .update({
-          username: username.trim(),
+          username: name,
           username_updated_at: new Date().toISOString()
         })
         .eq("id", user.id)
@@ -94,8 +95,8 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
       // 배경에서 조용히 데이터 갱신 (화면 깜빡임 방지)
       await fetchProfile(user.id, true)
       return true
-    } catch (error: any) {
-      toast.error("설정 변경 실패: " + error.message)
+    } catch (error) {
+      toast.error("설정 변경 실패: " + userErrorMessage(error))
       return false
     }
   }

@@ -1,4 +1,5 @@
 import { Save, Loader2, LogOut } from "lucide-react"
+import { normalizeUsername, USERNAME_MAX, USERNAME_PATTERN } from "@/utils/nicknameUtils"
 
 interface ProfileEditFormProps {
   username: string
@@ -17,6 +18,11 @@ export default function ProfileEditForm({
   onSubmit,
   onSignOut
 }: ProfileEditFormProps) {
+  // maxLength로 자르면 붙여 넣은 긴 닉네임이 안내 없이 잘려서, 자르지 않고 글자 수와 이유를 보여 준다
+  const name = normalizeUsername(username)
+  const valid = USERNAME_PATTERN.test(name)
+  const over = name.length - USERNAME_MAX
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     onSubmit()
@@ -25,21 +31,31 @@ export default function ProfileEditForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-2">
-        <label className="text-sm font-medium text-white/60 ml-1">닉네임</label>
+        <label htmlFor="profile-username" className="text-sm font-medium text-white/60 ml-1">닉네임</label>
         <input
+          id="profile-username"
           type="text"
-          maxLength={15}
           value={username}
           onChange={(e) => onUsernameChange(e.target.value)}
           placeholder="새로운 닉네임 (2~15자, 한글/영문/숫자/_)"
-          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500/50 transition-all font-medium"
+          aria-invalid={!!name && !valid}
+          aria-describedby="profile-username-hint"
+          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
         />
+        <div className="flex justify-between gap-3 px-1 text-xs">
+          <p id="profile-username-hint" aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/40"}>
+            {over > 0 ? `${USERNAME_MAX}자까지 쓸 수 있어요. ${over}자를 지워 주세요` : "2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요"}
+          </p>
+          <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/40"}`}>
+            {name.length}/{USERNAME_MAX}
+          </span>
+        </div>
       </div>
 
       <div className="pt-2 space-y-3">
         <button
           type="submit"
-          disabled={loading || username.trim() === currentUsername}
+          disabled={loading || name === currentUsername || !valid}
           className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:hover:bg-cyan-600 text-white font-bold rounded-xl transition-all shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
         >
           {loading ? (

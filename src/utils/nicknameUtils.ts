@@ -12,3 +12,12 @@ export function generateRandomNickname() {
 export function stripCountryPrefix(nickname: string) {
   return nickname.replace(/^[A-Za-z]{2}의 (\S+ \S+)$/, "$1")
 }
+
+// 프로필 닉네임 규칙: 서버 CHECK profiles_username_format(20261222120000_db_hardening.sql)과 같은 식
+export const USERNAME_MAX = 15
+export const USERNAME_PATTERN = /^[a-zA-Z0-9가-힣_]{2,15}$/
+
+/** 저장할 닉네임: 앞뒤 공백을 빼고 NFC로 (맥 파일 이름 등에서 붙여 넣은 자모 분리 한글 "가"도 규칙에 맞게) */
+export function normalizeUsername(name: string) {
+  return name.trim().normalize("NFC")
+}
