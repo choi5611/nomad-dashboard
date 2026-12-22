@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
 import { compressImage, extensionOf, mediaFileError } from "@/utils/media"
+import { userErrorMessage } from "@/utils/errorMessage"
 
 interface WritePostFormProps {
   onClose: () => void;
@@ -132,11 +133,14 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       let finalCityId = selectedCity?.name?.toLowerCase() || "unknown"
       
       if (discoveredCity && selectedCity?.name === discoveredCity.name) {
-        const success = await registerCity(discoveredCity)
-        if (success) {
-          toast.success(`축하합니다! ${discoveredCity.name}의 최초 발견자가 되셨습니다! 🏆`)
-          finalCityId = discoveredCity.name.toLowerCase()
+        // 등록이 안 됐는데 그 이름으로 저장하면 지구본에 없는 도시의 글이 된다 (N21) → 올린 파일을 지우고 멈춤
+        if (!(await registerCity(discoveredCity))) {
+          await removeUploads(uploads)
+          toast.error("새 도시를 등록하지 못해 글을 올리지 않았어요. 잠시 후 다시 시도해 주세요.")
+          return
         }
+        toast.success(`축하합니다! ${discoveredCity.name}의 최초 발견자가 되셨습니다! 🏆`)
+        finalCityId = discoveredCity.name.toLowerCase()
       }
 
       // 3. 게시글 저장 (image_urls 배열 저장)
@@ -156,9 +160,10 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       toast.success("게시글이 성공적으로 등록되었습니다! (+10 XP)")
       onPostCreate() // 목록 새로고침
       onClose()
-    } catch (error: any) {
+    } catch (error) {
       await removeUploads(uploads)
-      toast.error("업로드 중 오류가 발생했습니다: " + error.message)
+      // 서버 원문(rate_limited:posts, 제약 이름 등) 대신 한국어 이유
+      toast.error(`글을 올리지 못했어요. ${userErrorMessage(error)}`)
     } finally {
       setLoading(false)
     }
