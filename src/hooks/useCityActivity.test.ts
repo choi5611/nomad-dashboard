@@ -4,18 +4,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useCityActivity } from './useCityActivity'
 
-type Result = { data: { city_id: string | null }[] | null; error: unknown }
+type Result = { data: { city_id: string; score: number }[] | null; error: unknown }
 const h = vi.hoisted(() => ({
-  responses: {} as Record<string, Result>,
-  from: vi.fn(),
+  response: { data: null, error: null } as Result,
+  rpc: vi.fn(),
 }))
 
-// supabase.from(table).select('city_id').gt('created_at', …) → 테이블별로 정한 응답
+// 도시별 점수는 DB(city_activity)가 묶어 센다: 글 3점·채팅 1점, 도시 id 소문자, 최근 30분
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: (table: string) => {
-      h.from(table)
-      return { select: () => ({ gt: () => Promise.resolve(h.responses[table]) }) }
+    rpc: (fn: string) => {
+      h.rpc(fn)
+      return Promise.resolve(h.response)
     },
   },
 }))
@@ -28,8 +28,8 @@ const setVisibility = (v: DocumentVisibilityState) =>
     await vi.advanceTimersByTimeAsync(0)
   })
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-// 한 번 갱신 = posts·messages 두 요청
-const refreshes = () => h.from.mock.calls.length / 2
+// 한 번 갱신 = RPC 한 번
+const refreshes = () => h.rpc.mock.calls.length
 
 let client: QueryClient
 const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
@@ -38,11 +38,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   visibility = 'visible'
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
-  h.from.mockClear()
-  h.responses = {
-    posts: { data: [{ city_id: 'Seoul' }, { city_id: null }], error: null },
-    messages: { data: [{ city_id: 'seoul' }, { city_id: 'tokyo' }, { city_id: 'tokyo' }], error: null },
-  }
+  h.rpc.mockClear()
+  h.response = { data: [{ city_id: 'seoul', score: 4 }, { city_id: 'tokyo', score: 2 }], error: null }
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 })
 afterEach(() => {
@@ -51,13 +48,23 @@ afterEach(() => {
 })
 
 describe('useCityActivity', () => {
-  it('글은 3점, 채팅은 1점으로 도시별로 센다 (도시 id는 소문자로 합치고 빈 id는 무시)', async () => {
+  it('DB가 센 도시별 점수(city_activity)를 도시 id → 점수로 돌려준다 (행을 받아 브라우저에서 세지 않음)', async () => {
     const { result } = renderHook(() => useCityActivity(), { wrapper })
     expect(result.current).toEqual({})
 
     await advance(0)
 
     expect(result.current).toEqual({ seoul: 4, tokyo: 2 })
+    expect(h.rpc).toHaveBeenCalledWith('city_activity')
+    expect(refreshes()).toBe(1)
+  })
+
+  it('최근 30분 활동이 없으면 빈 값', async () => {
+    h.response = { data: [], error: null }
+    const { result } = renderHook(() => useCityActivity(), { wrapper })
+    await advance(0)
+
+    expect(result.current).toEqual({})
     expect(refreshes()).toBe(1)
   })
 
@@ -101,7 +108,7 @@ describe('useCityActivity', () => {
     await advance(0)
     expect(result.current).toEqual({ seoul: 4, tokyo: 2 })
 
-    h.responses.messages = { data: null, error: { message: 'boom' } }
+    h.response = { data: null, error: { message: 'boom' } }
     await advance(60_000)
 
     expect(refreshes()).toBe(2)
@@ -109,7 +116,7 @@ describe('useCityActivity', () => {
   })
 
   it('처음부터 실패하면 빈 값(핀 빛남 없음)', async () => {
-    h.responses.posts = { data: null, error: { message: 'boom' } }
+    h.response = { data: null, error: { message: 'boom' } }
     const { result } = renderHook(() => useCityActivity(), { wrapper })
     await advance(0)
 

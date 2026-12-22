@@ -5,34 +5,10 @@ const REFRESH_MS = 60 * 1000
 const EMPTY: Record<string, number> = {}
 
 async function fetchActivities() {
-  // 최근 30분간의 활동만 체크
-  const recentThreshold = new Date(Date.now() - 30 * 60 * 1000).toISOString()
-
-  // shortcut: 30분 안의 행을 전부 받아 브라우저에서 센다, 활동이 늘면 city_id로 묶어 세는 RPC로 교체 (DB 변경 필요)
-  const [posts, messages] = await Promise.all([
-    supabase.from('posts').select('city_id').gt('created_at', recentThreshold),
-    supabase.from('messages').select('city_id').gt('created_at', recentThreshold),
-  ])
-  if (posts.error) throw posts.error
-  if (messages.error) throw messages.error
-
-  const counts: Record<string, number> = {}
-
-  posts.data?.forEach(p => {
-    if (p.city_id) {
-      const id = p.city_id.toLowerCase()
-      counts[id] = (counts[id] || 0) + 3 // 게시글은 더 높은 가중치 (+3)
-    }
-  })
-
-  messages.data?.forEach(m => {
-    if (m.city_id) {
-      const id = m.city_id.toLowerCase()
-      counts[id] = (counts[id] || 0) + 1
-    }
-  })
-
-  return counts
+  // 최근 30분 글 3점·도시 채팅 1점을 DB가 도시 id(소문자)별로 묶어 센다 (supabase/migrations/20261222141100_city_activity.sql)
+  const { data, error } = await supabase.rpc('city_activity')
+  if (error) throw error
+  return Object.fromEntries(((data ?? []) as { city_id: string; score: number }[]).map((r) => [r.city_id, r.score]))
 }
 
 export function useCityActivity() {
