@@ -1,5 +1,7 @@
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { User } from '@supabase/supabase-js'
+import { useAuth } from '@/store/useAuth'
 import CommentSection, { NAV_HIGHLIGHT_MS } from './CommentSection'
 
 // 댓글 페이지(오래된 순 10개씩)를 테스트가 정한다
@@ -12,6 +14,7 @@ const h = vi.hoisted(() => ({
   isFetchNextPageError: false,
   fetchNextPage: vi.fn(),
   refetch: vi.fn(),
+  inputRef: { current: null as { focus: () => void } | null },
 }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -32,7 +35,7 @@ vi.mock('@/hooks/useCommentSubmit', () => ({ useCommentSubmit: () => ({ content:
 vi.mock('@/hooks/useCommentDelete', () => ({
   useCommentDelete: () => ({ isDeleteModalOpen: false, setIsDeleteModalOpen: vi.fn(), handleDelete: vi.fn(), openDeleteModal: vi.fn() }),
 }))
-vi.mock('@/hooks/useReplyState', () => ({ useReplyState: () => ({ replyTo: null, inputRef: { current: null }, handleReplyClick: vi.fn(), clearReply: vi.fn() }) }))
+vi.mock('@/hooks/useReplyState', () => ({ useReplyState: () => ({ replyTo: null, inputRef: h.inputRef, handleReplyClick: vi.fn(), clearReply: vi.fn() }) }))
 vi.mock('./CommentInput', () => ({ default: () => null }))
 vi.mock('./UserProfileModal', () => ({ default: () => null }))
 
@@ -53,6 +56,8 @@ beforeEach(() => {
   h.isFetchNextPageError = false
   h.fetchNextPage.mockClear()
   h.refetch.mockClear()
+  h.inputRef.current = null
+  useAuth.setState({ user: null })
 })
 
 describe('CommentSection 알림으로 온 댓글', () => {
@@ -156,5 +161,19 @@ describe('CommentSection 조회 실패 (BUG-03)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(h.fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CommentSection 자동 포커스 없음 (BUG-30)', () => {
+  it('막혀야 함: 로그인한 채 댓글을 열어도 입력창에 포커스하지 않는다 (휴대폰 키보드가 올라오지 않게)', () => {
+    const focus = vi.fn()
+    h.inputRef.current = { focus }
+    useAuth.setState({ user: { id: 'me' } as User })
+    render(<CommentSection postId="p1" />)
+    expect(focus).not.toHaveBeenCalled()
+
+    // 로그인 상태가 바뀌어 다시 그려져도 마찬가지
+    act(() => useAuth.setState({ user: { id: 'other' } as User }))
+    expect(focus).not.toHaveBeenCalled()
   })
 })

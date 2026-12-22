@@ -44,12 +44,8 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
   const { isDeleteModalOpen, setIsDeleteModalOpen, handleDelete, openDeleteModal } = useCommentDelete(postId)
   const { replyTo, inputRef, handleReplyClick, clearReply } = useReplyState()
 
-  // 마운트 시 자동 포커스
-  useEffect(() => {
-    if (user) {
-      inputRef.current?.focus()
-    }
-  }, [user])
+  // 열 때 입력창에 자동으로 포커스하지 않는다: 휴대폰에서 댓글만 읽으려 해도 키보드가 올라와 화면 반을 가림 (BUG-30)
+  // 포커스는 답글을 누를 때만 (useReplyState)
 
   const allComments = data?.pages.flatMap(page => page.comments) || []
   // 알림으로 온 댓글이 아직 안 불러온 페이지(오래된 순 10개씩)에 있으면 찾을 때까지 이어서 불러온다

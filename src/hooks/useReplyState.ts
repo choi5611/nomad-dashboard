@@ -28,7 +28,6 @@ export function useReplyState() {
 
   return {
     replyTo,
-    setReplyTo,
     inputRef,
     handleReplyClick,
     clearReply
