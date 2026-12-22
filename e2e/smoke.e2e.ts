@@ -2,6 +2,22 @@ import { test, expect, type Page } from '@playwright/test'
 
 // 로그인 없이 읽기만 하는 스모크 테스트. .env의 운영 Supabase에 붙으므로 데이터를 쓰는 동작은 넣지 않는다.
 
+// Supabase 말고 외부 API는 고정 응답으로 (실호출하면 그쪽 장애·속도 제한에 결과가 흔들림)
+test.beforeEach(async ({ context }) => {
+  await context.route('https://ipapi.co/**', (route) => route.fulfill({ json: { country_code: 'KR' } }))
+  await context.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({ json: { current_weather: { temperature: 21.5, weathercode: 1 } } }),
+  )
+  await context.route('https://api.frankfurter.dev/**', (route) => {
+    const to = new URL(route.request().url()).searchParams.get('to') ?? 'KRW'
+    return route.fulfill({ json: { rates: { [to]: 1234.5 } } })
+  })
+  await context.route('https://photon.komoot.io/**', (route) => route.fulfill({ json: { features: [] } }))
+  await context.route('https://api.dicebear.com/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
+  )
+})
+
 function collectPageErrors(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
