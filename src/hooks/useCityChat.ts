@@ -7,6 +7,7 @@ import type { CityMessage } from "@/types/city-chat"
 import type { RealtimeChannel, User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
 import { useMessageDeletion } from "./useMessageDeletion"
+import { fetchSenderProfile } from "./messageSenders"
 
 const PAGE_SIZE = 30
 
@@ -133,15 +134,12 @@ export function useCityChat(
           async (payload) => {
             if (payload.new.city_id !== cityId) return
 
-            const { data } = await supabase
-              .from("profiles")
-              .select("username, avatar_url, country_code")
-              .eq("id", payload.new.author_id)
-              .single()
+            // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
+            const profiles = await fetchSenderProfile(queryClient, payload.new.author_id)
 
             // 기다리는 사이 다른 도시로 옮겼으면 버린다 (버퍼는 도시와 상관없이 하나)
             if (closed) return
-            const newMessage = { ...payload.new, profiles: data } as CityMessage
+            const newMessage = { ...payload.new, profiles } as CityMessage
             bufferRef.current.push(newMessage)
           }
         )

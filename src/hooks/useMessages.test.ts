@@ -41,7 +41,7 @@ vi.mock('@/lib/supabase', () => {
       removeChannel: vi.fn(),
       rpc: vi.fn(async () => ({ error: h.rpcError })),
       from: vi.fn(() => ({
-        select: () => ({ eq: () => ({ single: async () => ({ data: { username: 'friend', avatar_url: null } }) }) }),
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { username: 'friend', avatar_url: null }, error: null }) }) }),
         insert: async () => ({ error: h.insertError }),
         // 방 나가기: from('room_members').delete().eq().eq()
         delete: () => ({ eq: () => ({ eq: async () => ({ error: h.deleteError, count: h.deleteCount }) }) }),
@@ -53,7 +53,8 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate }),
+  // fetchQuery는 캐시 없이 바로 queryFn (캐시 동작은 messageSenders.test.ts)
+  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
   useQuery: () => ({ data: undefined }),
 }))
 
@@ -85,6 +86,16 @@ describe('useMessages 실시간 필터', () => {
     const { result } = renderHook(() => useMessages(groupChat, me))
     await receive({ id: 'dm-1', sender_id: 'friend', receiver_id: 'me', room_id: null })
     expect(result.current.messages).toHaveLength(0)
+  })
+
+  it('실시간 메시지에 보낸 사람 프로필을 붙이고, 익명 라운지 메시지에는 붙이지 않는다', async () => {
+    const group = renderHook(() => useMessages(groupChat, me))
+    await receive({ id: 'g1', sender_id: 'friend', room_id: 'room-1' })
+    expect(group.result.current.messages[0].sender).toEqual({ username: 'friend', avatar_url: null })
+
+    const lounge = renderHook(() => useMessages({ type: 'open', id: 'lounge-1', name: 'L' }, me))
+    await receive({ id: 'a1', sender_id: null, room_id: 'lounge-1', is_anonymous: true, nickname: '용감한 노마드' })
+    expect(lounge.result.current.messages[0].sender).toBeUndefined()
   })
 
   it('그룹방 메시지는 그 방에서만 보인다', async () => {
