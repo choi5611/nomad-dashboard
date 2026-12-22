@@ -26,6 +26,9 @@ const h = vi.hoisted(() => ({
   // 실시간 메시지 보낸 사람 프로필 응답 (없으면 바로)
   profile: null as null | Promise<{ data: unknown; error: null }>,
   profileCalls: 0,
+  hasNextPage: false,
+  // 떠날 때 캐시 페이지 정리 (queryKey, updater)
+  setQueryData: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -69,11 +72,12 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
   // fetchQuery는 캐시 없이 바로 queryFn (캐시 동작은 messageSenders.test.ts)
-  useQueryClient: () => Object.assign(h.client, { invalidateQueries: h.invalidate, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
+  useQueryClient: () =>
+    Object.assign(h.client, { invalidateQueries: h.invalidate, setQueryData: h.setQueryData, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
   useInfiniteQuery: (options: Record<string, unknown>) => (h.queryOptions = options, {
     data: h.history,
     fetchNextPage: vi.fn(),
-    hasNextPage: false,
+    hasNextPage: h.hasNextPage,
     isFetchingNextPage: false,
     isLoading: false,
   }),
@@ -437,5 +441,74 @@ describe('useCityChat 끊겼다 다시 붙으면 (RT-01)', () => {
     renderHook(() => useCityChat('Seoul', me, null))
     expect(h.queryOptions.staleTime).toBeGreaterThan(0)
     expect(h.queryOptions.refetchOnWindowFocus).toBe(true)
+  })
+})
+
+describe('useCityChat 오래 켜 둔 채팅 (PERF-10)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    h.handlers = {}
+    h.hasNextPage = true
+    h.setQueryData.mockClear()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    h.hasNextPage = false
+  })
+
+  it('실시간으로 500개를 넘게 받으면 최근 500개만, 그 전 기록은 숨기고 위로 더 불러오지 않는다', async () => {
+    h.history = { pages: [[{ id: 'old', author_id: 'other', city_id: 'seoul', content: '옛', created_at: '2026-01-01T00:00:00.000Z' }]] }
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    const base = Date.parse('2026-12-22T00:00:00.000Z')
+    await act(async () => {
+      for (let i = 0; i < 500; i++) await h.handlers.INSERT({ new: { id: `m${i}`, author_id: 'other', city_id: 'seoul', content: `${i}`, created_at: new Date(base + i * 1000).toISOString() } })
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    // 딱 500개까지는 기록도 그대로
+    expect(result.current.messages).toHaveLength(501)
+    expect(result.current.hasNextPage).toBe(true)
+
+    await act(async () => {
+      await h.handlers.INSERT({ new: { id: 'm500', author_id: 'other', city_id: 'seoul', content: '500', created_at: new Date(base + 500_000).toISOString() } })
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    const ids = result.current.messages.map((m) => m.id)
+    expect(ids).toHaveLength(500)
+    expect(ids[0]).toBe('m1')
+    expect(ids.at(-1)).toBe('m500')
+    expect(result.current.hasNextPage).toBe(false)
+  })
+
+  it('엣지: 잘린 뒤에도 그보다 새 기록(끊긴 동안 놓쳐 다시 받은 메시지)은 보인다', async () => {
+    const base = Date.parse('2026-12-22T00:00:00.000Z')
+    h.history = { pages: [[]] }
+    const { result, rerender } = renderHook(() => useCityChat('Seoul', me, null))
+    await act(async () => {
+      for (let i = 0; i <= 500; i++) await h.handlers.INSERT({ new: { id: `m${i}`, author_id: 'other', city_id: 'seoul', content: `${i}`, created_at: new Date(base + i * 1000).toISOString() } })
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    h.history = { pages: [[{ id: 'missed', author_id: 'other', city_id: 'seoul', content: '놓친', created_at: new Date(base + 600_000).toISOString() }, { id: 'm0', author_id: 'other', city_id: 'seoul', content: '0', created_at: new Date(base).toISOString() }]] }
+    rerender()
+    const ids = result.current.messages.map((m) => m.id)
+    expect(ids.at(-1)).toBe('missed')
+    expect(ids).not.toContain('m0')
+  })
+
+  it('도시를 떠나면 위로 불러온 옛 페이지는 버리고 최신 한 페이지만 캐시에 남긴다', () => {
+    h.history = { pages: [[]] }
+    const { rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    rerender({ city: 'Busan' })
+    expect(h.setQueryData).toHaveBeenCalledWith(['cityMessages', 'seoul'], expect.any(Function))
+    const trim = h.setQueryData.mock.calls[0][1]
+    expect(trim({ pages: [['a'], ['b'], ['c']], pageParams: [0, 1, 2] })).toEqual({ pages: [['a']], pageParams: [0] })
+    const one = { pages: [['a']], pageParams: [0] }
+    expect(trim(one)).toBe(one)
+    expect(trim(undefined)).toBeUndefined()
   })
 })

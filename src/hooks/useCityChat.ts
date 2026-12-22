@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from "react"
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
+import { useState, useEffect, useRef, useMemo, useCallback } from "react"
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
@@ -8,6 +8,7 @@ import type { RealtimeChannel, User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
 import { useMessageDeletion } from "./useMessageDeletion"
 import { fetchSenderProfile } from "./messageSenders"
+import { capRealtime, keptAfterCut, firstPageOnly, type RealtimeList } from "./chatBuffer"
 
 const PAGE_SIZE = 30
 
@@ -43,8 +44,12 @@ export function useCityChat(
   const queryClient = useQueryClient()
 
   const [onlineCount, setOnlineCount] = useState(1)
-  // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리)
-  const [realtimeMessages, setRealtimeMessages] = useState<CityMessage[]>([])
+  // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리, 최근 MAX_REALTIME개만)
+  const [realtime, setRealtime] = useState<RealtimeList<CityMessage>>({ list: [], cutMs: null })
+  const setRealtimeMessages = useCallback(
+    (update: (list: CityMessage[]) => CityMessage[]) => setRealtime((s) => capRealtime(s, update(s.list))),
+    []
+  )
   const bufferRef = useRef<CityMessage[]>([])
   const { markDeleted, withDeleted, deleteMessage } = useMessageDeletion()
 
@@ -70,10 +75,10 @@ export function useCityChat(
 
   // 2. 히스토리(내림차순 페이지) + 실시간 버퍼 병합, 중복 제거 후 시간순 정렬
   const messages = useMemo(() => {
-    const history = data?.pages.flat() ?? []
+    const history = (data?.pages.flat() ?? []).filter((m) => keptAfterCut(realtime.cutMs, m))
     const uniqueMap = new Map<string, CityMessage>()
     for (const m of [...history].reverse()) uniqueMap.set(m.id, m)
-    for (const m of realtimeMessages) {
+    for (const m of realtime.list) {
       const fromHistory = uniqueMap.get(m.id)
       if (!fromHistory) uniqueMap.set(m.id, m)
       // 히스토리가 다시 불러와져도 내 메시지의 key가 바뀌지 않게
@@ -83,12 +88,12 @@ export function useCityChat(
     return Array.from(uniqueMap.values()).map(withDeleted).sort(
       (a, b) => Number(!!a.pending) - Number(!!b.pending) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     )
-  }, [data, realtimeMessages, withDeleted])
+  }, [data, realtime, withDeleted])
 
   // 도시 변경 시 이전 도시의 실시간 메시지/버퍼 초기화
   useEffect(() => {
     bufferRef.current = []
-    setRealtimeMessages([])
+    setRealtime({ list: [], cutMs: null })
   }, [cityId])
 
   // 로그인 상태가 바뀌어도 채널을 다시 만들지 않도록 user id는 ref로 읽는다
@@ -194,6 +199,7 @@ export function useCityChat(
       channelRef.current = null
       joinedRef.current = false
       clearInterval(timer)
+      queryClient.setQueryData<InfiniteData<CityMessage[]>>(["cityMessages", cityId], firstPageOnly)
       if (!channel) return
       const done = Promise.resolve(supabase.removeChannel(channel)).catch(() => {})
       leavingChannels.set(topic, done)
@@ -201,7 +207,7 @@ export function useCityChat(
         if (leavingChannels.get(topic) === done) leavingChannels.delete(topic)
       })
     }
-  }, [cityId, markDeleted, queryClient])
+  }, [cityId, markDeleted, queryClient, setRealtimeMessages])
 
   // 스텔스 설정이 바뀌면 채널은 그대로 두고 트래킹만 켜고 끈다
   useEffect(() => {
@@ -268,7 +274,8 @@ export function useCityChat(
     onlineCount,
     isReconnecting: !!cityId && lostCityId === cityId,
     loading: isLoading,
-    hasNextPage,
+    // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)
+    hasNextPage: hasNextPage && realtime.cutMs === null,
     isFetchingNextPage,
     fetchNextPage: handleFetchNextPage,
     handleSendMessage,
