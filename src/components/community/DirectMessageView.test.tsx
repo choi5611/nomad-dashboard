@@ -50,13 +50,20 @@ vi.mock('@/hooks/useScrollBehavior', () => ({
     scrollToBottomInstant: vi.fn(),
   }),
 }))
-vi.mock('@/hooks/useFriends', () => ({ useFriends: () => ({ friends: [] }) }))
+// friends에는 수락 안 된 요청(보낸·받은)도 섞여 있다
+vi.mock('@/hooks/useFriends', () => {
+  const f = (id: string, status: string, isRequester = false) => ({ id, friendship_id: `f-${id}`, username: id, avatar_url: null, status, isRequester })
+  const accepted = f('bob', 'accepted')
+  return { useFriends: () => ({ friends: [accepted, f('sent', 'pending', true), f('received', 'pending')], acceptedFriends: [accepted] }) }
+})
 vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: vi.fn(), inView: false }) }))
 // 헤더(ChatHeader)만 실제로 그린다
 vi.mock('./MessageList', () => ({ default: () => null }))
 vi.mock('./MessageInput', () => ({ default: () => null }))
 vi.mock('./CreateChatModal', () => ({ default: () => null }))
-vi.mock('./InviteFriendsModal', () => ({ default: () => null }))
+vi.mock('./InviteFriendsModal', () => ({
+  default: ({ isOpen, friends }: { isOpen: boolean; friends: { id: string }[] }) => (isOpen ? <div>invite-list:{friends.map((f) => f.id).join(',')}</div> : null),
+}))
 vi.mock('./RoomPreviewModal', () => ({ default: () => null }))
 // 그룹 넘기기 멤버 선택창은 TransferOwnerModal.test.tsx에서 따로 본다
 vi.mock('./TransferOwnerModal', () => ({
@@ -135,6 +142,12 @@ describe('DirectMessageView 초대 버튼', () => {
     await renderView({ type: 'open', id: 'l1', name: 'Lounge' })
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('# Lounge')
     expect(screen.queryByTitle('Invite Nomads')).not.toBeInTheDocument()
+  })
+
+  it('초대 창에는 수락된 친구만 넘긴다 (보낸·받은 요청이 섞이면 묶음 초대 전체가 RLS로 실패)', async () => {
+    await renderView(groupChat)
+    await userEvent.click(screen.getByTitle('Invite Nomads'))
+    expect(screen.getByText('invite-list:bob')).toBeInTheDocument()
   })
 
   it('DM에는 초대 버튼이 없다', async () => {
