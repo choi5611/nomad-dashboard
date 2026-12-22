@@ -1,5 +1,6 @@
 import { render, screen, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useStore } from '@/store/useStore'
 import DashboardOverlay from '@/components/dashboard/DashboardOverlay'
 import MobileNav from '@/components/layout/MobileNav'
@@ -49,13 +50,14 @@ beforeEach(() => {
   })
 })
 
+// 헤더의 방문 인증 표시가 Query(['visits', 사용자])를 쓴다 (로그인 안 한 상태라 요청은 없음)
 const renderAll = () =>
   render(
-    <>
+    <QueryClientProvider client={new QueryClient()}>
       <DashboardOverlay />
       <MobileNav />
       <ChatSidebar />
-    </>,
+    </QueryClientProvider>,
   )
 
 describe('안 읽음 배지 세 곳', () => {
