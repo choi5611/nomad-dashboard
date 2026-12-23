@@ -240,13 +240,13 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     const shown = () => screen.getAllByText(/^보낸이n\d+$/).length
     await waitFor(() => expect(shown()).toBe(20))
 
-    fireEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    fireEvent.click(screen.getByText('더 보기', { selector: 'button' }))
     await waitFor(() => expect(shown()).toBe(40))
     expect(screen.getByText('보낸이n39')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    fireEvent.click(screen.getByText('더 보기', { selector: 'button' }))
     await waitFor(() => expect(shown()).toBe(45))
-    expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+    expect(screen.queryByText('더 보기', { selector: 'button' })).toBeNull()
   })
 
   it('막혀야 함: 딱 20개면 더 볼 것이 없으므로 더 보기 버튼이 없다 (BUG-20)', async () => {
@@ -254,14 +254,14 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     await mount()
     fireEvent.click(bell())
     await waitFor(() => expect(screen.getAllByText(/^보낸이n\d+$/)).toHaveLength(20))
-    expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull()
+    expect(screen.queryByText('더 보기', { selector: 'button' })).toBeNull()
   })
 
   it('엣지: 더 본 뒤 새 알림이 오면 늘린 개수 그대로 다시 받는다 (20개로 줄지 않음)', async () => {
     h.notifications = Array.from({ length: 30 }, (_, i) => notif('n' + i))
     await mount()
     fireEvent.click(bell())
-    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }))
+    fireEvent.click(await screen.findByText('더 보기', { selector: 'button' }))
     await waitFor(() => expect(screen.getAllByText(/^보낸이n\d+$/)).toHaveLength(30))
 
     h.notifications = [notif('new'), ...h.notifications]
