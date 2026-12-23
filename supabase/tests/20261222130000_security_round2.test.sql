@@ -54,6 +54,8 @@ select tests.ok((select count(*) from friendships where tests.id('fb') in (user_
 select tests.create_user('va'), tests.create_user('vb'), tests.create_user('vn'), tests.create_user('vh'), tests.create_user('vc');
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code)
   values ('testville', 'Testville', 10, 20, 'UTC', 'KR', 'KRW');
+-- 방문 인증은 서버가 정한 나라의 도시만 (20261223100000)
+update profiles set country_code = 'KR' where id in (tests.id('va'), tests.id('vb'), tests.id('vn'), tests.id('vh'));
 create function pg_temp.visit(who text) returns void language plpgsql as $$
 begin
   perform tests.login(tests.id(who));

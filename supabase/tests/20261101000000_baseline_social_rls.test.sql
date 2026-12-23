@@ -28,12 +28,12 @@ select tests.ok((select avatar_url from profiles where id = tests.id('dave')) = 
 select tests.ok((select avatar_url from profiles where id = tests.id('alice')) = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' || tests.id('alice'), '아바타가 없으면 기본 아바타');
 
 -------------------------------------------------------------------------------
--- 프로필: 누구나 읽음, 본인만 수정 (useProfileUpdate.ts·useAvatarCrop.ts·useInitialLocation.ts 모양)
+-- 프로필: 누구나 읽음, 본인만 수정 (useProfileUpdate.ts·useAvatarCrop.ts 모양, 나라는 서버만: 20261223100000 테스트)
 -------------------------------------------------------------------------------
 select tests.login_anon();
 select tests.expect_rows($$select id from profiles$$, 4);
 select tests.login(tests.id('alice'));
-select tests.expect_rows(format('update profiles set bio = %L, avatar_url = %L, country_code = %L where id = %L', '안녕', 'https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/avatars/' || tests.id('alice') || '/a.webp', 'JP', tests.id('alice')), 1);
+select tests.expect_rows(format('update profiles set bio = %L, avatar_url = %L where id = %L', '안녕', 'https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/avatars/' || tests.id('alice') || '/a.webp', tests.id('alice')), 1);
 select tests.expect_rows($$update profiles set is_stealth_mode = true where id = tests.id('alice')$$, 1);
 -- 막혀야 함: 남의 프로필, 비로그인, 프로필 지우기
 select pg_temp.blocked($$update profiles set bio = '해킹' where id = tests.id('bob')$$);
@@ -44,7 +44,7 @@ select tests.login_anon();
 select pg_temp.blocked($$update profiles set bio = 'x'$$);
 select pg_temp.blocked($$delete from profiles$$);
 select tests.logout();
-select tests.ok((select bio = '안녕' and country_code = 'JP' and is_stealth_mode from profiles where id = tests.id('alice')), 'alice 프로필 바뀜');
+select tests.ok((select bio = '안녕' and is_stealth_mode from profiles where id = tests.id('alice')), 'alice 프로필 바뀜');
 select tests.ok((select bio is null and not is_private_log from profiles where id = tests.id('bob')), 'bob 프로필 그대로');
 select tests.ok((select count(*) from profiles) = 4, '프로필 그대로 4개');
 
@@ -121,9 +121,15 @@ select tests.ok(not exists (select 1 from friendships), '취소·거절·끊기 
 -------------------------------------------------------------------------------
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code)
   values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'), ('tokyo', 'Tokyo', 35.6762, 139.6503, 'Asia/Tokyo', 'JP', 'JPY');
+-- 방문 인증은 서버가 정한 나라의 도시만 (20261223100000): 그 나라에서 접속한 것으로 준비
+update profiles set country_code = 'KR' where id in (tests.id('alice'), tests.id('bob'));
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$update profiles set is_private_log = true where id = tests.id('alice')$$, 1);
-select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.id('alice'), 'seoul'), (tests.id('alice'), 'tokyo')$$, 2);
+select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.id('alice'), 'seoul')$$, 1);
+select tests.logout();
+update profiles set country_code = 'JP' where id = tests.id('alice');
+select tests.login(tests.id('alice'));
+select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.id('alice'), 'tokyo')$$, 1);
 select tests.login(tests.id('bob'));
 select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.id('bob'), 'seoul')$$, 1);
 select tests.logout();

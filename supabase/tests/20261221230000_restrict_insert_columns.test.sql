@@ -7,6 +7,7 @@ begin;
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol');
 insert into friendships (user_id, friend_id, status) values (tests.id('alice'), tests.id('bob'), 'accepted');
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5, 127, 'Asia/Seoul', 'KR', 'KRW');
+update profiles set country_code = 'KR' where id = tests.id('alice'); -- 방문 인증은 서버가 정한 나라의 도시만 (20261223100000)
 insert into chat_rooms (id, name, created_by, is_open, is_anonymous) values (tests.id('group'), '그룹', tests.id('alice'), false, false);
 insert into room_members (room_id, user_id) values (tests.id('group'), tests.id('alice'));
 insert into chat_rooms (id, name, created_by, is_open, is_anonymous) values (tests.id('lounge'), '라운지', tests.id('bob'), true, true);

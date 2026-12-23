@@ -29,6 +29,8 @@ end $$;
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol');
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code)
   values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW');
+-- 방문 인증은 서버가 정한 나라의 도시만 (20261223100000): 한국에서 접속한 것으로
+update profiles set country_code = 'KR' where id in (tests.id('alice'), tests.id('bob'));
 select tests.ok(pg_temp.xp('alice') = 0 and pg_temp.xp('bob') = 0 and pg_temp.xp('carol') = 0, '가입 직후 XP 0');
 
 -------------------------------------------------------------------------------

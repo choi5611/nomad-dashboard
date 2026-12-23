@@ -35,6 +35,7 @@ select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('
 insert into posts (id, author_id, city_id, category, content) values (tests.id('target'), tests.id('dave'), 'seoul', 'free', '댓글 받을 글');
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code)
   values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW');
+update profiles set country_code = 'KR' where id = tests.id('gina'); -- 방문 인증은 서버가 정한 나라의 도시만 (20261223100000)
 -- carol: 창 안(1시간·10분·1분·하루에서 1초 모자람)에 한도보다 하나 적게, 창 경계(정확히 기간 전)·밖에 여러 개
 insert into posts (author_id, city_id, category, content, created_at)
   select tests.id('carol'), 'seoul', 'free', '창 안 ' || i, now() - interval '59 minutes 59 seconds' from generate_series(1, 9) i
