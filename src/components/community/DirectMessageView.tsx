@@ -212,7 +212,6 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
       <CreateChatModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
-        user={user}
         initialData={roomData}
         onSuccess={async () => {
           if (user) useStore.getState().fetchJoinedRooms(user.id)

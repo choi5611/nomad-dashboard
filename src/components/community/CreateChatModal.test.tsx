@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { ChatRoom } from '@/types/friend'
 import { toast } from 'sonner'
+import { useAuth } from '@/store/useAuth'
 import CreateChatModal from './CreateChatModal'
 
 // supabase.from() 호출마다 체인(메서드, 인자)을 기록한다
@@ -13,6 +14,8 @@ const h = vi.hoisted(() => ({
   // 방 만들기(rpc create_chat_room)가 실패할 때의 오류 (없으면 성공)
   insertError: null as null | { code: string; message: string },
   rpcs: [] as [string, unknown][],
+  // 있으면 서버 응답(만들기·수정)이 이 약속이 풀릴 때까지 늦게 온다 (요청 중 로그아웃 재현)
+  gate: null as null | Promise<void>,
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -31,25 +34,32 @@ vi.mock('@/lib/supabase', () => ({
       builder.single = async () =>
         h.insertError ? { data: null, error: h.insertError } : { data: { id: 'new-room', ...(q.ops[0][1] as object) }, error: null }
       // update(...).eq().select() → 바뀐 행 1개
-      builder.then = (resolve: (v: unknown) => void) => resolve({ data: [{ id: 'row' }], error: null })
+      builder.then = (resolve: (v: unknown) => void) =>
+        (h.gate ?? Promise.resolve()).then(() => resolve(h.insertError ? { data: null, error: h.insertError } : { data: [{ id: 'row' }], error: null }))
       return builder
     },
     rpc: async (fn: string, args: unknown) => {
       h.rpcs.push([fn, args])
+      if (h.gate) await h.gate
       return h.insertError ? { data: null, error: h.insertError } : { data: 'new-room', error: null }
     },
   },
 }))
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const me = { id: 'me' } as User
 const firstOp = (table: string, op: string) => h.queries.find((q) => q.table === table && q.ops[0][0] === op)
 
+beforeEach(() => {
+  useAuth.setState({ user: me })
+})
+
 function renderModal(initialData?: ChatRoom) {
   const onSuccess = vi.fn()
-  render(<CreateChatModal isOpen onClose={vi.fn()} user={me} onSuccess={onSuccess} initialData={initialData} />)
-  return { onSuccess, user: userEvent.setup() }
+  const onClose = vi.fn()
+  render(<CreateChatModal isOpen onClose={onClose} onSuccess={onSuccess} initialData={initialData} />)
+  return { onSuccess, onClose, user: userEvent.setup() }
 }
 
 describe('CreateChatModal 만들기: 방과 내 멤버 행을 서버 함수 한 번으로 (익명 여부는 만들 때 고정)', () => {
@@ -214,13 +224,13 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
 
 describe('CreateChatModal dialog (A11Y-01)', () => {
   it('만들기 창은 이름 칸에 바로 포커스, 수정 창은 창에 포커스 (각각 이름이 붙은 dialog)', () => {
-    const { unmount } = render(<CreateChatModal isOpen onClose={vi.fn()} user={me} onSuccess={vi.fn()} />)
+    const { unmount } = render(<CreateChatModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />)
     expect(screen.getByRole('dialog', { name: 'Create Channel' })).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/서울노마드/)).toHaveFocus()
     unmount()
 
     const room: ChatRoom = { id: 'g1', name: 'Team', is_open: false, is_anonymous: false, description: null, tags: [] }
-    render(<CreateChatModal isOpen onClose={vi.fn()} user={me} onSuccess={vi.fn()} initialData={room} />)
+    render(<CreateChatModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} initialData={room} />)
     expect(screen.getByRole('dialog', { name: 'Update Channel' })).toHaveFocus()
   })
 })
@@ -245,5 +255,119 @@ describe('CreateChatModal 공개 토글은 스위치 (A11Y-09)', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     // 스위치를 눌러도 폼이 제출되지 않는다 (type=button)
     expect(h.rpcs).toEqual([])
+  })
+})
+
+describe('CreateChatModal 입력칸 이름 (label 연결)', () => {
+  it('방 이름·설명·태그 칸을 라벨 글자로 찾을 수 있다 (스크린리더가 칸 이름을 읽음)', () => {
+    renderModal()
+    expect(screen.getByLabelText('Channel Name')).toBe(screen.getByPlaceholderText(/서울노마드/))
+    expect(screen.getByLabelText('Mission / Description')).toBe(screen.getByPlaceholderText(/어떤 이야기/))
+    expect(screen.getByLabelText('Search Tags')).toBe(screen.getByPlaceholderText(/공백이나 쉼표/))
+  })
+
+  it('엣지: 창이 두 개 그려져도 라벨이 각자 자기 칸을 가리킨다 (id가 겹치지 않음)', () => {
+    renderModal()
+    renderModal({ id: 'g1', name: 'Crew', is_open: false, is_anonymous: false, tags: [] })
+    const names = screen.getAllByLabelText('Channel Name') as HTMLInputElement[]
+    expect(names).toHaveLength(2)
+    expect(names[0]).not.toBe(names[1])
+    expect(names.map((n) => n.value)).toEqual(['', 'Crew'])
+  })
+})
+
+describe('CreateChatModal 창이 열린 채 로그아웃 (다른 탭·세션 만료 포함)', () => {
+  let release!: () => void
+  beforeEach(() => {
+    h.queries = []
+    h.rpcs = []
+    h.gate = null
+    h.insertError = null
+    vi.mocked(toast.info).mockClear()
+    vi.mocked(toast.success).mockClear()
+    vi.mocked(toast.error).mockClear()
+  })
+  afterEach(() => {
+    h.gate = null
+    h.insertError = null
+  })
+  const holdResponse = () => {
+    h.gate = new Promise((r) => { release = r })
+  }
+
+  it('로그아웃되면 창을 닫고 이유를 알린다', () => {
+    const { onClose } = renderModal()
+    act(() => useAuth.setState({ user: null, session: null }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledWith('로그아웃되어 창을 닫았어요')
+  })
+
+  it('막혀야 함: 로그인이 유지되면(토큰 갱신 등 다른 상태 변화) 닫지 않는다', () => {
+    const { onClose } = renderModal()
+    act(() => useAuth.setState({ user: me, profile: null }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 닫혀 있는 창은 로그아웃돼도 아무것도 하지 않는다', () => {
+    const onClose = vi.fn()
+    render(<CreateChatModal isOpen={false} onClose={onClose} onSuccess={vi.fn()} />)
+    act(() => useAuth.setState({ user: null }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 만들기 요청 중 로그아웃 → 창을 닫고, 뒤늦게 성공 응답이 와도 그 방으로 이동·성공 알림을 하지 않는다', async () => {
+    holdResponse()
+    const { user, onSuccess, onClose } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    expect(h.rpcs).toHaveLength(1)
+
+    act(() => useAuth.setState({ user: null }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await act(async () => release())
+
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 만들기 요청 중 로그아웃 → 실패 응답이 와도 "생성 실패" 알림을 덧붙이지 않는다', async () => {
+    holdResponse()
+    h.insertError = { code: '42501', message: 'permission denied' }
+    const { user, onSuccess } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    act(() => useAuth.setState({ user: null }))
+    await act(async () => release())
+
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 수정 요청 중 다른 계정으로 바뀌면 결과를 버린다 (앞사람 기준 성공 처리·알림 없음)', async () => {
+    holdResponse()
+    const { user, onSuccess } = renderModal({ id: 'g1', name: 'Crew', is_open: false, is_anonymous: false, tags: [] })
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    act(() => useAuth.setState({ user: { id: 'other' } as User }))
+    await act(async () => release())
+
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('회귀: 로그인이 그대로면 요청이 늦게 끝나도 평소처럼 성공 처리', async () => {
+    holdResponse()
+    const { user, onSuccess, onClose } = renderModal()
+    await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
+    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await act(async () => release())
+
+    expect(onSuccess).toHaveBeenCalledWith('new-room', 'Lounge', true)
+    expect(toast.success).toHaveBeenCalledWith('채팅방이 생성되었습니다!')
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

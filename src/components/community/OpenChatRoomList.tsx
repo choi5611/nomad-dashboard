@@ -154,7 +154,6 @@ export default function OpenChatRoomList({
       <CreateChatModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        user={user}
         onSuccess={(id, name, isOpen) => {
           if (onRoomCreated) {
             onRoomCreated(id, name, isOpen ?? true);
