@@ -4,7 +4,6 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Supabase 말고 외부 API는 고정 응답으로 (실호출하면 그쪽 장애·속도 제한에 결과가 흔들림)
 test.beforeEach(async ({ context }) => {
-  await context.route('https://ipapi.co/**', (route) => route.fulfill({ json: { country_code: 'KR' } }))
   await context.route('https://api.open-meteo.com/**', (route) =>
     route.fulfill({ json: { current_weather: { temperature: 21.5, weathercode: 1 } } }),
   )

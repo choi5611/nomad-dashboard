@@ -20,6 +20,9 @@ const fakePosts = Array.from({ length: TOTAL }, (_, i) => ({
 }))
 
 // 피드 조회를 커서(created_at=lt.…)·limit대로 잘라 돌려준다. 다음 페이지 요청(커서)을 모은다
+// 로그인 안 한 첫 화면은 브라우저 언어의 지역으로 도시를 고르므로, 지역 없는 언어로 (en-US면 테스트 중에 미국 도시로 바뀌어 사이드바가 바뀜)
+test.use({ locale: 'en' })
+
 async function fakeFeed(page: Page) {
   const cursors: string[] = []
   await page.route(/\/rest\/v1\/searchable_posts\?/, (route) => {
@@ -34,8 +37,6 @@ async function fakeFeed(page: Page) {
 
 test('피드: 스크롤 영역이 화면 안에서 끝나고, 끝까지 내리면 다음 페이지를 불러와 마지막 글까지 보인다 (N12)', async ({ page, isMobile }) => {
   test.setTimeout(120_000) // 지구본을 소프트웨어로 그려 느린 러너에서도 넉넉히
-  // 첫 화면 나라 감지는 맞는 도시가 없는 나라로 (막기만 하면 브라우저 언어로 도시를 골라 테스트 중에 사이드바가 바뀜)
-  await page.route(/ipapi\.co/, (r) => r.fulfill({ json: { country_code: 'AQ' } }))
   const cursors = await fakeFeed(page)
   await page.goto('/')
   if (isMobile) {
