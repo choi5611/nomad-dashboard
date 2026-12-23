@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   initError: null as AuthError | null,
   // App이 다시 그려질 때마다 (자식이 memo가 아니라 헤더·피드·채팅이 같이 다시 그려짐)
   appRenders: 0,
+  // 로그아웃 요청 결과 (테스트가 정함)
+  signOut: null as null | (() => Promise<{ error: Error | null }>),
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -27,6 +29,7 @@ vi.mock('@/lib/supabase', () => {
           return { data: { subscription: { unsubscribe: vi.fn() } } }
         },
         initialize: async () => ({ error: h.initError }),
+        signOut: () => h.signOut!(),
       },
     },
   }
@@ -87,6 +90,34 @@ beforeEach(() => {
       <App />
     </QueryClientProvider>,
   )
+})
+
+describe('App 로그아웃 요청 (useAuth.signOut, 서버 호출 실패 포함)', () => {
+  it('되어야 함: 로그아웃되면(supabase가 SIGNED_OUT을 보냄) 채팅 패널·대화·캐시를 비운다', async () => {
+    signedInAs('A')
+    h.signOut = async () => {
+      h.onAuth!('SIGNED_OUT', null)
+      return { error: null }
+    }
+    await act(() => useAuth.getState().signOut())
+
+    expect(useAuth.getState().user).toBeNull()
+    expect(userState()).toEqual(cleared)
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it('막혀야 함: 서버 호출이 실패하면(망 끊김 — 세션이 남고 SIGNED_OUT도 안 옴) 로그인 상태를 그대로 두고 실패를 돌려준다', async () => {
+    signedInAs('A')
+    h.signOut = async () => ({ error: new Error('Failed to fetch') })
+    await act(async () => {
+      await expect(useAuth.getState().signOut()).rejects.toThrow('Failed to fetch')
+    })
+
+    // 화면만 로그아웃처럼 바뀌어 앞사람 대화·채팅 패널이 남는 일이 없게: 로그인 상태와 화면이 그대로 맞음
+    expect(useAuth.getState().user?.id).toBe('A')
+    expect(userState().isChatOpen).toBe(true)
+    expect(userState().activeChat).toEqual({ type: 'dm', id: 'friend-1', name: 'F' })
+  })
 })
 
 describe('App 로그아웃·계정 전환 시 앞사람 데이터 비우기', () => {

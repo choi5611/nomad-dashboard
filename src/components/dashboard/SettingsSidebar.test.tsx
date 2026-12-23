@@ -1,11 +1,12 @@
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useStore } from '@/store/useStore'
 import { useAuth } from '@/store/useAuth'
 import type { Profile } from '@/types/profile'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
+import { toast } from 'sonner'
 import SettingsSidebar from './SettingsSidebar'
 
 const h = vi.hoisted(() => ({ handleUpdatePrivacy: vi.fn(async () => true) }))
@@ -15,7 +16,10 @@ vi.mock('@/hooks/useProfileUpdate', () => ({
 vi.mock('@/hooks/useAvatarCrop', () => ({ useAvatarCrop: () => ({ imageSrc: null }) }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('./ProfileImageSection', () => ({ default: () => null }))
-vi.mock('./ProfileEditForm', () => ({ default: () => null }))
+vi.mock('./ProfileEditForm', () => ({
+  default: ({ onSignOut }: { onSignOut: () => void }) => <button onClick={onSignOut}>로그아웃</button>,
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/components/community/TravelLog', () => ({ default: () => null }))
 vi.mock('@/components/community/MyActivityList', () => ({ default: () => null }))
 
@@ -83,5 +87,33 @@ describe('SettingsSidebar 다시 그리기 (PERF-11)', () => {
     const counted = renderCountingUpdates(<SettingsSidebar />)
     signInWith({ is_stealth_mode: true })
     expect(counted.updates).toBe(1)
+  })
+})
+
+describe('SettingsSidebar 로그아웃', () => {
+  const realSignOut = useAuth.getState().signOut
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear()
+    vi.mocked(toast.error).mockClear()
+  })
+  afterEach(() => useAuth.setState({ signOut: realSignOut }))
+
+  it('되어야 함: 로그아웃되면 알리고 설정을 닫는다', async () => {
+    signInWith({})
+    useAuth.setState({ signOut: vi.fn(async () => {}) })
+    render(<SettingsSidebar />)
+    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }))
+    expect(toast.success).toHaveBeenCalledWith('로그아웃되었습니다.')
+    expect(useStore.getState().isSettingsOpen).toBe(false)
+  })
+
+  it('막혀야 함: 로그아웃이 실패하면(서버 호출 실패) 실패를 알리고 설정을 그대로 둔다', async () => {
+    signInWith({})
+    useAuth.setState({ signOut: vi.fn(async () => { throw new Error('Failed to fetch') }) })
+    render(<SettingsSidebar />)
+    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }))
+    expect(toast.error).toHaveBeenCalledWith('로그아웃 실패')
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(useStore.getState().isSettingsOpen).toBe(true)
   })
 })

@@ -56,7 +56,10 @@ export const useAuth = create<AuthState>((set) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut()
+    // 서버 호출이 실패하면(망 끊김 등) supabase는 오류만 돌려주고 세션을 남겨 SIGNED_OUT도 안 옴 →
+    // 화면만 로그아웃처럼 바꾸면 App의 정리(채팅 패널·대화·캐시 비우기)가 안 되고 새로고침하면 다시 로그인돼 있음. 그대로 두고 실패를 알림
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
     set({ session: null, user: null, profile: null })
   }
 }))
