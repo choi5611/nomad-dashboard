@@ -2,6 +2,7 @@ import { Fragment, useState } from "react"
 import { Send, Loader2, ArrowDown, LogIn } from "lucide-react"
 import { useScrollBehavior } from "@/hooks/useScrollBehavior"
 import { useStore } from "@/store/useStore"
+import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { dayBreakLabel } from "@/utils/chatDate"
 import CityMessageItem from "./CityMessageItem"
 import DayDivider from "./DayDivider"
@@ -40,6 +41,7 @@ export default function CityChat({
 }: CityChatProps) {
   const [inputValue, setInputValue] = useState("")
   const openLoginModal = useStore((s) => s.openLoginModal)
+  const isOnline = useOnlineStatus()
   // 목록을 연 뒤에 온 메시지만 등장 애니메이션·스크린리더 안내 (기록·위로 불러온 옛 메시지는 조용히)
   const [openedAt] = useState(() => Date.now())
   const isNew = (m: CityMessage) => new Date(m.created_at).getTime() > openedAt
@@ -61,7 +63,8 @@ export default function CityChat({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!inputValue.trim()) return
+    // 오프라인이면 보내지 않고 쓰던 글을 그대로 둔다 (보내면 실패하고 입력칸만 비워짐)
+    if (!inputValue.trim() || !isOnline) return
     onSendMessage(inputValue.trim())
     setInputValue("")
   }
@@ -160,7 +163,8 @@ export default function CityChat({
             <button
               aria-label="메시지 전송"
               type="submit"
-              disabled={!inputValue.trim()}
+              disabled={!inputValue.trim() || !isOnline}
+              title={isOnline ? undefined : "오프라인이라 보낼 수 없어요"}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
             >
               <Send className="w-5 h-5" />

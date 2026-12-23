@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Send } from "lucide-react"
+import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import type { ChatInfo } from "@/types/message"
 
 interface MessageInputProps {
@@ -11,10 +12,12 @@ interface MessageInputProps {
 export default function MessageInput({ chat, anonNickname, onSend }: MessageInputProps) {
   const [inputValue, setInputValue] = useState("")
   const isThemeAmber = chat.type === 'open'
+  const isOnline = useOnlineStatus()
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!inputValue.trim()) return
+    // 오프라인이면 보내지 않고 쓰던 글을 그대로 둔다 (보내면 실패하고 입력칸만 비워짐)
+    if (!inputValue.trim() || !isOnline) return
     onSend(inputValue.trim())
     setInputValue("")
   }
@@ -36,7 +39,8 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
         <button
           aria-label="메시지 전송"
           type="submit"
-          disabled={!inputValue.trim()}
+          disabled={!inputValue.trim() || !isOnline}
+          title={isOnline ? undefined : "오프라인이라 보낼 수 없어요"}
           className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 disabled:opacity-20 transition-all ${
             isThemeAmber ? 'text-amber-500 hover:text-amber-400' : 'text-indigo-400 hover:text-indigo-300'
           }`}

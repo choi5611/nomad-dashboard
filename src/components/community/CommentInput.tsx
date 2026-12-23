@@ -1,4 +1,5 @@
 import { Send, Loader2, X } from "lucide-react"
+import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import type { User } from "@supabase/supabase-js"
 import type { Comment } from "@/types/comment"
 
@@ -23,6 +24,7 @@ export default function CommentInput({
   inputRef,
   user
 }: CommentInputProps) {
+  const isOnline = useOnlineStatus()
   return (
     <form onSubmit={onSubmit} className="relative">
       {replyTo && (
@@ -46,7 +48,8 @@ export default function CommentInput({
         <button
           aria-label="댓글 등록"
           type="submit"
-          disabled={!content.trim() || submitting}
+          disabled={!content.trim() || submitting || !isOnline}
+          title={isOnline ? undefined : "오프라인이라 보낼 수 없어요"}
           className="bg-cyan-600 hover:bg-cyan-500 text-white p-2 rounded-xl disabled:opacity-50 transition-colors"
         >
           {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}

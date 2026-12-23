@@ -5,6 +5,7 @@ import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 
 import { compressImage, extensionOf, mediaFileError, videoLengthError } from "@/utils/media"
 import { userErrorMessage } from "@/utils/errorMessage"
@@ -29,6 +30,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
   const [categoryId, setCategoryId] = useState("experience")
   const [content, setContent] = useState("")
   const [loading, setLoading] = useState(false)
+  const isOnline = useOnlineStatus()
   const [images, setImages] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -291,7 +293,8 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
 
         <button 
           type="submit"
-          disabled={loading || checkingVideo || !content.trim()}
+          disabled={loading || checkingVideo || !content.trim() || !isOnline}
+          title={isOnline ? undefined : "오프라인이라 올릴 수 없어요"}
           className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-2xl transition-all shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
         >
           {loading ? (
