@@ -34,6 +34,7 @@ describe('userErrorMessage', () => {
     [pg('42501', 'only the room owner can transfer ownership'), '방장만 방장을 넘길 수 있어요'],
     [pg('P0001', 'new owner must be another member of the room'), '방에 있는 다른 멤버에게만 넘길 수 있어요'],
     [pg('P0001', 'username can be changed once every 30 days'), '닉네임은 30일에 한 번만 바꿀 수 있어요'],
+    [pg('P0001', 'visit_country_mismatch'), '지금 접속한 나라의 도시만 방문 인증할 수 있어요'],
     [pg('42501', 'new row violates row-level security policy for table "room_members"'), '이 작업을 할 권한이 없어요'],
     [pg('42501', 'permission denied for table chat_rooms'), '이 작업을 할 권한이 없어요'],
     [pg('23505', 'duplicate key value violates unique constraint "room_members_room_id_user_id_key"'), '이미 처리된 요청이에요'],

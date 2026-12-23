@@ -82,6 +82,16 @@ describe('UserSearchList', () => {
     expect(await screen.findByTestId('profile')).toHaveTextContent('u1')
   })
 
+  it('접속 국가: 나라 코드에 "접속 국가: <나라>" 설명, 모르면 🌐만', () => {
+    h.search = { ...h.search, data: [{ id: 'u1', username: '노마드킴', avatar_url: null, xp: 0, country_code: 'TH' }, { id: 'u2', username: '노마드리', avatar_url: null, xp: 0, country_code: null }] }
+    render(<UserSearchList searchQuery="노마" />)
+    const code = screen.getByRole('img', { name: '접속 국가: 태국' })
+    expect(code).toHaveTextContent('TH')
+    expect(code).toHaveAttribute('title', '접속 국가: 태국')
+    expect(screen.getAllByRole('img', { name: /접속 국가/ })).toHaveLength(1)
+    expect(screen.getByText('🌐')).toBeInTheDocument()
+  })
+
   it('A11Y-02 엣지: Space로도 열린다', async () => {
     const user = userEvent.setup()
     render(<UserSearchList searchQuery="노마" />)

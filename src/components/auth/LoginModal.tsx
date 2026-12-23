@@ -172,6 +172,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           >
             {loading ? "처리 중..." : { signin: "로그인", signup: "가입하기", forgot: "재설정 링크 보내기" }[view]}
           </button>
+          {isSignUp && <p className="text-center text-[11px] text-white/60">가입하면 다른 사용자에게 접속 국가(나라 단위)가 국기로 보입니다.</p>}
         </form>
 
         {view === 'signin' && (

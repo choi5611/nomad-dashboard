@@ -296,6 +296,29 @@ describe('UserProfileModal', () => {
     expect(screen.getByText('Verified Since').nextElementSibling).toHaveTextContent(new Date('2026-01-01T00:00:00Z').toLocaleDateString(undefined, { dateStyle: 'medium' }))
   })
 
+  it('접속 국가: 국기와 "접속 국가: <나라> · <날짜>부터" (서버가 요청 IP로 정한 나라)', async () => {
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), country_code: 'TH', country_since: '2026-12-20T03:00:00Z' }, error: null }) : defaultRespond(table, calls)
+    renderModal('a')
+    await screen.findByText('name-a')
+    expect(screen.getByText(/접속 국가: 태국/)).toHaveTextContent(`🇹🇭 접속 국가: 태국 · ${new Date('2026-12-20T03:00:00Z').toLocaleDateString(undefined, { dateStyle: 'medium' })}부터`)
+  })
+
+  it('접속 국가 엣지: 시작 시각이 없으면 날짜 없이, 나라를 모르면 줄 자체가 없음', async () => {
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), country_code: 'JP', country_since: null }, error: null }) : defaultRespond(table, calls)
+    const first = renderModal('a')
+    await screen.findByText('name-a')
+    expect(screen.getByText(/접속 국가/)).toHaveTextContent(/^🇯🇵 접속 국가: 일본$/)
+    first.unmount()
+
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('b'), country_code: null }, error: null }) : defaultRespond(table, calls)
+    renderModal('b')
+    await screen.findByText('name-b')
+    expect(screen.queryByText(/접속 국가/)).toBeNull()
+  })
+
   it('BUG-39 막혀야 함: 가입일이 없으면 "Invalid Date" 대신 —', async () => {
     h.respond = (table, calls) =>
       table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), created_at: null }, error: null }) : defaultRespond(table, calls)

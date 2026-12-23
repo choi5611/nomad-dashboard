@@ -117,7 +117,7 @@ export default function DashboardOverlay() {
 
   const globalOnlineCount = useGlobalPresence()
 
-  // 지금 있는 나라(프로필 국가, 앱이 IP로 채움)의 도시만 인증할 수 있다
+  // 지금 있는 나라(프로필 국가, 서버가 요청 IP로 정함)의 도시만 인증할 수 있다 (서버도 같은 조건으로 막음)
   const canVerifyLocation = profile?.country_code === selectedCity?.countryCode
 
   return (

@@ -15,7 +15,7 @@ import { useInfinitePosts } from "@/hooks/useInfinitePosts"
 import { BADGES } from "@/constants/badges"
 import PostCard from "./PostCard"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
-import { getFlagEmoji } from "@/types/city-chat"
+import { getFlagEmoji, countryLabel } from "@/types/city-chat"
 import type { Profile } from "@/types/profile"
 import { formatDate } from "@/utils/formatDate"
 
@@ -173,8 +173,14 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <DialogTitle className="mt-3 text-xl font-bold text-white flex items-center gap-2">
                   {/* 받기 전에도 창 이름이 비지 않게 (보이지는 않음) */}
                   <span>{profile?.username ?? <span className="sr-only">프로필</span>}</span>
-                  <span className="text-lg">{profile?.country_code ? getFlagEmoji(profile.country_code) : ''}</span>
                 </DialogTitle>
+                {/* 국기는 서버가 요청 IP로 정한 접속 국가 (refresh_my_country) */}
+                {profile?.country_code && (
+                  <p className="mt-1 text-[11px] text-white/60">
+                    <span aria-hidden="true">{getFlagEmoji(profile.country_code)}</span> {countryLabel(profile.country_code)}
+                    {profile.country_since && ` · ${formatDate(profile.country_since)}부터`}
+                  </p>
+                )}
                 <div className="flex items-center gap-2 mt-1 px-3 py-1 bg-white/5 rounded-full border border-white/5">
                    <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
                    <span className="text-[11px] text-white/60 font-bold tracking-widest uppercase">Nomad Authenticated</span>

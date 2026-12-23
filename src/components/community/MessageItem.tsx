@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
 import DeletableBubble from "./DeletableBubble"
 import { isAllowedAvatarUrl } from "@/utils/media"
+import { countryLabel } from "@/types/city-chat"
 
 interface MessageItemProps {
   message: DMMessage
@@ -47,7 +48,11 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
             <img alt="" src={avatarUrl} className="w-4 h-4 rounded-full bg-slate-800 object-cover" />
           )}
           <span className="text-[11px] font-bold text-white/50 uppercase tracking-widest flex items-center gap-1">
-            {countryCode && <span>{countryCode}</span>}
+            {countryCode && (
+              <span role="img" title={countryLabel(countryCode)} aria-label={countryLabel(countryCode)}>
+                {countryCode}
+              </span>
+            )}
             {message.is_anonymous ? message.nickname : username}
           </span>
         </div>

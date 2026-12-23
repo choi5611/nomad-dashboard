@@ -6,6 +6,7 @@ import UserProfileModal from "./UserProfileModal"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { avatarSrc } from "@/utils/media"
+import { countryLabel } from "@/types/city-chat"
 import ErrorState from "../common/ErrorState"
 
 interface UserSearchListProps {
@@ -89,7 +90,13 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
                 className="w-12 h-12 rounded-xl object-cover border border-white/10"
               />
               <span className="absolute -bottom-1 -right-1 w-5 h-5 bg-slate-900 rounded-full flex items-center justify-center border border-white/10">
-                <span className="text-[11px]">{user.country_code || '🌐'}</span>
+                {user.country_code ? (
+                  <span className="text-[11px]" role="img" title={countryLabel(user.country_code)} aria-label={countryLabel(user.country_code)}>
+                    {user.country_code}
+                  </span>
+                ) : (
+                  <span className="text-[11px]">🌐</span>
+                )}
               </span>
             </span>
 

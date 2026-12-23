@@ -32,6 +32,7 @@ const RAISED = new Map([
   ['new owner must be another member of the room', '방에 있는 다른 멤버에게만 넘길 수 있어요'],
   ['lounge ownership goes to the longest-staying member', '라운지 방장은 가장 오래 있던 참여자에게 넘어가요'],
   ['username can be changed once every 30 days', '닉네임은 30일에 한 번만 바꿀 수 있어요'], // 20261101090005_xp_farming_guards.sql
+  ['visit_country_mismatch', '지금 접속한 나라의 도시만 방문 인증할 수 있어요'], // 20261223100000_server_country.sql
 ])
 
 export function userErrorMessage(err: unknown): string {

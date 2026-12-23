@@ -2,6 +2,7 @@ import { useLeaderboard } from "@/hooks/useLeaderboard"
 import { useAuth } from "@/store/useAuth"
 import { X, Trophy, Medal, Crown } from "lucide-react"
 import { avatarSrc } from "@/utils/media"
+import { countryLabel } from "@/types/city-chat"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 
 interface LeaderboardModalProps {
@@ -102,7 +103,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
                        {profile.username || "익명 노마드"}
                      </span>
                      {profile.country_code && (
-                       <span className="text-xs text-zinc-500">
+                       <span className="text-xs text-zinc-500" role="img" title={countryLabel(profile.country_code)} aria-label={countryLabel(profile.country_code)}>
                          {/* 국기를 이모지로 보여줄 수도 있음 */}
                          {profile.country_code}
                        </span>

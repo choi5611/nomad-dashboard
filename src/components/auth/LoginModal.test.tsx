@@ -111,8 +111,10 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
 
   it('가입은 new-password 두 칸', async () => {
     const { user } = renderOpen()
+    expect(screen.queryByText(/접속 국가/)).toBeNull() // 로그인 화면에는 고지 없음
     await user.click(screen.getByRole('button', { name: '회원가입하기' }))
     expect(screen.getByRole('dialog', { name: '계정 만들기' })).toBeInTheDocument()
+    expect(screen.getByText('가입하면 다른 사용자에게 접속 국가(나라 단위)가 국기로 보입니다.')).toBeInTheDocument()
     expect(screen.getByLabelText('비밀번호')).toHaveAttribute('autocomplete', 'new-password')
     expect(screen.getByLabelText('비밀번호 확인')).toHaveAttribute('autocomplete', 'new-password')
   })

@@ -24,3 +24,8 @@ export const getFlagEmoji = (countryCode: string) => {
     .map((char) => 127397 + char.charCodeAt(0))
   return String.fromCodePoint(...codePoints)
 }
+
+const regionNames = new Intl.DisplayNames(["ko"], { type: "region" })
+/** 국기 설명 "접속 국가: 태국" — 국기는 서버가 요청 IP로 정한 나라 (두 글자가 아니면 코드 그대로) */
+export const countryLabel = (countryCode: string) =>
+  `접속 국가: ${/^[A-Za-z]{2}$/.test(countryCode) ? (regionNames.of(countryCode.toUpperCase()) ?? countryCode) : countryCode}`

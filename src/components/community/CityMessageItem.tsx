@@ -1,6 +1,6 @@
 import { memo } from "react"
 import type { CityMessage } from "@/types/city-chat"
-import { getFlagEmoji } from "@/types/city-chat"
+import { getFlagEmoji, countryLabel } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
 import { avatarSrc } from "@/utils/media"
 
@@ -15,7 +15,8 @@ interface CityMessageItemProps {
 // 목록이 다시 그려져도 바뀐 메시지만 다시 그린다 (PERF-10)
 export default memo(function CityMessageItem({ message, isOwn, onProfileClick, onDelete, animate = false }: CityMessageItemProps) {
   // 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)
-  const flag = getFlagEmoji(message.profiles?.country_code ?? "")
+  const countryCode = message.profiles?.country_code ?? ""
+  const flag = getFlagEmoji(countryCode)
   const openProfile = () => onProfileClick(message.author_id)
   // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음
   const canDelete = isOwn && !message.deleted_at && !message.pending
@@ -35,7 +36,11 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
       <div className={`max-w-[75%] flex flex-col ${isOwn ? 'items-end' : ''}`}>
         <div className="flex items-center gap-1.5 mb-1">
           <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 rounded text-[11px] group relative">
-            {flag && <span className="drop-shadow-sm">{flag}</span>}
+            {flag && (
+              <span className="drop-shadow-sm" role="img" title={countryLabel(countryCode)} aria-label={countryLabel(countryCode)}>
+                {flag}
+              </span>
+            )}
             <span className="text-cyan-400/80 font-mono font-bold tracking-tighter uppercase">
               Signal
             </span>

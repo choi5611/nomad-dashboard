@@ -166,6 +166,22 @@ describe('말풍선 표시', () => {
     expect(container.textContent).toContain('🇰🇷')
   })
 
+  it('접속 국가: 국기·나라 코드에 "접속 국가: <나라>" 설명, 모르거나 익명이면 표시 없음', () => {
+    render(<CityMessageItem message={city({ author_id: 'u2', profiles: { username: 'kim', avatar_url: null, country_code: 'TH' } })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    const flag = screen.getByRole('img', { name: '접속 국가: 태국' })
+    expect(flag).toHaveTextContent('🇹🇭')
+    expect(flag).toHaveAttribute('title', '접속 국가: 태국')
+
+    render(<MessageItem message={dm({ sender_id: 'u3', sender: { username: 'lee', avatar_url: null, country_code: 'JP' } })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    const code = screen.getByRole('img', { name: '접속 국가: 일본' })
+    expect(code).toHaveTextContent('JP')
+    expect(code).toHaveAttribute('title', '접속 국가: 일본')
+
+    render(<MessageItem message={dm({ id: 'm9', sender_id: 'u4', sender: { username: 'park', avatar_url: null, country_code: null } })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<MessageItem message={dm({ id: 'm10', is_anonymous: true, nickname: '익명', sender: { username: 'choi', avatar_url: null, country_code: 'KR' } })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    expect(screen.getAllByRole('img', { name: /접속 국가/ })).toHaveLength(2)
+  })
+
   it('도시 채팅: 이름·사진을 누르면 보낸 사람 프로필, 삭제는 메시지 id로', () => {
     const onProfileClick = vi.fn()
     const onDelete = vi.fn()

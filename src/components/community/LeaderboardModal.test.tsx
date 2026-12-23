@@ -56,6 +56,8 @@ describe('LeaderboardModal (PERF-12)', () => {
     expect(await screen.findByText('name-a')).toBeInTheDocument()
     expect(screen.getByText('나의 순위')).toBeInTheDocument()
     expect(h.selects).toEqual(['id, username, avatar_url, country_code, xp'])
+    // 나라 코드는 서버가 정한 접속 국가라고 밝힌다
+    expect(screen.getAllByRole('img', { name: '접속 국가: 대한민국' })[0]).toHaveAttribute('title', '접속 국가: 대한민국')
   })
 
   it('막혀야 함: 조회가 실패하면 빈 목록 대신 안내, 다시 시도하면 보인다', async () => {
