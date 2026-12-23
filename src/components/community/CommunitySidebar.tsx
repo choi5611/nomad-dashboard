@@ -133,7 +133,7 @@ export default function CommunitySidebar() {
     <div
       // 닫히면 화면 밖으로 밀기만 해서, Tab·스크린 리더가 안 보이는 검색창·버튼으로 가지 않게 (A11Y-03)
       inert={!isSidebarOpen}
-      className={`fixed top-0 right-0 h-full w-full md:w-96 flex flex-col bg-slate-900/95 border-l border-white/10 z-50 transform transition-transform duration-300 ease-out ${
+      className={`fixed top-0 right-0 h-full w-full md:w-96 flex flex-col bg-slate-900 md:bg-slate-900/95 border-l border-white/10 z-50 transform transition-transform duration-300 ease-out ${
         isSidebarOpen ? "translate-x-0" : "translate-x-full"
       } ${isMobile ? 'pb-[80px]' : ''}`}
     >
