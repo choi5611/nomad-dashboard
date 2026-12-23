@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Mock } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import type { User } from '@supabase/supabase-js'
+import { useAuth } from '@/store/useAuth'
 import TransferOwnerModal from './TransferOwnerModal'
 
 // profiles 조회(select().in())는 멤버 프로필, rpc는 기록
@@ -24,17 +26,24 @@ vi.mock('@/lib/supabase', () => ({
     rpc: (...args: unknown[]) => h.rpc(...args),
   },
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
+
+const me = { id: 'me' } as User
+beforeEach(() => {
+  useAuth.setState({ user: me })
+})
 
 function renderModal() {
   const onTransferred = vi.fn()
   const onClose = vi.fn()
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TransferOwnerModal isOpen onClose={onClose} roomId="r1" memberIds={['b', 'c']} onTransferred={onTransferred} />
-    </QueryClientProvider>,
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const ui = (isOpen: boolean) => (
+    <QueryClientProvider client={client}>
+      <TransferOwnerModal isOpen={isOpen} onClose={onClose} roomId="r1" memberIds={['b', 'c']} onTransferred={onTransferred} />
+    </QueryClientProvider>
   )
-  return { onTransferred, onClose }
+  const { rerender } = render(ui(true))
+  return { onTransferred, onClose, setOpen: (isOpen: boolean) => rerender(ui(isOpen)) }
 }
 
 describe('TransferOwnerModal (실명 그룹 방장 넘기기)', () => {
@@ -101,6 +110,94 @@ describe('TransferOwnerModal (실명 그룹 방장 넘기기)', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(2)
 
     await act(async () => finish({ data: null, error: null }))
+    expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('TransferOwnerModal 창이 열린 채 로그아웃 (다른 탭·세션 만료 포함)', () => {
+  let finish!: (v: unknown) => void
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.rpc = vi.fn(async () => ({ data: null, error: null }))
+  })
+  const holdResponse = () => {
+    h.rpc = vi.fn(() => new Promise((r) => { finish = r }))
+  }
+  async function startTransfer() {
+    await userEvent.click(await screen.findByText('name-b'))
+    await userEvent.click(screen.getByRole('button', { name: '넘기기' }))
+  }
+
+  it('로그아웃되면 창을 닫고 이유를 알린다', async () => {
+    const { onClose } = renderModal()
+    await screen.findByText('name-b')
+    act(() => useAuth.setState({ user: null }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledWith('로그아웃되어 창을 닫았어요')
+  })
+
+  it('엣지: 확인창이 열린 채 로그아웃되면, 다시 열 때 앞서 고른 확인창이 바로 뜨지 않는다', async () => {
+    const { setOpen } = renderModal()
+    await userEvent.click(await screen.findByText('name-c'))
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+
+    act(() => useAuth.setState({ user: null }))
+    setOpen(false)
+    act(() => useAuth.setState({ user: me }))
+    setOpen(true)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '넘기기' })).not.toBeInTheDocument()
+  })
+
+  it('막혀야 함: 로그인이 유지되면 닫지 않는다', async () => {
+    const { onClose } = renderModal()
+    await screen.findByText('name-b')
+    act(() => useAuth.setState({ user: me, profile: null }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 넘기는 중 로그아웃 → 뒤늦게 성공 응답이 와도 성공 알림·내 방 목록 다시 받기(onTransferred)를 하지 않는다', async () => {
+    holdResponse()
+    const { onTransferred, onClose } = renderModal()
+    await startTransfer()
+    expect(h.rpc).toHaveBeenCalledTimes(1)
+
+    act(() => useAuth.setState({ user: null }))
+    await act(async () => finish({ data: null, error: null }))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onTransferred).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1) // 로그아웃으로 닫은 한 번뿐
+  })
+
+  it('엣지: 넘기는 중 로그아웃 → 실패 응답이 와도 오류 알림을 덧붙이지 않는다', async () => {
+    holdResponse()
+    renderModal()
+    await startTransfer()
+    act(() => useAuth.setState({ user: null }))
+    await act(async () => finish({ data: null, error: { message: 'JWT expired' } }))
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 넘기는 중 다른 계정으로 바뀌면 결과를 버린다', async () => {
+    holdResponse()
+    const { onTransferred } = renderModal()
+    await startTransfer()
+    act(() => useAuth.setState({ user: { id: 'other' } as User }))
+    await act(async () => finish({ data: null, error: null }))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(onTransferred).not.toHaveBeenCalled()
+  })
+
+  it('회귀: 로그인이 그대로면 응답이 늦어도 평소처럼 넘기고 닫는다', async () => {
+    holdResponse()
+    const { onTransferred, onClose } = renderModal()
+    await startTransfer()
+    await act(async () => finish({ data: null, error: null }))
+    expect(toast.success).toHaveBeenCalledWith("'name-b'님에게 방장을 넘겼어요")
+    expect(onTransferred).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
   })
 })

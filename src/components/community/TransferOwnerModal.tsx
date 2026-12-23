@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { avatarSrc } from "@/utils/media"
+import { useCloseOnLogout, authChangedSince } from "@/hooks/useCloseOnLogout"
 
 interface Member {
   id: string
@@ -25,6 +26,11 @@ interface TransferOwnerModalProps {
 // 실명 그룹 방장 넘기기: 멤버를 고르고 확인 (라운지는 신원이 보이면 안 돼서 이 창을 쓰지 않음)
 export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds, onTransferred }: TransferOwnerModalProps) {
   const [target, setTarget] = useState<Member | null>(null)
+  // 확인창이 열린 채 닫히면 고른 멤버도 지움 (다시 열 때 앞서 고른 확인창이 바로 뜨지 않게)
+  const user = useCloseOnLogout(isOpen, () => {
+    setTarget(null)
+    onClose()
+  })
 
   const { data: members = [], isLoading, isError } = useQuery({
     queryKey: ["roomMemberProfiles", roomId, memberIds],
@@ -37,7 +43,9 @@ export default function TransferOwnerModal({ isOpen, onClose, roomId, memberIds,
   })
 
   const handleTransfer = async (member: Member) => {
+    const userId = user?.id
     const { error } = await supabase.rpc('transfer_room_owner', { p_room_id: roomId, p_new_owner: member.id })
+    if (authChangedSince(userId)) return
     if (error) {
       toast.error(`방장을 넘기지 못했어요: ${userErrorMessage(error)}`)
       return

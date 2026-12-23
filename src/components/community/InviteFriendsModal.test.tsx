@@ -1,29 +1,39 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { toast } from 'sonner'
+import type { User } from '@supabase/supabase-js'
 import type { Friend } from '@/types/friend'
+import { useAuth } from '@/store/useAuth'
 import InviteFriendsModal from './InviteFriendsModal'
 
 // room_members upsert 호출(행, 옵션)을 기록하고, 서버 오류는 테스트가 정한다
 const h = vi.hoisted(() => ({
   upserts: [] as { table: string; rows: unknown; opts: unknown }[],
   error: null as { code?: string; message: string } | null,
+  // 있으면 서버 응답이 이 약속이 풀릴 때까지 늦게 온다 (요청 중 로그아웃 재현)
+  gate: null as null | Promise<void>,
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (table: string) => ({
       upsert: async (rows: unknown, opts: unknown) => {
         h.upserts.push({ table, rows, opts })
+        if (h.gate) await h.gate
         return { error: h.error }
       },
     }),
   },
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const friend = (id: string): Friend => ({ id, friendship_id: `f-${id}`, username: id, avatar_url: null, status: 'accepted', isRequester: false })
 const props = { isOpen: true, roomId: 'r1', currentMemberIds: ['me', 'dave'] }
+const me = { id: 'me' } as User
+
+beforeEach(() => {
+  useAuth.setState({ user: me })
+})
 
 describe('InviteFriendsModal', () => {
   beforeEach(() => {
@@ -106,5 +116,102 @@ describe('InviteFriendsModal dialog (A11Y-01)', () => {
     rerender(<InviteFriendsModal {...props} isOpen={false} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
     rerender(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Send Invitations (0)' })).toBeDisabled()
+  })
+})
+
+describe('InviteFriendsModal 창이 열린 채 로그아웃 (다른 탭·세션 만료 포함)', () => {
+  let release!: () => void
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.upserts = []
+    h.error = null
+    h.gate = null
+  })
+  const holdResponse = () => {
+    h.gate = new Promise((r) => { release = r })
+  }
+  function setup() {
+    const onClose = vi.fn()
+    const onSuccess = vi.fn()
+    const view = render(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={onSuccess} />)
+    return { ...view, onClose, onSuccess }
+  }
+
+  it('로그아웃되면 창을 닫고 이유를 알리며, 고른 친구도 비운다', async () => {
+    const { onClose, rerender, onSuccess } = setup()
+    await userEvent.click(screen.getByText('bob'))
+    act(() => useAuth.setState({ user: null }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledWith('로그아웃되어 창을 닫았어요')
+
+    // 다시 로그인해 다시 열면 앞서 고른 친구가 남아 있지 않다
+    act(() => useAuth.setState({ user: me }))
+    rerender(<InviteFriendsModal {...props} isOpen={false} friends={[friend('bob')]} onClose={onClose} onSuccess={onSuccess} />)
+    rerender(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={onSuccess} />)
+    expect(screen.getByRole('button', { name: 'Send Invitations (0)' })).toBeDisabled()
+  })
+
+  it('막혀야 함: 로그인이 유지되면(다른 상태 변화) 닫지 않는다', () => {
+    const { onClose } = setup()
+    act(() => useAuth.setState({ user: me, profile: null }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 닫혀 있는 창은 로그아웃돼도 아무것도 하지 않는다', () => {
+    const onClose = vi.fn()
+    render(<InviteFriendsModal {...props} isOpen={false} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
+    act(() => useAuth.setState({ user: null }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 초대 요청 중 로그아웃 → 뒤늦게 성공 응답이 와도 성공 알림·후속 처리(onSuccess)를 하지 않는다', async () => {
+    holdResponse()
+    const { onClose, onSuccess } = setup()
+    await userEvent.click(screen.getByText('bob'))
+    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    expect(h.upserts).toHaveLength(1)
+
+    act(() => useAuth.setState({ user: null }))
+    await act(async () => release())
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1) // 로그아웃으로 닫은 한 번뿐
+  })
+
+  it('엣지: 초대 요청 중 로그아웃 → 실패 응답이 와도 "초대 실패"를 덧붙이지 않는다', async () => {
+    holdResponse()
+    h.error = { code: '42501', message: 'new row violates row-level security policy for table "room_members"' }
+    setup()
+    await userEvent.click(screen.getByText('bob'))
+    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    act(() => useAuth.setState({ user: null }))
+    await act(async () => release())
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 초대 요청 중 다른 계정으로 바뀌면 결과를 버린다', async () => {
+    holdResponse()
+    const { onSuccess } = setup()
+    await userEvent.click(screen.getByText('bob'))
+    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    act(() => useAuth.setState({ user: { id: 'other' } as User }))
+    await act(async () => release())
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('회귀: 로그인이 그대로면 응답이 늦어도 평소처럼 성공 처리', async () => {
+    holdResponse()
+    const { onClose, onSuccess } = setup()
+    await userEvent.click(screen.getByText('bob'))
+    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await act(async () => release())
+    expect(toast.success).toHaveBeenCalledWith('1명의 친구를 초대했습니다!')
+    expect(onSuccess).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

@@ -4,7 +4,7 @@ import { X, Sparkles, Hash, Lock, Globe, Loader2, Save } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
-import { useAuth } from "@/store/useAuth"
+import { useCloseOnLogout, authChangedSince } from "@/hooks/useCloseOnLogout"
 import type { ChatRoom } from "@/types/friend"
 
 interface CreateChatModalProps {
@@ -14,12 +14,8 @@ interface CreateChatModalProps {
   initialData?: ChatRoom | null // 추가: 수정 모드용
 }
 
-// 요청을 기다리는 사이 로그아웃·계정 전환이 있었는지 (그러면 창은 이미 닫혔으니 결과를 버린다: 앞사람 방으로 이동·성공/실패 알림 없음)
-const isStale = (userId: string) => useAuth.getState().user?.id !== userId
-
 export default function CreateChatModal({ isOpen, onClose, onSuccess, initialData }: CreateChatModalProps) {
-  // 부모가 넘긴 값 대신 스토어를 직접 구독: 채팅 패널이 닫히는 애니메이션 중에는 부모 props가 로그아웃 전 값으로 멈춰 있음
-  const user = useAuth((s) => s.user)
+  const user = useCloseOnLogout(isOpen, onClose)
   const fieldId = useId()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
@@ -44,13 +40,6 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
       }
     }
   }, [initialData, isOpen])
-
-  // 창이 열린 채 로그아웃되면(다른 탭·세션 만료 포함) 닫고 이유를 알린다
-  useEffect(() => {
-    if (!isOpen || user) return
-    toast.info("로그아웃되어 창을 닫았어요")
-    onClose()
-  }, [isOpen, user, onClose])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -82,7 +71,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
           .eq('id', initialData.id)
           .select('id')
 
-        if (isStale(user.id)) return
+        if (authChangedSince(user.id)) return
         if (updateError) {
           console.error('chat_rooms update failed:', updateError)
           throw updateError
@@ -105,14 +94,14 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
           p_is_lounge: isOpenChat,
         })
 
-        if (isStale(user.id)) return
+        if (authChangedSince(user.id)) return
         if (error) throw error
         toast.success("채팅방이 생성되었습니다!")
         onSuccess(roomId as string, roomData.name, isOpenChat)
       }
       handleClose()
     } catch (err: any) {
-      if (isStale(user.id)) return
+      if (authChangedSince(user.id)) return
       console.error('Room action error:', err)
       toast.error(`${isEditMode ? "수정" : "생성"} 실패: ` + userErrorMessage(err))
     } finally {

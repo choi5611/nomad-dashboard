@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import type { Friend } from "@/types/friend"
 import { avatarSrc } from "@/utils/media"
+import { useCloseOnLogout, authChangedSince } from "@/hooks/useCloseOnLogout"
 
 interface InviteFriendsModalProps {
   isOpen: boolean
@@ -45,6 +46,7 @@ export default function InviteFriendsModal({
 
   const handleInvite = async () => {
     if (inviteIds.length === 0) return
+    const userId = user?.id
     setIsInviting(true)
 
     try {
@@ -58,12 +60,14 @@ export default function InviteFriendsModal({
         .from('room_members')
         .upsert(newMembers, { onConflict: 'room_id,user_id', ignoreDuplicates: true })
 
+      if (authChangedSince(userId)) return
       if (error) throw error
 
       toast.success(`${inviteIds.length}명의 친구를 초대했습니다!`)
       onSuccess()
       handleClose()
     } catch (err: any) {
+      if (authChangedSince(userId)) return
       console.error('Invite error:', err)
       toast.error("초대 실패: " + userErrorMessage(err))
     } finally {
@@ -76,6 +80,7 @@ export default function InviteFriendsModal({
     setSearchTerm("")
     onClose()
   }
+  const user = useCloseOnLogout(isOpen, handleClose)
 
   if (!isOpen) return null
 
