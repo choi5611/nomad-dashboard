@@ -87,6 +87,63 @@ export function mediaFileError(file: File): string | null {
   return `${file.name}: 지원하지 않는 형식입니다 (사진 JPG·PNG·WebP·GIF, 동영상 MP4·WebM·MOV).`;
 }
 
+/** 1분 넘는 동영상이면 안내 (아니면 null). 길이를 읽어야 해서 비동기라 mediaFileError를 통과한 동영상에만 */
+export async function videoLengthError(file: File): Promise<string | null> {
+  const seconds = await videoDuration(file);
+  // shortcut: 길이를 못 읽는 영상은 통과, 서버 길이 검사가 생기면 막기
+  if (seconds === null) return null;
+  // 비용 때문에 1분까지. 딱 1분으로 찍어도 60.0x초로 나올 수 있어 1초 여유
+  return seconds > 61 ? `${file.name}: 동영상은 1분까지 올릴 수 있습니다.` : null;
+}
+
+/** 동영상 길이(초), 모르면 null. 브라우저가 못 여는 코덱(HEVC를 HEVC 디코더 없는 크롬 등)이면 MP4·MOV 머리글에서 */
+async function videoDuration(file: File): Promise<number | null> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  let timer = 0;
+  const seconds = await new Promise<number>((resolve) => {
+    video.onloadedmetadata = () => resolve(video.duration); // 녹화한(MediaRecorder) WebM은 Infinity
+    video.onerror = () => resolve(NaN);
+    timer = window.setTimeout(() => resolve(NaN), 5000); // 끝내 메타데이터를 안 주는 브라우저가 있어도 올리기가 잠긴 채 남지 않게
+    video.preload = 'metadata';
+    video.src = url;
+  });
+  clearTimeout(timer);
+  URL.revokeObjectURL(url);
+  if (Number.isFinite(seconds)) return seconds;
+  if (file.type === 'video/webm') return null;
+  return mp4Duration(file).catch(() => null); // 읽기 실패도 길이 모름
+}
+
+/** MP4·MOV의 moov/mvhd 상자에 적힌 길이(초), 없으면 null. 코덱과 상관없고, 상자 머리만 따라가 파일 전체를 읽지 않음 */
+export async function mp4Duration(file: Blob): Promise<number | null> {
+  const read = async (at: number, length: number) => new DataView(await file.slice(at, at + length).arrayBuffer());
+  // [start, end)에서 type 상자를 찾아 내용의 [시작, 끝)
+  const find = async (type: string, start: number, end: number): Promise<[number, number] | null> => {
+    for (let at = start; at + 8 <= end; ) {
+      const head = await read(at, 16);
+      let size = head.getUint32(0);
+      let headerSize = 8;
+      if (size === 1 && head.byteLength === 16) [size, headerSize] = [Number(head.getBigUint64(8)), 16]; // 4GB 넘는 상자
+      else if (size === 0) size = end - at; // 파일 끝까지
+      if (size < headerSize) return null; // 깨진 파일
+      if (String.fromCharCode(...new Uint8Array(head.buffer, 4, 4)) === type) return [at + headerSize, Math.min(at + size, end)];
+      at += size;
+    }
+    return null;
+  };
+  const moov = await find('moov', 0, file.size);
+  const mvhd = moov && (await find('mvhd', moov[0], moov[1]));
+  if (!mvhd) return null;
+  const body = await read(mvhd[0], 32);
+  const v1 = body.byteLength > 0 && body.getUint8(0) === 1; // 버전 1은 시각·길이가 8바이트
+  if (body.byteLength < (v1 ? 32 : 20)) return null;
+  const timescale = body.getUint32(v1 ? 20 : 12);
+  const duration = v1 ? Number(body.getBigUint64(24)) : body.getUint32(16);
+  // 0(조각난 MP4)·전부 1(모름)은 길이를 모르는 것
+  return timescale && duration && duration !== 0xffffffff ? duration / timescale : null;
+}
+
 /** 이 프로젝트 Storage 공개 주소면 버킷부터의 경로 ("post-images/<uid>/<파일>"), 아니면 null */
 function ownStoragePath(url: unknown): string | null {
   if (typeof url !== 'string') return null;

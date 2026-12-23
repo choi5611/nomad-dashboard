@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { toast } from 'sonner'
@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   discoveredCity: null as null | { name: string },
   registerCity: vi.fn(async () => true),
   compress: vi.fn(async (file: File) => new File(['small'], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' })),
+  // jsdom은 동영상 길이를 못 읽음 → 길이 검사 결과를 테스트마다 정함 (기본: 1분 안)
+  videoLength: vi.fn(async (_file: File): Promise<string | null> => null),
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -47,6 +49,7 @@ vi.mock('@/lib/supabase', () => ({
 vi.mock('@/utils/media', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/media')>()),
   compressImage: h.compress,
+  videoLengthError: h.videoLength,
 }))
 
 vi.mock('@/store/useAuth', () => {
@@ -100,6 +103,7 @@ describe('WritePostForm 첨부', () => {
     h.discoveredCity = null
     h.registerCity.mockReset().mockResolvedValue(true)
     h.compress.mockClear()
+    h.videoLength.mockReset().mockResolvedValue(null)
     vi.mocked(toast.error).mockClear()
     urlSeq = 0
     URL.createObjectURL = vi.fn(() => `blob:preview-${urlSeq++}`)
@@ -118,6 +122,65 @@ describe('WritePostForm 첨부', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/a\.heic.*지원하지 않는 형식/))
     expect(screen.getByText('사진/동영상 (2/12)')).toBeInTheDocument()
     expect(screen.getAllByRole('img')).toHaveLength(2)
+  })
+
+  it('동영상 길이: 1분 넘는 동영상만 알리고 빼고, 동영상마다 검사, 사진·GIF는 검사 없이, 붙는 순서는 고른 순서', async () => {
+    h.videoLength.mockImplementation(async (f) => (f.name === 'long.mp4' ? 'long.mp4: 동영상은 1분까지 올릴 수 있습니다.' : null))
+    const { input, user } = setup()
+    await user.upload(input, [
+      file('a.jpg', 'image/jpeg'),
+      file('long.mp4', 'video/mp4'),
+      file('fun.gif', 'image/gif'),
+      file('ok.mov', 'video/quicktime'),
+    ])
+    expect(toast.error).toHaveBeenCalledWith('long.mp4: 동영상은 1분까지 올릴 수 있습니다.')
+    expect(h.videoLength.mock.calls.map((c) => c[0].name)).toEqual(['long.mp4', 'ok.mov'])
+    expect(screen.getByText('사진/동영상 (3/12)')).toBeInTheDocument()
+    expect(vi.mocked(URL.createObjectURL).mock.calls.map((c) => (c[0] as File).name)).toEqual(['a.jpg', 'fun.gif', 'ok.mov'])
+  })
+
+  it('사진·GIF만 고르면 기다리지 않고 그 자리에서 붙음', () => {
+    const { input } = setup()
+    fireEvent.change(input, { target: { files: [file('a.jpg', 'image/jpeg'), file('fun.gif', 'image/gif')] } })
+    expect(screen.getByText('사진/동영상 (2/12)')).toBeInTheDocument()
+    expect(h.videoLength).not.toHaveBeenCalled()
+  })
+
+  it('동영상 길이를 읽는 동안: 올리기·추가 버튼이 잠겨 동영상이 빠진 채 올라가지 않고, 끝나면 풀려 함께 올라감', async () => {
+    let finish!: (error: string | null) => void
+    h.videoLength.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const { input, user, onPostCreate } = setup()
+    await user.type(screen.getByRole('textbox'), '서울 좋아요')
+    await user.upload(input, file('clip.mp4', 'video/mp4'))
+
+    const submit = screen.getByRole('button', { name: /게시물 올리기/ })
+    expect(submit).toBeDisabled()
+    expect(screen.getByRole('button', { name: '추가' })).toBeDisabled()
+    await user.click(submit)
+    expect(h.uploads).toEqual([])
+    expect(h.inserts).toEqual([])
+
+    await act(async () => finish(null))
+    expect(submit).toBeEnabled()
+    expect(screen.getByRole('button', { name: '추가' })).toBeEnabled()
+    expect(screen.getByText('사진/동영상 (1/12)')).toBeInTheDocument()
+    await user.click(submit)
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.uploads.map((u) => u.bucket)).toEqual(['post-videos'])
+  })
+
+  it('창이 닫힌 뒤 끝난 길이 검사는 알리지도, 붙이지도(미리보기 주소를 만들지도) 않음', async () => {
+    const finish: ((error: string | null) => void)[] = []
+    h.videoLength.mockImplementation(() => new Promise((resolve) => { finish.push(resolve) }))
+    const { input, user, unmount } = setup()
+    await user.upload(input, [file('long.mp4', 'video/mp4'), file('ok.mp4', 'video/mp4')])
+    unmount()
+    await act(async () => {
+      finish[0]('long.mp4: 동영상은 1분까지 올릴 수 있습니다.')
+      finish[1](null)
+    })
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 
   it('고른 뒤 input을 비워 같은 파일을 다시 골라도 onChange가 옴', async () => {

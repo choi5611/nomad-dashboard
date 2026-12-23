@@ -6,7 +6,7 @@ import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
-import { compressImage, extensionOf, mediaFileError } from "@/utils/media"
+import { compressImage, extensionOf, mediaFileError, videoLengthError } from "@/utils/media"
 import { userErrorMessage } from "@/utils/errorMessage"
 
 interface WritePostFormProps {
@@ -41,20 +41,37 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
   const discoveredCity = useStore((state) => state.discoveredCity)
   const registerCity = useStore((state) => state.registerCity)
 
+  // 동영상 길이(1분)를 읽는 중. 그동안 추가·올리기를 잠가 동영상이 빠진 채 올라가거나 12개를 넘지 않게
+  const [checkingVideo, setCheckingVideo] = useState(false)
+  const mountedRef = useRef(true)
+
   useEffect(() => {
+    mountedRef.current = true
     const urls = createdUrlsRef.current
-    return () => urls.forEach(url => URL.revokeObjectURL(url))
+    return () => {
+      mountedRef.current = false
+      urls.forEach(url => URL.revokeObjectURL(url))
+    }
   }, [])
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files || [])
     e.target.value = "" // 같은 파일을 다시 골라도 onChange가 오게
 
-    const files: File[] = []
+    let files: File[] = []
     for (const file of picked) {
       const error = mediaFileError(file)
       if (error) toast.error(error)
       else files.push(file)
+    }
+    // 사진·GIF만이면 기다리지 않음. 동영상이 섞이면 고른 순서대로 붙이려고 함께 기다림
+    if (files.some(file => file.type.startsWith('video/'))) {
+      setCheckingVideo(true)
+      const errors = await Promise.all(files.map(file => file.type.startsWith('video/') ? videoLengthError(file) : null))
+      if (!mountedRef.current) return // 창이 닫힌 뒤 끝난 검사
+      setCheckingVideo(false)
+      errors.forEach(error => error && toast.error(error))
+      files = files.filter((_, i) => !errors[i])
     }
     if (files.length === 0) return
 
@@ -231,6 +248,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
+                disabled={checkingVideo}
                 className="aspect-square bg-white/5 hover:bg-white/10 border border-white/10 border-dashed rounded-xl flex flex-col items-center justify-center text-white/50 hover:text-cyan-400 transition-all"
               >
                 <ImagePlus className="w-6 h-6 mb-1" />
@@ -273,7 +291,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
 
         <button 
           type="submit"
-          disabled={loading || !content.trim()}
+          disabled={loading || checkingVideo || !content.trim()}
           className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-2xl transition-all shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
         >
           {loading ? (

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { avatarSrc, compressImage, extensionOf, isAllowedAvatarUrl, mediaFileError, postMediaKind } from './media'
+import { avatarSrc, compressImage, extensionOf, isAllowedAvatarUrl, mediaFileError, mp4Duration, postMediaKind, videoLengthError } from './media'
+// ffmpeg로 만든 실제 파일: 아이폰처럼 mdat 뒤에 moov가 있는 HEVC MOV 75초, moov가 앞에 있는 H.264 MP4 60초
+import hevc75sMov from '@/test/fixtures/hevc-75s.mov?inline'
+import h264_60sMp4 from '@/test/fixtures/h264-60s-faststart.mp4?inline'
 
 const MB = 1024 * 1024
 const PROJECT = 'https://proj.supabase.co'
@@ -174,5 +177,144 @@ describe('compressImage: 실제로 만든 형식으로 이름·type', () => {
     })
     await expect(compressImage(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))).rejects.toBeTruthy()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:src')
+  })
+})
+
+// jsdom Blob에는 arrayBuffer가 없다 (브라우저엔 있음)
+Blob.prototype.arrayBuffer ??= function (this: Blob) {
+  return new Promise<ArrayBuffer>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as ArrayBuffer)
+    reader.readAsArrayBuffer(this)
+  })
+}
+
+const fromDataUrl = (url: string) => Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))
+
+/** MP4 상자: 크기(4) + 이름(4) + 내용 */
+function box(type: string, ...parts: Uint8Array[]) {
+  const size = 8 + parts.reduce((n, p) => n + p.length, 0)
+  const out = new Uint8Array(size)
+  new DataView(out.buffer).setUint32(0, size)
+  out.set([...type].map((c) => c.charCodeAt(0)), 4)
+  parts.reduce((at, p) => (out.set(p, at), at + p.length), 8)
+  return out
+}
+
+/** mvhd 내용 (버전 0: 4바이트 길이, 버전 1: 8바이트 길이) */
+function mvhd(version: 0 | 1, timescale: number, duration: number) {
+  const body = new Uint8Array(version ? 120 : 108)
+  const v = new DataView(body.buffer)
+  v.setUint8(0, version)
+  if (version) {
+    v.setUint32(20, timescale)
+    v.setBigUint64(24, BigInt(duration))
+  } else {
+    v.setUint32(12, timescale)
+    v.setUint32(16, duration)
+  }
+  return box('mvhd', body)
+}
+
+describe('mp4Duration: MP4·MOV 머리글(moov/mvhd)의 길이', () => {
+  it('실제 파일: mdat 뒤에 moov가 있는 HEVC MOV 75초, moov가 앞에 있는 MP4 60초', async () => {
+    expect(await mp4Duration(new Blob([fromDataUrl(hevc75sMov)]))).toBe(75)
+    expect(await mp4Duration(new Blob([fromDataUrl(h264_60sMp4)]))).toBe(60)
+  })
+
+  it('버전 1 mvhd와 4GB 넘는 상자(64비트 크기)도 따라감', async () => {
+    const bigMdat = new Uint8Array(16 + 4)
+    const v = new DataView(bigMdat.buffer)
+    v.setUint32(0, 1)
+    bigMdat.set([...'mdat'].map((c) => c.charCodeAt(0)), 4)
+    v.setBigUint64(8, BigInt(bigMdat.length))
+    const file = new Blob([box('ftyp', new Uint8Array(8)), bigMdat, box('moov', mvhd(1, 600, 600 * 90))])
+    expect(await mp4Duration(file)).toBe(90)
+  })
+
+  it('moov 안에서 mvhd 앞의 다른 상자를 건너뜀', async () => {
+    const file = new Blob([box('moov', box('udta', new Uint8Array(30)), mvhd(0, 1000, 61500))])
+    expect(await mp4Duration(file)).toBe(61.5)
+  })
+
+  it.each([
+    ['조각난 MP4 (mvhd 길이 0)', [box('moov', mvhd(0, 1000, 0))]],
+    ['길이 모름 (전부 1)', [box('moov', mvhd(0, 1000, 0xffffffff))]],
+    ['moov 없음', [box('ftyp', new Uint8Array(8)), box('mdat', new Uint8Array(100))]],
+    ['MP4가 아님 (WebM 머리)', [new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42])]],
+    ['빈 파일', []],
+    ['깨진 상자 크기 (8보다 작음)', [new Uint8Array([0, 0, 0, 3, 0x6d, 0x6f, 0x6f, 0x76])]],
+    ['mvhd에서 잘린 파일', [fromDataUrl(h264_60sMp4).slice(0, 32 + 8 + 8 + 10)]],
+  ])('%s → null (던지지 않음)', async (_, parts) => {
+    expect(await mp4Duration(new Blob(parts as BlobPart[]))).toBeNull()
+  })
+})
+
+describe('videoLengthError: 동영상은 1분까지 (61초 넘는 것만 막음)', () => {
+  // jsdom은 동영상을 읽지 않는다: src를 넣으면 meta대로 loadedmetadata(duration)·error를 흉내 내거나('never') 아무 일도 없게
+  let meta: number | 'error' | 'never'
+  beforeEach(() => {
+    meta = 30
+    URL.createObjectURL = vi.fn(() => 'blob:video')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockImplementation(() => meta as number)
+    vi.spyOn(HTMLMediaElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLMediaElement) {
+      if (meta === 'never') return
+      setTimeout(() => this.dispatchEvent(new Event(meta === 'error' ? 'error' : 'loadedmetadata')))
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const mp4 = (name = 'clip.mp4') => new File(['x'], name, { type: 'video/mp4' })
+
+  it.each([60, 60.04, 60.5, 61])('%s초 → 통과 (딱 1분 영상이 60.0x초로 나와도)', async (seconds) => {
+    meta = seconds
+    expect(await videoLengthError(mp4())).toBeNull()
+  })
+
+  it.each([61.01, 75, 3600])('%s초 → 막고 "동영상은 1분까지" 안내', async (seconds) => {
+    meta = seconds
+    expect(await videoLengthError(mp4('long.mp4'))).toBe('long.mp4: 동영상은 1분까지 올릴 수 있습니다.')
+  })
+
+  it('읽은 뒤 미리 만든 주소를 해제', async () => {
+    await videoLengthError(mp4())
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:video')
+  })
+
+  it('브라우저가 못 여는 코덱(HEVC MOV를 HEVC 없는 크롬에서) → 머리글에서 75초를 읽어 막음', async () => {
+    meta = 'error'
+    const file = new File([fromDataUrl(hevc75sMov)], 'IMG_0001.MOV', { type: 'video/quicktime' })
+    expect(await videoLengthError(file)).toMatch(/IMG_0001\.MOV.*1분까지/)
+  })
+
+  it('브라우저가 Infinity를 주는 MP4 → 머리글에서 길이를 읽음 (75초 막힘, 60초 통과)', async () => {
+    meta = Infinity
+    expect(await videoLengthError(new File([fromDataUrl(hevc75sMov)], 'a.mp4', { type: 'video/mp4' }))).toMatch(/1분까지/)
+    expect(await videoLengthError(new File([fromDataUrl(h264_60sMp4)], 'b.mp4', { type: 'video/mp4' }))).toBeNull()
+  })
+
+  it.each([
+    ['녹화한 WebM (duration Infinity)', Infinity, 'video/webm'],
+    ['못 여는 WebM', 'error', 'video/webm'],
+    ['못 열고 머리글도 없는 MP4', 'error', 'video/mp4'],
+  ] as const)('길이를 모름: %s → 통과', async (_, result, type) => {
+    meta = result
+    expect(await videoLengthError(new File(['not a video'], 'x', { type }))).toBeNull()
+  })
+
+  it('메타데이터가 끝내 안 오면 5초 뒤 길이 모름으로 통과 (그 전엔 기다림)', async () => {
+    vi.useFakeTimers()
+    meta = 'never'
+    let result: string | null | undefined
+    void videoLengthError(new File(['x'], 'a.webm', { type: 'video/webm' })).then((r) => (result = r))
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(result).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(result).toBeNull()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:video')
   })
 })
