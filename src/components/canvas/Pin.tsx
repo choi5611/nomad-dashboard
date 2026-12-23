@@ -1,4 +1,4 @@
-import { useRef, useMemo, useEffect } from 'react'
+import { useRef, useMemo, useEffect, useState } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { getPositionFromLatLon, labelDistanceFactor } from './math'
@@ -21,9 +21,10 @@ const HITBOX_GEOMETRY = new THREE.SphereGeometry(0.3, 16, 16)
 
 export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion = false, onSelect }: PinProps) {
   const groupRef = useRef<THREE.Group>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<THREE.Mesh>(null)
   const labelShownRef = useRef<boolean | null>(null)
+  // 라벨(Html)은 보일 때만 그린다: 숨은 라벨도 Html이 매 프레임 화면 위치·크기·z-index를 계산해 DOM에 씀 (PERF-03)
+  const [labelShown, setLabelShown] = useState(false)
   const hoveredRef = useRef(false)
   const canvasHeight = useThree((s) => s.size.height)
   
@@ -37,7 +38,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
 
   // 렌더링 루프 (가시성 및 애니메이션 제어)
   useFrame(({ camera, clock }) => {
-    if (!groupRef.current || !contentRef.current) return
+    if (!groupRef.current) return
 
     // 1. 핀의 월드 좌표 가져오기
     groupRef.current.getWorldPosition(vecA)
@@ -48,11 +49,10 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
     const dot = vecB.dot(vecC)
     
     const isVisible = dot < -0.15
-    // 바뀔 때만 DOM에 씀 (핀 수 × 매 프레임 style 대입 방지)
+    // 바뀔 때만 상태를 바꿈 (매 프레임 다시 렌더링하지 않음)
     if (labelShownRef.current !== isVisible) {
       labelShownRef.current = isVisible
-      contentRef.current.style.visibility = isVisible ? 'visible' : 'hidden'
-      contentRef.current.style.opacity = isVisible ? '1' : '0'
+      setLabelShown(isVisible)
       // 가리킨 채로 지구 뒤로 돌아가면 더는 누를 수 없으므로 커서도 되돌림
       if (!isVisible && hoveredRef.current) {
         hoveredRef.current = false
@@ -107,13 +107,13 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
 
       {/* 3. HTML 라벨 & 아이콘 */}
       {/* occlude(핀마다 매 프레임 레이캐스트)는 쓰지 않음 — 위 useFrame의 내적 검사가 지구 뒤편 핀을 이미 숨김 */}
-      <Html 
+      {/* 다시 보일 때 새로 그리면 Html이 그 자리에서 현재 카메라로 위치를 계산해 넣음 (숨기 전 위치가 남지 않음) */}
+      {labelShown && <Html 
         distanceFactor={labelDistanceFactor(canvasHeight)} 
         center 
         style={{ pointerEvents: 'none' }}
       >
         <div 
-          ref={contentRef}
           className="flex flex-col items-center select-none -translate-y-[55%]"
         >
           {/* 타이틀 뱃지 디자인 고도화 */}
@@ -142,7 +142,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
             />
           </div>
         </div>
-      </Html>
+      </Html>}
 
       {/* 클릭 판정용 히트박스 */}
       <mesh 

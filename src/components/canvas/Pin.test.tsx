@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { Profiler } from 'react'
 import * as THREE from 'three'
 import { renderR3F } from '@/test/r3f'
 import { getPositionFromLatLon, labelDistanceFactor } from './math'
@@ -68,33 +69,93 @@ describe('Pin 지오메트리 공유 (PERF-04)', () => {
 })
 
 describe('Pin 라벨 표시 (PERF-03)', () => {
-  it('보임 여부가 그대로면 매 프레임 style을 쓰지 않고, 바뀔 때만 쓴다', async () => {
-    const r = await renderR3F(<Pin {...FRONT} label="Seoul" />)
-    await r.step()
-    const label = document.body.querySelector<HTMLDivElement>('.select-none')!
-    expect(label.style.visibility).toBe('visible')
+  const label = () => document.body.querySelector<HTMLDivElement>('.select-none')
+  // drei Html이 화면 위치를 쓰는 바깥 div (body > div[transform] > div[center] > 라벨)
+  const labelPos = () => {
+    const m = /translate3d\(([-\d.e]+)px,\s*([-\d.e]+)px/.exec(label()!.parentElement!.parentElement!.style.transform)!
+    return [Number(m[1]), Number(m[2])]
+  }
+  // 카메라를 옮기고 지구 중심을 보게 (자동 회전처럼 매 프레임 조금씩)
+  const orbit = (cam: THREE.Camera, x: number, y: number, z: number) => {
+    cam.position.set(x, y, z)
+    cam.lookAt(0, 0, 0)
+  }
 
-    const writes: string[] = []
-    const real = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(label.style), 'visibility')!
-    Object.defineProperty(label.style, 'visibility', {
-      configurable: true,
-      get: () => real.get!.call(label.style),
-      set: (v: string) => { writes.push(v); real.set!.call(label.style, v) },
-    })
+  it('숨은(지구 뒤편) 라벨은 그리지 않아, 카메라가 매 프레임 움직여도 Html이 위치를 계산하지 않는다', async () => {
+    const r = await renderR3F(<Pin lat={0} lng={90} label="뒤" />)
+    const cam = r.state().camera
+    // Html은 매 프레임 위치를 계산할 때마다 camera.updateMatrixWorld()를 부름 (핀 쪽 코드는 부르지 않음)
+    const htmlFrames = vi.spyOn(cam, 'updateMatrixWorld')
+    for (let i = 1; i <= 10; i++) {
+      orbit(cam, Math.sin(i * 0.01) * 20, 0, Math.cos(i * 0.01) * 20)
+      await r.step()
+    }
+    expect(htmlFrames).not.toHaveBeenCalled()
+    expect(label()).toBeNull()
+    await r.unmount()
+  })
+
+  it('보이는 라벨은 그대로 매 프레임 카메라를 따라간다', async () => {
+    const r = await renderR3F(<Pin {...FRONT} label="앞" />)
+    const cam = r.state().camera
+    await r.step()
+    const htmlFrames = vi.spyOn(cam, 'updateMatrixWorld')
+    for (let i = 1; i <= 10; i++) {
+      orbit(cam, Math.sin(i * 0.01) * 20, 0, Math.cos(i * 0.01) * 20)
+      await r.step()
+    }
+    expect(label()).toHaveTextContent('앞')
+    expect(htmlFrames).toHaveBeenCalledTimes(10)
+    await r.unmount()
+  })
+
+  it('보임 여부가 그대로면 다시 렌더링하지 않고, 바뀔 때만 한 번씩', async () => {
+    let commits = 0
+    const r = await renderR3F(
+      <Profiler id="pin" onRender={(_id, phase) => void (phase === 'update' && commits++)}>
+        <Pin {...FRONT} label="A" />
+      </Profiler>,
+    )
+    await r.step() // 첫 프레임: 보임 → 라벨을 그림
+    expect(label()).not.toBeNull()
+    commits = 0
 
     await r.step(5)
-    expect(writes).toEqual([])
+    expect(commits).toBe(0)
 
-    // 지구 반대편으로 돌아가면 한 번만 숨김
     r.state().camera.position.set(0, 0, -20)
     await r.step(5)
-    expect(writes).toEqual(['hidden'])
-    expect(label.style.opacity).toBe('0')
+    expect(commits).toBe(1)
+    expect(label()).toBeNull()
 
     r.state().camera.position.set(0, 0, 20)
     await r.step(3)
-    expect(writes).toEqual(['hidden', 'visible'])
-    expect(label.style.opacity).toBe('1')
+    expect(commits).toBe(2)
+    expect(label()).not.toBeNull()
+    await r.unmount()
+  })
+
+  it('엣지: 숨었다 다시 보이면 처음 그릴 때부터 지금 카메라 기준 위치 (숨기 전 위치가 남지 않음)', async () => {
+    const r = await renderR3F(<Pin {...FRONT} label="A" />)
+    const cam = r.state().camera
+    await r.step(2)
+    // 정면 → 캔버스(800×600) 가운데
+    expect(labelPos()[0]).toBeCloseTo(400)
+    expect(labelPos()[1]).toBeCloseTo(300)
+
+    orbit(cam, 0, 0, -20)
+    await r.step()
+    expect(label()).toBeNull()
+
+    // 비스듬히 위에서 보는 자리로 (핀은 보이지만 화면 가운데가 아님)
+    orbit(cam, 6, 4, 18)
+    cam.updateMatrixWorld() // 실제 렌더러는 그 프레임을 그리며 카메라 행렬을 갱신함 (테스트의 가짜 렌더러는 안 함)
+    await r.step()
+    const expected = getPositionFromLatLon(FRONT.lat, FRONT.lng, 5.05).project(cam)
+    const [x, y] = labelPos()
+    expect(x).toBeCloseTo(expected.x * 400 + 400, 1)
+    expect(y).toBeCloseTo(-expected.y * 300 + 300, 1)
+    expect(Math.abs(x - 400) + Math.abs(y - 300)).toBeGreaterThan(20)
     await r.unmount()
   })
 })
@@ -228,7 +289,9 @@ describe('Pin 라벨 크기는 캔버스 높이에 비례 (화면 크기와 상�
   // drei Html이 바깥 div transform에 쓰는 배율
   async function labelScale(size: { width: number; height: number }) {
     const r = await renderR3F(<Pin {...FRONT} label="A" />, { size })
-    await r.step(2)
+    // 첫 프레임에 보임을 알고 라벨을 그리고(React 반영은 프레임 뒤), 다음 프레임에 Html이 크기를 씀
+    await r.step()
+    await r.step()
     const style = Array.from(document.body.querySelectorAll('div')).map((d) => d.getAttribute('style') ?? '').find((st) => st.includes('scale('))!
     await r.unmount()
     return Number(/scale\(([\d.]+)\)/.exec(style)![1])
