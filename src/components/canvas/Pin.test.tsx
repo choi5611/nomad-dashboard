@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
 import { renderR3F } from '@/test/r3f'
-import { getPositionFromLatLon } from './math'
+import { getPositionFromLatLon, labelDistanceFactor } from './math'
 import Pin from './Pin'
 
 vi.mock('./math', async (importOriginal) => {
@@ -221,5 +221,35 @@ describe('Pin 동작 줄이기 (A11Y-04)', () => {
     expect(new Set(scales).size).toBe(1)
     expect(scales[0]).toBeCloseTo(0.8 + 4 / 8) // 맥동 1배 × (0.8 + 활동량 비율)
     expect(opacity).toBeCloseTo(0.25)
+  })
+})
+
+describe('Pin 라벨 크기는 캔버스 높이에 비례 (화면 크기와 상관없이 지구본 대비 크기 유지)', () => {
+  // drei Html이 바깥 div transform에 쓰는 배율
+  async function labelScale(size: { width: number; height: number }) {
+    const r = await renderR3F(<Pin {...FRONT} label="A" />, { size })
+    await r.step(2)
+    const style = Array.from(document.body.querySelectorAll('div')).map((d) => d.getAttribute('style') ?? '').find((st) => st.includes('scale('))!
+    await r.unmount()
+    return Number(/scale\(([\d.]+)\)/.exec(style)![1])
+  }
+
+  it('기준 높이 720px에서는 예전 크기(distanceFactor 8) 그대로, 그 밖은 높이에 비례', () => {
+    expect(labelDistanceFactor(720)).toBe(8)
+    expect(labelDistanceFactor(792)).toBeCloseTo(8.8)
+    expect(labelDistanceFactor(612)).toBeCloseTo(6.8)
+  })
+
+  it('엣지: 아주 낮은 화면은 0.75배, 높은 화면은 1.15배에서 멈춘다 (글자가 읽을 수 없게 작아지거나, 큰 모니터에서 라벨끼리 겹치지 않게)', () => {
+    expect(labelDistanceFactor(300)).toBe(6)
+    expect(labelDistanceFactor(1080)).toBeCloseTo(9.2)
+    expect(labelDistanceFactor(4000)).toBeCloseTo(9.2)
+  })
+
+  it('실제 라벨: 같은 카메라 거리에서 높이 792 캔버스의 라벨은 720의 1.1배, 폭만 다른 화면은 같은 크기', async () => {
+    const base = await labelScale({ width: 1280, height: 720 })
+    expect(await labelScale({ width: 1408, height: 792 }) / base).toBeCloseTo(1.1)
+    // 막혀야 함: 폭은 크기를 바꾸지 않는다 (지구본 크기는 높이로 정해짐)
+    expect(await labelScale({ width: 375, height: 720 }) / base).toBeCloseTo(1)
   })
 })

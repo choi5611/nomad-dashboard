@@ -6,6 +6,7 @@ import { useStore } from '@/store/useStore'
 import { CameraControlsImpl } from '@react-three/drei'
 import Dialog from '@/components/ui/Dialog'
 import Scene, { SceneContent } from './Scene'
+import { cityCameraDistance } from './math'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 // 지구본이 받은 '동작 줄이기' 값
@@ -265,5 +266,60 @@ describe('Scene 동작 줄이기 (A11Y-04)', () => {
     const r = await renderContent()
     expect(globeReduced).toBe(true)
     await r.unmount()
+  })
+})
+
+describe('Scene 세로로 긴 화면의 도시 카메라 거리 (지구본 양옆이 잘리지 않게)', () => {
+  const almaty = { name: 'Almaty', lat: 43.2, lng: 76.9, timezone: 'Asia/Almaty', countryCode: 'KZ', currencyCode: 'KZT' }
+  // 화면에 그려지는 지구본 지름(px): 높이/tan(fov/2) · R/√(d²−R²)
+  const globePx = (h: number, d: number) => (h / Math.tan(Math.PI / 8)) * (5 / Math.sqrt(d * d - 25))
+
+  it('가로 화면·태블릿은 예전 거리 12 그대로', () => {
+    expect(cityCameraDistance(1280 / 720)).toBe(12)
+    expect(cityCameraDistance(1920 / 1080)).toBe(12)
+    expect(cityCameraDistance(768 / 1024)).toBe(12)
+  })
+
+  it('휴대폰은 뒤로 빼서 지구본 지름이 화면 폭의 1.5배 (예전 거리 12면 2배 가까이)', () => {
+    for (const [w, h] of [[375, 667], [390, 844], [320, 568]]) {
+      const d = cityCameraDistance(w / h)
+      expect(d).toBeGreaterThan(12)
+      expect(globePx(h, d) / w).toBeCloseTo(1.5)
+      expect(globePx(h, 12) / w).toBeGreaterThan(1.9)
+    }
+  })
+
+  async function selectOn(size: { width: number; height: number }) {
+    vi.useRealTimers()
+    useStore.setState({ selectedCity: null })
+    const setLookAt = vi.spyOn(CameraControlsImpl.prototype, 'setLookAt')
+    const r = await renderR3F(<SceneContent />, { size })
+    await r.step(2)
+    setLookAt.mockClear()
+    await act(async () => useStore.setState({ selectedCity: almaty }))
+    const [x, y, z] = setLookAt.mock.calls[0] as number[]
+    return { r, setLookAt, distance: Math.hypot(x, y, z) }
+  }
+
+  it('실제 카메라: 휴대폰 캔버스에서 도시를 고르면 그 거리로, 데스크톱은 12로 간다', async () => {
+    const phone = await selectOn({ width: 375, height: 667 })
+    expect(phone.distance).toBeCloseTo(cityCameraDistance(375 / 667))
+    expect(phone.distance).toBeGreaterThan(14) // 375×667이면 약 15.2 (예전엔 12)
+    await phone.r.unmount()
+    phone.setLookAt.mockRestore()
+    const desk = await selectOn({ width: 1280, height: 720 })
+    expect(desk.distance).toBeCloseTo(12)
+    await desk.r.unmount()
+    desk.setLookAt.mockRestore()
+  })
+
+  it('막혀야 함: 고른 뒤 캔버스 크기만 바뀌면(휴대폰 주소창 접힘) 카메라가 다시 날아가지 않는다', async () => {
+    const { r, setLookAt } = await selectOn({ width: 375, height: 667 })
+    setLookAt.mockClear()
+    await act(async () => r.state().setSize(375, 720))
+    await r.step(2)
+    expect(setLookAt).not.toHaveBeenCalled()
+    await r.unmount()
+    setLookAt.mockRestore()
   })
 })

@@ -1,13 +1,16 @@
-import { Canvas, useFrame } from "@react-three/fiber"
+import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { CameraControls, Stars } from "@react-three/drei"
 import { Suspense, useRef, useEffect, useState, useSyncExternalStore } from "react"
 import Globe from "./Globe"
 import { useStore } from "@/store/useStore"
-import { getPositionFromLatLon } from "./math"
+import { getPositionFromLatLon, cityCameraDistance } from "./math"
+import type { PerspectiveCamera } from "three"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
 export function SceneContent() {
   const cameraControlsRef = useRef<CameraControls>(null)
+  // 크기는 도시를 고를 때만 읽음 (구독하면 휴대폰 주소창이 접힐 때마다 카메라가 다시 날아감)
+  const getThree = useThree((s) => s.get)
   const pauseRotation = useStore((state) => state.pauseRotation)
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const isChatOpen = useStore((state) => state.isChatOpen)
@@ -30,8 +33,8 @@ export function SceneContent() {
   useEffect(() => {
     if (!cameraControlsRef.current) return
 
-    // 기본 카메라 위치 (지구로부터 거리 12)
-    const distance = 12
+    const { size, camera } = getThree()
+    const distance = cityCameraDistance(size.width / size.height, (camera as PerspectiveCamera).fov)
     let targetX = 0
     const targetY = 0
     const targetZ = 0
@@ -57,7 +60,7 @@ export function SceneContent() {
       // 포커싱 후 잠시 멈춤
       pauseRotation()
     }
-  }, [selectedCity, isSidebarOpen, isChatOpen, isMobile, pauseRotation, reducedMotion])
+  }, [selectedCity, isSidebarOpen, isChatOpen, isMobile, pauseRotation, reducedMotion, getThree])
 
   // 3. 사용자 조작이 끝나면 자동 회전 일시정지 (코드로 움직일 때는 controlend가 안 나옴)
   useEffect(() => {

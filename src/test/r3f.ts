@@ -10,7 +10,10 @@ extend(THREE as never)
  * WebGL이 없는 jsdom에서 R3F 트리를 실제 reconciler·useFrame으로 돌린다.
  * 렌더러는 아무것도 그리지 않는 가짜이고, 프레임은 step()으로 직접 넘긴다.
  */
-export async function renderR3F(ui: ReactNode, { dpr }: { dpr?: number | [number, number] } = {}) {
+export async function renderR3F(
+  ui: ReactNode,
+  { dpr, size = { width: 800, height: 600 } }: { dpr?: number | [number, number]; size?: { width: number; height: number } } = {},
+) {
   const canvas = document.createElement('canvas')
   document.body.appendChild(canvas)
   const gl = { render() {}, setPixelRatio() {}, setSize() {}, domElement: canvas } as unknown as THREE.WebGLRenderer
@@ -21,7 +24,7 @@ export async function renderR3F(ui: ReactNode, { dpr }: { dpr?: number | [number
       gl,
       dpr,
       frameloop: 'never',
-      size: { width: 800, height: 600, top: 0, left: 0 },
+      size: { ...size, top: 0, left: 0 },
       camera: { position: [0, 0, 20], fov: 45 },
     })
     store = root.render(ui)

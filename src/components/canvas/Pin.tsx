@@ -1,7 +1,7 @@
 import { useRef, useMemo, useEffect } from 'react'
 import { Html } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
-import { getPositionFromLatLon } from './math'
+import { useFrame, useThree } from '@react-three/fiber'
+import { getPositionFromLatLon, labelDistanceFactor } from './math'
 import { MapPin } from 'lucide-react'
 import * as THREE from 'three'
 
@@ -25,6 +25,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
   const glowRef = useRef<THREE.Mesh>(null)
   const labelShownRef = useRef<boolean | null>(null)
   const hoveredRef = useRef(false)
+  const canvasHeight = useThree((s) => s.size.height)
   
   // 지표면에서 약간 띄우기
   const position = useMemo(() => getPositionFromLatLon(lat, lng, 5.05), [lat, lng])
@@ -107,7 +108,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
       {/* 3. HTML 라벨 & 아이콘 */}
       {/* occlude(핀마다 매 프레임 레이캐스트)는 쓰지 않음 — 위 useFrame의 내적 검사가 지구 뒤편 핀을 이미 숨김 */}
       <Html 
-        distanceFactor={8} 
+        distanceFactor={labelDistanceFactor(canvasHeight)} 
         center 
         style={{ pointerEvents: 'none' }}
       >
