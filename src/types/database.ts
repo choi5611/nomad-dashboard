@@ -514,12 +514,14 @@ export type Database = {
           avatar_url: string | null
           badges: Json | null
           bio: string | null
+          country_changes: number
           country_code: string | null
           country_since: string | null
           created_at: string
           id: string
           is_private_log: boolean | null
           is_stealth_mode: boolean | null
+          signup_country: string | null
           updated_at: string | null
           username: string
           username_updated_at: string | null
@@ -530,12 +532,14 @@ export type Database = {
           avatar_url?: string | null
           badges?: Json | null
           bio?: string | null
+          country_changes?: number
           country_code?: string | null
           country_since?: string | null
           created_at?: string
           id: string
           is_private_log?: boolean | null
           is_stealth_mode?: boolean | null
+          signup_country?: string | null
           updated_at?: string | null
           username: string
           username_updated_at?: string | null
@@ -545,12 +549,14 @@ export type Database = {
           avatar_url?: string | null
           badges?: Json | null
           bio?: string | null
+          country_changes?: number
           country_code?: string | null
           country_since?: string | null
           created_at?: string
           id?: string
           is_private_log?: boolean | null
           is_stealth_mode?: boolean | null
+          signup_country?: string | null
           updated_at?: string | null
           username?: string
           username_updated_at?: string | null
