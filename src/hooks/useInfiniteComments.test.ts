@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useInfiniteComments } from './useInfiniteComments'
 
 // 페이지마다 select에 넘긴 옵션(count)을 기록. 댓글 25개 = 10·10·5
-const h = vi.hoisted(() => ({ selectOptions: [] as unknown[] }))
+const h = vi.hoisted(() => ({ selectOptions: [] as unknown[], blocked: new Set<string>() }))
+vi.mock('./useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.blocked }) }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => {
@@ -24,7 +25,7 @@ vi.mock('@/lib/supabase', () => ({
           return q
         },
         then: (resolve: (v: unknown) => void) => {
-          const data = Array.from({ length: 25 }, (_, i) => ({ id: `c${i}` })).slice(range[0], range[1] + 1)
+          const data = Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, author: { id: i % 2 ? 'blocked' : 'a' } })).slice(range[0], range[1] + 1)
           resolve({ data, error: null, count: options?.count === 'exact' ? 25 : null })
         },
       }
@@ -49,5 +50,17 @@ describe('useInfiniteComments (PERF-17)', () => {
     expect(result.current.data!.pages.map((p) => p.comments.length)).toEqual([10, 10, 5])
     expect(result.current.data!.pages[0].totalCount).toBe(25)
     expect(result.current.hasNextPage).toBe(false)
+  })
+
+  it('차단한 사람의 댓글은 빼고, 페이지·전체 개수는 받은 그대로 (D-44)', async () => {
+    h.blocked = new Set(['blocked'])
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => ({ ...useInfiniteComments('p2') }), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(result.current.data!.pages[0].comments.map((c) => c.id)).toEqual(['c0', 'c2', 'c4', 'c6', 'c8'])
+    expect(result.current.data!.pages[0].totalCount).toBe(25)
+    expect(result.current.hasNextPage).toBe(true)
   })
 })

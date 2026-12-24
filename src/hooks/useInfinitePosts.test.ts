@@ -8,7 +8,8 @@ import { useInfinitePosts, updateCachedPost, type FeedPost } from './useInfinite
 
 // supabase.from(table)의 체인 호출을 기록하고, 테이블마다 테스트가 정한 행을 돌려준다 (sent: 실제로 보낸 요청 순서)
 type Call = { table: string; ops: unknown[][] }
-const h = vi.hoisted(() => ({ calls: [] as Call[], sent: [] as string[], rows: {} as Record<string, unknown[]> }))
+const h = vi.hoisted(() => ({ calls: [] as Call[], sent: [] as string[], rows: {} as Record<string, unknown[]>, blocked: new Set<string>() }))
+vi.mock('./useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.blocked }) }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
@@ -46,7 +47,31 @@ beforeEach(() => {
   h.calls = []
   h.sent = []
   h.rows = {}
+  h.blocked = new Set()
   useAuth.setState({ user: { id: 'me' } as User })
+})
+
+describe('useInfinitePosts 차단한 사람의 글 (D-44)', () => {
+  it('되어야 함: 내가 차단한 사람의 글은 빼고, 다음 페이지 커서는 받은 그대로', async () => {
+    h.blocked = new Set(['blocked'])
+    h.rows = { searchable_posts: Array.from({ length: 10 }, (_, i) => ({ ...row(`p${i}`, 59 - i), author_id: i >= 8 ? 'blocked' : 'a' })) }
+    const { result } = setup({ category: 'all' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(result.current.data!.pages[0].map((p) => p.id)).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'])
+    // 마지막(차단한 사람의) 글 시각으로 다음 페이지를 받는다 (빼고 나서 셌으면 일찍 끝나거나 같은 글을 다시 받음)
+    expect(result.current.hasNextPage).toBe(true)
+    await act(() => result.current.fetchNextPage())
+    expect(ops('searchable_posts', 'lt')).toEqual([['lt', 'created_at', row('p9', 50).created_at]])
+  })
+
+  it('엣지: 차단한 사람이 없으면 그대로, 작성자를 모르는 글(null)도 그대로', async () => {
+    h.blocked = new Set(['someone'])
+    h.rows = { searchable_posts: [row('p1'), { ...row('p2'), author_id: null }] }
+    const { result } = setup({ category: 'all' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data!.pages[0].map((p) => p.id)).toEqual(['p1', 'p2'])
+  })
 })
 
 describe('useInfinitePosts 좋아요 여부 (PERF-05)', () => {

@@ -5,7 +5,7 @@ import { useStore } from '@/store/useStore'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import ChatSidebar from './ChatSidebar'
 
-const h = vi.hoisted(() => ({ mounts: [] as string[], cityArgs: [] as (string | undefined)[] }))
+const h = vi.hoisted(() => ({ mounts: [] as string[], cityArgs: [] as (string | undefined)[], noBlocks: new Set<string>() }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/store/useAuth', () => {
@@ -13,6 +13,7 @@ vi.mock('@/store/useAuth', () => {
   return { useAuth: (select?: (s: typeof state) => unknown) => (select ? select(state) : state) }
 })
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
+vi.mock('@/hooks/useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.noBlocks }) }))
 vi.mock('@/hooks/useCityChat', () => ({
   useCityChat: (city: string | undefined) => (h.cityArgs.push(city), { messages: [], onlineCount: 0, handleSendMessage: vi.fn(), loading: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() }),
 }))

@@ -450,6 +450,22 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
       await sending
     })
     expect(result.current.messages.map((m) => m.id)).toEqual(['phone-1'])
+    // 1:1 권한 오류 = 친구가 아닌 사이 (끊었거나 차단, 어느 쪽인지 드러내지 않음)
+    expect(toast.error).toHaveBeenCalledWith('친구에게만 메시지를 보낼 수 있어요')
+  })
+
+  it('막혀야 함: 방 메시지의 권한 오류는 친구 문구가 아니라 일반 안내', async () => {
+    const respond = holdInsert()
+    const { result } = renderHook(() => useMessages(groupChat, me))
+    let sending!: Promise<void>
+    act(() => {
+      sending = result.current.handleSendMessage('hello', '')
+    })
+    await act(async () => {
+      respond({ data: null, error: { code: '42501', message: 'rls' } })
+      await sending
+    })
+    expect(result.current.messages).toEqual([])
     expect(toast.error).toHaveBeenCalledWith('전송 실패: 이 작업을 할 권한이 없어요')
   })
 

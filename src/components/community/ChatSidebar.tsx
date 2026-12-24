@@ -12,6 +12,7 @@ import ChatTabSwitcher from "./ChatTabSwitcher"
 import CityChat from "./CityChat"
 import OpenChatRoomList from "./OpenChatRoomList"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useBlocks } from "@/hooks/useBlocks"
 
 export default function ChatSidebar() {
   // 쓰는 값만 구독: 스토어 전체를 구독하면 지구본을 돌릴 때마다(lastInteraction) 채팅 화면 전체가 다시 그려진다 (PERF-11)
@@ -35,6 +36,7 @@ export default function ChatSidebar() {
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
+  const { blockedIds } = useBlocks()
 
   // 도시 채팅 훅 — 채팅을 열었을 때만 기록·접속자·실시간을 받는다 (PERF-12, 도시 안 읽음은 useRealtimeSync가 따로 셈)
   const { 
@@ -149,6 +151,7 @@ export default function ChatSidebar() {
                 isFetchingNextPage={isFetchingNextPage}
                 onFetchNextPage={fetchNextPage}
                 onDeleteMessage={handleDeleteMessage}
+                blockedIds={blockedIds}
               />
             ) : activeTab === 'friends' ? (
               <div className="flex-1 flex flex-col p-4 overflow-hidden">

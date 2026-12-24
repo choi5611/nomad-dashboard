@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { avatarSrc } from "@/utils/media"
 import { useFriendship } from "@/hooks/useFriendship"
+import { useBlocks } from "@/hooks/useBlocks"
 import TravelLog from "./TravelLog"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { getFlagEmoji, countryLabel, countryHistory } from "@/types/city-chat"
@@ -13,6 +14,7 @@ import { formatDate } from "@/utils/formatDate"
 import UserProfileBioTab, { type ProfileDetail } from "./UserProfileBioTab"
 import UserProfileActivityTab from "./UserProfileActivityTab"
 import UserProfileFriendActions from "./UserProfileFriendActions"
+import UserProfileBlockAction from "./UserProfileBlockAction"
 
 interface UserProfileModalProps {
   userId: string
@@ -40,6 +42,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
   const profile = profileQuery.data
 
   const friendship = useFriendship(userId, isOpen)
+  const blocks = useBlocks()
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 열 때마다 탭을 처음으로, 나누기 전 동작 그대로 둠
@@ -188,8 +191,14 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
         </div>
 
         {/* Footer Action */}
+        {/* 차단한 사람에게는 친구 버튼 대신 "차단한 사용자" + 해제 */}
         {profile && friendship.isOther && (
-            <UserProfileFriendActions userId={userId} profile={profile} friendship={friendship} onClose={onClose} />
+            <>
+                {!blocks.blockedIds.has(userId) && (
+                    <UserProfileFriendActions userId={userId} profile={profile} friendship={friendship} onClose={onClose} />
+                )}
+                <UserProfileBlockAction userId={userId} username={profile.username} blocks={blocks} />
+            </>
         )}
     </Dialog>
   )

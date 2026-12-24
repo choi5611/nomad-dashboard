@@ -5,6 +5,7 @@ import { useStore } from "@/store/useStore"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { dayBreakLabel } from "@/utils/chatDate"
 import CityMessageItem from "./CityMessageItem"
+import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
 import type { CityMessage } from "@/types/city-chat"
 
@@ -22,6 +23,7 @@ interface CityChatProps {
   isFetchingNextPage: boolean
   onFetchNextPage: () => void
   onDeleteMessage: (id: string) => void
+  blockedIds?: ReadonlySet<string> // 내가 차단한 사람의 메시지는 접는다
 }
 
 export default function CityChat({
@@ -37,7 +39,8 @@ export default function CityChat({
   hasNextPage,
   isFetchingNextPage,
   onFetchNextPage,
-  onDeleteMessage
+  onDeleteMessage,
+  blockedIds
 }: CityChatProps) {
   const [inputValue, setInputValue] = useState("")
   const openLoginModal = useStore((s) => s.openLoginModal)
@@ -46,7 +49,8 @@ export default function CityChat({
   const [openedAt] = useState(() => Date.now())
   const isNew = (m: CityMessage) => new Date(m.created_at).getTime() > openedAt
   const isOwn = (m: CityMessage) => m.author_id === userId
-  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m))
+  const isBlocked = (m: CityMessage) => !!blockedIds?.has(m.author_id)
+  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m) && !isBlocked(m))
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
     ? `${lastIncoming.profiles?.username || "알 수 없음"}: ${lastIncoming.content}`
     : ""
@@ -108,16 +112,19 @@ export default function CityChat({
 
             {messages.map((msg, i) => {
               const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)
+              const item = (
+                <CityMessageItem
+                  message={msg}
+                  isOwn={isOwn(msg)}
+                  onProfileClick={onProfileClick}
+                  onDelete={onDeleteMessage}
+                  animate={isNew(msg)}
+                />
+              )
               return (
                 <Fragment key={msg.clientKey ?? msg.id}>
                   {day && <DayDivider label={day} />}
-                  <CityMessageItem
-                    message={msg}
-                    isOwn={isOwn(msg)}
-                    onProfileClick={onProfileClick}
-                    onDelete={onDeleteMessage}
-                    animate={isNew(msg)}
-                  />
+                  {isBlocked(msg) ? <BlockedFold>{item}</BlockedFold> : item}
                 </Fragment>
               )
             })}

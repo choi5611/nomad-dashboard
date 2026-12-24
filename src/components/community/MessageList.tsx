@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react"
 import { Loader2, ArrowDown } from "lucide-react"
 import MessageItem from "./MessageItem"
+import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
 import { dayBreakLabel } from "@/utils/chatDate"
 import type { DMMessage } from "@/types/message"
@@ -19,6 +20,7 @@ interface MessageListProps {
   sentinelRef: (node?: Element | null) => void
   isFetchingNextPage: boolean
   onDeleteMessage: (id: string) => void
+  blockedIds?: ReadonlySet<string> // 그룹방에서만: 내가 차단한 사람의 메시지는 접는다 (익명 라운지는 숨기지 않음)
 }
 
 const senderName = (m: DMMessage) => (m.is_anonymous ? m.nickname : m.sender?.username || m.nickname) || "알 수 없음"
@@ -35,12 +37,14 @@ export default function MessageList({
   onScrollToBottom,
   sentinelRef,
   isFetchingNextPage,
-  onDeleteMessage
+  onDeleteMessage,
+  blockedIds
 }: MessageListProps) {
   // 목록을 연 뒤에 온 메시지만 등장 애니메이션·스크린리더 안내 (기록·위로 불러온 옛 메시지는 조용히)
   const [openedAt] = useState(() => Date.now())
   const isNew = (m: DMMessage) => new Date(m.created_at).getTime() > openedAt
-  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m))
+  const isBlocked = (m: DMMessage) => !!blockedIds && blockedIds.has(m.sender_id || m.user_id || "")
+  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m) && !isBlocked(m))
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
     ? lastIncoming.content.startsWith('[SYSTEM]')
       ? lastIncoming.content.replace('[SYSTEM]', '').trim()
@@ -80,16 +84,19 @@ export default function MessageList({
 
             {messages.map((msg, i) => {
               const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)
+              const item = (
+                <MessageItem
+                  message={msg}
+                  isOwn={isOwn(msg)}
+                  isThemeAmber={isThemeAmber}
+                  onDelete={onDeleteMessage}
+                  animate={isNew(msg)}
+                />
+              )
               return (
                 <Fragment key={msg.clientKey ?? msg.id}>
                   {day && <DayDivider label={day} />}
-                  <MessageItem
-                    message={msg}
-                    isOwn={isOwn(msg)}
-                    isThemeAmber={isThemeAmber}
-                    onDelete={onDeleteMessage}
-                    animate={isNew(msg)}
-                  />
+                  {isBlocked(msg) ? <BlockedFold>{item}</BlockedFold> : item}
                 </Fragment>
               )
             })}

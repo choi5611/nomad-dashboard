@@ -1,4 +1,4 @@
-import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -25,7 +25,7 @@ vi.mock('@/lib/supabase', () => {
     const entry = { table, calls: [] as Call[] }
     h.log.push(entry)
     const b: Record<string, unknown> = {}
-    for (const m of ['select', 'eq', 'or', 'insert', 'update', 'delete']) {
+    for (const m of ['select', 'eq', 'or', 'order', 'insert', 'update', 'delete']) {
       b[m] = (...args: unknown[]) => {
         entry.calls.push([m, args])
         return b
@@ -68,6 +68,7 @@ let friendship: { id: string; status: string; user_id: string } | null
 
 // 기본 응답: 프로필은 바로, 친구 관계는 friendship 변수, 쓰기는 성공
 function defaultRespond(table: string, calls: Call[]): Promise<Res> {
+  if (table === 'user_blocks') return Promise.resolve({ data: [], error: null }) // 차단한 사람 없음
   if (table === 'profiles') {
     const id = calls.find(([m]) => m === 'eq')![1][1] as string
     return Promise.resolve({ data: profileRow(id), error: null })
@@ -387,5 +388,93 @@ describe('UserProfileModal dialog (A11Y-01)', () => {
     expect(await screen.findByRole('dialog', { name: /^name-b/ })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('UserProfileModal 차단 (D-44)', () => {
+  // 내 차단 목록: 조회는 blocks, 넣기·지우기는 기록하고 목록을 바꾼다 (insertError가 있으면 실패)
+  let blocks: { blocked_id: string; created_at: string; blocked: null }[]
+  let insertError: unknown
+  beforeEach(() => {
+    blocks = []
+    insertError = null
+    h.respond = (table, calls) => {
+      if (table !== 'user_blocks') return defaultRespond(table, calls)
+      const m = ops(calls)
+      if (m.includes('insert')) {
+        if (insertError) return Promise.resolve({ data: null, error: insertError })
+        const { blocked_id } = calls.find(([op]) => op === 'insert')![1][0] as { blocked_id: string }
+        blocks = [{ blocked_id, created_at: '2026-12-24T00:00:00Z', blocked: null }]
+        friendship = null // 서버가 친구 관계를 지움
+        return Promise.resolve({ data: null, error: null })
+      }
+      if (m.includes('delete')) {
+        blocks = []
+        return Promise.resolve({ data: null, error: null })
+      }
+      return Promise.resolve({ data: blocks, error: null })
+    }
+  })
+  const writes = (op: string) => h.log.filter((e) => e.table === 'user_blocks' && ops(e.calls).includes(op))
+
+  it('되어야 함: 확인 창(알림 안 감·바뀌는 것)을 거쳐 차단하면 blocked_id만 보내고, 친구 버튼 대신 "차단한 사용자"', async () => {
+    friendship = { id: 'f1', status: 'accepted', user_id: ME }
+    renderModal('a')
+    expect(await screen.findByText('ESTABLISH DIRECT LINK')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '차단하기' }))
+
+    const confirm = screen.getByRole('dialog', { name: 'name-a님을 차단할까요?' })
+    expect(confirm).toHaveTextContent('상대에게 알림이 가지 않아요')
+    expect(confirm).toHaveTextContent('친구 관계가 끊기고')
+    await userEvent.click(within(confirm).getByRole('button', { name: '차단하기' }))
+
+    expect(writes('insert')[0].calls).toContainEqual(['insert', [{ blocked_id: 'a' }]])
+    expect(toast.success).toHaveBeenCalledWith('name-a님을 차단했어요')
+    expect(await screen.findByText('차단한 사용자')).toBeInTheDocument()
+    expect(screen.queryByText('ESTABLISH DIRECT LINK')).toBeNull()
+    expect(screen.queryByText('SEND SIGNAL INVITATION')).toBeNull()
+    expect(screen.getByRole('button', { name: '차단 해제' })).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 확인 창에서 취소하면 아무것도 보내지 않는다', async () => {
+    renderModal('a')
+    await userEvent.click(await screen.findByRole('button', { name: '차단하기' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'name-a님을 차단할까요?' })).getByRole('button', { name: '취소' }))
+
+    expect(writes('insert')).toEqual([])
+    expect(screen.queryByText('차단한 사용자')).toBeNull()
+  })
+
+  it('막혀야 함: 차단이 실패하면 알리고 차단 전 화면 그대로', async () => {
+    insertError = { code: '42501', message: 'rls' }
+    renderModal('a')
+    await userEvent.click(await screen.findByRole('button', { name: '차단하기' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'name-a님을 차단할까요?' })).getByRole('button', { name: '차단하기' }))
+
+    expect(toast.error).toHaveBeenCalledWith('차단하지 못했어요: 이 작업을 할 권한이 없어요')
+    expect(screen.queryByText('차단한 사용자')).toBeNull()
+    expect(screen.getByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+  })
+
+  it('되어야 함: 이미 차단한 사람은 해제 확인 후 내 행만 지우고, 친구 요청 버튼이 다시 보인다 (친구는 자동으로 안 돌아옴)', async () => {
+    blocks = [{ blocked_id: 'a', created_at: '2026-12-24T00:00:00Z', blocked: null }]
+    renderModal('a')
+    expect(await screen.findByText('차단한 사용자')).toBeInTheDocument()
+    expect(screen.queryByText('SEND SIGNAL INVITATION')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '차단 해제' }))
+
+    const confirm = screen.getByRole('dialog', { name: 'name-a님 차단을 해제할까요?' })
+    expect(confirm).toHaveTextContent('친구는 자동으로 돌아오지 않아요')
+    await userEvent.click(within(confirm).getByRole('button', { name: '해제하기' }))
+
+    expect(writes('delete')[0].calls).toEqual(expect.arrayContaining([['eq', ['blocker_id', ME]], ['eq', ['blocked_id', 'a']]]))
+    expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+    expect(screen.queryByText('차단한 사용자')).toBeNull()
+  })
+
+  it('막혀야 함: 내 프로필에는 차단 버튼이 없다', async () => {
+    renderModal(ME)
+    await screen.findByText(`name-${ME}`)
+    expect(screen.queryByRole('button', { name: '차단하기' })).toBeNull()
   })
 })

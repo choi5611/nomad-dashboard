@@ -1,13 +1,27 @@
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useCallback } from "react"
+import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
+import { useBlocks } from "./useBlocks"
 import type { Comment } from "@/types/comment"
 
 const PAGE_SIZE = 10
 
+type CommentPage = { comments: Comment[]; nextPage: number | undefined; totalCount: number }
+
 export function useInfiniteComments(postId: string) {
+  // 내가 차단한 사람의 댓글은 내 화면에서만 뺀다 (그 댓글에 달린 답글도 같이 안 보임, 댓글 수는 그대로)
+  const { blockedIds } = useBlocks()
+  const hideBlocked = useCallback(
+    (data: InfiniteData<CommentPage>) =>
+      blockedIds.size === 0
+        ? data
+        : { ...data, pages: data.pages.map((page) => ({ ...page, comments: page.comments.filter((c) => !blockedIds.has(c.author?.id)) })) },
+    [blockedIds],
+  )
   return useInfiniteQuery({
     queryKey: ["comments", postId],
-    queryFn: async ({ pageParam = 0 }) => {
+    select: hideBlocked,
+    queryFn: async ({ pageParam = 0 }): Promise<CommentPage> => {
       const from = pageParam * PAGE_SIZE
       const to = from + PAGE_SIZE - 1
 

@@ -17,6 +17,7 @@ import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { useFriends } from "@/hooks/useFriends"
 import { useRoomInfo } from "@/hooks/useRoomInfo"
+import { useBlocks } from "@/hooks/useBlocks"
 import { supabase } from "@/lib/supabase"
 import type { ChatInfo, DMMessage } from "@/types/message"
 
@@ -37,7 +38,10 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const joinedRoom = useStore((s) => chat.type === 'dm' ? undefined : s.joinedRooms.find((r) => r.id === chat.id))
   const displayName = joinedRoom ? joinedRoom.custom_name || joinedRoom.name : chat.name
   // 초대는 수락된 친구만 (요청 중인 사람이 섞이면 묶음 insert 전체가 RLS로 실패)
-  const { acceptedFriends } = useFriends(user, profile)
+  const { acceptedFriends, loading: friendsLoading, isError: friendsError } = useFriends(user, profile)
+  // 1:1은 친구에게만 보낼 수 있다 (서버도 막음). 친구를 끊었거나 차단한 사이면 지난 대화만 읽기 — 친구 목록을 받은 뒤에만 판단
+  const isReadOnly = chat.type === 'dm' && !friendsLoading && !friendsError && !acceptedFriends.some((f) => f.id === chat.id)
+  const { blockedIds } = useBlocks()
 
   // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게). chat_rooms.created_by는 못 읽어 목록이 서버(my_room_owners)에서 받아 둠
   const isOwner = !!user && joinedRoom?.created_by === user.id
@@ -151,13 +155,20 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         sentinelRef={scrollControl.sentinelRef}
         isFetchingNextPage={isFetchingNextPage}
         onDeleteMessage={handleDeleteMessage}
+        blockedIds={chat.type === 'group' ? blockedIds : undefined}
       />
 
-      <MessageInput
-        chat={chat}
-        anonNickname={anonNickname}
-        onSend={(content) => handleSendMessage(content, anonNickname)}
-      />
+      {isReadOnly ? (
+        <p role="status" className="p-4 border-t border-white/10 bg-black/40 text-center text-xs text-white/60">
+          친구에게만 메시지를 보낼 수 있어요. 지난 대화는 그대로 볼 수 있어요.
+        </p>
+      ) : (
+        <MessageInput
+          chat={chat}
+          anonNickname={anonNickname}
+          onSend={(content) => handleSendMessage(content, anonNickname)}
+        />
+      )}
 
       <ConfirmModal
         isOpen={isLeaveModalOpen}

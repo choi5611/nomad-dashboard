@@ -22,6 +22,7 @@ vi.mock('./ProfileEditForm', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/components/community/TravelLog', () => ({ default: () => null }))
 vi.mock('@/components/community/MyActivityList', () => ({ default: () => null }))
+vi.mock('@/components/community/BlockedUsersList', () => ({ default: () => null }))
 
 const signInWith = (over: Partial<Profile>) =>
   act(() => useAuth.setState({ user: { id: 'u1' } as User, loading: false, profile: { id: 'u1', is_stealth_mode: false, is_private_log: false, ...over } as Profile }))

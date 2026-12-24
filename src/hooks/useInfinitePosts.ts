@@ -1,6 +1,8 @@
+import { useCallback } from "react"
 import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
+import { useBlocks } from "./useBlocks"
 import { sanitizeSearchQuery, sanitizeHashtag, escapeLikePattern } from "@/utils/sanitize"
 import type { SearchablePost } from "@/types/db"
 
@@ -85,8 +87,16 @@ export function useInfinitePosts({
 }: UseInfinitePostsProps) {
   // 로그인한 사람이 바뀌면 좋아요 표시(liked_by_me)를 다시 받도록 키에 넣는다
   const viewerId = useAuth((state) => state.user?.id)
+  // 내가 차단한 사람의 글은 내 화면에서만 뺀다 (받아 둔 페이지는 그대로라 다음 페이지 커서는 안 바뀜)
+  const { blockedIds } = useBlocks()
+  const hideBlocked = useCallback(
+    (data: InfiniteData<FeedPost[]>) =>
+      blockedIds.size === 0 ? data : { ...data, pages: data.pages.map((page) => page.filter((p) => !p.author_id || !blockedIds.has(p.author_id))) },
+    [blockedIds],
+  )
   return useInfiniteQuery({
     queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, viewerId],
+    select: hideBlocked,
     queryFn: async ({ pageParam }) => {
       // 일반 posts 테이블 대신, 댓글까지 합쳐진 searchable_posts 뷰를 조회합니다.
       let query = supabase

@@ -69,3 +69,23 @@ describe('CityChat', () => {
     expect(props.onProfileClick).toHaveBeenCalledWith('alice')
   })
 })
+
+describe('CityChat 차단한 사람 접기 (D-44)', () => {
+  beforeAll(() => {
+    Element.prototype.scrollTo = vi.fn()
+  })
+
+  it('되어야 함: 차단한 사람의 메시지만 접히고 눌러서 펼친다, 새 메시지 안내도 하지 않는다', () => {
+    renderChat({ messages: [msg('a', 'friend', t(4000)), msg('b', 'blocked', t(5000))], blockedIds: new Set(['blocked']) })
+    expect(screen.getByText('b 내용')).not.toBeVisible()
+    expect(screen.getByText('a 내용')).toBeVisible()
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('friend: a 내용')
+    fireEvent.click(screen.getByText('차단한 사용자의 메시지'))
+    expect(screen.getByText('b 내용')).toBeVisible()
+  })
+
+  it('엣지: 차단한 사람이 없으면 접지 않는다', () => {
+    renderChat({ messages: [msg('b', 'blocked', t(-1000))] })
+    expect(screen.queryByText('차단한 사용자의 메시지')).toBeNull()
+  })
+})

@@ -198,7 +198,9 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     } catch (err) {
       setRealtimeBuffer(prev => prev.filter(m => m.id !== tempId))
       console.error(`[Chat-Flow] Send Failed:`, err)
-      toast.error(`전송 실패: ${userErrorMessage(err)}`)
+      // 1:1 권한 오류는 친구가 아닌 사이 (끊었거나 차단, 어느 쪽인지는 알 수 없음)
+      const notFriend = chat.type === 'dm' && (err as { code?: unknown } | null)?.code === '42501'
+      toast.error(notFriend ? '친구에게만 메시지를 보낼 수 있어요' : `전송 실패: ${userErrorMessage(err)}`)
     } finally {
       pendingSendsRef.current--
       // 잡아 둔 내 메시지 풀기 (이 기기에서 보낸 것은 id가 같아 걸러지고, 다른 기기에서 보낸 것만 남음)

@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   roomError: null as null | { code?: string; message: string },
   messages: [] as Record<string, unknown>[],
   tables: [] as string[],
+  friendsLoading: false,
+  blocked: new Set<string>(),
   rpc: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ data: null, error: null })) as Mock<(...args: unknown[]) => Promise<unknown>>,
 }))
 vi.mock('@/lib/supabase', () => ({
@@ -60,12 +62,16 @@ vi.mock('@/hooks/useScrollBehavior', () => ({
 vi.mock('@/hooks/useFriends', () => {
   const f = (id: string, status: string, isRequester = false) => ({ id, friendship_id: `f-${id}`, username: id, avatar_url: null, status, isRequester })
   const accepted = f('bob', 'accepted')
-  return { useFriends: () => ({ friends: [accepted, f('sent', 'pending', true), f('received', 'pending')], acceptedFriends: [accepted] }) }
+  return { useFriends: () => ({ friends: [accepted, f('sent', 'pending', true), f('received', 'pending')], acceptedFriends: [accepted], loading: h.friendsLoading }) }
 })
+vi.mock('@/hooks/useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.blocked }) }))
 vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: vi.fn(), inView: false }) }))
 // 헤더(ChatHeader)만 실제로 그린다
-vi.mock('./MessageList', () => ({ default: () => null }))
-vi.mock('./MessageInput', () => ({ default: () => null }))
+// 목록은 접을 사람(blockedIds)만, 입력창은 있는지만 보인다
+vi.mock('./MessageList', () => ({
+  default: ({ blockedIds }: { blockedIds?: Set<string> }) => <div>fold:{blockedIds ? [...blockedIds].join(',') : 'none'}</div>,
+}))
+vi.mock('./MessageInput', () => ({ default: () => <div>message-input</div> }))
 vi.mock('./CreateChatModal', () => ({ default: () => null }))
 vi.mock('./InviteFriendsModal', () => ({
   default: ({ isOpen, friends }: { isOpen: boolean; friends: { id: string }[] }) => (isOpen ? <div>invite-list:{friends.map((f) => f.id).join(',')}</div> : null),
@@ -467,5 +473,53 @@ describe('DirectMessageView 혼자인 라운지 방장에게 누가 들어오면
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('DirectMessageView 1:1은 친구에게만, 끊긴 대화는 읽기만 (D-64)', () => {
+  beforeEach(() => {
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ joinedRooms: [] })
+    h.room = null
+    h.memberIds = []
+    h.friendsLoading = false
+    h.blocked = new Set(['bob', 'x'])
+  })
+  const notice = () => screen.queryByText('친구에게만 메시지를 보낼 수 있어요. 지난 대화는 그대로 볼 수 있어요.')
+
+  it('되어야 함: 수락된 친구와의 대화는 입력창', async () => {
+    await renderView({ type: 'dm', id: 'bob', name: 'bob' })
+    expect(screen.getByText('message-input')).toBeInTheDocument()
+    expect(notice()).toBeNull()
+  })
+
+  it('막혀야 함: 친구가 아니면(끊었거나 차단, 요청만 보낸 사이 포함) 입력창 대신 안내, 지난 대화 목록은 그대로', async () => {
+    for (const id of ['gone', 'sent', 'received']) {
+      const view = await renderView({ type: 'dm', id, name: id })
+      expect(notice()).toBeInTheDocument()
+      expect(screen.queryByText('message-input')).toBeNull()
+      expect(screen.getByText('fold:none')).toBeInTheDocument() // 1:1은 접지 않음
+      view.unmount()
+    }
+  })
+
+  it('엣지: 친구 목록을 받는 중에는 읽기만으로 바꾸지 않는다', async () => {
+    h.friendsLoading = true
+    await renderView({ type: 'dm', id: 'gone', name: 'gone' })
+    expect(notice()).toBeNull()
+    expect(screen.getByText('message-input')).toBeInTheDocument()
+  })
+
+  it('그룹방은 친구와 상관없이 입력창, 차단한 사람 메시지는 접고 / 라운지는 접지 않음 (익명)', async () => {
+    h.room = { id: 'r1', name: 'Server Name', is_open: false, is_anonymous: false }
+    const group = await renderView(groupChat)
+    expect(screen.getByText('message-input')).toBeInTheDocument()
+    expect(screen.getByText('fold:bob,x')).toBeInTheDocument()
+    group.unmount()
+
+    h.room = { id: 'r1', name: 'Server Name', is_open: true, is_anonymous: true }
+    await renderView({ type: 'open', id: 'r1', name: 'L' })
+    expect(screen.getByText('message-input')).toBeInTheDocument()
+    expect(screen.getByText('fold:none')).toBeInTheDocument()
   })
 })

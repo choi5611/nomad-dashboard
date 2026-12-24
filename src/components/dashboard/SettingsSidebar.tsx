@@ -10,6 +10,7 @@ import ProfileImageSection from "./ProfileImageSection"
 import AvatarCropModal from "./AvatarCropModal"
 import ProfileEditForm from "./ProfileEditForm"
 import MyActivityList from "@/components/community/MyActivityList"
+import BlockedUsersList from "@/components/community/BlockedUsersList"
 import TravelLog from "@/components/community/TravelLog"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
@@ -178,6 +179,15 @@ export default function SettingsSidebar() {
                         onToggle={(next) => handleUpdatePrivacy('is_private_log', next)}
                       />
                     </div>
+                  </div>
+
+                  {/* 차단한 사용자 (해제) */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 px-1">
+                      <div className="w-1 h-3 bg-red-500 rounded-full" />
+                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">차단한 사용자</h3>
+                    </div>
+                    <BlockedUsersList />
                   </div>
 
                   {/* Edit Form */}

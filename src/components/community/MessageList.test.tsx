@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { DMMessage } from '@/types/message'
 import MessageList from './MessageList'
@@ -76,5 +76,26 @@ describe('MessageList', () => {
   it('끊겨서 다시 연결 중이면 알린다 (RT-01)', () => {
     renderList([], { isReconnecting: true })
     expect(screen.getByRole('status')).toHaveTextContent('다시 연결하는 중')
+  })
+})
+
+describe('MessageList 차단한 사람 접기 (D-44)', () => {
+  it('되어야 함: 차단한 사람의 메시지는 "차단한 사용자의 메시지"로 접히고, 누르면 펼쳐진다. 다른 사람은 그대로', () => {
+    renderList([msg('x', 'blocked', t(-2000)), msg('y', 'friend', t(-1000))], { blockedIds: new Set(['blocked']) })
+    expect(screen.getByText('x 내용')).not.toBeVisible()
+    expect(screen.getByText('y 내용')).toBeVisible()
+    fireEvent.click(screen.getByText('차단한 사용자의 메시지'))
+    expect(screen.getByText('x 내용')).toBeVisible()
+  })
+
+  it('막혀야 함: 차단한 사람의 새 메시지는 스크린리더가 읽지 않는다 (그 앞의 다른 사람 메시지를 읽음)', () => {
+    renderList([msg('y', 'friend', t(4000)), msg('x', 'blocked', t(5000))], { blockedIds: new Set(['blocked']) })
+    expect(live()).toHaveTextContent('friend: y 내용')
+  })
+
+  it('엣지: 접을 사람을 안 넘기면(1:1·라운지) 아무것도 접지 않는다', () => {
+    renderList([msg('x', 'blocked', t(-2000))])
+    expect(screen.queryByText('차단한 사용자의 메시지')).toBeNull()
+    expect(screen.getByText('x 내용')).toBeVisible()
   })
 })
