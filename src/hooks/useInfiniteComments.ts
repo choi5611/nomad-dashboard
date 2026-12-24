@@ -31,8 +31,8 @@ export function useInfiniteComments(postId: string) {
       if (error) throw error
 
       return {
-        // author(profiles!author_id)는 한 명이라 객체로 오는데, DB 타입이 없어 supabase-js는 배열로 추론함
-        comments: data as unknown as Comment[],
+        // created_at은 기본값(now())이라 비지 않는데 생성 타입은 nullable로 봄
+        comments: data as Comment[],
         nextPage: data.length === PAGE_SIZE ? pageParam + 1 : undefined,
         totalCount: count || 0
       }

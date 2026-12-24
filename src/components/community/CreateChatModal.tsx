@@ -89,7 +89,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
         // 방과 내 멤버 행을 서버가 한 트랜잭션으로 만든다 (중간에 끊겨도 멤버 0명 방이 남지 않음, 방장 = 나)
         const { data: roomId, error } = await supabase.rpc('create_chat_room', {
           p_name: roomData.name,
-          p_description: roomData.description,
+          p_description: roomData.description as string, // 생성 타입은 함수 인자의 null을 못 나타냄 — 설명이 없으면 null 그대로 보냄
           p_tags: roomData.tags,
           p_is_lounge: isOpenChat,
         })
@@ -100,7 +100,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
         onSuccess(roomId as string, roomData.name, isOpenChat)
       }
       handleClose()
-    } catch (err: any) {
+    } catch (err) {
       if (authChangedSince(user.id)) return
       console.error('Room action error:', err)
       toast.error(`${isEditMode ? "수정" : "생성"} 실패: ` + userErrorMessage(err))

@@ -109,7 +109,8 @@ export function useInfinitePosts({
         const { data: likes, error: likesError } = await likesQuery
         if (likesError) throw likesError
         if (!likes?.length) return []
-        likedAt = new Map(likes.map((l: { post_id: string; created_at: string }) => [l.post_id, l.created_at]))
+        // 좋아요 시각은 서버 기본값(now())이라 비지 않음 (컬럼만 nullable)
+        likedAt = new Map(likes.map((l) => [l.post_id, l.created_at as string]))
         query = query.in("id", [...likedAt.keys()])
       } else if (pageParam) {
         // 커서 방식: 마지막 글보다 오래된 글만 가져와서, 스크롤 중 새 글이 올라와도 같은 글이 두 번 나오지 않음

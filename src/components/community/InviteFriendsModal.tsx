@@ -66,7 +66,7 @@ export default function InviteFriendsModal({
       toast.success(`${inviteIds.length}명의 친구를 초대했습니다!`)
       onSuccess()
       handleClose()
-    } catch (err: any) {
+    } catch (err) {
       if (authChangedSince(userId)) return
       console.error('Invite error:', err)
       toast.error("초대 실패: " + userErrorMessage(err))

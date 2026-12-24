@@ -29,7 +29,7 @@ export function useChatRooms(user: User | null) {
       setEditingRoomId(null)
       setEditingName("")
       useStore.getState().fetchJoinedRooms(user.id)
-    } catch (err: any) {
+    } catch (err) {
       console.error('❌ Update error:', err)
       toast.error("이름 변경 실패: " + userErrorMessage(err))
     }

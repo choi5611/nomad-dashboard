@@ -82,14 +82,14 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
 
       toast.success("프로필 이미지가 변경되었습니다.")
       setImageSrc(null) // 크롭 모달 닫기
-    } catch (error: any) {
+    } catch (error) {
       console.error(error)
       // 프로필에 연결하지 못한 새 파일은 지움 (정리 실패는 원래 오류를 가리지 않게 기록만)
       if (orphanPath) {
         const { error: removeError } = await supabase.storage.from("avatars").remove([orphanPath])
         if (removeError) console.error("아바타 파일 정리 실패:", removeError)
       }
-      toast.error("이미지 업로드 실패: " + error.message)
+      toast.error("이미지 업로드 실패: " + (error instanceof Error ? error.message : String(error)))
     } finally {
       setUploading(false)
     }

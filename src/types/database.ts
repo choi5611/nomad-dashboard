@@ -1,0 +1,850 @@
+// 운영 스키마에서 생성한 파일(Supabase MCP generate_typescript_types = `supabase gen types typescript`) — 손으로 고치지 말고 마이그레이션 뒤 다시 생성
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.1"
+  }
+  public: {
+    Tables: {
+      anonymous_message_senders: {
+        Row: {
+          message_id: string
+          room_id: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          message_id: string
+          room_id: string
+          sender_id: string
+        }
+        Update: {
+          message_id?: string
+          room_id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anonymous_message_senders_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "direct_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_rooms: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          is_anonymous: boolean
+          is_open: boolean | null
+          name: string
+          tags: string[] | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: string
+          is_anonymous: boolean
+          is_open?: boolean | null
+          name: string
+          tags?: string[] | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          is_anonymous?: boolean
+          is_open?: boolean | null
+          name?: string
+          tags?: string[] | null
+        }
+        Relationships: []
+      }
+      cities: {
+        Row: {
+          country_code: string
+          created_at: string | null
+          currency_code: string
+          discoverer_id: string | null
+          display_name: string
+          id: string
+          is_official: boolean | null
+          lat: number
+          lng: number
+          name: string
+          priority: number | null
+          timezone: string
+        }
+        ComputedFields: never
+        Insert: {
+          country_code: string
+          created_at?: string | null
+          currency_code: string
+          discoverer_id?: string | null
+          display_name: string
+          id?: string
+          is_official?: boolean | null
+          lat: number
+          lng: number
+          name: string
+          priority?: number | null
+          timezone: string
+        }
+        Update: {
+          country_code?: string
+          created_at?: string | null
+          currency_code?: string
+          discoverer_id?: string | null
+          display_name?: string
+          id?: string
+          is_official?: boolean | null
+          lat?: number
+          lng?: number
+          name?: string
+          priority?: number | null
+          timezone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cities_discoverer_id_fkey"
+            columns: ["discoverer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      comments: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string | null
+          id: string
+          parent_id: string | null
+          post_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string | null
+          id?: string
+          parent_id?: string | null
+          post_id: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string | null
+          id?: string
+          parent_id?: string | null
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_parent_same_post_fkey"
+            columns: ["parent_id", "post_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id", "post_id"]
+          },
+          {
+            foreignKeyName: "comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "searchable_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      direct_messages: {
+        Row: {
+          content: string
+          created_at: string | null
+          deleted_at: string | null
+          id: string
+          is_anonymous: boolean | null
+          nickname: string | null
+          receiver_id: string | null
+          room_id: string | null
+          sender_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string | null
+          deleted_at?: string | null
+          id?: string
+          is_anonymous?: boolean | null
+          nickname?: string | null
+          receiver_id?: string | null
+          room_id?: string | null
+          sender_id?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          deleted_at?: string | null
+          id?: string
+          is_anonymous?: boolean | null
+          nickname?: string | null
+          receiver_id?: string | null
+          room_id?: string | null
+          sender_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_messages_receiver_id_fkey"
+            columns: ["receiver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fcm_tokens: {
+        Row: {
+          created_at: string | null
+          device_type: string | null
+          token: string
+          updated_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          device_type?: string | null
+          token: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          device_type?: string | null
+          token?: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      friendships: {
+        Row: {
+          created_at: string | null
+          friend_id: string
+          id: string
+          status: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          friend_id: string
+          id?: string
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          friend_id?: string
+          id?: string
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "friendships_friend_id_fkey"
+            columns: ["friend_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friendships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      keep_alive: {
+        Row: {
+          id: number
+          pinged_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          pinged_at?: string
+        }
+        Update: {
+          id?: number
+          pinged_at?: string
+        }
+        Relationships: []
+      }
+      likes: {
+        Row: {
+          created_at: string | null
+          id: string
+          post_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          id?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "searchable_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      messages: {
+        Row: {
+          author_id: string
+          city_id: string
+          content: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          city_id: string
+          content: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+        }
+        Update: {
+          author_id?: string
+          city_id?: string
+          content?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          comment_id: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          post_id: string | null
+          receiver_id: string
+          sender_id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          post_id?: string | null
+          receiver_id: string
+          sender_id: string
+          type: string
+        }
+        Update: {
+          comment_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          post_id?: string | null
+          receiver_id?: string
+          sender_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "searchable_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      posts: {
+        Row: {
+          author_id: string
+          category: string
+          city_id: string
+          content: string
+          created_at: string | null
+          id: string
+          image_urls: string[] | null
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          category: string
+          city_id: string
+          content: string
+          created_at?: string | null
+          id?: string
+          image_urls?: string[] | null
+        }
+        Update: {
+          author_id?: string
+          category?: string
+          city_id?: string
+          content?: string
+          created_at?: string | null
+          id?: string
+          image_urls?: string[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          badges: Json | null
+          bio: string | null
+          country_code: string | null
+          country_since: string | null
+          created_at: string
+          id: string
+          is_private_log: boolean | null
+          is_stealth_mode: boolean | null
+          updated_at: string | null
+          username: string
+          username_updated_at: string | null
+          xp: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          badges?: Json | null
+          bio?: string | null
+          country_code?: string | null
+          country_since?: string | null
+          created_at?: string
+          id: string
+          is_private_log?: boolean | null
+          is_stealth_mode?: boolean | null
+          updated_at?: string | null
+          username: string
+          username_updated_at?: string | null
+          xp?: number | null
+        }
+        Update: {
+          avatar_url?: string | null
+          badges?: Json | null
+          bio?: string | null
+          country_code?: string | null
+          country_since?: string | null
+          created_at?: string
+          id?: string
+          is_private_log?: boolean | null
+          is_stealth_mode?: boolean | null
+          updated_at?: string | null
+          username?: string
+          username_updated_at?: string | null
+          xp?: number | null
+        }
+        Relationships: []
+      }
+      room_members: {
+        Row: {
+          created_at: string | null
+          custom_name: string | null
+          id: string
+          joined_at: string
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          custom_name?: string | null
+          id?: string
+          joined_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          custom_name?: string | null
+          id?: string
+          joined_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_members_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "chat_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visits: {
+        Row: {
+          city_id: string
+          created_at: string | null
+          id: string
+          user_id: string | null
+          visited_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          city_id: string
+          created_at?: string | null
+          id?: string
+          user_id?: string | null
+          visited_at?: string
+        }
+        Update: {
+          city_id?: string
+          created_at?: string | null
+          id?: string
+          user_id?: string | null
+          visited_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      searchable_posts: {
+        Row: {
+          author_avatar_url: string | null
+          author_id: string | null
+          author_rank: string | null
+          author_username: string | null
+          author_xp: number | null
+          category: string | null
+          city_id: string | null
+          comments_count: number | null
+          content: string | null
+          created_at: string | null
+          id: string | null
+          image_urls: string[] | null
+          likes_count: number | null
+          search_blob: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Functions: {
+      avatar_url_ok: { Args: { uid: string; url: string }; Returns: boolean }
+      can_see_group_message: {
+        Args: { rid: string; sent_at: string }
+        Returns: boolean
+      }
+      city_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          city_id: string
+          score: number
+        }[]
+      }
+      create_chat_room: {
+        Args: {
+          p_description: string
+          p_is_lounge: boolean
+          p_name: string
+          p_tags: string[]
+        }
+        Returns: string
+      }
+      create_group_room: {
+        Args: { p_member_ids: string[]; p_name: string }
+        Returns: string
+      }
+      delete_own_message: { Args: { p_id: string }; Returns: undefined }
+      delete_room: { Args: { p_room_id: string }; Returns: undefined }
+      is_room_member: { Args: { rid: string }; Returns: boolean }
+      is_room_owner: { Args: { rid: string }; Returns: boolean }
+      is_room_owner_with_others: { Args: { rid: string }; Returns: boolean }
+      my_room_custom_names: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          custom_name: string
+          room_id: string
+        }[]
+      }
+      my_room_owners: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          owner_id: string
+          room_id: string
+        }[]
+      }
+      post_media_urls_ok: {
+        Args: { author: string; urls: string[] }
+        Returns: boolean
+      }
+      refresh_my_country: { Args: Record<PropertyKey, never>; Returns: string }
+      room_member_count: { Args: { rid: string }; Returns: number }
+      search_open_rooms: {
+        Args: { p_limit?: number; p_term?: string }
+        Returns: {
+          description: string
+          id: string
+          is_anonymous: boolean
+          is_open: boolean
+          name: string
+          tags: string[]
+        }[]
+      }
+      transfer_room_owner: {
+        Args: { p_new_owner?: string; p_room_id: string }
+        Returns: undefined
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

@@ -1,10 +1,10 @@
-import { Trophy, Compass, Star, Crown, Rocket } from "lucide-react"
+import { Trophy, Compass, Star, Crown, Rocket, type LucideIcon } from "lucide-react"
 
 export interface NomadRank {
   name: string
   xp: number
   color: string
-  icon: any
+  icon: LucideIcon
   minXp: number // 이 등급이 시작하는 XP
   nextLevelXp: number
 }

@@ -232,7 +232,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       useStore.getState().resetUnread('room', chat.id)
       useStore.getState().fetchJoinedRooms(user.id)
       onBack()
-    } catch (err: any) {
+    } catch (err) {
       toast.error("나가지 못했어요: " + userErrorMessage(err))
     }
   }

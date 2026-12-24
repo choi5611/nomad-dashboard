@@ -55,7 +55,7 @@ export default function NotificationCenter() {
           *,
           sender_profile:profiles!notifications_sender_id_fkey(username, avatar_url)
         `)
-        .eq("receiver_id", userId)
+        .eq("receiver_id", userId!)
         .order("created_at", { ascending: false })
         .limit(limit + 1) // 하나 더 받아 더 있는지 안다
       if (error) throw error
@@ -70,7 +70,7 @@ export default function NotificationCenter() {
       const { count, error } = await supabase
         .from("notifications")
         .select("id", { count: "exact", head: true })
-        .eq("receiver_id", userId)
+        .eq("receiver_id", userId!)
         .eq("is_read", false)
       if (error) throw error
       return count ?? 0

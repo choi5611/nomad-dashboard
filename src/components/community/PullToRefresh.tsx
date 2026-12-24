@@ -28,7 +28,7 @@ export default function PullToRefresh({
     setIsAtTop(scrollTop <= 0);
   }, []);
 
-  const handleDrag = (_: any, info: PanInfo) => {
+  const handleDrag = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (isRefreshing || !isAtTop) return;
     
     // Only pull if we are dragging down from the top
@@ -41,7 +41,7 @@ export default function PullToRefresh({
     }
   };
 
-  const handleDragEnd = async (_: any, info: PanInfo) => {
+  const handleDragEnd = async (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (isRefreshing || !isAtTop) return;
 
     if (info.offset.y * 0.4 >= PULL_THRESHOLD) {

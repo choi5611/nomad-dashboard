@@ -8,12 +8,12 @@ export interface Profile {
   avatar_url: string | null
   country_code: string | null // 접속 국가: 서버가 요청 IP로 정함 (refresh_my_country), 모르면 null
   country_since: string | null // 이 나라에서 접속하기 시작한 때
-  xp: number
+  xp: number | null
   username_updated_at: string | null
-  is_stealth_mode: boolean
-  is_private_log: boolean
+  is_stealth_mode: boolean | null
+  is_private_log: boolean | null
   created_at?: string
-  updated_at?: string
+  updated_at?: string | null
 }
 
 /**
