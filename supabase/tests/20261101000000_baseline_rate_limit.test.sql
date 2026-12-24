@@ -1,5 +1,5 @@
 -- 기존 규칙: 속도 제한 (enforce_rate_limit, guard_city_discovery). 본인 행만 세고, 서비스 키(auth.uid() 없음)는 제한 없음
---   글 1시간 10개, 댓글 10분 30개, 도시 채팅 1분 20개, 방 하루 5개, 도시 발견 하루 3개
+--   글 1시간 10개, 댓글 10분 30개, 도시 채팅 1분 20개, 방 하루 5개(20261224110000부터 라운지 5개·그룹 20개 따로), 도시 발견 하루 3개
 --   창은 created_at > now() - 기간 (정확히 기간 전 행은 안 셈). 이 트랜잭션 안에서는 now()가 하나라 지난 행은 postgres로 created_at을 정해 넣음
 -- + 20261222132000: API 요청이 세션 시간대를 바꿔도(PostgREST Prefer: timezone) created_at은 지금 시각 → 속도 제한이 그대로 걸림
 begin;
@@ -118,17 +118,20 @@ select tests.logout();
 select tests.ok(pg_temp.count_of('messages', 'author_id', 'bob') = 20, '채팅 20개만 남음');
 
 -------------------------------------------------------------------------------
--- 방 하루 5개 (CreateChatModal.tsx 모양)
+-- 방: 라운지 하루 5개, 실명 그룹 하루 20개 따로 (CreateChatModal.tsx 모양, 20261224110000에서 나눔)
 -------------------------------------------------------------------------------
 select tests.login(tests.id('bob'));
 select tests.expect_rows(format($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values (%L, null, '{}', true, true, tests.id('bob'))$$, 'bob 라운지 ' || i), 1)
   from generate_series(1, 5) i;
-select tests.expect_error($$insert into chat_rooms (name, created_by) values ('bob 6번째', tests.id('bob'))$$, 'rate_limited:chat_rooms');
+select tests.expect_error($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('bob 6번째', null, '{}', true, true, tests.id('bob'))$$, 'rate_limited:lounges');
+select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('bob 그룹', tests.id('bob'))$$, 1);
+-- carol: 창 안 그룹 4개는 세고 정확히 하루 전 5개는 안 셈 → 16개 더
 select tests.login(tests.id('carol'));
-select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('carol 5번째', tests.id('carol'))$$, 1);
-select tests.expect_error($$insert into chat_rooms (name, created_by) values ('carol 6번째', tests.id('carol'))$$, 'rate_limited:chat_rooms');
+select tests.expect_rows(format($$insert into chat_rooms (name, created_by) values (%L, tests.id('carol'))$$, 'carol ' || i || '번째'), 1)
+  from generate_series(5, 20) i;
+select tests.expect_error($$insert into chat_rooms (name, created_by) values ('carol 21번째', tests.id('carol'))$$, 'rate_limited:group_rooms');
 select tests.logout();
-select tests.ok(not exists (select 1 from chat_rooms where name in ('bob 6번째', 'carol 6번째')), '거부된 방은 안 남음');
+select tests.ok(not exists (select 1 from chat_rooms where name in ('bob 6번째', 'carol 21번째')), '거부된 방은 안 남음');
 
 -------------------------------------------------------------------------------
 -- 도시 발견 하루 3개 (useStore.ts 모양)

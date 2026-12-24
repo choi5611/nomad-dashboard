@@ -1,5 +1,5 @@
 -- 20261222140000_create_chat_room_and_lounge_search
---   1. create_chat_room: 라운지·실명 그룹을 방 + 내 멤버 행 한 번에, 멤버 넣기가 실패하면 방도 안 남음. 기존 규칙(하루 5개·이름 길이) 그대로
+--   1. create_chat_room: 라운지·실명 그룹을 방 + 내 멤버 행 한 번에, 멤버 넣기가 실패하면 방도 안 남음. 기존 규칙(하루 제한·이름 길이) 그대로
 --   2. search_open_rooms: 목록에 보이는 라운지만 최신순·개수 제한, 이름·설명·태그 부분 일치(대소문자 무시), 방장은 안 나옴
 begin;
 
@@ -58,17 +58,18 @@ select tests.expect_error($$select public.create_chat_room('키로', null, null,
 -- 호출자 권한으로 돎 (정책·트리거를 그대로 거침)
 select tests.ok(not (select prosecdef from pg_proc where proname = 'create_chat_room'), 'create_chat_room security invoker');
 
--- 하루 5개 제한: alice는 지금 2개 → 예전 앱 직접 insert 1개 + 함수 2개 → 여섯 번째는 거부, 방도 안 남음
+-- 하루 제한(20261224110000부터 라운지 5개·그룹 20개 따로): alice는 지금 라운지 1·그룹 1 → 예전 앱 라운지 + 함수 2개 + 그룹 18개 더 → 21번째 그룹은 거부, 방도 안 남음
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$insert into chat_rooms (name, description, tags, is_open, is_anonymous, created_by) values ('예전 앱 라운지', null, '{}', true, true, tests.id('alice')) returning id$$, 1);
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.room('예전 앱 라운지'), tests.id('alice'))$$, 1);
 select public.create_chat_room('넷째', null, null, true);
 select public.create_chat_room('다섯째', null, null, false);
-select tests.expect_error($$select public.create_chat_room('여섯째', null, null, true)$$, 'rate_limited');
+select public.create_chat_room('그룹 ' || i, null, null, false) from generate_series(3, 20) i;
+select tests.expect_error($$select public.create_chat_room('여섯째', null, null, false)$$, 'rate_limited:group_rooms');
 select tests.logout();
 select tests.ok(not exists (select 1 from chat_rooms where name = '여섯째'), '한도 초과 방은 안 남음');
 select tests.ok((select count(*) from chat_rooms r where created_by = tests.id('alice')
-  and exists (select 1 from room_members m where m.room_id = r.id and m.user_id = tests.id('alice'))) = 5, 'alice 방 5개 모두 alice가 멤버');
+  and exists (select 1 from room_members m where m.room_id = r.id and m.user_id = tests.id('alice'))) = 23, 'alice 방 23개 모두 alice가 멤버');
 
 -------------------------------------------------------------------------------
 -- 2. 라운지 목록·검색
