@@ -14,10 +14,11 @@ create function tests.id(name text) returns uuid language sql immutable as $$
 $$;
 
 -- 가입: auth.users에 넣으면 가입 트리거(handle_new_user)가 profiles를 만든다
+-- 가입 시각은 1년 전 (새 계정 제한(20261224120000)에 안 걸리는 보통 계정). 새 계정은 테스트에서 created_at을 바꿈
 create function tests.create_user(name text, email text default null, meta jsonb default '{}') returns uuid
 language sql as $$
-  insert into auth.users (id, email, raw_user_meta_data)
-  values (tests.id(name), coalesce(email, name || '@test.local'), meta)
+  insert into auth.users (id, email, raw_user_meta_data, created_at)
+  values (tests.id(name), coalesce(email, name || '@test.local'), meta, now() - interval '1 year')
   returning id
 $$;
 
