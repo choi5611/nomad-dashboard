@@ -21,6 +21,7 @@ insert into room_members (room_id, user_id, joined_at) values
   (tests.id('solo'), tests.id('alice'), '2026-01-01'),
   (tests.id('doomed'), tests.id('alice'), '2026-01-01'), (tests.id('doomed'), tests.id('bob'), '2026-01-02'),
   (tests.id('other'), tests.id('bob'), '2026-01-01'), (tests.id('other'), tests.id('alice'), '2026-01-02');
+insert into friendships (user_id, friend_id, status) values (tests.id('alice'), tests.id('bob'), 'accepted'); -- 1:1 DM은 친구끼리 (20261224130000)
 
 -- 메시지 (앱처럼 로그인해서)
 select tests.login(tests.id('alice'));

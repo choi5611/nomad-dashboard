@@ -27,6 +27,7 @@ insert into posts (id, author_id, city_id, category, content) values
 insert into comments (id, post_id, author_id, content) values (tests.id('bcomment'), tests.id('apost'), tests.id('bob'), 'bob 댓글');
 insert into likes (post_id, user_id) values (tests.id('apost'), tests.id('bob'));
 insert into messages (id, content, author_id, city_id) values (tests.id('bmsg'), 'bob 채팅', tests.id('bob'), 'seoul');
+insert into friendships (user_id, friend_id, status) values (tests.id('alice'), tests.id('bob'), 'accepted'); -- 1:1 DM은 친구끼리 (20261224130000)
 insert into direct_messages (id, sender_id, receiver_id, content) values (tests.id('dm'), tests.id('alice'), tests.id('bob'), 'alice → bob');
 
 -------------------------------------------------------------------------------

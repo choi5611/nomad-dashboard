@@ -247,6 +247,7 @@ select tests.ok(not exists (
     and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')), 'security definer 함수에 search_path 없음 0개');
 
 -- 회수 뒤에도 트리거는 그대로 돎
+insert into friendships (user_id, friend_id, status) values (tests.id('u1'), tests.id('u2'), 'accepted'); -- 1:1 DM은 친구끼리 (20261224130000)
 select tests.login(tests.id('u1'));
 select tests.expect_error(pg_temp.rename('u1', 'Minho3'), 'once every 30 days');            -- enforce_username_cooldown
 select tests.expect_error(format('insert into direct_messages (sender_id, receiver_id, content) values (%L, %L, %L)',
