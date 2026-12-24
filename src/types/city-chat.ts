@@ -26,6 +26,26 @@ export const getFlagEmoji = (countryCode: string) => {
 }
 
 const regionNames = new Intl.DisplayNames(["ko"], { type: "region" })
+const countryName = (countryCode: string) =>
+  /^[A-Za-z]{2}$/.test(countryCode) ? (regionNames.of(countryCode.toUpperCase()) ?? countryCode) : countryCode
 /** 국기 설명 "접속 국가: 태국" — 국기는 서버가 요청 IP로 정한 나라 (두 글자가 아니면 코드 그대로) */
-export const countryLabel = (countryCode: string) =>
-  `접속 국가: ${/^[A-Za-z]{2}$/.test(countryCode) ? (regionNames.of(countryCode.toUpperCase()) ?? countryCode) : countryCode}`
+export const countryLabel = (countryCode: string) => `접속 국가: ${countryName(countryCode)}`
+
+// 가입 국가를 기록하기 시작한 날 (마이그레이션 20261224100000): 그 전 가입자는 이날 뒤 처음 판정된 나라
+const SIGNUP_COUNTRY_RECORDED_FROM = '2026-12-24'
+
+/** 프로필 창의 나라 이력 "가입 국가: 중국 · 나라 바뀐 횟수 2회" — 가입 국가는 지금 접속 국가와 다를 때만, 횟수는 1회 이상일 때만 */
+export function countryHistory(p: {
+  country_code: string | null
+  signup_country?: string | null
+  country_changes?: number | null
+  created_at?: string | null
+}): string {
+  const parts: string[] = []
+  if (p.signup_country && p.signup_country !== p.country_code) {
+    const recordedLater = !!p.created_at && p.created_at < SIGNUP_COUNTRY_RECORDED_FROM
+    parts.push(`가입 국가: ${countryName(p.signup_country)}${recordedLater ? ` (${SIGNUP_COUNTRY_RECORDED_FROM}부터 기록)` : ''}`)
+  }
+  if (p.country_changes) parts.push(`나라 바뀐 횟수 ${p.country_changes}회`)
+  return parts.join(' · ')
+}

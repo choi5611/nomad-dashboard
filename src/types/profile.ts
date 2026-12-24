@@ -8,6 +8,8 @@ export interface Profile {
   avatar_url: string | null
   country_code: string | null // 접속 국가: 서버가 요청 IP로 정함 (refresh_my_country), 모르면 null
   country_since: string | null // 이 나라에서 접속하기 시작한 때
+  signup_country?: string | null // 가입 국가: 서버가 처음 판정한 접속 국가, 바뀌지 않음
+  country_changes?: number // 접속 국가가 바뀐 횟수
   xp: number | null
   username_updated_at: string | null
   is_stealth_mode: boolean | null

@@ -8,7 +8,7 @@ import { avatarSrc } from "@/utils/media"
 import { useFriendship } from "@/hooks/useFriendship"
 import TravelLog from "./TravelLog"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
-import { getFlagEmoji, countryLabel } from "@/types/city-chat"
+import { getFlagEmoji, countryLabel, countryHistory } from "@/types/city-chat"
 import { formatDate } from "@/utils/formatDate"
 import UserProfileBioTab, { type ProfileDetail } from "./UserProfileBioTab"
 import UserProfileActivityTab from "./UserProfileActivityTab"
@@ -87,6 +87,9 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                     <span aria-hidden="true">{getFlagEmoji(profile.country_code)}</span> {countryLabel(profile.country_code)}
                     {profile.country_since && ` · ${formatDate(profile.country_since)}부터`}
                   </p>
+                )}
+                {profile && countryHistory(profile) && (
+                  <p className="text-[11px] text-white/60">{countryHistory(profile)}</p>
                 )}
                 <div className="flex items-center gap-2 mt-1 px-3 py-1 bg-white/5 rounded-full border border-white/5">
                    <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
