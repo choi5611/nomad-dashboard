@@ -1,6 +1,6 @@
 -- 20261222120000_db_hardening
 --   1. 닉네임 형식(2~15자 한글·영문·숫자·_)을 서버가 검사, 가입 자동 닉네임은 통과
---   2. 그룹 만들기 함수 create_group_room: 방 + 멤버를 한 번에, 하나라도 실패하면 방도 안 남음. 기존 규칙(친구만·하루 5개·이름 길이) 그대로
+--   2. 그룹 만들기 함수 create_group_room: 방 + 멤버를 한 번에, 하나라도 실패하면 방도 안 남음. 기존 규칙(친구만·하루 제한·이름 길이) 그대로
 --   3. 나에게만 보이는 방 이름(custom_name): 남의 것은 못 읽고, 내 것은 my_room_custom_names()로 읽고 그대로 바꿈
 begin;
 
@@ -136,10 +136,11 @@ select tests.ok(not (select prosecdef from pg_proc where proname = 'create_group
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('예전 앱 그룹', tests.id('alice')) returning id$$, 1);
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.room('예전 앱 그룹'), tests.id('alice')), (tests.room('예전 앱 그룹'), tests.id('bob'))$$, 2);
--- 하루 5개 제한: 지금 3개 → 2개 더 → 여섯 번째는 거부, 방도 안 남음
+-- 하루 제한(20261224110000부터 그룹 20개): 지금 3개 → 함수 2개 + 예전 앱 15개 → 21번째('여섯째')는 거부, 방도 안 남음
 select public.create_group_room('넷째', array[tests.id('bob')]);
 select public.create_group_room('다섯째', array[tests.id('bob')]);
-select tests.expect_error($$select public.create_group_room('여섯째', array[tests.id('bob')])$$, 'rate_limited');
+select tests.expect_rows(format($$insert into chat_rooms (name, created_by) values (%L, tests.id('alice'))$$, '그룹 ' || i), 1) from generate_series(6, 20) i;
+select tests.expect_error($$select public.create_group_room('여섯째', array[tests.id('bob')])$$, 'rate_limited:group_rooms');
 -- 남을 방장으로 만들 수 없음 (bob이 만들면 bob이 방장)
 select tests.login(tests.id('bob'));
 select public.create_group_room('bob 그룹', array[tests.id('alice')]);

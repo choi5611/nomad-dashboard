@@ -111,9 +111,9 @@ select tests.expect_error($$insert into chat_rooms (name, created_by) values ('x
 select tests.expect_error($$update chat_rooms set name = '새 그룹' where id = tests.room('새 그룹') returning created_by$$, 'permission denied for table chat_rooms');
 -- 막혀야 함: 남을 방장으로 만들기 (그대로)
 select tests.expect_error($$insert into chat_rooms (name, created_by) values ('사칭', tests.id('bob'))$$, 'row-level security');
--- 하루 5개 제한은 그대로 (새 라운지·새 그룹 + 3개 = 5개, 여섯 번째 거부)
-select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('3', tests.id('alice')), ('4', tests.id('alice')), ('5', tests.id('alice'))$$, 3);
-select tests.expect_error($$insert into chat_rooms (name, created_by) values ('6', tests.id('alice'))$$, 'rate_limited');
+-- 하루 제한은 그대로 걸림 (20261224110000부터 라운지 5개·그룹 20개 따로: 새 라운지 + 4개 = 5개, 여섯 번째 라운지 거부)
+select tests.expect_rows($$insert into chat_rooms (name, is_open, created_by) values ('3', true, tests.id('alice')), ('4', true, tests.id('alice')), ('5', true, tests.id('alice')), ('5b', true, tests.id('alice'))$$, 4);
+select tests.expect_error($$insert into chat_rooms (name, is_open, created_by) values ('6', true, tests.id('alice'))$$, 'rate_limited:lounges');
 -- 공개 라운지 입장은 됨, 숨긴 라운지는 거부 (그대로)
 select tests.login(tests.id('dave'));
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('lounge'), tests.id('dave'))$$, 1);
