@@ -111,9 +111,11 @@ describe('CreateChatModal 만들기 실패 문구', () => {
   })
 
   it.each([
-    [{ code: 'P0001', message: 'rate_limited:chat_rooms' }, '생성 실패: 방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [{ code: 'P0001', message: 'rate_limited:lounges' }, '생성 실패: 라운지는 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [{ code: 'P0001', message: 'rate_limited:group_rooms' }, '생성 실패: 그룹은 하루에 20개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [{ code: 'P0001', message: 'rate_limited:new_account_lounges' }, '생성 실패: 새 계정은 가입 후 3일(이메일 가입은 7일) 동안 라운지를 하루 1개까지 만들 수 있어요'],
     [{ code: '23514', message: 'new row for relation "chat_rooms" violates check constraint "rooms_len"' }, '생성 실패: 방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
-  ])('원문(rate_limited:chat_rooms 등) 대신 안내, 따로 멤버를 넣지 않는다: %o', async (err, expected) => {
+  ])('원문(rate_limited:lounges 등) 대신 안내, 따로 멤버를 넣지 않는다: %o', async (err, expected) => {
     h.insertError = err
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
