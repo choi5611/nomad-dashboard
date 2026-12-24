@@ -1,6 +1,6 @@
 -- 가입 국가(signup_country): 서버가 처음 판정한 접속 국가, 한 번 채우면 바뀌지 않음. country_changes: 접속 국가가 바뀐 횟수
 --  - 둘 다 refresh_my_country()만 씀. profiles는 테이블 단위 INSERT·UPDATE 권한 없이 컬럼 grant만 있어 새 컬럼은 사용자가 원래 못 씀
---  - 기존 사용자는 따로 채우지 않음 (다음 판정 때 그 나라로 채워짐)
+--  - 기존 사용자는 따로 채우지 않음: 다음 판정 때 이미 판정된 나라(가입에 더 가까움)가 있으면 그 나라, 없으면 새로 판정한 나라
 --
 -- 되돌리기:
 --   alter table public.profiles drop column signup_country, drop column country_changes;
@@ -49,11 +49,11 @@ begin
   if v_new is null then
     return v_current;
   end if;
-  -- 가입 국가는 비어 있을 때만 채움, 횟수는 이전 나라가 있고 다를 때만 (첫 판정은 0)
+  -- 가입 국가는 비어 있을 때만 채움(SET 안의 country_code는 바꾸기 전 값), 횟수는 이전 나라가 있고 다를 때만 (첫 판정은 0)
   update public.profiles set
     country_code = v_new,
     country_since = case when country_code is distinct from v_new then now() else country_since end,
-    signup_country = coalesce(signup_country, v_new),
+    signup_country = coalesce(signup_country, country_code, v_new),
     country_changes = case when country_code <> v_new then country_changes + 1 else country_changes end
   where id = v_uid and (country_code is distinct from v_new or signup_country is null);
   return v_new;

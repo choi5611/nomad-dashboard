@@ -125,9 +125,9 @@ update profiles set country_code = 'CN', country_since = '2026-12-01T00:00:00Z' 
 select pg_temp.fake('CN');
 select tests.ok(pg_temp.refresh('carol') = 'CN CN/CN/0', '기존 사용자 같은 나라: 가입 국가 CN, 횟수 0');
 select tests.ok(pg_temp.since('carol') = '2026-12-01T00:00:00Z', '기존 사용자 같은 나라: 시작 시각 그대로');
--- 다른 나라로 판정되면 그 나라가 가입 국가, 나라가 바뀌었으니 횟수 1
+-- 다른 나라로 판정돼도 가입 국가는 먼저 판정돼 있던 나라(가입에 더 가까움), 나라가 바뀌었으니 횟수 1
 select pg_temp.fake('KR');
-select tests.ok(pg_temp.refresh('dave') = 'KR KR/KR/1', '기존 사용자 다른 나라: 가입 국가 KR, 횟수 1');
+select tests.ok(pg_temp.refresh('dave') = 'KR KR/CN/1', '기존 사용자 다른 나라: 가입 국가는 이전 나라 CN, 횟수 1');
 select tests.ok(pg_temp.since('dave') = now(), '기존 사용자 다른 나라: 시작 시각 지금');
 
 rollback;
