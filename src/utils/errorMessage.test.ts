@@ -7,7 +7,13 @@ const pg = (code: string, message: string) => ({ code, message, details: null, h
 describe('userErrorMessage', () => {
   it.each([
     [pg('P0001', 'rate_limited:messages'), '메시지를 너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요'],
-    [pg('P0001', 'rate_limited:chat_rooms'), '방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [pg('P0001', 'rate_limited:direct_messages'), '메시지를 너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요'],
+    [pg('P0001', 'rate_limited:lounges'), '라운지는 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [pg('P0001', 'rate_limited:group_rooms'), '그룹은 하루에 20개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+    [pg('P0001', 'rate_limited:new_account_posts'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 글을 하루 5개까지 쓸 수 있어요'],
+    [pg('P0001', 'rate_limited:new_account_direct_messages'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 메시지를 1분에 10개까지 보낼 수 있어요'],
+    [pg('P0001', 'rate_limited:new_account_lounges'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 라운지를 하루 1개까지 만들 수 있어요'],
+    [pg('P0001', 'rate_limited:new_account_group_rooms'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 그룹을 하루 5개까지 만들 수 있어요'],
     [pg('P0001', 'rate_limited:posts'), '글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'],
     [pg('P0001', 'rate_limited:comments'), '댓글을 너무 빨리 쓰고 있어요. 잠시 후 다시 써 주세요'],
   ])('속도 제한: %o', (err, expected) => {
@@ -57,6 +63,7 @@ describe('userErrorMessage', () => {
   it('엣지: 모르는 테이블의 속도 제한·모르는 CHECK 제약은 각각의 일반 문구', () => {
     expect(userErrorMessage(pg('P0001', 'rate_limited:visits'))).toBe('너무 자주 시도하고 있어요. 잠시 후 다시 해 주세요')
     expect(userErrorMessage(pg('23514', 'new row for relation "x" violates check constraint "x_chk"'))).toBe('입력한 내용이 너무 길거나 형식에 맞지 않아요')
+    expect(userErrorMessage(pg('P0001', 'rate_limited:new_account_comments'))).toBe('너무 자주 시도하고 있어요. 잠시 후 다시 해 주세요')
   })
 
   it('엣지: 객체가 아니거나 문구가 없는 값, 객체 기본 속성 이름도 일반 문구', () => {

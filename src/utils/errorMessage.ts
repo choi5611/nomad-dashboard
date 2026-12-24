@@ -2,9 +2,16 @@
 // 문구·숫자는 supabase/migrations의 raise exception·CHECK 제약·속도 제한 트리거와 맞춘다 (한도를 바꾸면 여기도)
 
 // enforce_rate_limit: raise 'rate_limited:<테이블>' (20261215100100_rate_limit_and_length_limits.sql)
+// DM·방 메시지와 방 만들기는 20261224110000_dm_room_rate_limits.sql, 새 계정(new_account_*)은 20261224120000_new_account_limits.sql
 const RATE_LIMITED = new Map([
   ['messages', '메시지를 너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요'],
-  ['chat_rooms', '방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+  ['direct_messages', '메시지를 너무 빨리 보내고 있어요. 잠시 후 다시 보내 주세요'],
+  ['lounges', '라운지는 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+  ['group_rooms', '그룹은 하루에 20개까지 만들 수 있어요. 내일 다시 만들어 주세요'],
+  ['new_account_posts', '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 글을 하루 5개까지 쓸 수 있어요'],
+  ['new_account_direct_messages', '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 메시지를 1분에 10개까지 보낼 수 있어요'],
+  ['new_account_lounges', '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 라운지를 하루 1개까지 만들 수 있어요'],
+  ['new_account_group_rooms', '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 그룹을 하루 5개까지 만들 수 있어요'],
   ['posts', '글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'],
   ['comments', '댓글을 너무 빨리 쓰고 있어요. 잠시 후 다시 써 주세요'],
 ])

@@ -261,11 +261,11 @@ describe('useFriends 그룹 만들기', () => {
   })
 
   it('막혀야 함: 서버가 거부하면(친구 아님·하루 한도) 오류 토스트, 방을 열지 않고 선택은 그대로', async () => {
-    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'rate_limited:chat_rooms' } })
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'rate_limited:group_rooms' } })
     const result = await createWith(['bob'])
 
-    // 서버 원문(rate_limited:chat_rooms) 대신 이유를 한국어로
-    expect(toast.error).toHaveBeenCalledWith('그룹을 만들지 못했어요. 방은 하루에 5개까지 만들 수 있어요. 내일 다시 만들어 주세요')
+    // 서버 원문(rate_limited:group_rooms) 대신 이유를 한국어로
+    expect(toast.error).toHaveBeenCalledWith('그룹을 만들지 못했어요. 그룹은 하루에 20개까지 만들 수 있어요. 내일 다시 만들어 주세요')
     expect(useStore.getState().activeChat).toBeNull()
     expect(refresh).not.toHaveBeenCalled()
     expect(result.current.selectedIds).toEqual(['bob'])
