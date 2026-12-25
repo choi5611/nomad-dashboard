@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import type { User } from "@supabase/supabase-js"
 import { updateCachedPost } from "./useInfinitePosts"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { getT } from "@/store/useLocale"
 
 interface LikeablePost {
   id: string
@@ -23,7 +24,7 @@ export function usePostLike(post: LikeablePost, user: User | null) {
 
   const toggleLike = useCallback(async () => {
     if (!user) {
-      toast.error("로그인이 필요합니다.")
+      toast.error(getT().feed.loginRequired)
       return
     }
     // 요청 중 연타는 무시: 앞 요청이 끝나기 전에 반대 요청을 보내면 도착 순서에 따라 화면과 DB가 어긋남
@@ -58,7 +59,7 @@ export function usePostLike(post: LikeablePost, user: User | null) {
       setLiked(like)
     } catch (err) {
       setLiked(!like)
-      toast.error(`좋아요를 처리하지 못했어요. ${userErrorMessage(err)}`)
+      toast.error(getT().feed.likeFailed(userErrorMessage(err)))
     } finally {
       pending.current = false
     }

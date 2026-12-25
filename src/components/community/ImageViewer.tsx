@@ -3,6 +3,7 @@ import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import { useEffect, useState } from "react"
 import { postMediaKind } from "@/utils/media"
 import Dialog from "@/components/ui/Dialog"
+import { useT } from "@/store/useLocale"
 
 interface ImageViewerProps {
   images: string[]
@@ -17,6 +18,7 @@ export default function ImageViewer({
   isOpen,
   onClose
 }: ImageViewerProps) {
+  const t = useT()
   const [currentIndex, setCurrentIndex] = useState(initialIndex)
 
   // Reset index when modal opens (effect 대신 렌더 단계 조정 패턴)
@@ -53,13 +55,13 @@ export default function ImageViewer({
     // 창(패널)은 가운데 사진 칸. static이라 닫기·넘기기 버튼은 화면 모서리에 붙고, 사진 칸 밖 어두운 곳을 누르면 닫힘
     <Dialog
       onClose={onClose}
-      aria-label="게시글 사진 보기"
+      aria-label={t.feed.photoViewer}
       overlayClassName="z-[9999] p-0 bg-black/95 backdrop-blur-sm touch-none"
       className="static h-full max-w-7xl max-h-[90vh] flex items-center justify-center p-4"
     >
       {/* Close Button */}
       <button
-        aria-label="닫기"
+        aria-label={t.common.close}
         onClick={onClose}
         className="absolute top-4 right-4 p-2 text-white/70 hover:text-white transition-colors z-50 rounded-full hover:bg-white/10"
       >
@@ -71,7 +73,7 @@ export default function ImageViewer({
         <>
           {currentIndex > 0 && (
             <button
-              aria-label="이전 이미지"
+              aria-label={t.feed.prevImage}
               onClick={prevImage}
               className="absolute left-4 top-1/2 -translate-y-1/2 p-3 text-white/70 hover:text-white transition-colors z-50 rounded-full hover:bg-white/10"
             >
@@ -80,7 +82,7 @@ export default function ImageViewer({
           )}
           {currentIndex < images.length - 1 && (
             <button
-              aria-label="다음 이미지"
+              aria-label={t.feed.nextImage}
               onClick={nextImage}
               className="absolute right-4 top-1/2 -translate-y-1/2 p-3 text-white/70 hover:text-white transition-colors z-50 rounded-full hover:bg-white/10"
             >
@@ -132,14 +134,14 @@ export default function ImageViewer({
             return (
               <img
                 src={url}
-                alt={`게시글 사진 ${currentIndex + 1}/${images.length}`}
+                alt={t.feed.photoAlt(currentIndex + 1, images.length)}
                 draggable={false}
                 className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
               />
             )
           }
           // 이 앱 저장소 주소가 아니면 띄우지 않음
-          return <p className="text-sm text-white/50">표시할 수 없는 첨부</p>
+          return <p className="text-sm text-white/50">{t.feed.unsupportedMedia}</p>
         })()}
       </motion.div>
     </Dialog>

@@ -16,20 +16,21 @@ import ErrorState from "../common/ErrorState"
 import { useDebounce } from "@/hooks/useDebounce"
 import { postCategory } from "@/constants/categories"
 import { cityLabel } from "@/utils/cityNames"
-import { useNameLocale } from "@/store/useLocale"
+import { getT, useNameLocale, useT } from "@/store/useLocale"
 
-const TABS = [
-  { id: "all", label: "전체" },
-  { id: "experience", label: "경험담" },
-  { id: "restaurant", label: "맛집" },
-  { id: "tip", label: "팁" },
-  { id: "users", label: "노마드" },
-]
-
+// 해시태그 값이라 번역하지 않는다 (누르면 이 글자로 글을 거름)
 const POPULAR_TAGS = ["맛집", "디지털노마드", "카페", "태국", "한달살기", "작업공간"]
 
 export default function CommunitySidebar() {
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
+  const t = useT()
+  const tabs = [
+    { id: "all", label: t.feed.tabAll },
+    { id: "experience", label: t.feed.category.experience },
+    { id: "restaurant", label: t.feed.category.restaurant },
+    { id: "tip", label: t.feed.category.tip },
+    { id: "users", label: t.feed.tabUsers },
+  ]
   const selectedCity = useStore((state) => state.selectedCity)
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const closeSidebar = useStore((state) => state.closeSidebar)
@@ -106,16 +107,16 @@ export default function CommunitySidebar() {
   const listPosts = pinnedPost ? posts.filter((p) => p.id !== pinnedPost.id) : posts
 
   useEffect(() => {
-    if (isTargetError) toast.error("글을 불러오지 못했어요")
+    if (isTargetError) toast.error(getT().feed.postLoadFailed)
   }, [isTargetError])
 
   // 검색·태그·카테고리로 걸렀는데 없으면 '첫 글을 써 달라' 대신 걸러서 없다고 알려 준다
   const emptyMessage = debouncedSearchQuery
-    ? `'${debouncedSearchQuery}' 검색 결과가 없어요.`
+    ? t.feed.emptySearch(debouncedSearchQuery)
     : selectedTag
-      ? `#${selectedTag} 태그가 달린 글이 없어요.`
+      ? t.feed.emptyTag(selectedTag)
       : activeTab !== "all"
-        ? `아직 ${TABS.find((tab) => tab.id === activeTab)?.label} 글이 없어요.`
+        ? t.feed.emptyCategory(tabs.find((tab) => tab.id === activeTab)?.label ?? "")
         : null
 
   const renderPost = (post: (typeof posts)[number]) => {
@@ -145,14 +146,14 @@ export default function CommunitySidebar() {
         <div className="flex items-center gap-2">
           <MapPin className="w-5 h-5 text-cyan-400" />
           <h2 className="text-lg font-bold text-white">
-            {selectedCity ? cityLabel(selectedCity) : "Select a City"}
+            {selectedCity ? cityLabel(selectedCity) : t.feed.selectCity}
           </h2>
         </div>
         <div className="flex items-center gap-1">
           <button 
             onClick={() => setIsLeaderboardOpen(true)}
             className="p-2 hover:bg-white/10 rounded-lg transition-colors text-yellow-400 group relative"
-            title="리더보드 (Ranking)"
+            title={t.feed.leaderboard}
           >
             <Trophy className="w-5 h-5 group-hover:drop-shadow-[0_0_8px_rgba(250,204,21,0.5)] transition-all" />
           </button>
@@ -160,7 +161,7 @@ export default function CommunitySidebar() {
           <button 
             onClick={() => setIsWriting(true)} 
             className="p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400"
-            title="새 게시글 작성"
+            title={t.feed.newPost}
           >
             <Plus className="w-5 h-5" />
           </button>
@@ -174,7 +175,7 @@ export default function CommunitySidebar() {
                 setTimeout(() => setIsRefreshing(false), 500)
               }} 
               className="p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400"
-              title="새로고침"
+              title={t.feed.refresh}
               disabled={isRefreshing}
             >
               <RefreshCw className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -185,12 +186,12 @@ export default function CommunitySidebar() {
             className={`p-2 rounded-lg transition-colors  ${
               isChatOpen ? "bg-cyan-500/20 text-cyan-400 " : "hover:bg-white/10 text-cyan-400/80 hover:text-cyan-400 "
             }`}
-            title="실시간 채팅"
+            title={t.feed.liveChat}
           >
             <MessageSquare className="w-5 h-5 " />
           </button>
         <button
-          aria-label="닫기"
+          aria-label={t.common.close}
           onClick={closeSidebar}
           className="p-2 hover:bg-white/10 rounded-lg transition-colors"
         >
@@ -207,12 +208,12 @@ export default function CommunitySidebar() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search posts, users, tags..."
+            placeholder={t.feed.searchPlaceholder}
             className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all placeholder:text-white/50"
           />
           {searchQuery && (
             <button
-              aria-label="검색어 지우기"
+              aria-label={t.feed.clearSearch}
               onClick={() => setSearchQuery("")}
               className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-white/10 rounded-full transition-colors"
             >
@@ -237,7 +238,7 @@ export default function CommunitySidebar() {
 
       {/* Tabs */}
       <div className="flex border-b border-white/10">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             // 피드 탭만 바꾼다 (예전엔 채팅창 탭까지 친구·도시로 바꿨음, UX-13)
@@ -257,7 +258,7 @@ export default function CommunitySidebar() {
       {selectedTag && (
         <div className="px-4 py-2 bg-cyan-500/10 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-cyan-400">TAG:</span>
+            <span className="text-xs font-bold text-cyan-400">{t.feed.tagFilter}</span>
             <span className="px-2 py-0.5 bg-cyan-500 text-white text-xs font-bold rounded-full">
               #{selectedTag}
             </span>
@@ -266,7 +267,7 @@ export default function CommunitySidebar() {
             onClick={() => setSelectedTag(null)}
             className="text-xs text-white/60 hover:text-white transition-colors"
           >
-            필터 초기화
+            {t.feed.clearFilter}
           </button>
         </div>
       )}
@@ -286,14 +287,14 @@ export default function CommunitySidebar() {
           ) : status === 'pending' ? (
             <div className="flex flex-col items-center justify-center h-40 text-white/50 gap-3">
               <Loader2 className="w-8 h-8 animate-spin" />
-              <p className="text-sm">게시글을 불러오는 중...</p>
+              <p className="text-sm">{t.feed.loadingPosts}</p>
             </div>
           ) : posts.length > 0 ? (
             <>
               {pinnedPost && renderPost(pinnedPost)}
               {listPosts.map(renderPost)}
               {isFetchNextPageError ? (
-                <ErrorState message="다음 글을 불러오지 못했어요." onRetry={() => fetchNextPage()} />
+                <ErrorState message={t.feed.morePostsFailed} onRetry={() => fetchNextPage()} />
               ) : (
                 // Infinite Scroll Trigger
                 <div ref={ref} className="h-10 flex justify-center items-center">
@@ -303,11 +304,11 @@ export default function CommunitySidebar() {
             </>
           ) : status === 'error' ? (
             // 조회 실패를 '글 없음'으로 보이지 않게
-            <ErrorState message="글을 불러오지 못했어요." onRetry={() => refetch()} />
+            <ErrorState message={t.feed.postsLoadFailed} onRetry={() => refetch()} />
           ) : (
             <div className="flex flex-col items-center justify-center h-40 text-white/50 text-center px-6">
               <p className="text-sm">
-                {emptyMessage ?? <>아직 게시글이 없습니다.<br/>첫 번째 소식을 들려주세요!</>}
+                {emptyMessage ?? <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>}
               </p>
             </div>
           )}
@@ -317,7 +318,7 @@ export default function CommunitySidebar() {
         <WritePostForm
           onClose={() => setIsWriting(false)}
           onPostCreate={() => queryClient.invalidateQueries({ queryKey: ["posts"] })}
-          tabs={TABS} 
+          tabs={tabs}
         />
       )}
       <LeaderboardModal isOpen={isLeaderboardOpen} onClose={() => setIsLeaderboardOpen(false)} />

@@ -14,6 +14,7 @@ import { avatarSrc } from "@/utils/media"
 import UserProfileModal from "./UserProfileModal"
 import type { LucideIcon } from "lucide-react"
 import { formatDate } from "@/utils/formatDate"
+import { useT } from "@/store/useLocale"
 
 interface PostCardProps {
   post: {
@@ -46,6 +47,7 @@ const PostCard = memo(function PostCard({
   onTagClick, 
   disableProfileClick 
 }: PostCardProps) {
+  const t = useT()
   const user = useAuth((state) => state.user)
   const navigationTarget = useStore((state) => state.navigationTarget)
   // 알림 이동 뒤에 그려진 카드(다른 도시 목록·위에 붙인 글)도 댓글을 펼친 채 시작
@@ -54,7 +56,7 @@ const PostCard = memo(function PostCard({
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
-  const authorName = post.profiles?.username || "익명"
+  const authorName = post.profiles?.username || t.feed.anonymous
   // 허용된 주소만 띄우고(N22), 사진이 없으면 다른 화면처럼 작성자 id로 만든 기본 그림 (예전엔 글 id라 글마다 얼굴이 바뀜, BUG-34)
   const avatarUrl = avatarSrc(post.profiles?.avatar_url, post.author_id)
   const formattedDate = formatDate(post.created_at)
@@ -167,8 +169,8 @@ const PostCard = memo(function PostCard({
       {/* Confirm Modal */}
       <ConfirmModal
         isOpen={isDeleteModalOpen}
-        title="게시글 삭제"
-        message="정말로 이 게시글을 삭제하시겠습니까? 삭제된 글은 복구할 수 없습니다."
+        title={t.feed.deletePost}
+        message={t.feed.deletePostConfirm}
         onConfirm={handleDelete}
         onClose={() => setIsDeleteModalOpen(false)}
       />

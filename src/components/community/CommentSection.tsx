@@ -10,6 +10,7 @@ import CommentInput from "./CommentInput"
 import ConfirmModal from "../ui/ConfirmModal"
 import UserProfileModal from "./UserProfileModal"
 import ErrorState from "../common/ErrorState"
+import { useT } from "@/store/useLocale"
 
 // 알림으로 간 글·댓글의 강조를 보여 주는 시간 (그 뒤 이동 대상을 지운다, PostCard도 같이 씀)
 export const NAV_HIGHLIGHT_MS = 3000
@@ -23,6 +24,7 @@ interface CommentSectionProps {
 }
 
 export default function CommentSection({ postId, onCommentCountChange, highlightCommentId, onHighlightDone }: CommentSectionProps) {
+  const t = useT()
   const user = useAuth((state) => state.user)
   const {
     data,
@@ -94,7 +96,7 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
       <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 no-scrollbar">
         {isError && !data ? (
           // 조회 실패를 '댓글 없음'으로 보이지 않게
-          <ErrorState message="댓글을 불러오지 못했어요." onRetry={() => refetch()} />
+          <ErrorState message={t.feed.commentsLoadFailed} onRetry={() => refetch()} />
         ) : (
           <CommentList
             comments={allComments}
@@ -109,7 +111,7 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
           />
         )}
         {isFetchNextPageError && (
-          <ErrorState message="다음 댓글을 불러오지 못했어요." onRetry={() => fetchNextPage()} />
+          <ErrorState message={t.feed.moreCommentsFailed} onRetry={() => fetchNextPage()} />
         )}
       </div>
 
@@ -128,8 +130,8 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
       {/* Confirm Modal */}
       <ConfirmModal
         isOpen={isDeleteModalOpen}
-        title="댓글 삭제"
-        message="정말로 이 댓글을 삭제하시겠습니까?"
+        title={t.feed.deleteComment}
+        message={t.feed.deleteCommentConfirm}
         onConfirm={handleDelete}
         onClose={() => setIsDeleteModalOpen(false)}
       />

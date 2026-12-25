@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import { useInView } from "react-intersection-observer"
 import ImageViewer from "./ImageViewer"
 import { postMediaKind } from "@/utils/media"
+import { useT } from "@/store/useLocale"
 
 interface ImageCarouselProps {
   images: string[]
@@ -42,6 +43,7 @@ export default function ImageCarousel({
   hasMultipleImages,
   onPaginate
 }: ImageCarouselProps) {
+  const t = useT()
   const [isViewerOpen, setIsViewerOpen] = useState(false)
   // 동영상은 카드가 반 이상 보일 때만 붙여 재생 (화면 밖 피드 동영상은 받지도 재생하지도 않음)
   const { ref, inView } = useInView({ threshold: 0.5 })
@@ -107,7 +109,7 @@ export default function ImageCarousel({
                   return (
                     <img
                       src={url}
-                      alt={`게시글 사진 ${currentImageIndex + 1}/${images.length}`}
+                      alt={t.feed.photoAlt(currentImageIndex + 1, images.length)}
                       loading="lazy"
                       decoding="async"
                       draggable={false}
@@ -116,7 +118,7 @@ export default function ImageCarousel({
                   )
                 }
                 // 이 앱 저장소 주소가 아니면 띄우지 않음 (보는 사람 IP가 외부로 새지 않게)
-                return <div className="w-full h-full flex items-center justify-center text-xs text-white/60">표시할 수 없는 첨부</div>
+                return <div className="w-full h-full flex items-center justify-center text-xs text-white/60">{t.feed.unsupportedMedia}</div>
               })()}
             </motion.div>
           </AnimatePresence>
@@ -124,7 +126,7 @@ export default function ImageCarousel({
           {/* 크게 보기: 마우스·손가락은 아래 사진을 눌러 열고(pointer-events-none이라 밀어 넘기기를 막지 않음), 키보드는 이 버튼으로 (A11Y-02) */}
           <button
             type="button"
-            aria-label="사진 크게 보기"
+            aria-label={t.feed.viewLarger}
             onClick={(e) => { e.stopPropagation(); setIsViewerOpen(true) }}
             className="absolute inset-0 w-full bg-black/0 group-hover:bg-black/10 focus-visible:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400 rounded-lg z-20 pointer-events-none"
           >
@@ -136,14 +138,14 @@ export default function ImageCarousel({
         {hasMultipleImages && (
           <>
             <button
-              aria-label="이전 이미지"
+              aria-label={t.feed.prevImage}
               onClick={(e) => { e.stopPropagation(); onPaginate(-1); }}
               className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/50 text-white/90 hover:bg-black/70 transition-opacity z-30 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <button
-              aria-label="다음 이미지"
+              aria-label={t.feed.nextImage}
               onClick={(e) => { e.stopPropagation(); onPaginate(1); }}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/50 text-white/90 hover:bg-black/70 transition-opacity z-30 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             >

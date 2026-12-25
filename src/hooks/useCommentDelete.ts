@@ -2,6 +2,7 @@ import { useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
+import { getT } from "@/store/useLocale"
 
 export function useCommentDelete(postId: string) {
   const queryClient = useQueryClient()
@@ -20,9 +21,9 @@ export function useCommentDelete(postId: string) {
       if (error) throw error
 
       queryClient.invalidateQueries({ queryKey: ["comments", postId] })
-      toast.success("댓글이 삭제되었습니다.")
+      toast.success(getT().feed.commentDeleted)
     } catch {
-      toast.error("삭제 실패")
+      toast.error(getT().feed.commentDeleteFailed)
     } finally {
       setDeletingCommentId(null)
       setIsDeleteModalOpen(false)

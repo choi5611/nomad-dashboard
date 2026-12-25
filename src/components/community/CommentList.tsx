@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react"
 import CommentItem from "./CommentItem"
 import type { Comment } from "@/types/comment"
+import { useT } from "@/store/useLocale"
 
 interface CommentListProps {
   comments: Comment[]
@@ -25,6 +26,7 @@ export default function CommentList({
   isFetchingNextPage,
   highlightCommentId
 }: CommentListProps) {
+  const t = useT()
   // 계층형 구조로 변환 (부모 - 자식)
   const rootComments = comments.filter(c => !c.parent_id)
   const getReplies = (parentId: string) => comments.filter(c => c.parent_id === parentId)
@@ -39,7 +41,7 @@ export default function CommentList({
 
   if (rootComments.length === 0) {
     return (
-      <p className="text-center text-white/50 text-xs py-4">첫 번째 댓글을 남겨보세요!</p>
+      <p className="text-center text-white/50 text-xs py-4">{t.feed.firstComment}</p>
     )
   }
 

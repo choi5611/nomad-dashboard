@@ -64,7 +64,7 @@ describe('LeaderboardModal (PERF-12)', () => {
     h.result = { data: null, error: { message: 'boom' } }
     render(<LeaderboardModal isOpen onClose={vi.fn()} />, { wrapper })
 
-    expect(await screen.findByText('순위를 불러오지 못했습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('순위를 불러오지 못했어요.')).toBeInTheDocument()
     h.result = { data: [row('a', 300)], error: null }
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(await screen.findByText('name-a')).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe('LeaderboardModal dialog (A11Y-01, UX-19)', () => {
   it('이름이 붙은 dialog가 body로 떠서(사이드바 transform에 갇히지 않음) 배경을 누르면 닫힌다', () => {
     const onClose = vi.fn()
     const { container } = render(<LeaderboardModal isOpen onClose={onClose} />, { wrapper })
-    const dialog = screen.getByRole('dialog', { name: 'Nomad Leaderboard' })
+    const dialog = screen.getByRole('dialog', { name: '노마드 리더보드' })
     expect(container.contains(dialog)).toBe(false)
 
     const backdrop = screen.getByTestId('dialog-backdrop')

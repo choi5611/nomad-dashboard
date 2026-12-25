@@ -9,6 +9,8 @@ import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { usePostMedia, removeUploads, type Upload } from "@/hooks/usePostMedia"
 
 import { userErrorMessage } from "@/utils/errorMessage"
+import { useT } from "@/store/useLocale"
+import { cityLabel } from "@/utils/cityNames"
 
 interface WritePostFormProps {
   onClose: () => void;
@@ -17,6 +19,7 @@ interface WritePostFormProps {
 }
 
 export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePostFormProps) {
+  const t = useT()
   const [categoryId, setCategoryId] = useState("experience")
   const [content, setContent] = useState("")
   const [loading, setLoading] = useState(false)
@@ -32,7 +35,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) {
-      toast.error("로그인이 필요합니다.")
+      toast.error(t.feed.loginRequired)
       return
     }
     if (!content.trim()) return
@@ -51,10 +54,10 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
         // 등록이 안 됐는데 그 이름으로 저장하면 지구본에 없는 도시의 글이 된다 (N21) → 올린 파일을 지우고 멈춤
         if (!(await registerCity(discoveredCity))) {
           await removeUploads(uploads)
-          toast.error("새 도시를 등록하지 못해 글을 올리지 않았어요. 잠시 후 다시 시도해 주세요.")
+          toast.error(t.feed.cityRegisterFailed)
           return
         }
-        toast.success(`축하합니다! ${discoveredCity.name}의 최초 발견자가 되셨습니다! 🏆`)
+        toast.success(t.feed.firstDiscoverer(cityLabel(discoveredCity)))
         finalCityId = discoveredCity.name.toLowerCase()
       }
 
@@ -72,13 +75,13 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       // XP 보상(+10)은 posts INSERT 트리거(award_xp_on_post)가 서버에서 지급
       useAuth.getState().fetchProfile(user.id)
 
-      toast.success("게시글이 성공적으로 등록되었습니다!") // XP는 하루 한도가 있어 늘 오르지는 않음 (헤더 XP가 바뀌어 보임)
+      toast.success(t.feed.published) // XP는 하루 한도가 있어 늘 오르지는 않음 (헤더 XP가 바뀌어 보임)
       onPostCreate() // 목록 새로고침
       onClose()
     } catch (error) {
       await removeUploads(uploads)
       // 서버 원문(rate_limited:posts, 제약 이름 등) 대신 한국어 이유
-      toast.error(`글을 올리지 못했어요. ${userErrorMessage(error)}`)
+      toast.error(t.feed.publishFailed(userErrorMessage(error)))
     } finally {
       setLoading(false)
     }
@@ -88,9 +91,9 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
     <div className={`absolute inset-0 bg-slate-900/98 backdrop-blur-xl z-50 p-6 flex flex-col ${isMobile ? 'pb-[88px]' : ''}`}>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-xl font-bold text-white">새 게시글 작성</h3>
+        <h3 className="text-xl font-bold text-white">{t.feed.newPost}</h3>
         <button
-          aria-label="닫기"
+          aria-label={t.common.close}
           onClick={onClose} 
           className="p-2 text-white/50 hover:text-white transition-colors"
           disabled={loading}
@@ -102,7 +105,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       <form className="space-y-6 flex-1 flex flex-col" onSubmit={handleSubmit}>
         {/* 카테고리 선택 */}
         <div>
-          <label className="block text-sm font-medium text-white/50 mb-3">카테고리</label>
+          <label className="block text-sm font-medium text-white/50 mb-3">{t.feed.categoryLabel}</label>
           <div className="flex flex-wrap gap-2">
             {tabs.filter(t => t.id !== 'all').map(tab => (
               <button
@@ -124,9 +127,9 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
 
         {/* 내용 입력 */}
         <div className="flex-1 flex flex-col min-h-[150px]">
-          <label className="block text-sm font-medium text-white/50 mb-3">내용</label>
+          <label className="block text-sm font-medium text-white/50 mb-3">{t.feed.contentLabel}</label>
           <textarea 
-            placeholder={`${selectedCity?.name}에서의 특별한 경험을 공유해 주세요!`}
+            placeholder={t.feed.contentPlaceholder(selectedCity ? cityLabel(selectedCity) : "")}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             disabled={loading}
@@ -137,7 +140,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
         {/* 이미지 업로드 */}
         <div>
           <label className="block text-sm font-medium text-white/50 mb-3">
-            사진/동영상 ({images.length}/12)
+            {t.feed.mediaLabel(images.length)}
           </label>
           
           <div className="grid grid-cols-4 gap-2">
@@ -150,7 +153,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
                 className="aspect-square bg-white/5 hover:bg-white/10 border border-white/10 border-dashed rounded-xl flex flex-col items-center justify-center text-white/50 hover:text-cyan-400 transition-all"
               >
                 <ImagePlus className="w-6 h-6 mb-1" />
-                <span className="text-xs">추가</span>
+                <span className="text-xs">{t.feed.addMedia}</span>
               </button>
             )}
 
@@ -162,11 +165,11 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
                   {isVideo ? (
                     <video src={preview} className="w-full h-full object-cover" muted />
                   ) : (
-                    <img src={preview} alt={`preview ${index}`} className="w-full h-full object-cover" />
+                    <img src={preview} alt={t.feed.previewAlt(index + 1)} className="w-full h-full object-cover" />
                   )}
                   {/* 마우스가 있는 기기에서만 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
                   <button
-                    aria-label="이미지 삭제"
+                    aria-label={t.feed.removeMedia}
                     type="button"
                     onClick={() => removeImage(index)}
                     className="absolute top-1 right-1 p-1 bg-black/50 rounded-full text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
@@ -190,7 +193,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
         <button 
           type="submit"
           disabled={loading || checkingVideo || !content.trim() || !isOnline}
-          title={isOnline ? undefined : "오프라인이라 올릴 수 없어요"}
+          title={isOnline ? undefined : t.feed.offlinePost}
           className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-2xl transition-all shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
         >
           {loading ? (
@@ -198,7 +201,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
           ) : (
             <>
               <Send className="w-5 h-5" />
-              게시물 올리기
+              {t.feed.publish}
             </>
           )}
         </button>

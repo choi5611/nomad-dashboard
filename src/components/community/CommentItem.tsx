@@ -4,6 +4,7 @@ import type { Comment } from "@/types/comment"
 import { avatarSrc } from "@/utils/media"
 import { formatDate } from "@/utils/formatDate"
 import { ReportButton } from "./ReportDialog"
+import { useT } from "@/store/useLocale"
 
 interface CommentItemProps {
   comment: Comment
@@ -22,6 +23,7 @@ export default function CommentItem({
   onAvatarClick,
   isHighlighted
 }: CommentItemProps) {
+  const t = useT()
   const itemRef = useRef<HTMLDivElement>(null)
   
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function CommentItem({
   }, [isHighlighted])
 
   const isAuthor = currentUserId === comment.author.id
-  const displayName = comment.author.username || "사용자"
+  const displayName = comment.author.username || t.feed.unknownUser
 
   // @username 및 #hashtag 패턴을 모두 찾아 하이라이트 적용
   const formatContent = (content: string) => {
@@ -89,16 +91,16 @@ export default function CommentItem({
             group/comment: 글 카드도 group이라, 이름 없이 쓰면 글 아무 데나 올려도 모든 댓글의 버튼이 보였음 */}
         <div className="flex items-center gap-3 mt-1.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/comment:opacity-100 focus-within:opacity-100">
           <button type="button" onClick={onReply} className="flex items-center gap-1 text-xs text-white/60 hover:text-cyan-400">
-            <Reply className="w-3 h-3" /> <span>답글</span>
+            <Reply className="w-3 h-3" /> <span>{t.feed.reply}</span>
           </button>
           {isAuthor && (
             <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
-              <Trash2 className="w-3 h-3" /> <span>삭제</span>
+              <Trash2 className="w-3 h-3" /> <span>{t.common.delete}</span>
             </button>
           )}
           {!isAuthor && (
             <ReportButton targetType="comment" targetId={comment.id} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
-              <Flag className="w-3 h-3" /> <span>신고</span>
+              <Flag className="w-3 h-3" /> <span>{t.common.report}</span>
             </ReportButton>
           )}
         </div>

@@ -119,7 +119,7 @@ describe('usePostLike', () => {
 
     expect(h.inserts).toBe(0)
     expect(cached()).toEqual([false, 3, false, 3])
-    expect(toast.error).toHaveBeenCalledWith('로그인이 필요합니다.')
+    expect(toast.error).toHaveBeenCalledWith('로그인이 필요해요.')
   })
 })
 

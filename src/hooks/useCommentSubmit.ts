@@ -2,6 +2,7 @@ import { useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { getT } from "@/store/useLocale"
 import { useAuth } from "@/store/useAuth"
 import { useQueryClient } from "@tanstack/react-query"
 import type { Comment } from "@/types/comment"
@@ -14,7 +15,7 @@ export function useCommentSubmit(postId: string) {
 
   const handleSubmit = async (replyTo: Comment | null, onSuccess?: () => void) => {
     if (!user) {
-      toast.error("로그인이 필요합니다.")
+      toast.error(getT().feed.loginRequired)
       return
     }
     if (!content.trim()) return
@@ -37,12 +38,12 @@ export function useCommentSubmit(postId: string) {
 
       setContent("")
       queryClient.invalidateQueries({ queryKey: ["comments", postId] })
-      toast.success("댓글이 등록되었습니다.")
+      toast.success(getT().feed.commentPosted)
 
       if (onSuccess) onSuccess()
     } catch (e) {
       console.error("Error submitting comment:", e)
-      toast.error(`댓글을 등록하지 못했어요: ${userErrorMessage(e)}`)
+      toast.error(getT().feed.commentFailed(userErrorMessage(e)))
     } finally {
       setSubmitting(false)
     }

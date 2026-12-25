@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { compressImage, extensionOf, mediaFileError, videoLengthError } from "@/utils/media"
+import { getT } from "@/store/useLocale"
 
 export type Upload = { bucket: 'post-images' | 'post-videos'; path: string }
 
@@ -56,7 +57,7 @@ export function usePostMedia() {
     if (files.length === 0) return
 
     if (files.length + images.length > 12) {
-      toast.error("미디어는 최대 12개까지 업로드할 수 있습니다.")
+      toast.error(getT().feed.mediaLimit)
       return
     }
 

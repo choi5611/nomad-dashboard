@@ -1,5 +1,6 @@
 import { useState, useRef } from "react"
 import type { Comment } from "@/types/comment"
+import { getT } from "@/store/useLocale"
 
 export function useReplyState() {
   const [replyTo, setReplyTo] = useState<Comment | null>(null)
@@ -8,7 +9,7 @@ export function useReplyState() {
   // 답글 클릭 시 포커스 및 멘션 추가
   const handleReplyClick = (comment: Comment, setContent: (content: string) => void) => {
     setReplyTo(comment)
-    const displayName = comment.author.username || "사용자"
+    const displayName = comment.author.username || getT().feed.unknownUser
     const newContent = `@${displayName} `
     setContent(newContent)
 

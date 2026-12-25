@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { AlertTriangle, Building2, Coffee, Utensils } from 'lucide-react'
 import { postCategory } from './categories'
+import { useLocale } from '@/store/useLocale'
 
 describe('postCategory (CH-02 카테고리 정의 한 벌)', () => {
   it('되어야 함: 피드·내 활동이 같은 아이콘·라벨 (예전엔 내 활동의 팁 아이콘이 커피, 카페는 "기타")', () => {
@@ -18,5 +19,17 @@ describe('postCategory (CH-02 카테고리 정의 한 벌)', () => {
     for (const c of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
       expect(postCategory(c)).toEqual({ icon: Building2, label: '기타' })
     }
+  })
+})
+
+describe('postCategory 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await useLocale.getState().setLocale('ko')
+  })
+
+  it('되어야 함: 부르는 때의 언어로 라벨 (모양 {icon, label}은 그대로), 모르는 값은 Other', async () => {
+    await useLocale.getState().setLocale('en')
+    expect(postCategory('restaurant')).toEqual({ icon: Utensils, label: 'Food' })
+    expect(postCategory('constructor')).toEqual({ icon: Building2, label: 'Other' })
   })
 })

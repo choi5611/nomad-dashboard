@@ -8,6 +8,7 @@ import type { User } from '@supabase/supabase-js'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import CommunitySidebar from './CommunitySidebar'
 import { NAV_HIGHLIGHT_MS } from './CommentSection'
+import { useLocale } from '@/store/useLocale'
 
 // 피드 조회: from('searchable_posts')...then → 그 도시 글(검색·태그 ilike, 커서 lt 반영) / 글 하나 조회: ...eq('id').maybeSingle()
 // failFeed: 첫 페이지 조회 실패, failNextPage: 다음 페이지(lt) 조회 실패. tables: 보낸 요청의 테이블, ilikes: 검색 패턴
@@ -367,7 +368,7 @@ describe('CommunitySidebar 조회 실패 (BUG-03)', () => {
     h.failFeed = true
     renderSidebar()
     await screen.findByText('글을 불러오지 못했어요.')
-    expect(screen.queryByText(/아직 게시글이 없습니다/)).toBeNull()
+    expect(screen.queryByText(/아직 게시글이 없어요/)).toBeNull()
 
     h.failFeed = false
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
@@ -400,29 +401,29 @@ describe('CommunitySidebar 빈 목록 문구 (UX-11)·인기 태그 (UX-14)', ()
 
   it('걸러서 없을 때는 "첫 글을 써 달라" 대신 무엇으로 걸러서 없는지 알려 준다', async () => {
     renderSidebar()
-    await empty('아직 게시글이 없습니다.')
+    await empty('아직 게시글이 없어요.')
 
     fireEvent.click(screen.getByRole('button', { name: '맛집' }))
     await empty('아직 맛집 글이 없어요.')
     fireEvent.click(screen.getByRole('button', { name: '전체' }))
 
-    fireEvent.change(screen.getByPlaceholderText(/Search posts/), { target: { value: '없는말' } })
+    fireEvent.change(screen.getByPlaceholderText('글·사용자·태그 검색'), { target: { value: '없는말' } })
     await empty("'없는말' 검색 결과가 없어요.")
     expect(screen.queryByText(/첫 번째 소식/)).toBeNull()
   })
 
   it('인기 태그는 본문 태그처럼 TAG 필터로 건다 (검색창에 넣지 않음), 초기화하면 풀린다', async () => {
     renderSidebar()
-    await empty('아직 게시글이 없습니다.')
+    await empty('아직 게시글이 없어요.')
 
     fireEvent.click(screen.getByRole('button', { name: '#카페' }))
     await empty('#카페 태그가 달린 글이 없어요.')
-    expect(screen.getByText('TAG:')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Search posts/)).toHaveValue('')
+    expect(screen.getByText('태그')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('글·사용자·태그 검색')).toHaveValue('')
     expect(h.ilikes).toEqual(['%#카페%'])
 
     fireEvent.click(screen.getByRole('button', { name: '필터 초기화' }))
-    await empty('아직 게시글이 없습니다.')
+    await empty('아직 게시글이 없어요.')
   })
 })
 
@@ -469,7 +470,7 @@ describe('CommunitySidebar 피드 탭과 채팅 탭은 따로 (UX-13)', () => {
   it('막혀야 함: 피드의 노마드·전체·카테고리 탭을 눌러도 채팅창 탭(라운지)은 그대로', async () => {
     useStore.setState({ activeTab: 'open' })
     renderSidebar()
-    await empty('아직 게시글이 없습니다.')
+    await empty('아직 게시글이 없어요.')
 
     for (const name of ['노마드', '전체', '맛집']) {
       fireEvent.click(screen.getByRole('button', { name }))
@@ -490,7 +491,7 @@ describe('CommunitySidebar 닫히면 Tab 순서·스크린 리더에서 빠짐 (
 
     act(() => useStore.getState().openSidebar())
     expect(panel()).not.toHaveAttribute('inert')
-    expect(screen.getByPlaceholderText(/Search posts/)).toBeEnabled()
+    expect(screen.getByPlaceholderText('글·사용자·태그 검색')).toBeEnabled()
 
     act(() => useStore.getState().closeSidebar())
     expect(panel()).toHaveAttribute('inert')
@@ -510,11 +511,11 @@ describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
 
   it('노마드 탭 사용자 검색은 키 입력마다가 아니라 입력이 멈춘 뒤 한 번만 조회', async () => {
     renderSidebar()
-    await empty('아직 게시글이 없습니다.')
+    await empty('아직 게시글이 없어요.')
     fireEvent.click(screen.getByRole('button', { name: '노마드' }))
     h.tables = []
 
-    const input = screen.getByPlaceholderText(/Search posts/)
+    const input = screen.getByPlaceholderText('글·사용자·태그 검색')
     for (const value of ['노마', '노마드', '노마드킴']) fireEvent.change(input, { target: { value } })
     await screen.findByText('일치하는 노마드가 없습니다.')
     expect(h.tables.filter((t) => t === 'profiles')).toHaveLength(1)
@@ -536,3 +537,34 @@ describe('CommunitySidebar 다시 그리기 (PERF-11)', () => {
     expect(counted.updates).toBe(0)
   })
 })
+
+describe('CommunitySidebar 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('되어야 함: 연 채로 영어로 바꾸면 탭·검색창·글 카드의 카테고리·댓글 수 라벨이 바로 영어로 (글 내용은 그대로)', async () => {
+    h.feed = [{ ...post('s0', 'seoul', 20), category: 'restaurant' }]
+    await mount()
+    expect(within(card('s0')).getByText('맛집')).toBeInTheDocument()
+
+    await act(() => useLocale.getState().setLocale('en'))
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nomads' })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search posts, users, tags')).toBeInTheDocument()
+    expect(within(card('s0')).getByText('Food')).toBeInTheDocument()
+    expect(within(card('s0')).getByRole('button', { name: '0 comments' })).toBeInTheDocument()
+    expect(screen.getByText('s0 내용')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '전체' })).toBeNull()
+  })
+
+  it('엣지: 영어로 걸러서 없을 때 문구도 영어 (카테고리 이름이 문장 안에 들어감)', async () => {
+    emptyCity()
+    await act(() => useLocale.getState().setLocale('en'))
+    renderSidebar()
+    await empty('No posts yet.')
+    fireEvent.click(screen.getByRole('button', { name: 'Food' }))
+    await empty('No posts in Food yet.')
+  })
+})
+

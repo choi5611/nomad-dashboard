@@ -3,6 +3,7 @@ import { Heart, MessageCircle, Share2 } from "lucide-react"
 import { toast } from "sonner"
 import { sharedPostUrl } from "@/hooks/useSharedPostLink"
 import { BASE_TITLE } from "@/hooks/useCityDocumentTitle"
+import { useT } from "@/store/useLocale"
 
 interface PostActionsProps {
   isLiked: boolean
@@ -23,6 +24,7 @@ export default function PostActions({
   onToggleComments,
   postId
 }: PostActionsProps) {
+  const t = useT()
   // 모바일은 공유 시트, 없으면(데스크톱) 링크 복사
   const handleShare = async () => {
     const url = sharedPostUrl(postId)
@@ -37,16 +39,16 @@ export default function PostActions({
     }
     try {
       await navigator.clipboard.writeText(url)
-      toast.success("링크를 복사했어요")
+      toast.success(t.feed.linkCopied)
     } catch {
-      toast.error("링크를 복사하지 못했어요")
+      toast.error(t.feed.linkCopyFailed)
     }
   }
 
   return (
     <div className="flex items-center gap-4 text-white/50 text-sm">
       <button
-        aria-label={`좋아요 ${likeCount}`}
+        aria-label={t.feed.likes(likeCount)}
         aria-pressed={isLiked}
         onClick={onToggleLike}
         className={`flex items-center gap-1 transition-colors ${
@@ -63,7 +65,7 @@ export default function PostActions({
       </button>
       
       <button
-        aria-label={`댓글 ${commentCount}`}
+        aria-label={t.feed.comments(commentCount)}
         onClick={onToggleComments}
         className={`flex items-center gap-1 transition-colors ${
           showComments ? "text-cyan-400" : "hover:text-cyan-400"
@@ -74,9 +76,9 @@ export default function PostActions({
 
       <button
         onClick={handleShare}
-        aria-label="링크 공유"
+        aria-label={t.feed.shareLink}
         className="flex items-center gap-1 transition-colors hover:text-green-400 ml-auto"
-        title="링크 공유"
+        title={t.feed.shareLink}
       >
         <Share2 className="w-4 h-4" />
       </button>

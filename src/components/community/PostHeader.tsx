@@ -1,5 +1,6 @@
 import { Flag, Trash2, type LucideIcon } from "lucide-react"
 import { ReportButton } from "./ReportDialog"
+import { useT } from "@/store/useLocale"
 
 interface PostHeaderProps {
   postId: string
@@ -24,6 +25,7 @@ export default function PostHeader({
   onProfileClick,
   onDelete
 }: PostHeaderProps) {
+  const t = useT()
   return (
     <div className="flex items-center gap-3 mb-3">
       <img
@@ -51,7 +53,7 @@ export default function PostHeader({
           {/* 마우스를 올려야 보이는 것은 마우스가 있는 기기에서만 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
           {isAuthor && (
             <button
-              aria-label="게시글 삭제"
+              aria-label={t.feed.deletePost}
               onClick={onDelete}
               className="p-1.5 text-white/50 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             >
@@ -62,7 +64,7 @@ export default function PostHeader({
             <ReportButton
               targetType="post"
               targetId={postId}
-              aria-label="게시글 신고"
+              aria-label={t.feed.reportPost}
               className="p-1.5 text-white/50 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
             >
               <Flag className="w-4 h-4" />

@@ -5,6 +5,7 @@ import { useAuth } from "@/store/useAuth"
 import { toast } from "sonner"
 import { updateCachedPost } from "./useInfinitePosts"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { getT } from "@/store/useLocale"
 
 interface UsePostDeleteProps {
   postId: string
@@ -19,12 +20,12 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
 
   const handleDelete = async () => {
     if (!user) {
-      toast.error("로그인이 필요합니다.")
+      toast.error(getT().feed.loginRequired)
       return
     }
 
     if (user.id !== authorId) {
-      toast.error("삭제 권한이 없습니다.")
+      toast.error(getT().feed.noDeletePermission)
       return
     }
 
@@ -40,7 +41,7 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
 
       if (count === 0) {
         console.warn("⚠️ No rows deleted. Potential reasons: Already deleted or permission denied.")
-        toast.error("이미 삭제됐거나 삭제할 수 없는 게시글이에요.")
+        toast.error(getT().feed.postAlreadyDeleted)
         return
       }
 
@@ -53,7 +54,7 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
         console.warn("Profile refresh after delete failed:", xpError)
       }
 
-      toast.success("게시글이 삭제되었습니다.")
+      toast.success(getT().feed.postDeleted)
       setIsDeleteModalOpen(false)
 
       // 3. 피드 전체를 비우지 않고 그 글만 캐시에서 뺀다 (스크롤 위치·불러온 페이지 유지)
@@ -66,7 +67,7 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
 
     } catch (error) {
       console.error("❌ Deletion failed:", error)
-      toast.error(`삭제하지 못했어요. ${userErrorMessage(error)}`)
+      toast.error(getT().feed.deleteFailed(userErrorMessage(error)))
     }
   }
 

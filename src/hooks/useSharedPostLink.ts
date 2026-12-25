@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
+import { getT } from "@/store/useLocale"
 
 const PARAM = "post"
 // 소셜 로그인은 다른 사이트를 다녀오며 주소의 ?post=를 잃는다 → 떠나기 직전 이 탭의 세션에 적어 두고, 돌아와서 한 번만 읽는다
@@ -57,7 +58,7 @@ export function useSharedPostLink() {
       .then(({ data, error }) => {
         if (stale) return
         if (error || !data) {
-          toast.error(error ? "글을 불러오지 못했어요" : "삭제되었거나 볼 수 없는 글이에요")
+          toast.error(error ? getT().feed.postLoadFailed : getT().feed.postUnavailable)
           linkedPostId = null
           setCityId(null)
           return
