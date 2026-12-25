@@ -188,7 +188,12 @@ export const useStore = create<AppState>((set, get) => ({
       names: textRecord(c.names),
       aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : [],
     }))
-    set({ cities: mappedCities })
+    // 고른 도시가 처음 기본값(INITIAL_CITY)이나 예전 목록의 것이면 받은 것으로 바꿔 여러 언어 이름(names)·최신 값이 따라오게.
+    // 내용이 같으면 그대로 둠 (다시 연결할 때 받아도 카메라가 그 도시로 되돌아가지 않게)
+    const selected = get().selectedCity
+    const fresh = selected && mappedCities.find((c) => c.name === selected.name)
+    if (fresh && JSON.stringify(fresh) !== JSON.stringify(selected)) set({ cities: mappedCities, selectedCity: fresh })
+    else set({ cities: mappedCities })
   },
   discoveredCity: null,
   setDiscoveredCity: (city) => set({ discoveredCity: city }),

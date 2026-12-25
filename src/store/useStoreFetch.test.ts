@@ -62,6 +62,31 @@ describe('fetchCities 여러 언어 이름 (D-19)', () => {
   })
 })
 
+describe('fetchCities 고른 도시 새로 고침', () => {
+  it('회귀: 처음 기본값(이름 칸 없는 서울)을 받은 서울로 바꿔 여러 언어 이름이 보이게', async () => {
+    const initial = { name: 'Seoul', lat: 1, lng: 2, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW', priority: 1 }
+    useStore.setState({ selectedCity: initial })
+    h.tables.cities = { data: [{ ...row, names: { ko: '서울' } }], error: null }
+    await useStore.getState().fetchCities()
+    expect(useStore.getState().selectedCity?.names).toEqual({ ko: '서울' })
+  })
+  it('내용이 같으면 같은 객체 그대로 (다시 받아도 카메라·구독이 다시 돌지 않게)', async () => {
+    h.tables.cities = { data: [row], error: null }
+    await useStore.getState().fetchCities()
+    const first = useStore.getState().cities[0]
+    useStore.setState({ selectedCity: first })
+    await useStore.getState().fetchCities()
+    expect(useStore.getState().selectedCity).toBe(first)
+  })
+  it('목록에 없는 도시(탐사로 고른 곳)는 그대로', async () => {
+    const spot = { name: 'Somewhere (X)', lat: 5, lng: 5, timezone: 'UTC', countryCode: 'KR', currencyCode: 'KRW', priority: 3 }
+    useStore.setState({ selectedCity: spot })
+    h.tables.cities = { data: [row], error: null }
+    await useStore.getState().fetchCities()
+    expect(useStore.getState().selectedCity).toBe(spot)
+  })
+})
+
 describe('fetchCities 실패 표시 (BUG-03)', () => {
   it('받으면 도시로 바꿔 넣고 실패 표시를 끈다', async () => {
     useStore.setState({ citiesError: true })
