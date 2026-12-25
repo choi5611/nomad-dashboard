@@ -87,12 +87,13 @@ export default function DashboardOverlay() {
   return (
     <div className={`absolute inset-0 z-10 pointer-events-none p-4 md:p-6 flex flex-col justify-between ${isMobile ? 'pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* Top Header Section - Style margin/padding to dodge sidebars */}
+      {/* 피드(384px)를 연 채로는 xl(1280) 아래에서 한 줄에 다 안 들어가 위아래로 쌓고, 시계는 넓은 화면에서만 — 제목이 0px로 줄던 것 */}
       <header 
-        className="flex flex-col md:flex-row items-center justify-between gap-4 w-full transition-all duration-300 ease-out"
+        className={`flex flex-col ${sidebarWidth ? 'xl:flex-row' : 'md:flex-row'} items-center justify-between gap-4 w-full transition-all duration-300 ease-out`}
         style={{ paddingRight: !isMobile ? `${sidebarWidth}px` : '0px' }}
       >
         {/* Left: City Info */}
-        <div className="pointer-events-auto flex-1 basis-0 min-w-0 w-full md:w-auto">
+        <div className={`pointer-events-auto flex-1 basis-0 min-w-[8rem] w-full ${sidebarWidth ? 'xl:w-auto' : 'md:w-auto'}`}>
           <div className="flex flex-wrap items-center gap-2 md:gap-3">
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-600 drop-shadow-sm truncate">
                 <span>{selectedCity ? cityLabel(selectedCity) : "Nomad OS"}</span>
@@ -140,7 +141,7 @@ export default function DashboardOverlay() {
         {/* Right Section: Widgets */}
         {!isMobile && (
           <div className="flex-1 basis-0 flex justify-end gap-3 lg:gap-4 pointer-events-auto items-center">
-            {selectedCity && <div className="hidden lg:block"><ClockWidget timezone={selectedCity.timezone} /></div>}
+            {selectedCity && <div className={sidebarWidth ? "hidden 2xl:block" : "hidden lg:block"}><ClockWidget timezone={selectedCity.timezone} /></div>}
             {user ? (
               <button onClick={() => openSettings()} className="flex items-center gap-2 p-1.5 pr-3 lg:pr-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all group shrink-0">
                 <img src={avatarSrc(profile?.avatar_url, user.id)} alt="Profile" className="w-7 h-7 lg:w-8 lg:h-8 rounded-full border border-cyan-500/30" />

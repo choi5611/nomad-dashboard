@@ -234,3 +234,22 @@ describe('DashboardOverlay 내 아바타 (N22·BUG-34, 데스크톱 헤더)', ()
     expect(myAvatar(null)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
   })
 })
+
+describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 줄던 것)', () => {
+  const header = () => document.querySelector('header')!
+  it('피드를 열면 xl 아래에서는 쌓고(가로는 xl부터) 제목 칸은 최소 폭을 가짐', () => {
+    h.mobile = false
+    useStore.setState({ isSidebarOpen: true })
+    renderOverlay()
+    expect(header().className).toContain('xl:flex-row')
+    expect(header().className).not.toContain('md:flex-row')
+    expect(screen.getByRole('heading', { level: 1 }).closest('div.pointer-events-auto')!.className).toContain('min-w-[8rem]')
+  })
+  it('피드가 닫혀 있으면 지금처럼 md부터 가로', () => {
+    h.mobile = false
+    useStore.setState({ isSidebarOpen: false })
+    renderOverlay()
+    expect(header().className).toContain('md:flex-row')
+    expect(header().className).not.toContain('xl:flex-row')
+  })
+})
