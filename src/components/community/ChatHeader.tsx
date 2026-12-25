@@ -60,7 +60,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
               ) : title}
             </h3>
             <p className={`text-[11px] font-mono tracking-tighter uppercase flex items-center gap-1 ${isThemeAmber ? 'text-amber-500/70' : 'text-green-400'}`}>
-              <Sparkles className="w-2 h-2" /> {chat.type === 'open' ? 'Anonymous Session' : 'Encrypted Link'}
+              <Sparkles className="w-2 h-2" /> {chat.type === 'open' ? 'Anonymous Session' : 'Private Chat'}
               {chat.type === 'open' && <span className="ml-2 text-white/60">as {anonNickname}</span>}
             </p>
           </div>

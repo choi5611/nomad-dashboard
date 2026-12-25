@@ -40,7 +40,7 @@ export default function UserProfileBioTab({ userId, profile }: UserProfileBioTab
               <p className="text-xl font-bold text-cyan-400">{profile?.xp?.toLocaleString() || 0}</p>
           </div>
           <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
-              <p className="text-[11px] text-white/60 mb-1 font-extrabold tracking-widest uppercase">Verified Since</p>
+              <p className="text-[11px] text-white/60 mb-1 font-extrabold tracking-widest uppercase">Joined</p>
               <p className="text-sm font-bold text-white mt-1">{formatDate(profile?.created_at) || '—'}</p>
           </div>
       </div>

@@ -72,7 +72,7 @@ export default function WritePostForm({ onClose, onPostCreate, tabs }: WritePost
       // XP 보상(+10)은 posts INSERT 트리거(award_xp_on_post)가 서버에서 지급
       useAuth.getState().fetchProfile(user.id)
 
-      toast.success("게시글이 성공적으로 등록되었습니다! (+10 XP)")
+      toast.success("게시글이 성공적으로 등록되었습니다!") // XP는 하루 한도가 있어 늘 오르지는 않음 (헤더 XP가 바뀌어 보임)
       onPostCreate() // 목록 새로고침
       onClose()
     } catch (error) {

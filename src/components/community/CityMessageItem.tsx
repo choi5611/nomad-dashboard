@@ -48,7 +48,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
             </span>
             {/* Tooltip */}
             <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block bg-slate-800 text-[11px] text-cyan-300 px-2 py-1 rounded border border-cyan-500/30 whitespace-nowrap z-50">
-              Location Verified via IP-Trace
+              접속 국가 (IP 기준, 정확하지 않을 수 있음)
             </div>
           </div>
           {/* 이름은 버튼: 키보드로도 프로필을 열게 (A11Y-02, 사진은 같은 동작이라 마우스용으로만) */}

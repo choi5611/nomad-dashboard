@@ -123,7 +123,7 @@ export default function ChatSidebar() {
               onTabChange={handleTabChange}
             />
             <p className="text-[11px] text-cyan-400/80 font-mono tracking-tighter truncate">
-              SECURE CONNECTION TO {selectedCity?.name.toUpperCase()} TERMINAL...
+              {selectedCity?.name.toUpperCase()} TERMINAL
             </p>
           </div>
 

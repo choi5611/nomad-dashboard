@@ -26,7 +26,7 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
       {visits.length === 0 ? (
         <div className="col-span-4 py-8 text-center border border-dashed border-white/5 rounded-2xl bg-white/5">
           <p className="text-xs text-white/50 uppercase tracking-widest font-bold mb-1">No Certification Found</p>
-          <p className="text-[11px] text-white/50">Authorized visits will appear as encrypted medals</p>
+          <p className="text-[11px] text-white/50">Certified visits will appear as medals</p>
         </div>
       ) : (
         visits.map((visit, index) => (

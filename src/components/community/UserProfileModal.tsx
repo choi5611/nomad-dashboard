@@ -90,10 +90,6 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 {profile && countryHistory(profile) && (
                   <p className="text-[11px] text-white/60">{countryHistory(profile)}</p>
                 )}
-                <div className="flex items-center gap-2 mt-1 px-3 py-1 bg-white/5 rounded-full border border-white/5">
-                   <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                   <span className="text-[11px] text-white/60 font-bold tracking-widest uppercase">Nomad Authenticated</span>
-                </div>
             </div>
         </div>
 
