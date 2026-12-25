@@ -1,0 +1,104 @@
+name: DB 백업
+
+# 매일 운영 DB를 덤프 → 암호화 → 비공개 저장소(choi5611/nomad-dashboard-backup)에 올리고 30일 지난 것은 지운다 (D-33)
+# 사진·영상(공개 버킷 파일)도 같은 저장소 media/에 받아 둔다. Storage에서 지워진 파일은 30일 뒤에 지움
+# 필요한 secret: SUPABASE_DB_URL(CI와 같음), SUPABASE_URL(ping과 같음), BACKUP_KEY(암호화 키, 사본은 만든 맥의 키체인), BACKUP_DEPLOY_KEY(백업 저장소 쓰기 전용 키)
+# 실패하면 GitHub이 실패 메일을 보낸다. 되살리는 법은 백업 저장소 README
+on:
+  schedule:
+    - cron: "0 18 * * *" # 매일 03:00 KST
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+      DEPLOY_KEY: ${{ secrets.BACKUP_DEPLOY_KEY }}
+      BACKUP_REPO: git@github.com:choi5611/nomad-dashboard-backup.git
+      KEEP_DAYS: 30
+    steps:
+      - name: secret 확인
+        run: |
+          for v in DATABASE_URL SUPABASE_URL BACKUP_KEY DEPLOY_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v secret이 없어 백업하지 못함"; exit 1; }
+          done
+
+      - name: 덤프 (서버와 같은 메이저인 postgres 17의 pg_dump)
+        run: |
+          set -euo pipefail
+          docker run --rm -e DATABASE_URL postgres:17 \
+            pg_dump "$DATABASE_URL" --format=custom --compress=9 \
+            --schema=public --schema=auth --schema=storage --schema=private --schema=supabase_migrations > db.dump
+          # 빈 파일·잘린 덤프를 올리지 않게: 목록이 읽히고 핵심 표의 데이터가 들어 있어야 함
+          docker run --rm -i postgres:17 pg_restore --list < db.dump > list.txt
+          # 사진·영상 목록 (공개 버킷만, 폴더 자리표시 파일 빼고)
+          docker run --rm -e DATABASE_URL postgres:17 psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 \
+            -c "select o.bucket_id || '/' || o.name from storage.objects o join storage.buckets b on b.id = o.bucket_id where b.public and o.name not like '%.emptyFolderPlaceholder' order by 1" > objects.txt
+          for t in "public profiles" "public posts" "public messages" "auth users"; do
+            grep -q "TABLE DATA $t " list.txt || { echo "::error::덤프에 $t 데이터가 없음"; exit 1; }
+          done
+          echo "덤프 $(du -h db.dump | cut -f1), 표 데이터 $(grep -c 'TABLE DATA' list.txt)개, 파일 $(wc -l < objects.txt)개"
+
+      - name: 암호화
+        run: |
+          set -euo pipefail
+          echo "NAME=$(TZ=Asia/Seoul date +%F).dump.enc" >> "$GITHUB_ENV"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_KEY -in db.dump -out out.enc
+          rm db.dump list.txt
+
+      - name: 비공개 저장소에 올리고 오래된 것 지우기
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/backup_key && chmod 600 ~/.ssh/backup_key
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/backup_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 "$BACKUP_REPO" repo
+          mkdir -p repo/dumps && mv out.enc "repo/dumps/$NAME"
+          today=$(TZ=Asia/Seoul date +%F)
+          cutoff=$(TZ=Asia/Seoul date -d "$((KEEP_DAYS - 1)) days ago" +%F)
+          for f in repo/dumps/*.dump.enc; do
+            d=$(basename "$f" .dump.enc)
+            if [[ "$d" < "$cutoff" ]]; then rm "$f"; fi
+          done
+
+          # 사진·영상: 새 파일만 받고, Storage에서 사라진 파일은 사라진 날을 적어 두었다가 30일 뒤 지움
+          cd repo && mkdir -p media && touch media-removed.tsv
+          failed=0
+          while IFS= read -r path; do
+            [ -f "media/$path" ] && continue
+            case "$path" in *../*) echo "::warning::이상한 파일 이름이라 건너뜀"; continue ;; esac
+            mkdir -p "media/$(dirname "$path")"
+            url="$SUPABASE_URL/storage/v1/object/public/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$path")"
+            curl -fsS --retry 2 -o "media/$path" "$url" || { rm -f "media/$path"; failed=$((failed + 1)); }
+          done < ../objects.txt
+          : > removed.new
+          while IFS= read -r -d '' f; do
+            path=${f#media/}
+            grep -qxF "$path" ../objects.txt && continue
+            since=$(awk -F'\t' -v p="$path" '$1 == p { print $2 }' media-removed.tsv)
+            since=${since:-$today}
+            if [[ "$since" < "$cutoff" ]]; then rm "$f"; else printf '%s\t%s\n' "$path" "$since" >> removed.new; fi
+          done < <(find media -type f -print0)
+          mv removed.new media-removed.tsv
+          find media -mindepth 1 -type d -empty -delete
+          git config user.name "nomad-backup"
+          git config user.email "nomad-backup@users.noreply.github.com"
+          # 기록을 한 커밋으로 새로 써서 지운 덤프가 기록에도 남지 않게
+          git checkout -q --orphan snapshot
+          git add -A
+          git commit -q -m "백업 $NAME (최근 ${KEEP_DAYS}일)"
+          # shortcut: 매일 전체(덤프 30개 + 사진·영상)를 다시 올림 — 사진·영상이 1GB를 넘으면 Release나 외부 저장소로 옮길 것
+          git push -q -f origin snapshot:main
+          echo "올림: $NAME, 덤프 $(ls dumps | wc -l)개, 사진·영상 $(find media -type f | wc -l)개 ($(du -sh media | cut -f1)), 지워질 예정 $(wc -l < media-removed.tsv)개"
+          if [ "$failed" -gt 0 ]; then echo "::error::사진·영상 $failed개를 받지 못함 (DB 덤프는 올라감)"; exit 1; fi
