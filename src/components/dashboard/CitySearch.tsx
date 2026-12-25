@@ -4,9 +4,11 @@ import { useStore, type City } from "@/store/useStore"
 import { useState } from "react"
 import { useGeocoding } from "@/hooks/useGeocoding"
 import { cityLabel, cityMatches } from "@/utils/cityNames"
+import { useNameLocale } from "@/store/useLocale"
 
 // 위쪽 가운데 도시 검색: 이미 있는 도시는 바로, 없으면 전 세계 지명 검색(Geocoding)으로 탐사 핀을 꽂는다
 export default function CitySearch() {
+  useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const dbCities = useStore((state) => state.cities)
   const setDiscoveredCity = useStore((state) => state.setDiscoveredCity)

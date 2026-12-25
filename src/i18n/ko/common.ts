@@ -1,0 +1,19 @@
+// 여러 영역에서 같이 쓰는 짧은 말 (D-56). 영역 고유 문구는 그 영역 파일에
+export default {
+  close: '닫기',
+  cancel: '취소',
+  confirm: '확인',
+  delete: '삭제',
+  save: '저장',
+  edit: '수정',
+  send: '보내기',
+  retry: '다시 시도',
+  loading: '불러오는 중…',
+  login: '로그인',
+  logout: '로그아웃',
+  report: '신고',
+  block: '차단',
+  unblock: '차단 해제',
+  more: '더 보기',
+  back: '뒤로',
+}

@@ -7,6 +7,7 @@ import { useStore, type City } from '@/store/useStore'
 import { useAuth } from '@/store/useAuth'
 import type { Profile } from '@/types/profile'
 import DashboardOverlay from './DashboardOverlay'
+import { useLocale } from '@/store/useLocale'
 
 type Pending<T> = { userId?: string; cityId?: string; resolve: (r: T) => void }
 const h = vi.hoisted(() => ({
@@ -257,5 +258,18 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
     const row = screen.getByText(/Global Command Center/).closest('p')!.parentElement!
     expect(row.className).toContain('flex-wrap')
     expect(screen.getByText(/Global Command Center/).closest('p')!.className).toContain('max-w-full')
+  })
+})
+
+describe('DashboardOverlay 도시 제목 언어 (D-56)', () => {
+  it('회귀: 설정에서 언어를 고르면 머리 제목이 바로 그 언어 이름으로 (다른 이유로 다시 그려질 때까지 옛 이름이 남지 않게)', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
+    useStore.setState({ selectedCity: { ...SEOUL, names: { ko: '서울', en: 'Seoul' } } })
+    renderOverlay()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('서울')
+    await act(() => useLocale.getState().setLocale('en', true))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Seoul')
+    await act(() => useLocale.getState().setLocale('ko'))
+    vi.restoreAllMocks()
   })
 })

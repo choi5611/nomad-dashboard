@@ -23,10 +23,11 @@ function collectPageErrors(page: Page) {
   return errors
 }
 
-async function selectCity(page: Page, name: string) {
-  await page.getByPlaceholder(/어디로 떠날까요/).fill(name)
-  await page.getByRole('button', { name: new RegExp(`^${name} .*Activated`) }).click()
-  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+// e2e는 한국어 브라우저로 고정(D-56)이라 검색 결과·피드 제목은 한국어 이름 (D-19)
+async function selectCity(page: Page, query: string, label: string) {
+  await page.getByPlaceholder(/어디로 떠날까요/).fill(query)
+  await page.getByRole('button', { name: new RegExp(`^${label} .*Activated`) }).click()
+  await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible()
 }
 
 test.describe('desktop', () => {
@@ -45,7 +46,7 @@ test.describe('desktop', () => {
   test('도시를 검색해 고르면 그 도시 피드가 열린다', async ({ page }) => {
     const errors = collectPageErrors(page)
     await page.goto('/')
-    await selectCity(page, 'Tokyo')
+    await selectCity(page, 'Tokyo', '도쿄')
     await expect(page).toHaveTitle('Tokyo · Nomad Dashboard')
     await expect(page.getByText('게시글을 불러오는 중...')).toHaveCount(0)
     expect(errors).toEqual([])
@@ -72,7 +73,7 @@ test.describe('desktop', () => {
   // 피드 사이드바(transform이 있음) 안에서 연 창도 사이드바가 아니라 화면 기준으로 뜬다 (UX-19). 순위는 읽기만
   test('피드의 리더보드 창은 화면 가운데에 뜨고, Esc로 닫으면 연 버튼으로 포커스가 돌아간다', async ({ page }) => {
     await page.goto('/')
-    await selectCity(page, 'Tokyo')
+    await selectCity(page, 'Tokyo', '도쿄')
     const opener = page.getByTitle('리더보드 (Ranking)')
     await opener.click()
     const dialog = page.getByRole('dialog', { name: 'Nomad Leaderboard' })
@@ -86,7 +87,7 @@ test.describe('desktop', () => {
 
   test('채팅 터미널이 열리고 로그인 전에는 입력창 대신 로그인 버튼이 있다', async ({ page }) => {
     await page.goto('/')
-    await selectCity(page, 'Seoul')
+    await selectCity(page, 'Seoul', '서울')
     await page.getByTitle('실시간 채팅').click()
     await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
     await expect(page.getByText('CITY HUB')).toBeVisible()
@@ -107,7 +108,7 @@ test.describe('service worker', () => {
   test('오프라인 안내 페이지 말고는 캐시에 저장하지 않는다 (Supabase 응답, 배포마다 바뀌는 JS)', async ({ page }) => {
     await page.goto('/')
     await page.waitForFunction(() => navigator.serviceWorker?.controller != null)
-    await selectCity(page, 'Tokyo') // 서비스 워커가 제어하는 상태에서 Supabase·JS 요청 발생
+    await selectCity(page, 'Tokyo', '도쿄') // 서비스 워커가 제어하는 상태에서 Supabase·JS 요청 발생
     await expect(page.getByText('게시글을 불러오는 중...')).toHaveCount(0)
 
     const cachedUrls = await page.evaluate(async () => {

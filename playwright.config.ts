@@ -18,6 +18,8 @@ export default defineConfig({
   reporter: isCI ? [['list'], ['github']] : [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // 화면 글자는 브라우저 언어를 따름(D-56) → 테스트는 한국어 화면으로 고정
+    locale: 'ko-KR',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

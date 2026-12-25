@@ -16,6 +16,7 @@ import ErrorState from "../common/ErrorState"
 import { useDebounce } from "@/hooks/useDebounce"
 import { postCategory } from "@/constants/categories"
 import { cityLabel } from "@/utils/cityNames"
+import { useNameLocale } from "@/store/useLocale"
 
 const TABS = [
   { id: "all", label: "전체" },
@@ -28,6 +29,7 @@ const TABS = [
 const POPULAR_TAGS = ["맛집", "디지털노마드", "카페", "태국", "한달살기", "작업공간"]
 
 export default function CommunitySidebar() {
+  useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
   const selectedCity = useStore((state) => state.selectedCity)
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const closeSidebar = useStore((state) => state.closeSidebar)

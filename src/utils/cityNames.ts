@@ -1,4 +1,5 @@
 import type { City } from '@/store/useStore'
+import { useLocale } from '@/store/useLocale'
 
 // 도시 이름 여러 언어 (D-19): cities.names의 키는 언어 코드, 중국어만 간체·번체로 나눔
 function nameKey(tag: string): string {
@@ -8,8 +9,12 @@ function nameKey(tag: string): string {
   return base === 'in' ? 'id' : base // 옛 인도네시아어 코드
 }
 
-const userLangs = (): readonly string[] =>
-  typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]
+// 화면 언어를 직접 골랐으면 그 언어 이름을 먼저 (D-56), 아니면 브라우저 언어 순서
+const userLangs = (): readonly string[] => {
+  const browser = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]
+  const { locale, explicit } = useLocale.getState()
+  return explicit ? [locale, ...browser] : browser
+}
 
 /** DB의 names(jsonb)에서 글자 값만 — 외부 데이터라 모양을 확인한다 */
 export function textRecord(v: unknown): Record<string, string> {

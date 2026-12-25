@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { useLocale } from '@/store/useLocale'
 import { cityLabel, cityMatches, countryShortName, textRecord } from './cityNames'
 
 const TOKYO = {
@@ -89,5 +90,27 @@ describe('countryShortName (D-19 지구본 먼 거리 이름표)', () => {
     expect(countryShortName('', ['ko'])).toBeUndefined()
     expect(countryShortName('KOR', ['ko'])).toBeUndefined()
     expect(countryShortName('K1', ['ko'])).toBeUndefined()
+  })
+})
+
+describe('도시 이름 언어 순서 (D-56: 고른 화면 언어 먼저)', () => {
+  const tokyo = { name: 'Tokyo', names: { ko: '도쿄', en: 'Tokyo', ja: '東京' } }
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await useLocale.getState().setLocale('ko')
+  })
+
+  it('되어야 함: 화면 언어를 직접 고르면 그 언어 이름 (브라우저가 한국어여도)', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
+    await useLocale.getState().setLocale('en', true)
+    expect(cityLabel(tokyo)).toBe('Tokyo')
+    expect(countryShortName('JP')).toBe('Japan')
+  })
+
+  it('엣지: 고르지 않았으면 브라우저 언어 (지원 안 하는 일본어 브라우저는 화면이 영어여도 東京)', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ja-JP'])
+    await useLocale.getState().setLocale('en', false)
+    expect(cityLabel(tokyo)).toBe('東京')
+    expect(countryShortName('JP')).toBe('日本')
   })
 })

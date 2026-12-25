@@ -18,6 +18,7 @@ import { useSharedPostLink } from "@/hooks/useSharedPostLink"
 import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
+import { useApplyProfileLocale } from "@/hooks/useLocaleSetting"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
 import ErrorState from "@/components/common/ErrorState"
 
@@ -56,6 +57,7 @@ function App() {
   // 2. 초기 위치 감지 및 설정 (Hook) — 공유 링크(?post=)로 들어왔으면 그 글의 도시가 우선
   const holdInitialLocation = useSharedPostLink()
   useInitialLocation(user, holdInitialLocation)
+  useApplyProfileLocale()
 
   // 3. 실시간 동기화 (알림, 채팅 참여 목록) (Hook)
   useRealtimeSync(user)

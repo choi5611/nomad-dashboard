@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { MissingEnvScreen } from './components/common/MissingEnvScreen'
 import { isSupabaseConfigured } from './lib/supabase'
 import { reloadOnceOnChunkError, watchForNewVersion } from './lib/appUpdate'
+import { detectLocale, savedLocale, useLocale } from './store/useLocale'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,7 +21,7 @@ const queryClient = new QueryClient({
   },
 })
 
-createRoot(document.getElementById('root')!).render(
+const render = () => createRoot(document.getElementById('root')!).render(
   isSupabaseConfigured ? (
     <StrictMode>
       <ErrorBoundary>
@@ -36,6 +37,9 @@ createRoot(document.getElementById('root')!).render(
     <MissingEnvScreen />
   ),
 )
+
+// 화면 언어 사전을 받은 뒤 그린다 (영어 사용자가 한국어를 잠깐 보지 않게, D-56). 받지 못하면 첫 번들의 한국어로
+useLocale.getState().setLocale(detectLocale(), savedLocale() !== null).catch(() => {}).finally(render)
 
 if (import.meta.env.PROD) {
   // 배포 뒤 옛 페이지: 없어진 청크를 부르다 실패하면 한 번 새로고침, 탭으로 돌아오면 새 버전 안내

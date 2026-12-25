@@ -8,6 +8,7 @@ import type { Profile } from '@/types/profile'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import { toast } from 'sonner'
 import SettingsSidebar from './SettingsSidebar'
+import { useLocale } from '@/store/useLocale'
 
 const h = vi.hoisted(() => ({ handleUpdatePrivacy: vi.fn(async () => true) }))
 vi.mock('@/hooks/useProfileUpdate', () => ({
@@ -116,5 +117,29 @@ describe('SettingsSidebar 로그아웃', () => {
     expect(toast.error).toHaveBeenCalledWith('로그아웃 실패')
     expect(toast.success).not.toHaveBeenCalled()
     expect(useStore.getState().isSettingsOpen).toBe(true)
+  })
+})
+
+describe('SettingsSidebar 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+    localStorage.clear()
+  })
+
+  it('되어야 함: 로그인 전에도 언어를 고를 수 있고, 각 언어는 자기 말로 적힘', () => {
+    act(() => useAuth.setState({ user: null, profile: null, loading: false }))
+    render(<SettingsSidebar />)
+    const select = screen.getByRole('combobox', { name: '언어' })
+    expect(select).toHaveValue('ko')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['한국어', 'English'])
+    expect(select).toHaveAccessibleDescription(/메뉴·버튼의 언어/)
+  })
+
+  it('되어야 함: English를 고르면 화면 글자가 영어로 바뀜', async () => {
+    act(() => useAuth.setState({ user: null, profile: null, loading: false }))
+    render(<SettingsSidebar />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '언어' }), 'en')
+    expect(await screen.findByRole('combobox', { name: 'Language' })).toHaveValue('en')
+    expect(document.documentElement.lang).toBe('en')
   })
 })

@@ -14,6 +14,7 @@ export interface Profile {
   username_updated_at: string | null
   is_stealth_mode: boolean | null
   is_private_log: boolean | null
+  locale?: string | null // 화면 언어 (D-56): ko·en, null이면 브라우저·기기 언어. 본인 프로필(get_my_profile)에만 있음
   created_at?: string
   updated_at?: string | null
 }

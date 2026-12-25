@@ -13,6 +13,8 @@ import MyActivityList from "@/components/community/MyActivityList"
 import BlockedUsersList from "@/components/community/BlockedUsersList"
 import TravelLog from "@/components/community/TravelLog"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useLocaleSetting } from "@/hooks/useLocaleSetting"
+import { isLocale, LOCALE_NAMES, LOCALES, useT } from "@/store/useLocale"
 
 export default function SettingsSidebar() {
   const isSettingsOpen = useStore((s) => s.isSettingsOpen)
@@ -100,6 +102,9 @@ export default function SettingsSidebar() {
 
             {/* Content */}
             <div className="flex-1 overflow-y-auto p-6 space-y-8 no-scrollbar">
+              {/* 화면 언어 (D-56): 로그인 전에도 바꿀 수 있게 맨 위 */}
+              <LanguageSelect />
+
               {/* Profile Sections - Only for Logged In Users */}
               {authLoading ? (
                 <div className="flex-1 flex items-center justify-center min-h-[200px]">
@@ -262,6 +267,33 @@ function PrivacySwitch({ id, label, description, checked, onToggle }: PrivacySwi
           className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-md z-10"
         />
       </motion.button>
+    </div>
+  )
+}
+
+function LanguageSelect() {
+  const t = useT()
+  const { locale, changeLocale } = useLocaleSetting()
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 px-1">
+        <div className="w-1 h-3 bg-cyan-500 rounded-full" />
+        <label htmlFor="locale-select" className="text-sm font-bold text-white uppercase tracking-widest">{t.settings.language}</label>
+      </div>
+      <select
+        id="locale-select"
+        value={locale}
+        aria-describedby="locale-hint"
+        onChange={(e) => {
+          if (isLocale(e.target.value)) changeLocale(e.target.value)
+        }}
+        className="w-full bg-slate-800 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50"
+      >
+        {LOCALES.map((l) => (
+          <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>
+        ))}
+      </select>
+      <p id="locale-hint" className="text-xs text-white/50 px-1">{t.settings.languageHint}</p>
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { PROFILE_DETAIL_COLUMNS } from '@/components/community/UserProfileBioTab
 
 // D-27: 남의 프로필은 공개 칸만 읽게 설정 칸(스텔스·여행 기록 숨김·닉네임 바꾼 때·수정 시각)의 SELECT 권한을 줄일 예정
 // → 그 뒤 select('*')나 설정 칸 선택은 운영에서 permission denied로 통째로 실패. 내 설정 칸은 get_my_profile 함수로
-const PRIVATE = ['is_stealth_mode', 'is_private_log', 'username_updated_at', 'updated_at']
+const PRIVATE = ['is_stealth_mode', 'is_private_log', 'username_updated_at', 'updated_at', 'locale'] // locale: 화면 언어 (D-56)
 const sources = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}', '!/src/types/database.ts'], { query: '?raw', import: 'default', eager: true })
 
 // .from('profiles')부터 다음 .from( · 세미콜론 · 빈 줄까지를 한 쿼리로, 다른 표에 붙인 profiles(...)·별칭:profiles!fk(...)는 괄호 안을 본다

@@ -7,6 +7,7 @@ import { GLOBE_RADIUS } from "./math"
 import { useStore } from "@/store/useStore"
 import { useCityActivity } from "@/hooks/useCityActivity"
 import { cityLabel, countryShortName } from "@/utils/cityNames"
+import { useNameLocale } from "@/store/useLocale"
 
 // three.js examples(MIT) 텍스처를 WebP로 변환해 직접 서빙 (JPG 1049KB → 259KB)
 // 색상은 2048 유지, 입체감·반사용 normal/specular는 1024로 충분
@@ -49,6 +50,7 @@ function PlainEarth() {
 export default function Globe({ reducedMotion = false }: { reducedMotion?: boolean }) {
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
+  useNameLocale() // 화면 언어를 바꾸면 이름표를 다시 그림 (cityLabel이 고른 언어를 먼저 봄)
   const activities = useCityActivity()
   // 카메라 거리가 25를 넘는지 (시작 거리 20). 핀 목록·라벨은 이것만 보므로 이 경계를 지날 때만 다시 렌더링
   const [isFar, setIsFar] = useState(false)

@@ -18,8 +18,10 @@ import { useVisits, type Visit } from "@/hooks/useVisits"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { avatarSrc } from "@/utils/media"
 import { cityLabel } from "@/utils/cityNames"
+import { useNameLocale } from "@/store/useLocale"
 
 export default function DashboardOverlay() {
+  useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
   // Store selectors
   const selectedCity = useStore((state) => state.selectedCity)
   
