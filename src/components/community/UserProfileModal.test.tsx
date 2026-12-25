@@ -54,8 +54,8 @@ vi.mock('@/lib/supabase', () => {
   }
 })
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('./TravelLog', () => ({ default: () => null }))
-vi.mock('../dashboard/MedalCollection', () => ({ default: () => null }))
+vi.mock('./TravelLog', () => ({ default: ({ userId }: { userId: string }) => <p>travel-{userId}</p> }))
+vi.mock('../dashboard/MedalCollection', () => ({ default: ({ userId }: { userId: string }) => <p>medals-{userId}</p> }))
 vi.mock('./PostCard', () => ({ default: ({ post }: { post: { content: string } }) => <p>{post.content}</p> }))
 vi.mock('@/hooks/useInfinitePosts', () => ({ useInfinitePosts: () => h.posts }))
 
@@ -339,6 +339,28 @@ describe('UserProfileModal', () => {
     await userEvent.click(tab('activity'))
     expect(tab('bio')).toHaveAttribute('aria-pressed', 'false')
     expect(tab('activity')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  describe('D-27 공개 칸만', () => {
+    it('막혀야 함: 남의 프로필은 * · 설정 칸 없이 공개 칸 이름을 적어 읽는다', async () => {
+      renderModal('a')
+      await screen.findByText('name-a')
+      const cols = String(fetchesOf('profiles')[0].calls.find(([m]) => m === 'select')![1][0])
+      expect(cols).not.toMatch(/\*|is_stealth_mode|is_private_log|username_updated_at|updated_at/)
+      for (const c of ['username', 'avatar_url', 'xp', 'badges', 'created_at', 'country_code', 'country_since', 'signup_country', 'country_changes']) {
+        expect(cols.split(/,\s*/)).toContain(c)
+      }
+    })
+
+    it('막혀야 함: 숨김 설정 값이 응답에 섞여 와도 "비공개"라고 드러내지 않고 기록 화면 그대로 (방문은 서버가 숨김)', async () => {
+      h.respond = (table, calls) =>
+        table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), is_private_log: true }, error: null }) : defaultRespond(table, calls)
+      renderModal('a')
+      expect(await screen.findByText('medals-a')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'travel' }))
+      expect(await screen.findByText('travel-a')).toBeInTheDocument()
+      expect(screen.queryByText(/travel log is private|Signal Encrypted/)).toBeNull()
+    })
   })
 
   describe('BUG-23 활동 탭', () => {

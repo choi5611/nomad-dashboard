@@ -5,16 +5,20 @@ import { getNomadRank } from "@/utils/rankUtils"
 import { formatDate } from "@/utils/formatDate"
 import type { Profile } from "@/types/profile"
 
-export type ProfileDetail = Profile & { created_at: string; badges?: string[] | null }
+// 남의 프로필 창이 읽는 공개 칸 (설정 칸은 본인만, D-27)
+export const PROFILE_DETAIL_COLUMNS = 'id, username, avatar_url, xp, badges, created_at, country_code, country_since, signup_country, country_changes'
+export type ProfileDetail = Pick<Profile, 'id' | 'username' | 'avatar_url' | 'xp' | 'country_code' | 'country_since' | 'signup_country' | 'country_changes'> & {
+  created_at: string
+  badges?: string[] | null
+}
 
 interface UserProfileBioTabProps {
   userId: string
   profile: ProfileDetail
-  logHidden: boolean // 여행 기록 비공개인 남의 프로필
 }
 
 // 프로필 창 'bio' 탭: 등급·XP·가입일·배지·메달
-export default function UserProfileBioTab({ userId, profile, logHidden }: UserProfileBioTabProps) {
+export default function UserProfileBioTab({ userId, profile }: UserProfileBioTabProps) {
   const rank = getNomadRank(profile.xp ?? 0)
   const RankIcon = rank.icon
 
@@ -76,12 +80,8 @@ export default function UserProfileBioTab({ userId, profile, logHidden }: UserPr
               <Award className="w-4 h-4 text-cyan-400" />
               <h3 className="text-[11px] font-bold text-white uppercase tracking-[0.2em] opacity-60">Earned Medals</h3>
           </div>
-          {/* 메달 = 방문 도시 목록이므로 여행 기록 비공개 설정을 똑같이 따른다 */}
-          {logHidden ? (
-              <p className="text-xs text-white/50 italic">This nomad's travel log is private.</p>
-          ) : (
-              <MedalCollection userId={userId} />
-          )}
+          {/* 메달 = 방문 도시 목록: 여행 기록을 숨긴 사람은 서버가 방문을 안 보내 메달 없음으로 보인다 */}
+          <MedalCollection userId={userId} />
       </div>
     </>
   )

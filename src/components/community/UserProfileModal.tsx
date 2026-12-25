@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Loader2, Award, Calendar, FileText } from "lucide-react"
 import { supabase } from "@/lib/supabase"
-import { useAuth } from "@/store/useAuth"
 import { avatarSrc } from "@/utils/media"
 import { useFriendship } from "@/hooks/useFriendship"
 import { useBlocks } from "@/hooks/useBlocks"
@@ -11,7 +10,7 @@ import TravelLog from "./TravelLog"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { getFlagEmoji, countryLabel, countryHistory } from "@/types/city-chat"
 import { formatDate } from "@/utils/formatDate"
-import UserProfileBioTab, { type ProfileDetail } from "./UserProfileBioTab"
+import UserProfileBioTab, { type ProfileDetail, PROFILE_DETAIL_COLUMNS } from "./UserProfileBioTab"
 import UserProfileActivityTab from "./UserProfileActivityTab"
 import UserProfileFriendActions from "./UserProfileFriendActions"
 import UserProfileBlockAction from "./UserProfileBlockAction"
@@ -25,14 +24,13 @@ interface UserProfileModalProps {
 type TabType = 'bio' | 'travel' | 'activity'
 
 export default function UserProfileModal({ userId, isOpen, onClose }: UserProfileModalProps) {
-  const currentUser = useAuth((state) => state.user)
   const [activeTab, setActiveTab] = useState<TabType>('bio')
 
   // 사람별 캐시: 빨리 다른 사람 프로필을 열어도 늦게 온 앞사람 응답이 지금 화면을 덮지 않는다
   const profileQuery = useQuery({
     queryKey: ['profile', userId],
     queryFn: async () => {
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single()
+      const { data, error } = await supabase.from('profiles').select(PROFILE_DETAIL_COLUMNS).eq('id', userId).single()
       if (error) throw error
       return data as ProfileDetail
     },
@@ -50,8 +48,6 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
   }, [isOpen, userId])
 
   if (!isOpen) return null
-
-  const logHidden = !!profile?.is_private_log && currentUser?.id !== userId // 여행 기록 비공개인 남의 프로필
 
   return (
     <Dialog
@@ -149,7 +145,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                             exit={{ opacity: 0, y: -10 }}
                             className="space-y-6"
                         >
-                            <UserProfileBioTab userId={userId} profile={profile} logHidden={logHidden} />
+                            <UserProfileBioTab userId={userId} profile={profile} />
                         </motion.div>
                     )}
 
@@ -160,19 +156,8 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -10 }}
                         >
-                            {logHidden ? (
-                                <div className="py-20 text-center flex flex-col items-center gap-4">
-                                    <div className="p-4 bg-white/5 rounded-full border border-white/10">
-                                        <Award className="w-8 h-8 text-white/20" />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <p className="text-sm font-bold text-white/60">Signal Encrypted</p>
-                                        <p className="text-[11px] text-white/50 uppercase tracking-widest">This nomad's travel log is private.</p>
-                                    </div>
-                                </div>
-                            ) : (
-                                <TravelLog userId={userId} compact />
-                            )}
+                            {/* 여행 기록을 숨긴 사람의 방문은 서버가 안 보내 줘서 기록 없음과 똑같이 보인다 (숨겼는지 드러내지 않음, D-27) */}
+                            <TravelLog userId={userId} compact />
                         </motion.div>
                     )}
 

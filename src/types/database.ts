@@ -718,6 +718,32 @@ export type Database = {
       }
       delete_own_message: { Args: { p_id: string }; Returns: undefined }
       delete_room: { Args: { p_room_id: string }; Returns: undefined }
+      get_my_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string | null
+          badges: Json | null
+          bio: string | null
+          country_changes: number
+          country_code: string | null
+          country_since: string | null
+          created_at: string
+          id: string
+          is_private_log: boolean | null
+          is_stealth_mode: boolean | null
+          signup_country: string | null
+          updated_at: string | null
+          username: string
+          username_updated_at: string | null
+          xp: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "profiles"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       is_room_member: { Args: { rid: string }; Returns: boolean }
       is_room_owner: { Args: { rid: string }; Returns: boolean }
       is_room_owner_with_others: { Args: { rid: string }; Returns: boolean }

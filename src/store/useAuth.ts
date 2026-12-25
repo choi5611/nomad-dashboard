@@ -39,13 +39,10 @@ export const useAuth = create<AuthState>((set) => ({
   fetchProfile: async (userId, silent = false) => {
     if (!silent) set({ loading: true })
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle() // .single() 대신 .maybeSingle()을 사용하여 데이터가 없어도 에러를 내지 않습니다.
+      // 내 프로필은 설정 칸(스텔스·여행 기록 숨김)까지 함수로 읽는다. 남의 프로필은 공개 칸만 (D-27)
+      const { data, error } = await supabase.rpc('get_my_profile').maybeSingle() // 줄이 없어도(가입 처리 전) 오류 없이 null
 
-      if (error && error.code !== 'PGRST116') throw error
+      if (error) throw error
       // 기다리는 사이 로그아웃·계정 전환이 있었으면 앞사람 프로필을 다시 넣지 않는다
       if (useAuth.getState().user?.id !== userId) return
       set({ profile: data || null, loading: false })

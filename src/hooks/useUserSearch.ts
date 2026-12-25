@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
-import type { Profile } from "@/types/profile"
 import { sanitizeSearchQuery, escapeLikePattern } from "@/utils/sanitize"
 
 export function useUserSearch(query: string) {
@@ -11,12 +10,12 @@ export function useUserSearch(query: string) {
 
       const { data, error } = await supabase
         .from("profiles")
-        .select("*")
+        .select("id, username, avatar_url, country_code, xp") // 화면에 쓰는 공개 칸만 (D-27)
         .ilike("username", `%${escapeLikePattern(sanitizeSearchQuery(query))}%`)
         .limit(20)
 
       if (error) throw error
-      return (data || []) as Profile[]
+      return data || []
     },
     enabled: query.length >= 2,
   })
