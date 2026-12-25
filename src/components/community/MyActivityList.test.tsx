@@ -52,7 +52,7 @@ describe('MyActivityList 조회 실패 (BUG-03)', () => {
     h.status = 'error'
     render(<MyActivityList />)
     expect(screen.getByRole('alert')).toHaveTextContent('활동 내역을 불러오지 못했어요.')
-    expect(screen.queryByText('활동 내역이 없습니다.')).toBeNull()
+    expect(screen.queryByText('활동 내역이 없어요.')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(h.refetch).toHaveBeenCalledTimes(1)
@@ -60,7 +60,7 @@ describe('MyActivityList 조회 실패 (BUG-03)', () => {
 
   it('되어야 함: 성공했는데 글이 없으면 그대로 "활동 내역이 없습니다"', () => {
     render(<MyActivityList />)
-    expect(screen.getByText('활동 내역이 없습니다.')).toBeInTheDocument()
+    expect(screen.getByText('활동 내역이 없어요.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -80,7 +80,7 @@ describe('MyActivityList 조회 실패 (BUG-03)', () => {
     render(<MyActivityList />)
     expect(screen.getByText('p1 내용·경험담')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('다음 글을 불러오지 못했어요.')
-    expect(screen.queryByRole('button', { name: /LOAD 10 MORE/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /10개 더 보기/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(h.fetchNextPage).toHaveBeenCalledTimes(1)
@@ -101,8 +101,8 @@ describe('MyActivityList 카테고리 라벨 (CH-02)', () => {
 describe('MyActivityList 탭 선택 상태 (A11Y-09)', () => {
   it('고른 탭만 aria-pressed=true, 누르면 바뀐다', () => {
     render(<MyActivityList />)
-    const posts = screen.getByRole('button', { name: /MY POSTS/ })
-    const likes = screen.getByRole('button', { name: /LIKED/ })
+    const posts = screen.getByRole('button', { name: /내 글/ })
+    const likes = screen.getByRole('button', { name: /좋아요한 글/ })
     expect(posts).toHaveAttribute('aria-pressed', 'true')
     expect(likes).toHaveAttribute('aria-pressed', 'false')
 

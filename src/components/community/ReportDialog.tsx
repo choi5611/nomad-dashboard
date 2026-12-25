@@ -6,14 +6,7 @@ import { useReport, REPORT_REASONS, REPORT_DETAIL_MAX, type ReportReason, type R
 import { useCloseOnLogout } from "@/hooks/useCloseOnLogout"
 import { useAuth } from "@/store/useAuth"
 import { reportErrorMessage } from "@/utils/errorMessage"
-
-const TITLES: Record<ReportTargetType, string> = {
-  post: "게시글 신고",
-  comment: "댓글 신고",
-  city_message: "메시지 신고",
-  direct_message: "메시지 신고",
-  user: "사용자 신고",
-}
+import { useT } from "@/store/useLocale"
 
 interface ReportDialogProps {
   targetType: ReportTargetType
@@ -24,6 +17,7 @@ interface ReportDialogProps {
 // 신고 창 (D-46): 사유(필수)와 자세한 내용(선택, 500자). 열고 닫기는 부모가 그리기 여부로 정한다
 export default function ReportDialog({ targetType, targetId, onClose }: ReportDialogProps) {
   const { report } = useReport()
+  const t = useT()
   const [reason, setReason] = useState<ReportReason | null>(null)
   const [detail, setDetail] = useState("")
   const [pending, setPending] = useState(false)
@@ -39,7 +33,7 @@ export default function ReportDialog({ targetType, targetId, onClose }: ReportDi
     setPending(true)
     try {
       await report(targetType, targetId, reason, detail)
-      toast.success("신고가 접수됐어요. 운영자가 확인할게요")
+      toast.success(t.social.reportSent)
       onClose()
     } catch (error) {
       toast.error(reportErrorMessage(error))
@@ -58,11 +52,11 @@ export default function ReportDialog({ targetType, targetId, onClose }: ReportDi
       className="max-w-sm max-h-[90vh] overflow-y-auto bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-2xl"
     >
       <form onSubmit={handleSubmit}>
-        <DialogTitle className="text-lg font-bold text-white">{TITLES[targetType]}</DialogTitle>
-        <p id={noticeId} className="mt-1 text-sm text-white/60">상대에게는 알리지 않아요</p>
+        <DialogTitle className="text-lg font-bold text-white">{t.social.reportTitles[targetType]}</DialogTitle>
+        <p id={noticeId} className="mt-1 text-sm text-white/60">{t.social.reportNotice}</p>
 
         <fieldset className="mt-4" disabled={pending}>
-          <legend className="mb-2 text-sm font-medium text-white/80">신고 사유</legend>
+          <legend className="mb-2 text-sm font-medium text-white/80">{t.social.reportReason}</legend>
           {REPORT_REASONS.map((r) => (
             <label key={r.value} className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-white/90 hover:bg-white/5 cursor-pointer">
               <input
@@ -78,7 +72,7 @@ export default function ReportDialog({ targetType, targetId, onClose }: ReportDi
           ))}
         </fieldset>
 
-        <label htmlFor={detailId} className="mt-4 block text-sm font-medium text-white/80">자세한 내용 (선택)</label>
+        <label htmlFor={detailId} className="mt-4 block text-sm font-medium text-white/80">{t.social.reportDetail}</label>
         <textarea
           id={detailId}
           value={detail}
@@ -100,7 +94,7 @@ export default function ReportDialog({ targetType, targetId, onClose }: ReportDi
             disabled={pending}
             className="flex-1 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white font-medium transition-colors"
           >
-            취소
+            {t.common.cancel}
           </button>
           <button
             type="submit"
@@ -108,7 +102,7 @@ export default function ReportDialog({ targetType, targetId, onClose }: ReportDi
             className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:hover:bg-red-500 text-white font-medium transition-colors flex items-center justify-center gap-2"
           >
             {pending && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-            신고하기
+            {t.social.reportAction}
           </button>
         </div>
       </form>

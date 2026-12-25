@@ -14,6 +14,7 @@ import UserProfileBioTab, { type ProfileDetail, PROFILE_DETAIL_COLUMNS } from ".
 import UserProfileActivityTab from "./UserProfileActivityTab"
 import UserProfileFriendActions from "./UserProfileFriendActions"
 import UserProfileBlockAction from "./UserProfileBlockAction"
+import { useT } from "@/store/useLocale"
 
 interface UserProfileModalProps {
   userId: string
@@ -25,6 +26,7 @@ type TabType = 'bio' | 'travel' | 'activity'
 
 export default function UserProfileModal({ userId, isOpen, onClose }: UserProfileModalProps) {
   const [activeTab, setActiveTab] = useState<TabType>('bio')
+  const t = useT()
 
   // 사람별 캐시: 빨리 다른 사람 프로필을 열어도 늦게 온 앞사람 응답이 지금 화면을 덮지 않는다
   const profileQuery = useQuery({
@@ -59,7 +61,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
             <div className="h-24 bg-gradient-to-br from-indigo-950 to-slate-900 relative">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20" />
                 <button
-                    aria-label="닫기"
+                    aria-label={t.common.close}
                     onClick={onClose}
                     className="absolute top-4 right-4 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white/60 hover:text-white transition-colors z-10"
                 >
@@ -72,19 +74,19 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 <div className="w-24 h-24 rounded-full border-4 border-slate-900 shadow-2xl overflow-hidden bg-slate-800 ring-1 ring-white/10">
                      <img 
                         src={avatarSrc(profile?.avatar_url, userId)}
-                        alt="Profile" 
+                        alt={t.social.profile}
                         className="w-full h-full object-cover"
                     />
                 </div>
                 <DialogTitle className="mt-3 text-xl font-bold text-white flex items-center gap-2">
                   {/* 받기 전에도 창 이름이 비지 않게 (보이지는 않음) */}
-                  <span>{profile?.username ?? <span className="sr-only">프로필</span>}</span>
+                  <span>{profile?.username ?? <span className="sr-only">{t.social.profile}</span>}</span>
                 </DialogTitle>
                 {/* 국기는 서버가 요청 IP로 정한 접속 국가 (refresh_my_country) */}
                 {profile?.country_code && (
                   <p className="mt-1 text-[11px] text-white/60">
                     <span aria-hidden="true">{getFlagEmoji(profile.country_code)}</span> {countryLabel(profile.country_code)}
-                    {profile.country_since && ` · ${formatDate(profile.country_since)}부터`}
+                    {profile.country_since && ` · ${t.social.countrySince(formatDate(profile.country_since))}`}
                   </p>
                 )}
                 {profile && countryHistory(profile) && (
@@ -108,7 +110,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                      {tab === 'bio' && <Award className="w-4 h-4 mb-1" />}
                      {tab === 'travel' && <Calendar className="w-4 h-4 mb-1" />}
                      {tab === 'activity' && <FileText className="w-4 h-4 mb-1" />}
-                     <span className="text-[11px] font-bold uppercase tracking-tighter">{tab}</span>
+                     <span className="text-[11px] font-bold uppercase tracking-tighter">{t.social.tabs[tab]}</span>
                    </button>
                 ))}
             </div>
@@ -118,13 +120,13 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
         <div className="flex-1 overflow-y-auto p-6 no-scrollbar min-h-[300px]">
             {profileQuery.isError ? (
                 <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
-                    <p className="text-sm text-white/60">프로필을 불러오지 못했습니다.</p>
+                    <p className="text-sm text-white/60">{t.social.profileLoadFailed}</p>
                     <button
                         onClick={() => profileQuery.refetch()}
                         disabled={profileQuery.isFetching}
                         className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white disabled:opacity-50"
                     >
-                        다시 시도
+                        {t.common.retry}
                     </button>
                 </div>
             ) : !profile ? (

@@ -6,6 +6,7 @@ import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { normalizeUsername, USERNAME_PATTERN } from "@/utils/nicknameUtils"
+import { getT } from "@/store/useLocale"
 
 const DAY_MS = 1000 * 60 * 60 * 24
 
@@ -24,15 +25,16 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
 
   const handleUpdateProfile = async () => {
     if (!user) return false
+    const t = getT().settings
     const name = normalizeUsername(username)
     if (!name) {
-      toast.error("닉네임을 입력해주세요.")
+      toast.error(t.nicknameEmpty)
       return false
     }
 
     // 닉네임 규칙: 2~15자, 한글/영문/숫자/밑줄(_)만 허용
     if (!USERNAME_PATTERN.test(name)) {
-      toast.error("닉네임은 2~15자의 한글, 영문, 숫자, _ 만 가능합니다.")
+      toast.error(t.nicknameInvalid)
       return false
     }
 
@@ -43,7 +45,7 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
         const leftMs = 30 * DAY_MS - (Date.now() - new Date(profile.username_updated_at).getTime())
 
         if (leftMs > 0) {
-          toast.error(`닉네임은 30일에 한 번만 변경할 수 있습니다. (${Math.ceil(leftMs / DAY_MS)}일 남음)`)
+          toast.error(t.nicknameCooldown(Math.ceil(leftMs / DAY_MS)))
           setLoading(false)
           return false
         }
@@ -59,7 +61,7 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
 
       if (error) {
         if (error.code === "23505") {
-          toast.error("이미 사용 중인 닉네임입니다.")
+          toast.error(t.nicknameTaken)
           return false
         }
         throw error
@@ -71,10 +73,10 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
       queryClient.invalidateQueries({ queryKey: ["posts"] })
       queryClient.invalidateQueries({ queryKey: ["comments"] })
 
-      toast.success("프로필이 업데이트되었습니다.")
+      toast.success(t.profileSaved)
       return true
     } catch (error) {
-      toast.error("업데이트 실패: " + userErrorMessage(error))
+      toast.error(t.saveFailed(userErrorMessage(error)))
       return false
     } finally {
       setLoading(false)
@@ -96,7 +98,7 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
       await fetchProfile(user.id, true)
       return true
     } catch (error) {
-      toast.error("설정 변경 실패: " + userErrorMessage(error))
+      toast.error(getT().settings.privacySaveFailed(userErrorMessage(error)))
       return false
     }
   }

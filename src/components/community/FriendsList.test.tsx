@@ -91,7 +91,7 @@ describe('FriendsList 나에게만 보이는 방 이름 (연필)', () => {
   it('방장이 아닌 멤버에게도 연필이 보인다', async () => {
     render(<FriendsList />)
     await loadRooms([othersGroup])
-    expect(within(sectionOf('My Crews')).getByRole('button', { name: /방 이름 수정/ })).toBeInTheDocument()
+    expect(within(sectionOf('내 그룹방')).getByRole('button', { name: /방 이름 수정/ })).toBeInTheDocument()
   })
 
   it('저장하면 내 room_members.custom_name만 바꾸고 chat_rooms는 건드리지 않는다', async () => {
@@ -153,12 +153,12 @@ describe('FriendsList 방 분류 (익명 여부 기준)', () => {
   const hiddenLounge = { id: 'l-hidden', name: 'Hidden', created_by: 'other', is_open: false, is_anonymous: true }
   const listedLounge = { id: 'l-listed', name: 'Listed', created_by: 'other', is_open: true, is_anonymous: true }
 
-  it('목록에서 숨긴 라운지(is_open=false)도 라운지로, 실명 그룹은 My Crews로', async () => {
+  it('목록에서 숨긴 라운지(is_open=false)도 라운지로, 실명 그룹은 내 그룹방으로', async () => {
     render(<FriendsList />)
     await loadRooms([othersGroup, hiddenLounge, listedLounge])
 
-    const lounges = sectionOf('Joined Lounges')
-    const crews = sectionOf('My Crews')
+    const lounges = sectionOf('참여한 라운지')
+    const crews = sectionOf('내 그룹방')
     expect(within(lounges).getByText('Hidden')).toBeInTheDocument()
     expect(within(lounges).getByText('Listed')).toBeInTheDocument()
     expect(within(crews).queryByText('Hidden')).not.toBeInTheDocument()
@@ -185,8 +185,8 @@ describe('FriendsList 방 분류 (익명 여부 기준)', () => {
       { id: 'old-group', name: 'OldGroup', created_by: 'other', is_open: false },
     ])
 
-    expect(within(sectionOf('Joined Lounges')).getByText('OldLounge')).toBeInTheDocument()
-    expect(within(sectionOf('My Crews')).getByText('OldGroup')).toBeInTheDocument()
+    expect(within(sectionOf('참여한 라운지')).getByText('OldLounge')).toBeInTheDocument()
+    expect(within(sectionOf('내 그룹방')).getByText('OldGroup')).toBeInTheDocument()
   })
 })
 
@@ -206,13 +206,13 @@ describe('FriendsList 안 읽음 배지는 스토어를 구독한다 (부모가 
     // 방 수만 바뀜 (DM 객체는 그대로라 목록 전체는 다시 그려지지 않음)
     const { dms } = useStore.getState().unreadState
     act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms } }))
-    expect(within(sectionOf('My Crews')).getByText('3')).toBeInTheDocument()
+    expect(within(sectionOf('내 그룹방')).getByText('3')).toBeInTheDocument()
 
     act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms: { bob: 2 } } }))
     expect(screen.getByRole('button', { name: '메시지 보내기 (안 읽음 2)' })).toBeInTheDocument()
 
     act(() => useStore.setState({ unreadState: { city: 0, rooms: {}, dms: {} } }))
-    expect(within(sectionOf('My Crews')).queryByText('3')).not.toBeInTheDocument()
+    expect(within(sectionOf('내 그룹방')).queryByText('3')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '메시지 보내기' })).toBeInTheDocument()
   })
 })
@@ -272,7 +272,7 @@ describe('FriendsList 방 줄은 키보드로 들어간다 (A11Y-02)', () => {
     render(<FriendsList />)
     await loadRooms([othersGroup])
 
-    const open = within(sectionOf('My Crews')).getByRole('button', { name: 'Crew' })
+    const open = within(sectionOf('내 그룹방')).getByRole('button', { name: 'Crew' })
     await user.tab()
     expect(open).toHaveFocus()
     await user.tab()

@@ -6,10 +6,11 @@ import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
-import { ko } from "date-fns/locale"
+import { enUS, ko } from "date-fns/locale"
 import { avatarSrc } from "@/utils/media"
 import ErrorState from "@/components/common/ErrorState"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
+import { useLocale, useT } from "@/store/useLocale"
 
 interface Notification {
   id: string
@@ -31,6 +32,8 @@ export default function NotificationCenter() {
   const userId = useAuth((state) => state.user?.id)
   const queryClient = useQueryClient()
   const setNavigationTarget = useStore(state => state.setNavigationTarget)
+  const t = useT()
+  const locale = useLocale((s) => s.locale)
   const triggerRef = useRef<HTMLButtonElement>(null)
   // 열린 동안 패널 자리 (null이면 닫힘): 벨 바로 아래, 오른쪽 끝을 벨에 맞춤. 창은 body로 뜨므로 열 때 잰다
   // shortcut: 열려 있는 동안 화면 크기가 바뀌어도(회전) 자리를 다시 재지 않음, 어긋난다는 말이 나오면 resize에 다시 재기
@@ -147,7 +150,7 @@ export default function NotificationCenter() {
         .maybeSingle()
       // 못 가져오면 사이드바를 빈 채로 열지 않고 알린다
       if (error || !postData) {
-        toast.error(error ? "글을 불러오지 못했어요" : "삭제된 글이에요")
+        toast.error(error ? t.social.postLoadFailed : t.social.postDeleted)
         return
       }
 
@@ -176,7 +179,7 @@ export default function NotificationCenter() {
       <button 
         ref={triggerRef}
         onClick={open}
-        aria-label={unreadCount > 0 ? `알림 (안 읽음 ${unreadCount})` : "알림"}
+        aria-label={unreadCount > 0 ? t.social.notificationsUnread(unreadCount) : t.social.notifications}
         className="relative p-2 hover:bg-white/10 rounded-full transition-colors group"
       >
         <Bell className={`w-6 h-6 ${unreadCount > 0 ? 'text-cyan-400 animate-bounce' : 'text-white/60'}`} />
@@ -189,7 +192,7 @@ export default function NotificationCenter() {
 
       {/* 안 읽은 알림 수가 바뀌면 스크린리더가 읽어 줌 */}
       <span role="status" className="sr-only">
-        {unreadCount > 0 ? `안 읽은 알림 ${unreadCount}개` : ""}
+        {unreadCount > 0 ? t.social.unreadNotifications(unreadCount) : ""}
       </span>
 
       {/* Notification List Panel — 바깥(투명 배경)을 누르면 닫힘 */}
@@ -202,15 +205,15 @@ export default function NotificationCenter() {
           style={anchor}
         >
           <div className="p-4 border-b border-white/10 flex items-center justify-between bg-white/5">
-            <DialogTitle className="font-bold text-sm tracking-widest uppercase text-cyan-400">Tactical Logs</DialogTitle>
+            <DialogTitle className="font-bold text-sm tracking-widest uppercase text-cyan-400">{t.social.notifications}</DialogTitle>
             <div className="flex gap-2">
               <button 
                 onClick={() => markAsRead()}
                 className="text-[11px] text-white/60 hover:text-white uppercase tracking-tighter"
               >
-                Clear All
+                {t.social.markAllRead}
               </button>
-              <button aria-label="알림 닫기" onClick={close}>
+              <button aria-label={t.social.closeNotifications} onClick={close}>
                 <X className="w-4 h-4 text-white/40 hover:text-white" />
               </button>
             </div>
@@ -218,10 +221,10 @@ export default function NotificationCenter() {
 
           <div className="max-h-[400px] overflow-y-auto no-scrollbar">
             {listQuery.isError ? (
-              <ErrorState message="알림을 불러오지 못했어요" onRetry={() => listQuery.refetch()} />
+              <ErrorState message={t.social.notificationsLoadFailed} onRetry={() => listQuery.refetch()} />
             ) : notifications.length === 0 ? (
               <div className="p-8 text-center">
-                <p className="text-xs text-white/50 italic">No incoming signals detected.</p>
+                <p className="text-xs text-white/50 italic">{t.social.noNotifications}</p>
               </div>
             ) : (
               notifications.map((n) => (
@@ -253,22 +256,17 @@ export default function NotificationCenter() {
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-xs text-white/80 leading-snug">
-                      <span className="font-bold text-white">{n.sender_profile?.username || 'Somebody'}</span>
-                      <span>님이</span>
-                      {n.type === 'like' ? <span> 게시글을 좋아합니다.</span> : 
-                       n.type === 'comment' ? <span> 댓글을 남겼습니다.</span> : 
-                       n.type === 'reply' ? <span> 내 댓글에 답글을 남겼습니다.</span> : 
-                       n.type === 'mention' ? <span> 댓글에서 나를 언급했습니다.</span> : 
-                       <span> 친구 요청을 보냈습니다.</span>}
+                      <span className="font-bold text-white">{n.sender_profile?.username || t.social.someone}</span>
+                      <span>{t.social.notificationText[n.type] ?? t.social.notificationText.friend_request}</span>
                     </span>
                     <span className="block text-[11px] text-white/50 mt-1 font-mono">
-                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: ko })}
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: locale === 'en' ? enUS : ko })}
                     </span>
                   </span>
                   {!n.is_read && (
                     <>
                       <Circle aria-hidden="true" className="w-2 h-2 text-cyan-500 fill-cyan-500 absolute top-4 right-4" />
-                      <span className="sr-only">안 읽음</span>
+                      <span className="sr-only">{t.social.unread}</span>
                     </>
                   )}
                 </button>
@@ -276,14 +274,16 @@ export default function NotificationCenter() {
             )}
             {hasMore && (
               <button onClick={() => setLimit((n) => n + PAGE_SIZE)} className="w-full p-3 text-xs text-white/60 hover:text-cyan-400 hover:bg-white/5">
-                더 보기
+                {t.common.more}
               </button>
             )}
           </div>
         
-          <div className="p-3 bg-white/5 text-center text-[11px] text-white/50 font-mono tracking-widest border-t border-white/10">
-            END OF SIGNAL LOG
-          </div>
+          {!hasMore && notifications.length > 0 && (
+            <div className="p-3 bg-white/5 text-center text-[11px] text-white/50 font-mono tracking-widest border-t border-white/10">
+              {t.social.endOfNotifications}
+            </div>
+          )}
         </Dialog>
       )}
     </div>

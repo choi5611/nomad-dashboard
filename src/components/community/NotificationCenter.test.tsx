@@ -1,13 +1,14 @@
 import { render, act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/store/useAuth'
 import { useStore } from '@/store/useStore'
 import NotificationCenter from './NotificationCenter'
+import { useLocale } from '@/store/useLocale'
 
 // 채널을 호출마다 새 객체로 만들어, 어떤 이름의 채널이 정리됐는지 추적한다
 // 조회는 목록(lists)·안 읽음 수(counts)·읽음 처리(updates)로 나눠 센다
@@ -181,7 +182,7 @@ describe('NotificationCenter 글 알림 누르기', () => {
     h.post = { data: { city_id: 'busan' }, error: null }
     await mount()
     fireEvent.click(bell())
-    const item = screen.getByRole('button', { name: /친구.*댓글을 남겼습니다/ })
+    const item = screen.getByRole('button', { name: /친구.*댓글을 남겼어요/ })
     expect(item).toHaveAccessibleName(expect.stringMatching(/안 읽음$/))
     item.focus()
     await act(async () => {
@@ -194,7 +195,7 @@ describe('NotificationCenter 글 알림 누르기', () => {
     h.notifications = [{ ...h.notifications[0], is_read: true }]
     await mount()
     fireEvent.click(bell())
-    expect(screen.getByRole('button', { name: /친구.*댓글을 남겼습니다/ }).textContent).not.toMatch(/안 읽음/)
+    expect(screen.getByRole('button', { name: /친구.*댓글을 남겼어요/ }).textContent).not.toMatch(/안 읽음/)
   })
 
   it('막혀야 함: 지워진 글이면 "삭제된 글이에요"만 띄우고 사이드바를 열지 않는다', async () => {
@@ -210,6 +211,36 @@ describe('NotificationCenter 글 알림 누르기', () => {
     await clickNotification()
     expect(toast.error).toHaveBeenCalledWith('글을 불러오지 못했어요')
     expect(useStore.getState()).toMatchObject({ navigationTarget: null, isSidebarOpen: false })
+  })
+})
+
+describe('NotificationCenter 화면 언어 (D-56)', () => {
+  beforeEach(() => {
+    h.notifications = [{
+      id: 'n1', type: 'like', post_id: 'p1', sender_id: 's1', is_read: false,
+      created_at: new Date(Date.now() - 5 * 60_000).toISOString(), sender_profile: { username: 'mina', avatar_url: '' },
+    }]
+    h.unread = 1
+    useAuth.setState({ user: me })
+  })
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('되어야 함: 영어로 바꾸면 제목·알림 문장·상대 시간이 영어 (이름이 문장 앞)', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications (1 unread)' }))
+    expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeInTheDocument()
+    const item = screen.getByRole('button', { name: /^mina\s*liked your post\./ })
+    expect(item).toHaveTextContent('5 minutes ago')
+    expect(item).toHaveAccessibleName(expect.stringMatching(/Unread$/))
+  })
+
+  it('엣지: 한국어는 상대 시간도 한국어', async () => {
+    await mount()
+    fireEvent.click(bell())
+    expect(screen.getByRole('button', { name: /^mina\s*님이 내 글을 좋아해요\./ })).toHaveTextContent('5분 전')
   })
 })
 
@@ -358,7 +389,7 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     await mount()
     fireEvent.click(bell())
     expect(screen.getByRole('alert')).toHaveTextContent('알림을 불러오지 못했어요')
-    expect(screen.queryByText(/No incoming signals/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/아직 알림이 없어요/)).not.toBeInTheDocument()
 
     h.listError = null
     h.notifications = [notif('n1')]
@@ -370,7 +401,7 @@ describe('NotificationCenter 안 읽음 수·새 알림·재연결', () => {
     h.notifications = []
     await mount()
     fireEvent.click(bell())
-    expect(screen.getByText(/No incoming signals/)).toBeInTheDocument()
+    expect(screen.getByText(/아직 알림이 없어요/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('')
   })
@@ -388,7 +419,7 @@ describe('NotificationCenter 알림 창 dialog (A11Y-01)', () => {
     bell().focus()
     fireEvent.click(bell())
 
-    const dialog = screen.getByRole('dialog', { name: 'Tactical Logs' })
+    const dialog = screen.getByRole('dialog', { name: '알림' })
     expect(dialog).toHaveFocus()
     expect(dialog).toHaveStyle({ top: '52px', right: '100px' })
 
@@ -401,8 +432,8 @@ describe('NotificationCenter 알림 창 dialog (A11Y-01)', () => {
   it('바깥(투명 배경)을 누르면 닫히고, 창 안을 누르면 닫히지 않는다', async () => {
     await mount()
     fireEvent.click(bell())
-    fireEvent.pointerDown(screen.getByText('Tactical Logs'))
-    fireEvent.click(screen.getByText('Tactical Logs'))
+    fireEvent.pointerDown(screen.getByText('알림'))
+    fireEvent.click(screen.getByText('알림'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     const backdrop = screen.getByTestId('dialog-backdrop')

@@ -8,6 +8,7 @@ import { useStore } from "@/store/useStore"
 import { avatarSrc } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import ErrorState from "../common/ErrorState"
+import { useT } from "@/store/useLocale"
 
 interface UserSearchListProps {
   searchQuery: string
@@ -18,6 +19,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const setSelectedCity = useStore(state => state.setSelectedCity)
   const cities = useStore(state => state.cities)
+  const t = useT()
 
   const handleUserClick = async (userId: string) => {
     setSelectedUserId(userId)
@@ -43,7 +45,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-white/50 text-center px-6">
         <Search className="w-10 h-10 mb-4 opacity-20" />
-        <p className="text-sm">검색어를 2글자 이상 입력해서<br/>동료 노마드를 찾아보세요.</p>
+        <p className="text-sm whitespace-pre-line">{t.social.searchHint}</p>
       </div>
     )
   }
@@ -52,20 +54,20 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-white/50 gap-3">
         <Loader2 className="w-8 h-8 animate-spin" />
-        <p className="text-sm">노마드 검색 중...</p>
+        <p className="text-sm">{t.social.searching}</p>
       </div>
     )
   }
 
   if (isError) {
-    return <ErrorState message="노마드를 검색하지 못했어요." onRetry={() => refetch()} />
+    return <ErrorState message={t.social.searchFailed} onRetry={() => refetch()} />
   }
 
   if (!users || users.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-white/50 text-center px-6">
         <Users className="w-10 h-10 mb-4 opacity-20" />
-        <p className="text-sm">일치하는 노마드가 없습니다.</p>
+        <p className="text-sm">{t.social.noUsers}</p>
       </div>
     )
   }
@@ -105,7 +107,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
                 {user.username}
               </span>
               <span className="block text-[11px] text-white/60 font-mono uppercase tracking-widest mt-0.5">
-                XP {user.xp?.toLocaleString() || 0} • NOMAD LEVEL {Math.floor((user.xp || 0) / 1000) + 1}
+                XP {user.xp?.toLocaleString() || 0} • {t.social.level(Math.floor((user.xp || 0) / 1000) + 1)}
               </span>
             </span>
 

@@ -3,6 +3,7 @@ import { MapPin, Calendar, Loader2, Award } from "lucide-react"
 import { useVisits } from "@/hooks/useVisits"
 import { useStore } from "@/store/useStore"
 import { formatDate } from "@/utils/formatDate"
+import { useT } from "@/store/useLocale"
 
 interface TravelLogProps {
   userId: string
@@ -10,6 +11,7 @@ interface TravelLogProps {
 }
 
 export default function TravelLog({ userId, compact = false }: TravelLogProps) {
+  const t = useT()
   const { data, isPending, isError } = useVisits(userId)
   // 도시 정보는 앱이 처음에 받아 둔 스토어 목록에서 찾는다 (예전엔 열 때마다 도시 전체를 다시 받았음)
   const cities = useStore((s) => s.cities)
@@ -25,14 +27,14 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
     )
   }
 
-  if (isError) return <p className="py-10 text-center text-xs text-white/60">방문 기록을 불러오지 못했습니다.</p>
+  if (isError) return <p className="py-10 text-center text-xs text-white/60">{t.social.visitsLoadFailed}</p>
 
   return (
     <div className="w-full">
       {!compact && (
         <div className="flex items-center gap-2 mb-6 px-1">
           <Calendar className="w-4 h-4 text-cyan-400" />
-          <h3 className="text-[11px] font-bold text-white uppercase tracking-[0.2em] opacity-60">Operations Log</h3>
+          <h3 className="text-[11px] font-bold text-white uppercase tracking-[0.2em] opacity-60">{t.social.travelLog}</h3>
         </div>
       )}
       
@@ -59,15 +61,15 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors truncate">
-                    <span>{visit.city?.name || 'Unknown City'}</span>
+                    <span>{visit.city?.name || t.social.unknownCity}</span>
                   </h4>
                   <span className="text-[11px] text-white/50 font-mono shrink-0">
-                    {formatDate(visit.created_at) || 'Unknown Date'}
+                    {formatDate(visit.created_at) || t.social.unknownDate}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 mt-1 text-[11px] text-white/60 uppercase font-bold tracking-tighter">
                   <MapPin className="w-2.5 h-2.5" />
-                  <span>{visit.city?.countryCode || '??'} • CERTIFIED</span>
+                  <span>{visit.city?.countryCode || '??'} • {t.social.visited}</span>
                 </div>
               </div>
             </motion.div>
@@ -75,8 +77,8 @@ export default function TravelLog({ userId, compact = false }: TravelLogProps) {
         ) : (
           <div className="py-12 text-center bg-white/5 rounded-2xl border border-dashed border-white/10 flex flex-col items-center gap-3">
             <Award className="w-6 h-6 text-white/10" />
-            <p className="text-[11px] text-white/50 uppercase font-bold tracking-widest leading-relaxed">
-              No certified visits<br/>detected on this signal.
+            <p className="text-[11px] text-white/50 font-bold tracking-widest leading-relaxed">
+              {t.social.noVisits}
             </p>
           </div>
         )}

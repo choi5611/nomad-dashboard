@@ -38,22 +38,22 @@ describe('SettingsSidebar 공개 설정 토글 (A11Y-09)', () => {
     signInWith({ is_stealth_mode: true })
     render(<SettingsSidebar />)
 
-    const stealth = screen.getByRole('switch', { name: 'Stealth Mode' })
+    const stealth = screen.getByRole('switch', { name: '접속 숨기기' })
     expect(stealth).toHaveAttribute('aria-checked', 'true')
-    expect(stealth).toHaveAccessibleDescription('실시간 접속자 수 집계에서 나를 제외합니다.')
-    const hideLog = screen.getByRole('switch', { name: 'Hide Travel Log' })
+    expect(stealth).toHaveAccessibleDescription('실시간 접속자 수에서 나를 빼요.')
+    const hideLog = screen.getByRole('switch', { name: '여행 기록 숨기기' })
     expect(hideLog).toHaveAttribute('aria-checked', 'false')
-    expect(hideLog).toHaveAccessibleDescription('내 프로필에서 여행 기록 타임라인을 숨깁니다.')
+    expect(hideLog).toHaveAccessibleDescription('내 프로필에서 여행 기록을 숨겨요.')
   })
 
   it('되어야 함: 누르면 그 설정만 반대 값으로 바꾼다 (키보드 Space 포함)', async () => {
     signInWith({ is_private_log: true })
     render(<SettingsSidebar />)
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Stealth Mode' }))
+    await userEvent.click(screen.getByRole('switch', { name: '접속 숨기기' }))
     expect(h.handleUpdatePrivacy).toHaveBeenLastCalledWith('is_stealth_mode', true)
 
-    screen.getByRole('switch', { name: 'Hide Travel Log' }).focus()
+    screen.getByRole('switch', { name: '여행 기록 숨기기' }).focus()
     await userEvent.keyboard(' ')
     expect(h.handleUpdatePrivacy).toHaveBeenLastCalledWith('is_private_log', false)
     expect(h.handleUpdatePrivacy).toHaveBeenCalledTimes(2)
@@ -62,10 +62,10 @@ describe('SettingsSidebar 공개 설정 토글 (A11Y-09)', () => {
   it('엣지: 서버에서 바뀐 값이 오면 켜짐 상태도 따라 바뀐다', () => {
     signInWith({})
     render(<SettingsSidebar />)
-    expect(screen.getByRole('switch', { name: 'Stealth Mode' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('switch', { name: '접속 숨기기' })).toHaveAttribute('aria-checked', 'false')
 
     signInWith({ is_stealth_mode: true })
-    expect(screen.getByRole('switch', { name: 'Stealth Mode' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('switch', { name: '접속 숨기기' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('막혀야 함: 로그인 안 했으면 토글이 없다', () => {
@@ -105,7 +105,7 @@ describe('SettingsSidebar 로그아웃', () => {
     useAuth.setState({ signOut: vi.fn(async () => {}) })
     render(<SettingsSidebar />)
     await userEvent.click(screen.getByRole('button', { name: '로그아웃' }))
-    expect(toast.success).toHaveBeenCalledWith('로그아웃되었습니다.')
+    expect(toast.success).toHaveBeenCalledWith('로그아웃했어요.')
     expect(useStore.getState().isSettingsOpen).toBe(false)
   })
 
@@ -114,7 +114,7 @@ describe('SettingsSidebar 로그아웃', () => {
     useAuth.setState({ signOut: vi.fn(async () => { throw new Error('Failed to fetch') }) })
     render(<SettingsSidebar />)
     await userEvent.click(screen.getByRole('button', { name: '로그아웃' }))
-    expect(toast.error).toHaveBeenCalledWith('로그아웃 실패')
+    expect(toast.error).toHaveBeenCalledWith('로그아웃하지 못했어요.')
     expect(toast.success).not.toHaveBeenCalled()
     expect(useStore.getState().isSettingsOpen).toBe(true)
   })
@@ -141,5 +141,16 @@ describe('SettingsSidebar 화면 언어 (D-56)', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '언어' }), 'en')
     expect(await screen.findByRole('combobox', { name: 'Language' })).toHaveValue('en')
     expect(document.documentElement.lang).toBe('en')
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByText('Log in required')).toBeInTheDocument()
+    expect(screen.queryAllByText(/[가-힣]/).filter((el) => el.tagName !== 'OPTION')).toEqual([]) // 언어 이름 '한국어'만 한글
+  })
+
+  it('되어야 함: 로그인했으면 공개 설정 토글 이름·설명도 영어', async () => {
+    signInWith({})
+    render(<SettingsSidebar />)
+    await act(() => useLocale.getState().setLocale('en'))
+    expect(screen.getByRole('switch', { name: 'Stealth mode' })).toHaveAccessibleDescription("Don't count me in the live online count.")
+    expect(screen.getByRole('switch', { name: 'Hide travel log' })).toBeInTheDocument()
   })
 })

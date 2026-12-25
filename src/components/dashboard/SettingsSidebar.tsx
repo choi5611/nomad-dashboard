@@ -23,6 +23,7 @@ export default function SettingsSidebar() {
     useShallow((s) => ({ profile: s.profile, fetchProfile: s.fetchProfile, user: s.user, signOut: s.signOut, loading: s.loading })),
   )
   const isMobile = useMediaQuery("(max-width: 767px)")
+  const t = useT()
 
   // 프로필 업데이트 훅
   const { username, setUsername, loading, handleUpdateProfile, handleUpdatePrivacy } = useProfileUpdate(
@@ -48,10 +49,10 @@ export default function SettingsSidebar() {
   const handleSignOut = async () => {
     try {
       await signOut()
-      toast.success("로그아웃되었습니다.")
+      toast.success(t.settings.loggedOut)
       closeSettings()
     } catch {
-      toast.error("로그아웃 실패")
+      toast.error(t.settings.logoutFailed)
     }
   }
 
@@ -89,10 +90,10 @@ export default function SettingsSidebar() {
                 <div className="p-2 bg-cyan-500/20 rounded-lg">
                   <User className="w-5 h-5 text-cyan-400" />
                 </div>
-                <h2 className="text-xl font-bold text-white">사용자 설정</h2>
+                <h2 className="text-xl font-bold text-white">{t.settings.title}</h2>
               </div>
               <button
-                aria-label="설정 닫기"
+                aria-label={t.settings.closeSettings}
                 onClick={closeSettings}
                 className="p-2 hover:bg-white/10 rounded-full transition-colors text-white/50 hover:text-white"
               >
@@ -116,8 +117,8 @@ export default function SettingsSidebar() {
                     <User className="w-10 h-10 text-white/20" />
                   </div>
                   <div className="space-y-2">
-                    <p className="text-white font-bold text-lg">로그인이 필요합니다</p>
-                    <p className="text-white/60 text-sm">노마드 활동을 기록하고<br />메달을 수집하려면 로그인하세요.</p>
+                    <p className="text-white font-bold text-lg">{t.settings.loginRequired}</p>
+                    <p className="text-white/60 text-sm whitespace-pre-line">{t.settings.loginPrompt}</p>
                   </div>
                   <button
                     onClick={() => {
@@ -126,7 +127,7 @@ export default function SettingsSidebar() {
                     }}
                     className="w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-slate-900 font-bold rounded-xl transition-all shadow-lg shadow-cyan-500/20"
                   >
-                    지금 로그인하기
+                    {t.settings.loginNow}
                   </button>
                 </div>
               ) : (
@@ -165,21 +166,21 @@ export default function SettingsSidebar() {
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 px-1">
                       <div className="w-1 h-3 bg-red-500 rounded-full" />
-                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">Privacy Settings</h3>
+                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">{t.settings.privacy}</h3>
                     </div>
                     
                     <div className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden divide-y divide-white/5">
                       <PrivacySwitch
                         id="stealth-mode"
-                        label="Stealth Mode"
-                        description="실시간 접속자 수 집계에서 나를 제외합니다."
+                        label={t.settings.stealthMode}
+                        description={t.settings.stealthModeHint}
                         checked={!!profile?.is_stealth_mode}
                         onToggle={(next) => handleUpdatePrivacy('is_stealth_mode', next)}
                       />
                       <PrivacySwitch
                         id="private-log"
-                        label="Hide Travel Log"
-                        description="내 프로필에서 여행 기록 타임라인을 숨깁니다."
+                        label={t.settings.hideTravelLog}
+                        description={t.settings.hideTravelLogHint}
                         checked={!!profile?.is_private_log}
                         onToggle={(next) => handleUpdatePrivacy('is_private_log', next)}
                       />
@@ -190,7 +191,7 @@ export default function SettingsSidebar() {
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 px-1">
                       <div className="w-1 h-3 bg-red-500 rounded-full" />
-                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">차단한 사용자</h3>
+                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">{t.settings.blockedUsers}</h3>
                     </div>
                     <BlockedUsersList />
                   </div>
@@ -209,7 +210,7 @@ export default function SettingsSidebar() {
                   <div className="pt-4 space-y-4">
                     <div className="flex items-center gap-2 px-1">
                       <div className="w-1 h-3 bg-cyan-500 rounded-full" />
-                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">Personal Hub</h3>
+                      <h3 className="text-sm font-bold text-white uppercase tracking-widest">{t.settings.myActivity}</h3>
                     </div>
                     <MyActivityList />
                   </div>
@@ -220,7 +221,7 @@ export default function SettingsSidebar() {
             {/* Footer Info */}
             <div className="p-6 border-t border-white/5 text-center">
               <p className="text-xs text-white/50">
-                닉네임을 변경하면 작성하신 모든 게시글과 댓글에 즉시 반영됩니다.
+                {t.settings.nicknameNote}
               </p>
             </div>
           </motion.div>
@@ -244,7 +245,7 @@ function PrivacySwitch({ id, label, description, checked, onToggle }: PrivacySwi
     <div className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
       <div className="flex-1">
         <p id={`${id}-label`} className="text-sm font-bold text-white">{label}</p>
-        <p id={`${id}-desc`} className="text-[11px] text-white/50 uppercase tracking-tighter">{description}</p>
+        <p id={`${id}-desc`} className="text-[11px] text-white/50 tracking-tighter">{description}</p>
       </div>
       <motion.button
         role="switch"

@@ -3,6 +3,7 @@ import NomadRankBadge from "./NomadRankBadge"
 import MedalCollection from "./MedalCollection"
 import { Award } from "lucide-react"
 import { avatarSrc } from "@/utils/media"
+import { useT } from "@/store/useLocale"
 
 interface ProfileImageSectionProps {
   email: string | undefined
@@ -21,13 +22,14 @@ export default function ProfileImageSection({
   onFileChange,
   uploading
 }: ProfileImageSectionProps) {
+  const t = useT()
   return (
     <div className="flex flex-col items-center">
       <div className="relative group">
         <div className="w-24 h-24 rounded-full border-4 border-cyan-500/20 shadow-xl overflow-hidden relative">
           <img
             src={avatarSrc(avatarUrl, userId)}
-            alt="Profile"
+            alt={t.settings.profilePhoto}
             className="w-full h-full object-cover"
           />
           {/* 마우스가 있는 기기만 올렸을 때 보이고, 터치 기기·키보드 포커스에서는 항상 보인다 (UX-04) */}
@@ -42,7 +44,7 @@ export default function ProfileImageSection({
           id="avatar-upload"
           type="file"
           accept="image/*"
-          aria-label="프로필 사진 바꾸기"
+          aria-label={t.settings.changePhoto}
           className="sr-only"
           onChange={onFileChange}
           disabled={uploading}
@@ -57,7 +59,7 @@ export default function ProfileImageSection({
       <div className="mt-8 space-y-4">
         <div className="flex items-center gap-2 px-1">
           <Award className="w-4 h-4 text-cyan-400" />
-          <h3 className="text-[11px] font-bold text-white uppercase tracking-[0.2em] opacity-60">Certified Medals</h3>
+          <h3 className="text-[11px] font-bold text-white uppercase tracking-[0.2em] opacity-60">{t.settings.visitMedals}</h3>
         </div>
         <MedalCollection userId={userId} />
       </div>

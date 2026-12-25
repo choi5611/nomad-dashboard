@@ -62,7 +62,7 @@ describe('useProfileUpdate 닉네임 변경', () => {
     const r = mount(profileOf({ username_updated_at: new Date(Date.now() - 29.5 * DAY).toISOString() }))
     expect(await save(r, 'new_name')).toBe(false)
     expect(h.updates).toEqual([])
-    expect(toast.error).toHaveBeenCalledWith('닉네임은 30일에 한 번만 변경할 수 있습니다. (1일 남음)')
+    expect(toast.error).toHaveBeenCalledWith('닉네임은 30일에 한 번만 바꿀 수 있어요. (1일 남음)')
   })
 
   it('엣지: 30일이 막 지났으면 보낸다', async () => {
@@ -78,9 +78,9 @@ describe('useProfileUpdate 닉네임 변경', () => {
   })
 
   it.each([
-    [{ code: 'P0001', message: 'username can be changed once every 30 days' }, '업데이트 실패: 닉네임은 30일에 한 번만 바꿀 수 있어요'],
-    [{ code: '23514', message: 'new row for relation "profiles" violates check constraint "profiles_username_format"' }, '업데이트 실패: 닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요'],
-    [{ code: '23505', message: 'duplicate key' }, '이미 사용 중인 닉네임입니다.'],
+    [{ code: 'P0001', message: 'username can be changed once every 30 days' }, '저장하지 못했어요: 닉네임은 30일에 한 번만 바꿀 수 있어요'],
+    [{ code: '23514', message: 'new row for relation "profiles" violates check constraint "profiles_username_format"' }, '저장하지 못했어요: 닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요'],
+    [{ code: '23505', message: 'duplicate key' }, '이미 쓰고 있는 닉네임이에요.'],
   ])('막혀야 함: 서버가 거절하면 원문 대신 이유 (%o)', async (error, expected) => {
     h.error = error
     const r = mount(profileOf())
@@ -131,7 +131,7 @@ describe('useProfileUpdate 공개 설정', () => {
     await act(async () => {
       expect(await r.result.current.handleUpdatePrivacy('is_private_log', true)).toBe(false)
     })
-    expect(toast.error).toHaveBeenCalledWith('설정 변경 실패: 이 작업을 할 권한이 없어요')
+    expect(toast.error).toHaveBeenCalledWith('설정을 바꾸지 못했어요: 이 작업을 할 권한이 없어요')
     expect(fetchProfile).not.toHaveBeenCalled()
   })
 })

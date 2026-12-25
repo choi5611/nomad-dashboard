@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { getT } from "@/store/useLocale"
 
 type FriendshipRow = { id: string; status: string; user_id: string }
 const FRIENDSHIP_COLUMNS = 'id, status, user_id'
@@ -65,7 +66,7 @@ export function useFriendship(userId: string, isOpen: boolean) {
 
   // 친구 요청 보내기·수락·거절: 성공하면 서버가 돌려준 행으로 상태를 바꾸고, 실패하면 서버 상태를 다시 받는다
   const changeFriendship = async (request: () => PromiseLike<{ data: FriendshipRow | null; error: unknown }>, done: string) => {
-    if (!currentUser) return toast.error("로그인이 필요합니다.")
+    if (!currentUser) return toast.error(getT().social.loginRequired)
     setActionLoading(true)
     try {
       const { data, error } = await request()
@@ -73,7 +74,7 @@ export function useFriendship(userId: string, isOpen: boolean) {
       queryClient.setQueryData(friendshipKey, data)
       toast.success(done)
     } catch (error) {
-      toast.error("처리 실패: " + userErrorMessage(error))
+      toast.error(getT().social.actionFailed(userErrorMessage(error)))
       await queryClient.invalidateQueries({ queryKey: friendshipKey })
     } finally {
       setActionLoading(false)
@@ -84,7 +85,7 @@ export function useFriendship(userId: string, isOpen: boolean) {
   const sendFriendRequest = () =>
     changeFriendship(
       () => supabase.from('friendships').insert({ user_id: myId!, friend_id: userId }).select(FRIENDSHIP_COLUMNS).single<FriendshipRow>(),
-      "친구 요청을 보냈습니다!",
+      getT().social.requestSent,
     )
 
   // 받은 요청 수락: 서버는 받는 사람이 status만 바꾸게 한다. 그사이 상대가 요청을 취소했으면 바뀐 행이 없다
@@ -93,13 +94,13 @@ export function useFriendship(userId: string, isOpen: boolean) {
       const res = await supabase.from('friendships').update({ status: 'accepted' }).eq('id', id).select(FRIENDSHIP_COLUMNS).maybeSingle<FriendshipRow>()
       // 바뀐 행이 없으면 23503(대상 없음)과 같은 안내 ("그 사이 삭제됐을 수 있어요")
       return res.error || res.data ? res : { data: null, error: { code: '23503' } }
-    }, "친구 요청을 수락했습니다!")
+    }, getT().social.requestAccepted)
 
   const rejectFriendRequest = (id: string) =>
     changeFriendship(async () => {
       const { error } = await supabase.from('friendships').delete().eq('id', id)
       return { data: null, error }
-    }, "요청을 거절했습니다.")
+    }, getT().social.requestDeclined)
 
   return { isOther, friendshipQuery, friendship, friendStatus, actionLoading, sendFriendRequest, acceptFriendRequest, rejectFriendRequest }
 }

@@ -1,6 +1,7 @@
 import Cropper, { type Area } from "react-easy-crop"
 import { Loader2 } from "lucide-react"
 import Dialog from "@/components/ui/Dialog"
+import { useT } from "@/store/useLocale"
 
 interface AvatarCropModalProps {
   imageSrc: string
@@ -25,11 +26,12 @@ export default function AvatarCropModal({
   onCancel,
   onConfirm
 }: AvatarCropModalProps) {
+  const t = useT()
   return (
     // Esc·배경 누르기는 취소와 같음
     <Dialog
       onClose={onCancel}
-      aria-label="프로필 사진 자르기"
+      aria-label={t.settings.cropPhoto}
       overlayClassName="bg-black/90 backdrop-blur-none"
       className="max-w-md"
     >
@@ -50,7 +52,7 @@ export default function AvatarCropModal({
       <div className="mt-8 w-full space-y-6">
         <div className="space-y-2">
           <div className="flex justify-between text-xs text-white/60 px-1">
-            <span>확대/축소</span>
+            <span>{t.settings.zoom}</span>
             <span>{Math.round(zoom * 100)}%</span>
           </div>
           <input
@@ -59,7 +61,7 @@ export default function AvatarCropModal({
             min={1}
             max={3}
             step={0.1}
-            aria-label="확대/축소"
+            aria-label={t.settings.zoom}
             onChange={(e) => onZoomChange(Number(e.target.value))}
             className="w-full h-1.5 bg-white/10 rounded-lg appearance-none cursor-pointer accent-cyan-500"
           />
@@ -70,7 +72,7 @@ export default function AvatarCropModal({
             onClick={onCancel}
             className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-white font-medium rounded-xl transition-all"
           >
-            취소
+            {t.common.cancel}
           </button>
           <button
             onClick={onConfirm}
@@ -80,7 +82,7 @@ export default function AvatarCropModal({
             {uploading ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : (
-              "적용하기"
+              t.settings.apply
             )}
           </button>
         </div>

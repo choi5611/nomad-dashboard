@@ -517,7 +517,7 @@ describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
 
     const input = screen.getByPlaceholderText('글·사용자·태그 검색')
     for (const value of ['노마', '노마드', '노마드킴']) fireEvent.change(input, { target: { value } })
-    await screen.findByText('일치하는 노마드가 없습니다.')
+    await screen.findByText('일치하는 노마드가 없어요.')
     expect(h.tables.filter((t) => t === 'profiles')).toHaveLength(1)
     expect(new Set(h.ilikes)).toEqual(new Set(['%노마드킴%'])) // 중간 입력('노마', '노마드')으로는 묻지 않음
   })

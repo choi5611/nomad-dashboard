@@ -43,7 +43,7 @@ describe('메달·여행 기록의 방문 조회 (PERF-16)', () => {
     renderBoth()
 
     expect(await screen.findByText('Chiang Mai')).toBeInTheDocument() // 여행 기록: 스토어 도시의 표시 이름
-    expect(screen.getByText('TH • CERTIFIED')).toBeInTheDocument()
+    expect(screen.getByText('TH • 방문')).toBeInTheDocument()
     expect(screen.getByText('chiang mai')).toBeInTheDocument() // 메달
     expect(h.tables).toEqual(['visits'])
   })
@@ -51,15 +51,16 @@ describe('메달·여행 기록의 방문 조회 (PERF-16)', () => {
   it('엣지: 스토어에 없는 도시는 Unknown City', async () => {
     useStore.setState({ cities: [] })
     renderBoth()
-    expect(await screen.findByText('Unknown City')).toBeInTheDocument()
+    expect(await screen.findByText('알 수 없는 도시')).toBeInTheDocument()
   })
 
   it('막혀야 함: 조회가 실패하면 "방문 없음" 대신 실패 안내', async () => {
     h.visits = { data: null, error: { message: 'boom' } }
     renderBoth()
 
-    expect(await screen.findAllByText(/방문 기록을 불러오지 못했/)).toHaveLength(2)
-    expect(screen.queryByText('아직 인증한 방문이 없어요')).toBeNull()
+    expect(await screen.findAllByText(/^방문 기록을 불러오지 못했/)).toHaveLength(2)
+    expect(screen.queryByText('아직 인증한 방문이 없어요')).toBeNull() // 메달 빈 문구
+    expect(screen.queryByText('아직 방문 기록이 없어요.')).toBeNull() // 여행 기록 빈 문구
   })
 
   it('엣지: userId가 없으면 조회하지 않고 빈 상태', async () => {

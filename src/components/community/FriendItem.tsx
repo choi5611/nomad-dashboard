@@ -2,6 +2,7 @@ import { motion } from "framer-motion"
 import { UserCheck, UserX, MessageSquare, Loader2, UserMinus } from "lucide-react"
 import type { Friend } from "@/types/friend"
 import { avatarSrc } from "@/utils/media"
+import { useT } from "@/store/useLocale"
 
 interface FriendItemProps {
   friend: Friend
@@ -30,6 +31,7 @@ export default function FriendItem({
   isProcessing,
   unreadCount = 0
 }: FriendItemProps) {
+  const t = useT()
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -68,7 +70,7 @@ export default function FriendItem({
             {friend.username}
           </p>
           <p className="text-[11px] text-white/50 uppercase font-mono">
-            {friend.status === 'accepted' ? 'Online' : isSent ? 'Waiting...' : 'Wants to connect'}
+            {friend.status === 'accepted' ? t.social.friend : isSent ? t.social.waitingForReply : t.social.wantsToBeFriends}
           </p>
         </div>
       </div>
@@ -79,7 +81,7 @@ export default function FriendItem({
             onClick={(e) => { e.stopPropagation(); onAccept(); }}
             disabled={isProcessing}
             className="p-2 bg-indigo-500/20 text-indigo-400 hover:bg-indigo-500 hover:text-white rounded-lg transition-all disabled:opacity-50"
-            title="Accept"
+            title={t.social.accept}
           >
             {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
           </button>
@@ -89,14 +91,14 @@ export default function FriendItem({
             onClick={(e) => { e.stopPropagation(); onReject(); }}
             disabled={isProcessing}
             className="p-2 bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white rounded-lg transition-all disabled:opacity-50"
-            title="Decline"
+            title={t.social.decline}
           >
             {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserX className="w-4 h-4" />}
           </button>
         )}
         {onChat && (
           <button
-            aria-label={unreadCount > 0 ? `메시지 보내기 (안 읽음 ${unreadCount})` : '메시지 보내기'}
+            aria-label={unreadCount > 0 ? t.social.sendMessageUnread(unreadCount) : t.social.sendMessage}
             onClick={(e) => { e.stopPropagation(); onChat(); }}
             className="p-2 bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500 hover:text-white rounded-lg transition-all relative"
           >
@@ -113,7 +115,7 @@ export default function FriendItem({
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
             disabled={isProcessing}
             className="p-2 bg-white/5 text-white/50 hover:bg-red-500/20 hover:text-red-400 rounded-lg transition-all disabled:opacity-50"
-            title="친구 삭제"
+            title={t.social.removeFriend}
           >
             {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserMinus className="w-4 h-4" />}
           </button>

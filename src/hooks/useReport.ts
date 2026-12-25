@@ -1,18 +1,19 @@
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
+import { getT } from "@/store/useLocale"
 
 // city_message는 도시 채팅(messages), direct_message는 1:1·그룹방·익명 라운지(direct_messages), user는 프로필
 export type ReportTargetType = "post" | "comment" | "city_message" | "direct_message" | "user"
 
-export const REPORT_REASONS = [
-  { value: "spam", label: "스팸·광고" },
-  { value: "abuse", label: "욕설·괴롭힘" },
-  { value: "hate", label: "혐오 표현" },
-  { value: "sexual", label: "음란물" },
-  { value: "impersonation", label: "사칭" },
-  { value: "other", label: "기타" },
-] as const
-export type ReportReason = (typeof REPORT_REASONS)[number]["value"]
+const REASON_VALUES = ["spam", "abuse", "hate", "sexual", "impersonation", "other"] as const
+export type ReportReason = (typeof REASON_VALUES)[number]
+// value는 reports.reason에 저장되는 값, label은 읽는 때의 화면 언어 (D-56)
+export const REPORT_REASONS = REASON_VALUES.map((value) => ({
+  value,
+  get label() {
+    return getT().social.reportReasons[value]
+  },
+}))
 
 export const REPORT_DETAIL_MAX = 500 // reports.detail CHECK와 같게
 

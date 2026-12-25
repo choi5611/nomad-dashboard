@@ -1,5 +1,6 @@
 import { Save, Loader2, LogOut } from "lucide-react"
 import { normalizeUsername, USERNAME_MAX, USERNAME_PATTERN } from "@/utils/nicknameUtils"
+import { useT } from "@/store/useLocale"
 
 interface ProfileEditFormProps {
   username: string
@@ -18,6 +19,7 @@ export default function ProfileEditForm({
   onSubmit,
   onSignOut
 }: ProfileEditFormProps) {
+  const t = useT()
   // maxLength로 자르면 붙여 넣은 긴 닉네임이 안내 없이 잘려서, 자르지 않고 글자 수와 이유를 보여 준다
   const name = normalizeUsername(username)
   const valid = USERNAME_PATTERN.test(name)
@@ -31,20 +33,20 @@ export default function ProfileEditForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-2">
-        <label htmlFor="profile-username" className="text-sm font-medium text-white/60 ml-1">닉네임</label>
+        <label htmlFor="profile-username" className="text-sm font-medium text-white/60 ml-1">{t.settings.nickname}</label>
         <input
           id="profile-username"
           type="text"
           value={username}
           onChange={(e) => onUsernameChange(e.target.value)}
-          placeholder="새로운 닉네임 (2~15자, 한글/영문/숫자/_)"
+          placeholder={t.settings.nicknamePlaceholder}
           aria-invalid={!!name && !valid}
           aria-describedby="profile-username-hint"
           className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
         />
         <div className="flex justify-between gap-3 px-1 text-xs">
           <p id="profile-username-hint" aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/60"}>
-            {over > 0 ? `${USERNAME_MAX}자까지 쓸 수 있어요. ${over}자를 지워 주세요` : "2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요"}
+            {over > 0 ? t.settings.nicknameTooLong(USERNAME_MAX, over) : t.settings.nicknameRule}
           </p>
           <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/60"}`}>
             {name.length}/{USERNAME_MAX}
@@ -63,7 +65,7 @@ export default function ProfileEditForm({
           ) : (
             <>
               <Save className="w-5 h-5" />
-              설정 저장하기
+              {t.settings.saveSettings}
             </>
           )}
         </button>
@@ -74,7 +76,7 @@ export default function ProfileEditForm({
           className="w-full py-4 bg-white/5 hover:bg-red-500/10 border border-white/5 hover:border-red-500/30 text-white/60 hover:text-red-400 font-medium rounded-xl transition-all flex items-center justify-center gap-2"
         >
           <LogOut className="w-5 h-5" />
-          로그아웃
+          {t.common.logout}
         </button>
       </div>
     </form>

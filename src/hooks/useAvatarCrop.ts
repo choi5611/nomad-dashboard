@@ -6,6 +6,7 @@ import { extensionOf } from "@/utils/media"
 import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 import type { Area } from "react-easy-crop"
+import { getT } from "@/store/useLocale"
 
 export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) => Promise<void>) {
   const [imageSrc, setImageSrc] = useState<string | null>(null)
@@ -26,7 +27,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
     e.target.value = "" // 크롭을 취소하고 같은 사진을 다시 골라도 onChange가 오게
     if (!file) return
     if (!file.type.startsWith("image/")) {
-      toast.error("사진 파일만 프로필 이미지로 쓸 수 있습니다.")
+      toast.error(getT().settings.imagesOnly)
       return
     }
     sourceType.current = file.type
@@ -44,7 +45,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
     let orphanPath: string | null = null // 올렸지만 아직 프로필이 가리키지 않는 파일
     try {
       const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels, sourceType.current)
-      if (!croppedImageBlob) throw new Error("이미지 크롭 실패")
+      if (!croppedImageBlob) throw new Error(getT().settings.cropFailed)
 
       // 확장자·형식은 실제 blob 기준 (webp를 못 만드는 브라우저는 PNG를 줌)
       const path = `${user.id}/${crypto.randomUUID()}.${extensionOf(croppedImageBlob.type)}`
@@ -80,7 +81,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
       queryClient.invalidateQueries({ queryKey: ["posts"] })
       queryClient.invalidateQueries({ queryKey: ["comments"] })
 
-      toast.success("프로필 이미지가 변경되었습니다.")
+      toast.success(getT().settings.photoChanged)
       setImageSrc(null) // 크롭 모달 닫기
     } catch (error) {
       console.error(error)
@@ -89,7 +90,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
         const { error: removeError } = await supabase.storage.from("avatars").remove([orphanPath])
         if (removeError) console.error("아바타 파일 정리 실패:", removeError)
       }
-      toast.error("이미지 업로드 실패: " + (error instanceof Error ? error.message : String(error)))
+      toast.error(getT().settings.photoUploadFailed(error instanceof Error ? error.message : String(error)))
     } finally {
       setUploading(false)
     }

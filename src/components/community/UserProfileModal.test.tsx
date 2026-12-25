@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/store/useAuth'
 import UserProfileModal from './UserProfileModal'
+import { formatDate } from '@/utils/formatDate'
 
 type Call = [string, unknown[]]
 type Res = { data: unknown; error: unknown }
@@ -145,7 +146,7 @@ describe('UserProfileModal', () => {
       table === 'profiles' && fail ? Promise.resolve({ data: null, error: { message: 'boom' } }) : defaultRespond(table, calls)
     renderModal('a')
 
-    expect(await screen.findByText('프로필을 불러오지 못했습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('프로필을 불러오지 못했어요.')).toBeInTheDocument()
     fail = false
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(await screen.findByText('name-a')).toBeInTheDocument()
@@ -164,8 +165,8 @@ describe('UserProfileModal', () => {
       expect(update.table).toBe('friendships')
       expect(update.calls).toContainEqual(['update', [{ status: 'accepted' }]])
       expect(update.calls).toContainEqual(['eq', ['id', 'f1']])
-      expect(toast.success).toHaveBeenCalledWith('친구 요청을 수락했습니다!')
-      expect(await screen.findByText('ESTABLISH DIRECT LINK')).toBeInTheDocument()
+      expect(toast.success).toHaveBeenCalledWith('친구 요청을 수락했어요!')
+      expect(await screen.findByText('메시지 보내기')).toBeInTheDocument()
     })
 
     it('되어야 함: 거절하면 행을 지우고 요청 보내기 버튼으로', async () => {
@@ -174,8 +175,8 @@ describe('UserProfileModal', () => {
 
       const del = h.log.find((e) => ops(e.calls).includes('delete'))!
       expect(del.calls).toContainEqual(['eq', ['id', 'f1']])
-      expect(toast.success).toHaveBeenCalledWith('요청을 거절했습니다.')
-      expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+      expect(toast.success).toHaveBeenCalledWith('요청을 거절했어요.')
+      expect(await screen.findByText('친구 요청 보내기')).toBeInTheDocument()
     })
 
     it('막혀야 함: 수락이 실패하면 오류 안내, 버튼은 그대로 다시 누를 수 있다', async () => {
@@ -184,7 +185,7 @@ describe('UserProfileModal', () => {
       renderModal('a')
       await userEvent.click(await screen.findByRole('button', { name: '수락' }))
 
-      expect(toast.error).toHaveBeenCalledWith('처리 실패: 이 작업을 할 권한이 없어요')
+      expect(toast.error).toHaveBeenCalledWith('처리하지 못했어요. 이 작업을 할 권한이 없어요')
       expect(toast.success).not.toHaveBeenCalled()
       expect(await screen.findByRole('button', { name: '수락' })).toBeEnabled()
     })
@@ -198,8 +199,8 @@ describe('UserProfileModal', () => {
       await userEvent.click(screen.getByRole('button', { name: '수락' }))
 
       expect(toast.success).not.toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith('처리 실패: 대상을 찾을 수 없어요. 그 사이 삭제됐을 수 있어요')
-      expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+      expect(toast.error).toHaveBeenCalledWith('처리하지 못했어요. 대상을 찾을 수 없어요. 그 사이 삭제됐을 수 있어요')
+      expect(await screen.findByText('친구 요청 보내기')).toBeInTheDocument()
     })
   })
 
@@ -209,17 +210,17 @@ describe('UserProfileModal', () => {
         ? Promise.resolve({ data: { id: 'f9', status: 'pending', user_id: ME }, error: null })
         : defaultRespond(table, calls)
     renderModal('a')
-    await userEvent.click(await screen.findByText('SEND SIGNAL INVITATION'))
+    await userEvent.click(await screen.findByText('친구 요청 보내기'))
 
     const insert = h.log.find((e) => ops(e.calls).includes('insert'))!
     expect(insert.calls).toContainEqual(['insert', [{ user_id: ME, friend_id: 'a' }]])
-    expect(await screen.findByText('Signal Pending')).toBeInTheDocument()
+    expect(await screen.findByText('수락 기다리는 중')).toBeInTheDocument()
   })
 
   describe('RT-08 친구 관계 실시간 변경', () => {
     it('되어야 함: 변경이 오면 스피너 없이 친구 상태만 다시 받는다 (프로필은 다시 받지 않음)', async () => {
       renderModal('a')
-      expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+      expect(await screen.findByText('친구 요청 보내기')).toBeInTheDocument()
       const profileFetches = fetchesOf('profiles').length
       const friendshipFetches = fetchesOf('friendships').length
 
@@ -234,7 +235,7 @@ describe('UserProfileModal', () => {
 
     it('INSERT·UPDATE는 내가 낀 행만 구독하고, 닫으면 채널을 정리한다', async () => {
       const { unmount } = renderModal('a')
-      await screen.findByText('SEND SIGNAL INVITATION')
+      await screen.findByText('친구 요청 보내기')
 
       const filtered = h.listeners.map((l) => `${l.filter.event} ${l.filter.filter ?? '*'}`)
       expect(filtered).toEqual([
@@ -254,7 +255,7 @@ describe('UserProfileModal', () => {
       h.respond = (table, calls) =>
         table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), avatar_url }, error: null }) : defaultRespond(table, calls)
     }
-    const avatar = () => screen.getByAltText('Profile').getAttribute('src')
+    const avatar = () => screen.getByAltText('프로필').getAttribute('src')
     const DEFAULT_A = 'https://api.dicebear.com/7.x/avataaars/svg?seed=a'
 
     it('되어야 함: 허용된 주소(GitHub 프로필 사진)는 그대로', async () => {
@@ -286,7 +287,7 @@ describe('UserProfileModal', () => {
   it('엣지: 내 프로필이면 친구 버튼·친구 조회·구독이 없다', async () => {
     renderModal(ME)
     expect(await screen.findByText(`name-${ME}`)).toBeInTheDocument()
-    expect(screen.queryByText('SEND SIGNAL INVITATION')).toBeNull()
+    expect(screen.queryByText('친구 요청 보내기')).toBeNull()
     expect(h.log.some((e) => e.table === 'friendships')).toBe(false)
     expect(supabase.channel).not.toHaveBeenCalled()
   })
@@ -294,7 +295,7 @@ describe('UserProfileModal', () => {
   it('BUG-39: 가입일은 공통 날짜 표기', async () => {
     renderModal('a')
     await screen.findByText('name-a')
-    expect(screen.getByText('Joined').nextElementSibling).toHaveTextContent(new Date('2026-01-01T00:00:00Z').toLocaleDateString(undefined, { dateStyle: 'medium' }))
+    expect(screen.getByText('가입일').nextElementSibling).toHaveTextContent(formatDate('2026-01-01T00:00:00Z'))
   })
 
   it('접속 국가: 국기와 "접속 국가: <나라> · <날짜>부터" (서버가 요청 IP로 정한 나라)', async () => {
@@ -302,7 +303,7 @@ describe('UserProfileModal', () => {
       table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), country_code: 'TH', country_since: '2026-12-20T03:00:00Z' }, error: null }) : defaultRespond(table, calls)
     renderModal('a')
     await screen.findByText('name-a')
-    expect(screen.getByText(/접속 국가: 태국/)).toHaveTextContent(`🇹🇭 접속 국가: 태국 · ${new Date('2026-12-20T03:00:00Z').toLocaleDateString(undefined, { dateStyle: 'medium' })}부터`)
+    expect(screen.getByText(/접속 국가: 태국/)).toHaveTextContent(`🇹🇭 접속 국가: 태국 · ${formatDate('2026-12-20T03:00:00Z')}부터`)
   })
 
   it('접속 국가 엣지: 시작 시각이 없으면 날짜 없이, 나라를 모르면 줄 자체가 없음', async () => {
@@ -325,7 +326,7 @@ describe('UserProfileModal', () => {
       table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), created_at: null }, error: null }) : defaultRespond(table, calls)
     renderModal('a')
     await screen.findByText('name-a')
-    expect(screen.getByText('Joined').nextElementSibling).toHaveTextContent(/^—$/)
+    expect(screen.getByText('가입일').nextElementSibling).toHaveTextContent(/^—$/)
     expect(screen.queryByText(/Invalid Date/)).toBeNull()
   })
 
@@ -333,12 +334,12 @@ describe('UserProfileModal', () => {
     renderModal('a')
     await screen.findByText('name-a')
     const tab = (name: string) => screen.getByRole('button', { name })
-    expect(tab('bio')).toHaveAttribute('aria-pressed', 'true')
-    expect(tab('activity')).toHaveAttribute('aria-pressed', 'false')
+    expect(tab('소개')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('활동')).toHaveAttribute('aria-pressed', 'false')
 
-    await userEvent.click(tab('activity'))
-    expect(tab('bio')).toHaveAttribute('aria-pressed', 'false')
-    expect(tab('activity')).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(tab('활동'))
+    expect(tab('소개')).toHaveAttribute('aria-pressed', 'false')
+    expect(tab('활동')).toHaveAttribute('aria-pressed', 'true')
   })
 
   describe('D-27 공개 칸만', () => {
@@ -357,7 +358,7 @@ describe('UserProfileModal', () => {
         table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), is_private_log: true }, error: null }) : defaultRespond(table, calls)
       renderModal('a')
       expect(await screen.findByText('medals-a')).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'travel' }))
+      await userEvent.click(screen.getByRole('button', { name: '여행' }))
       expect(await screen.findByText('travel-a')).toBeInTheDocument()
       expect(screen.queryByText(/travel log is private|Signal Encrypted/)).toBeNull()
     })
@@ -368,10 +369,10 @@ describe('UserProfileModal', () => {
       h.posts = { status: 'pending' }
       renderModal('a')
       await screen.findByText('name-a')
-      await userEvent.click(screen.getByText('activity'))
+      await userEvent.click(screen.getByText('활동'))
 
-      expect(await screen.findByText('Communication Logs')).toBeInTheDocument() // 활동 탭이 뜬 뒤
-      expect(screen.queryByText('No public logs found.')).toBeNull()
+      expect(await screen.findByText('쓴 글')).toBeInTheDocument() // 활동 탭이 뜬 뒤
+      expect(screen.queryByText('아직 쓴 글이 없어요.')).toBeNull()
     })
 
     it('되어야 함: 다음 페이지가 있으면 더 보기 버튼으로 이어서 불러온다', async () => {
@@ -379,7 +380,7 @@ describe('UserProfileModal', () => {
       h.posts = { status: 'success', data: { pages: [[{ id: 'p1', content: '첫 글' }]] }, hasNextPage: true, isFetchingNextPage: false, fetchNextPage }
       renderModal('a')
       await screen.findByText('name-a')
-      await userEvent.click(screen.getByText('activity'))
+      await userEvent.click(screen.getByText('활동'))
 
       expect(await screen.findByText('첫 글')).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
@@ -390,10 +391,10 @@ describe('UserProfileModal', () => {
       h.posts = { status: 'error' }
       renderModal('a')
       await screen.findByText('name-a')
-      await userEvent.click(screen.getByText('activity'))
+      await userEvent.click(screen.getByText('활동'))
 
-      expect(await screen.findByText('글을 불러오지 못했습니다.')).toBeInTheDocument()
-      expect(screen.queryByText('No public logs found.')).toBeNull()
+      expect(await screen.findByText('글을 불러오지 못했어요.')).toBeInTheDocument()
+      expect(screen.queryByText('아직 쓴 글이 없어요.')).toBeNull()
     })
   })
 })
@@ -442,7 +443,7 @@ describe('UserProfileModal 차단 (D-44)', () => {
   it('되어야 함: 확인 창(알림 안 감·바뀌는 것)을 거쳐 차단하면 blocked_id만 보내고, 친구 버튼 대신 "차단한 사용자"', async () => {
     friendship = { id: 'f1', status: 'accepted', user_id: ME }
     renderModal('a')
-    expect(await screen.findByText('ESTABLISH DIRECT LINK')).toBeInTheDocument()
+    expect(await screen.findByText('메시지 보내기')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '차단하기' }))
 
     const confirm = screen.getByRole('dialog', { name: 'name-a님을 차단할까요?' })
@@ -453,8 +454,8 @@ describe('UserProfileModal 차단 (D-44)', () => {
     expect(writes('insert')[0].calls).toContainEqual(['insert', [{ blocked_id: 'a' }]])
     expect(toast.success).toHaveBeenCalledWith('name-a님을 차단했어요')
     expect(await screen.findByText('차단한 사용자')).toBeInTheDocument()
-    expect(screen.queryByText('ESTABLISH DIRECT LINK')).toBeNull()
-    expect(screen.queryByText('SEND SIGNAL INVITATION')).toBeNull()
+    expect(screen.queryByText('메시지 보내기')).toBeNull()
+    expect(screen.queryByText('친구 요청 보내기')).toBeNull()
     expect(screen.getByRole('button', { name: '차단 해제' })).toBeInTheDocument()
   })
 
@@ -475,14 +476,14 @@ describe('UserProfileModal 차단 (D-44)', () => {
 
     expect(toast.error).toHaveBeenCalledWith('차단하지 못했어요: 이 작업을 할 권한이 없어요')
     expect(screen.queryByText('차단한 사용자')).toBeNull()
-    expect(screen.getByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+    expect(screen.getByText('친구 요청 보내기')).toBeInTheDocument()
   })
 
   it('되어야 함: 이미 차단한 사람은 해제 확인 후 내 행만 지우고, 친구 요청 버튼이 다시 보인다 (친구는 자동으로 안 돌아옴)', async () => {
     blocks = [{ blocked_id: 'a', created_at: '2026-12-24T00:00:00Z', blocked: null }]
     renderModal('a')
     expect(await screen.findByText('차단한 사용자')).toBeInTheDocument()
-    expect(screen.queryByText('SEND SIGNAL INVITATION')).toBeNull()
+    expect(screen.queryByText('친구 요청 보내기')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: '차단 해제' }))
 
     const confirm = screen.getByRole('dialog', { name: 'name-a님 차단을 해제할까요?' })
@@ -490,7 +491,7 @@ describe('UserProfileModal 차단 (D-44)', () => {
     await userEvent.click(within(confirm).getByRole('button', { name: '해제하기' }))
 
     expect(writes('delete')[0].calls).toEqual(expect.arrayContaining([['eq', ['blocker_id', ME]], ['eq', ['blocked_id', 'a']]]))
-    expect(await screen.findByText('SEND SIGNAL INVITATION')).toBeInTheDocument()
+    expect(await screen.findByText('친구 요청 보내기')).toBeInTheDocument()
     expect(screen.queryByText('차단한 사용자')).toBeNull()
   })
 

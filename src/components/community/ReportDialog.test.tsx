@@ -1,11 +1,12 @@
 import { render, renderHook, screen, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { useAuth } from '@/store/useAuth'
 import { useReport, type ReportTargetType } from '@/hooks/useReport'
 import ReportDialog, { ReportButton } from './ReportDialog'
+import { useLocale } from '@/store/useLocale'
 
 // from(table)의 호출 체인을 기록하고(.select를 부르면 남음), 응답은 h.respond()가 정한다
 type Call = [string, unknown[]]
@@ -210,5 +211,21 @@ describe('ReportButton 로그인', () => {
     const { result } = renderHook(() => useReport())
     await expect(result.current.report('post', 'p1', 'spam', '')).rejects.toThrow()
     expect(h.log).toEqual([])
+  })
+})
+
+describe('ReportDialog 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('되어야 함: 영어로 바꾸면 제목·사유 라벨이 영어, 보내는 값은 그대로', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    const { dialog } = renderDialog('user', 'u2')
+    expect(dialog).toHaveAccessibleName('Report user')
+    await userEvent.click(screen.getByRole('radio', { name: 'Spam or ads' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Report' }))
+    expect(inserted()[0]).toContainEqual(['insert', [{ target_type: 'user', target_id: 'u2', reason: 'spam' }]])
+    expect(toast.success).toHaveBeenCalledWith("Report received. We'll review it")
   })
 })

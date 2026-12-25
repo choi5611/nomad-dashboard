@@ -7,6 +7,7 @@ import { userErrorMessage } from "@/utils/errorMessage"
 import type { Friend } from "@/types/friend"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
+import { getT } from "@/store/useLocale"
 
 type Buddy = { id: string; username: string | null; avatar_url: string | null }
 type FriendshipRow = { id: string; status: Friend['status']; user_id: string; friend_id: string; requester: Buddy; recipient: Buddy }
@@ -43,7 +44,7 @@ export function useFriends(user: User | null, profile: Profile | null) {
         return {
           id: buddy.id,
           friendship_id: f.id,
-          username: buddy.username || "Unknown",
+          username: buddy.username || getT().social.unknownUser,
           avatar_url: buddy.avatar_url,
           status: f.status,
           isRequester
@@ -72,19 +73,19 @@ export function useFriends(user: User | null, profile: Profile | null) {
           .delete()
           .eq('id', friendshipId)
         if (error) throw error
-        toast.success("요청을 거절했습니다.")
+        toast.success(getT().social.requestDeclined)
       } else {
         const { error } = await supabase
           .from('friendships')
           .update({ status: 'accepted' })
           .eq('id', friendshipId)
         if (error) throw error
-        toast.success("친구 요청을 수락했습니다!")
+        toast.success(getT().social.requestAccepted)
       }
 
       await refreshFriends()
     } catch (err) {
-      toast.error(`처리하지 못했어요. ${userErrorMessage(err)}`)
+      toast.error(getT().social.actionFailed(userErrorMessage(err)))
     } finally {
       setProcessingId(null)
     }
@@ -103,10 +104,10 @@ export function useFriends(user: User | null, profile: Profile | null) {
 
       if (error) throw error
 
-      toast.success(`${friendName}님과의 친구 관계가 해제되었습니다.`)
+      toast.success(getT().social.friendRemoved(friendName))
       await refreshFriends()
     } catch (err) {
-      toast.error(`친구를 끊지 못했어요. ${userErrorMessage(err)}`)
+      toast.error(getT().social.removeFriendFailed(userErrorMessage(err)))
     } finally {
       setProcessingId(null)
     }
@@ -123,13 +124,13 @@ export function useFriends(user: User | null, profile: Profile | null) {
     if (validSelectedIds.length === 0 || !user || !profile) return
     setIsCreating(true)
     try {
-      const roomName = `${profile.username}님의 그룹`
+      const roomName = getT().social.groupName(profile.username)
       // 방과 멤버(나 + 고른 친구)를 서버가 한 트랜잭션으로 만든다 (멤버 넣기가 실패하면 빈 방도 안 남음)
       const { data: roomId, error } = await supabase.rpc('create_group_room', { p_name: roomName, p_member_ids: validSelectedIds })
 
       if (error) throw error
 
-      toast.success("그룹 채팅방이 생성되었습니다!")
+      toast.success(getT().social.groupCreated)
 
       useStore.getState().setActiveChat({
         type: 'group',
@@ -141,7 +142,7 @@ export function useFriends(user: User | null, profile: Profile | null) {
       setSelectedIds([])
       await fetchChatRooms()
     } catch (err) {
-      toast.error(`그룹을 만들지 못했어요. ${userErrorMessage(err)}`)
+      toast.error(getT().social.groupCreateFailed(userErrorMessage(err)))
     } finally {
       setIsCreating(false)
     }

@@ -5,10 +5,12 @@ import PostCard from "./PostCard"
 import { Loader2, FileText, Heart } from "lucide-react"
 import { postCategory } from "@/constants/categories"
 import ErrorState from "../common/ErrorState"
+import { useT } from "@/store/useLocale"
 
 export default function MyActivityList() {
   const [activeTab, setActiveTab] = useState<"posts" | "likes">("posts")
   const user = useAuth((state) => state.user)
+  const t = useT()
 
   const {
     data,
@@ -49,7 +51,7 @@ export default function MyActivityList() {
           }`}
         >
           <FileText className="w-3.5 h-3.5" />
-          MY POSTS
+          {t.settings.myPosts}
         </button>
         <button
           onClick={() => setActiveTab("likes")}
@@ -61,7 +63,7 @@ export default function MyActivityList() {
           }`}
         >
           <Heart className="w-3.5 h-3.5" />
-          LIKED
+          {t.settings.likedPosts}
         </button>
       </div>
 
@@ -73,10 +75,10 @@ export default function MyActivityList() {
           </div>
         ) : allPosts.length === 0 && status === "error" ? (
           // 조회 실패를 '활동 없음'으로 보이지 않게 (BUG-03)
-          <ErrorState message="활동 내역을 불러오지 못했어요." onRetry={() => refetch()} />
+          <ErrorState message={t.settings.activityLoadFailed} onRetry={() => refetch()} />
         ) : allPosts.length === 0 ? (
           <div className="text-center py-10 border border-dashed border-white/10 rounded-2xl">
-            <p className="text-sm text-white/50">활동 내역이 없습니다.</p>
+            <p className="text-sm text-white/50">{t.settings.noActivity}</p>
           </div>
         ) : (
           <>
@@ -98,7 +100,7 @@ export default function MyActivityList() {
             
             {/* Load More Button (다음 페이지가 실패하면 불러온 글은 두고 실패를 알림) */}
             {isFetchNextPageError ? (
-              <ErrorState message="다음 글을 불러오지 못했어요." onRetry={() => fetchNextPage()} />
+              <ErrorState message={t.settings.nextPostsLoadFailed} onRetry={() => fetchNextPage()} />
             ) : hasNextPage && (
               <div className="pt-8 pb-4">
                 <button
@@ -110,9 +112,9 @@ export default function MyActivityList() {
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <>
-                      <span>LOAD 10 MORE</span>
+                      <span>{t.settings.loadMore}</span>
                       <span aria-hidden="true" className="text-white/10 group-hover:text-cyan-500/30">|</span>
-                      <span className="text-[11px] opacity-60">SHOWING {allPosts.length}</span>
+                      <span className="text-[11px] opacity-60">{t.settings.showing(allPosts.length)}</span>
                     </>
                   )}
                 </button>
@@ -120,8 +122,8 @@ export default function MyActivityList() {
             )}
             
             {!hasNextPage && allPosts.length > 0 && (
-              <p className="text-center py-4 text-[11px] text-white/50 uppercase tracking-widest font-mono">
-                End of tactical logs
+              <p className="text-center py-4 text-[11px] text-white/50 tracking-widest font-mono">
+                {t.settings.endOfPosts}
               </p>
             )}
           </>

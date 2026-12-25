@@ -254,7 +254,7 @@ describe('useFriends 그룹 만들기', () => {
     expect(h.tables).not.toContain('chat_rooms')
     expect(h.tables).not.toContain('room_members')
     expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'room-1', name: 'me님의 그룹' })
-    expect(toast.success).toHaveBeenCalledWith('그룹 채팅방이 생성되었습니다!')
+    expect(toast.success).toHaveBeenCalledWith('그룹 채팅방을 만들었어요!')
     expect(refresh).toHaveBeenCalled()
     expect(result.current.selectedIds).toEqual([])
     expect(result.current.isCreating).toBe(false)

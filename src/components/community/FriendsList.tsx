@@ -10,9 +10,11 @@ import ChatRoomItem from "./ChatRoomItem"
 import ErrorState from "@/components/common/ErrorState"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { useState } from "react"
+import { useT } from "@/store/useLocale"
 
 export default function FriendsList() {
   const { user, profile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile })))
+  const t = useT()
   
   const {
     loading,
@@ -54,7 +56,7 @@ export default function FriendsList() {
   if (!user) return (
     <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center">
       <Users className="w-12 h-12 text-white/20" />
-      <h3 className="text-sm font-semibold text-white">로그인이 필요합니다</h3>
+      <h3 className="text-sm font-semibold text-white">{t.social.loginRequired}</h3>
     </div>
   )
 
@@ -63,7 +65,7 @@ export default function FriendsList() {
       {/* Header */}
       <div className="flex items-center justify-between px-1">
         <h3 className="text-[11px] font-bold text-white/60 uppercase tracking-widest flex items-center gap-2">
-          <Heart className="w-3 h-3" /> <span>Nomads ({acceptedFriends.length})</span>
+          <Heart className="w-3 h-3" /> <span>{t.social.friendsCount(acceptedFriends.length)}</span>
         </h3>
         {acceptedFriends.length > 0 && (
           <button
@@ -72,20 +74,20 @@ export default function FriendsList() {
               isSelectionMode ? "bg-indigo-500 text-white border-indigo-400" : "bg-white/5 text-white/60 border-white/10"
             }`}
           >
-            {isSelectionMode ? "취소" : "그룹 생성"}
+            {isSelectionMode ? t.common.cancel : t.social.createGroup}
           </button>
         )}
       </div>
 
       {isSelectionMode && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex items-center justify-between">
-          <p className="text-[11px] text-indigo-300 font-bold uppercase">{selectedIds.length}명 선택됨</p>
+          <p className="text-[11px] text-indigo-300 font-bold uppercase">{t.social.selectedCount(selectedIds.length)}</p>
           <button
             onClick={() => handleCreateGroup(() => useStore.getState().fetchJoinedRooms(user.id))}
             disabled={selectedIds.length === 0 || isCreating}
             className="px-4 py-1.5 bg-indigo-500 text-white text-[11px] font-bold rounded-lg"
           >
-            {isCreating ? <Loader2 className="w-3 h-3 animate-spin" /> : "채팅 시작"}
+            {isCreating ? <Loader2 className="w-3 h-3 animate-spin" /> : t.social.startChat}
           </button>
         </motion.div>
       )}
@@ -97,7 +99,7 @@ export default function FriendsList() {
           {chatRooms.filter(r => !r.is_anonymous).length > 0 && (
             <section>
               <h3 className="text-[11px] font-bold text-white/60 uppercase tracking-widest mb-3 flex items-center gap-2">
-                <Users className="w-3.5 h-3.5" /> <span>My Crews</span>
+                <Users className="w-3.5 h-3.5" /> <span>{t.social.myGroups}</span>
               </h3>
               <div className="space-y-2">
                 {chatRooms.filter(r => !r.is_anonymous).map(room => (
@@ -119,7 +121,7 @@ export default function FriendsList() {
           {chatRooms.filter(r => r.is_anonymous).length > 0 && (
             <section>
               <h3 className="text-[11px] font-bold text-amber-500/80 uppercase tracking-widest mb-3 flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5" /> <span>Joined Lounges</span>
+                <Sparkles className="w-3.5 h-3.5" /> <span>{t.social.joinedLounges}</span>
               </h3>
               <div className="space-y-2">
                 {chatRooms.filter(r => r.is_anonymous).map(room => (
@@ -140,12 +142,12 @@ export default function FriendsList() {
         </div>
       )}
 
-      {isError && <ErrorState message="친구 목록을 불러오지 못했어요" onRetry={() => refetch()} />}
+      {isError && <ErrorState message={t.social.friendsLoadFailed} onRetry={() => refetch()} />}
 
       {/* Pending Requests */}
       {pendingRequests.length > 0 && (
         <section>
-          <h3 className="text-[11px] font-bold text-cyan-400 uppercase tracking-widest mb-3">New Requests</h3>
+          <h3 className="text-[11px] font-bold text-cyan-400 uppercase tracking-widest mb-3">{t.social.receivedRequests}</h3>
           <div className="space-y-2">
             {pendingRequests.map(req => (
               <FriendItem
@@ -164,7 +166,7 @@ export default function FriendsList() {
       <section>
         {!isSelectionMode && (
           <h3 className="text-[11px] font-bold text-white/60 uppercase tracking-widest mb-3 flex items-center gap-2">
-            <MessageSquare className="w-3 h-3" /> <span>Direct Messages</span>
+            <MessageSquare className="w-3 h-3" /> <span>{t.social.directMessages}</span>
           </h3>
         )}
         <div className="space-y-2">
@@ -195,7 +197,7 @@ export default function FriendsList() {
       {/* Sent Requests */}
       {sentRequests.length > 0 && (
         <section className="opacity-50">
-          <h3 className="text-[11px] font-bold text-white/50 uppercase tracking-widest mb-3">Sent Requests</h3>
+          <h3 className="text-[11px] font-bold text-white/50 uppercase tracking-widest mb-3">{t.social.sentRequests}</h3>
           <div className="space-y-2">
             {sentRequests.map(req => (
               <FriendItem key={req.id} friend={req} isSent />
@@ -206,9 +208,9 @@ export default function FriendsList() {
 
       <ConfirmModal
         isOpen={!!pendingDelete}
-        title="친구 삭제"
-        message={`${pendingDelete?.username}님을 친구에서 삭제할까요? 다시 친구가 되려면 요청을 새로 보내야 해요.`}
-        confirmText="삭제"
+        title={t.social.removeFriend}
+        message={t.social.removeFriendConfirm(pendingDelete?.username ?? "")}
+        confirmText={t.common.delete}
         onConfirm={() => (pendingDelete ? handleDeleteFriend(pendingDelete.friendshipId, pendingDelete.username) : undefined)}
         onClose={() => setPendingDelete(null)}
       />

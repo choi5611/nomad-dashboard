@@ -2,9 +2,9 @@ import { useState } from "react"
 import { toast } from "sonner"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { userErrorMessage } from "@/utils/errorMessage"
-import { BLOCK_MESSAGE, UNBLOCK_MESSAGE } from "@/constants/blocks"
 import type { useBlocks } from "@/hooks/useBlocks"
 import { ReportButton } from "./ReportDialog"
+import { useT } from "@/store/useLocale"
 
 interface UserProfileBlockActionProps {
   userId: string
@@ -16,43 +16,44 @@ interface UserProfileBlockActionProps {
 export default function UserProfileBlockAction({ userId, username, blocks }: UserProfileBlockActionProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const isBlocked = blocks.blockedIds.has(userId)
+  const t = useT()
 
   const handleConfirm = async () => {
     try {
       if (isBlocked) {
         await blocks.unblock(userId)
-        toast.success(`${username}님 차단을 해제했어요`)
+        toast.success(t.social.unblocked(username))
       } else {
         await blocks.block(userId)
-        toast.success(`${username}님을 차단했어요`)
+        toast.success(t.social.blocked(username))
       }
     } catch (error) {
-      toast.error(`${isBlocked ? "차단을 해제하지" : "차단하지"} 못했어요: ${userErrorMessage(error)}`)
+      toast.error((isBlocked ? t.social.unblockFailed : t.social.blockFailed)(userErrorMessage(error)))
     }
   }
 
   return (
     <div className="px-6 pb-6 flex items-center justify-center gap-3 text-xs shrink-0">
-      {isBlocked && <span className="text-white/60">차단한 사용자</span>}
+      {isBlocked && <span className="text-white/60">{t.social.blockedUser}</span>}
       <ReportButton
         targetType="user"
         targetId={userId}
         className="px-3 py-1.5 rounded-lg text-white/60 hover:text-red-300 hover:bg-red-500/10 transition-colors"
       >
-        신고하기
+        {t.social.reportAction}
       </ReportButton>
       <button
         type="button"
         onClick={() => setIsConfirmOpen(true)}
         className="px-3 py-1.5 rounded-lg text-white/60 hover:text-red-300 hover:bg-red-500/10 transition-colors"
       >
-        {isBlocked ? "차단 해제" : "차단하기"}
+        {isBlocked ? t.common.unblock : t.social.blockAction}
       </button>
       <ConfirmModal
         isOpen={isConfirmOpen}
-        title={isBlocked ? `${username}님 차단을 해제할까요?` : `${username}님을 차단할까요?`}
-        message={isBlocked ? UNBLOCK_MESSAGE : BLOCK_MESSAGE}
-        confirmText={isBlocked ? "해제하기" : "차단하기"}
+        title={isBlocked ? t.social.unblockConfirm(username) : t.social.blockConfirm(username)}
+        message={isBlocked ? t.social.unblockMessage : t.social.blockMessage}
+        confirmText={isBlocked ? t.social.unblockAction : t.social.blockAction}
         variant={isBlocked ? "info" : "danger"}
         onConfirm={handleConfirm}
         onClose={() => setIsConfirmOpen(false)}
