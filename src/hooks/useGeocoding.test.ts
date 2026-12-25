@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 async function search(result: { current: ReturnType<typeof useGeocoding> }, q: string, response: Response) {
-  let found: City[] = []
+  let found: City[] | null = []
   await act(async () => {
     const p = result.current.searchCity(q)
     pending[q](response)
@@ -65,6 +65,8 @@ describe('useGeocoding', () => {
     ])
     expect(result.current.loading).toBe(false)
     expect(toast.error).not.toHaveBeenCalled()
+    // 가게·역(amenity·railway) 대신 지명만 (D-19)
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('osm_tag')).toBe('place')
   })
 
   it('국가 코드가 없으면 국가명으로 추정하지 않고 뺀다 (Germany → GE 조지아가 되던 문제)', async () => {
@@ -103,7 +105,7 @@ describe('useGeocoding', () => {
 
     const found = await search(result, 'Paris', { ok: false, status: 400, json: async () => ({ message: 'bad' }) } as Response)
 
-    expect(found).toEqual([])
+    expect(found).toBeNull() // 실패는 못 찾음([])과 구분
     expect(result.current.results).toEqual([])
     expect(result.current.loading).toBe(false)
     expect(toast.error).toHaveBeenCalledTimes(1)
@@ -166,11 +168,13 @@ describe('useGeocoding', () => {
   it('두 글자 미만은 요청하지 않는다', async () => {
     const { result } = renderHook(() => useGeocoding())
 
+    let found: unknown[] | null = []
     await act(async () => {
-      await result.current.searchCity('P')
+      found = await result.current.searchCity('P')
       await result.current.searchCity('')
     })
 
     expect(fetchMock).not.toHaveBeenCalled()
+    expect(found).toBeNull() // 검색 안 함은 못 찾음([])이 아님
   })
 })

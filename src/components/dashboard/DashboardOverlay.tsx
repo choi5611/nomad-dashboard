@@ -17,6 +17,7 @@ import AnimatedNumber from "@/components/ui/AnimatedNumber"
 import { useVisits, type Visit } from "@/hooks/useVisits"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { avatarSrc } from "@/utils/media"
+import { cityLabel } from "@/utils/cityNames"
 
 export default function DashboardOverlay() {
   // Store selectors
@@ -94,7 +95,7 @@ export default function DashboardOverlay() {
         <div className="pointer-events-auto flex-1 basis-0 min-w-0 w-full md:w-auto">
           <div className="flex flex-wrap items-center gap-2 md:gap-3">
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-600 drop-shadow-sm truncate">
-                <span>{selectedCity ? selectedCity.name : "Nomad OS"}</span>
+                <span>{selectedCity ? cityLabel(selectedCity) : "Nomad OS"}</span>
             </h1>
             {user && selectedCity && (
                 hasVisited ? (

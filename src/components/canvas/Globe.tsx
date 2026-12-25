@@ -6,6 +6,7 @@ import Pin from "./Pin"
 import { GLOBE_RADIUS } from "./math"
 import { useStore } from "@/store/useStore"
 import { useCityActivity } from "@/hooks/useCityActivity"
+import { cityLabel } from "@/utils/cityNames"
 
 // 국가 코드 -> 한글 국가명 매핑
 const COUNTRY_NAMES: Record<string, string> = {
@@ -160,7 +161,7 @@ export default function Globe({ reducedMotion = false }: { reducedMotion?: boole
           key={city.name}
           lat={city.lat} 
           lng={city.lng} 
-          label={isFar ? (COUNTRY_NAMES[city.countryCode] || city.name) : city.name} 
+          label={isFar ? (COUNTRY_NAMES[city.countryCode] || cityLabel(city)) : cityLabel(city)} 
           activityCount={activities[city.name.toLowerCase()] || 0}
           reducedMotion={reducedMotion}
           onSelect={() => setSelectedCity(city)} 

@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/store/useAuth'
 import type { ChatRoom } from '@/types/friend'
+import { textRecord } from '@/utils/cityNames'
 
 export interface City {
   name: string
@@ -12,6 +13,8 @@ export interface City {
   countryCode: string // e.g., 'KR'
   currencyCode: string // e.g., 'KRW'
   priority?: number // 1: Country Representative, 2: Major City, 3: Spot
+  names?: Record<string, string> // 언어별 표시 이름 (D-19, 화면 표시·검색에만)
+  aliases?: string[] // 검색만 되는 다른 표기
 }
 
 interface AppState {
@@ -74,6 +77,8 @@ interface CityRow {
   country_code: string
   currency_code: string
   priority?: number
+  names?: unknown
+  aliases?: unknown
 }
 
 // 초기 기본값: 서울
@@ -179,7 +184,9 @@ export const useStore = create<AppState>((set, get) => ({
       timezone: c.timezone,
       countryCode: c.country_code,
       currencyCode: c.currency_code,
-      priority: c.priority
+      priority: c.priority,
+      names: textRecord(c.names),
+      aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : [],
     }))
     set({ cities: mappedCities })
   },

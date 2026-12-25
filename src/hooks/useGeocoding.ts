@@ -46,14 +46,15 @@ export function useGeocoding() {
   const latest = useRef(0)
 
   // 같은 검색어 반복은 Photon 응답의 Cache-Control(max-age=3600)로 브라우저가 1시간 캐시한다
-  const searchCity = async (query: string) => {
-    if (!query || query.length < 2) return []
+  // 검색을 안 했거나(두 글자 미만) 실패하면 null — 못 찾음([])과 구분해, 정말 못 찾았을 때만 다른 이름으로 찾아 보라고 안내
+  const searchCity = async (query: string): Promise<City[] | null> => {
+    if (!query || query.length < 2) return null
 
     const id = ++latest.current
     setLoading(true)
     try {
-      // 영어 검색 결과가 가장 정확하므로 en으로 고정
-      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10&lang=en`)
+      // 영어 검색 결과가 가장 정확하므로 en으로 고정, 가게·역 대신 지명(place=*)만
+      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10&lang=en&osm_tag=place`)
       if (!res.ok) throw new Error(`photon ${res.status}`)
       const data = await res.json()
       const features: PhotonFeature[] = Array.isArray(data?.features) ? data.features : []
@@ -64,7 +65,7 @@ export function useGeocoding() {
     } catch (error) {
       console.error("Discovery Search failed:", error)
       if (id === latest.current) toast.error("도시 검색에 실패했습니다. 잠시 후 다시 시도해 주세요.")
-      return []
+      return null
     } finally {
       if (id === latest.current) setLoading(false)
     }

@@ -91,3 +91,15 @@ describe('Globe 동작 줄이기 (A11Y-04)', () => {
     await r.unmount()
   })
 })
+
+describe('Globe 이름표 언어 (D-19)', () => {
+  it('브라우저 언어의 도시 이름, 없으면 영어 이름', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
+    useStore.setState({ cities: [{ ...city('Seoul', 1), names: { ko: '서울', en: 'Seoul' } }, city('Busan', 2)] })
+    const r = await setup()
+    await r.step()
+    expect(pinRenders).toEqual(['서울', 'Busan'])
+    await r.unmount()
+    vi.restoreAllMocks()
+  })
+})

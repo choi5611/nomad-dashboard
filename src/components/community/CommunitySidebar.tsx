@@ -15,6 +15,7 @@ import LeaderboardModal from "./LeaderboardModal"
 import ErrorState from "../common/ErrorState"
 import { useDebounce } from "@/hooks/useDebounce"
 import { postCategory } from "@/constants/categories"
+import { cityLabel } from "@/utils/cityNames"
 
 const TABS = [
   { id: "all", label: "전체" },
@@ -142,7 +143,7 @@ export default function CommunitySidebar() {
         <div className="flex items-center gap-2">
           <MapPin className="w-5 h-5 text-cyan-400" />
           <h2 className="text-lg font-bold text-white">
-            {selectedCity?.name || "Select a City"}
+            {selectedCity ? cityLabel(selectedCity) : "Select a City"}
           </h2>
         </div>
         <div className="flex items-center gap-1">

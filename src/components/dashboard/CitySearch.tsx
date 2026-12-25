@@ -3,6 +3,7 @@ import { Search, X, Globe as GlobeIcon, Loader2 } from "lucide-react"
 import { useStore, type City } from "@/store/useStore"
 import { useState } from "react"
 import { useGeocoding } from "@/hooks/useGeocoding"
+import { cityLabel, cityMatches } from "@/utils/cityNames"
 
 // 위쪽 가운데 도시 검색: 이미 있는 도시는 바로, 없으면 전 세계 지명 검색(Geocoding)으로 탐사 핀을 꽂는다
 export default function CitySearch() {
@@ -14,6 +15,18 @@ export default function CitySearch() {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const { searchCity, loading: geoLoading, results: geoResults, setResults: setGeoResults } = useGeocoding()
+  // 전 세계 검색이 성공했는데 아무것도 없던 검색어 (실패는 따로 안내됨)
+  const [noMatchFor, setNoMatchFor] = useState<string | null>(null)
+
+  // 등록된 도시는 어느 언어 이름·다른 표기·나라 이름으로도 찾는다 (D-19). 한글·한자는 한 글자 이름(빈 등)이 있어 1자부터
+  const query = searchQuery.trim()
+  const minLength = /^[\x20-\x7E]*$/.test(query) ? 2 : 1
+  const dbMatches = query.length >= minLength ? (dbCities ?? []).filter((c) => cityMatches(c, query)) : []
+
+  const runGeoSearch = async () => {
+    const found = await searchCity(query)
+    setNoMatchFor(found && found.length === 0 ? query : null)
+  }
 
   const handleSelectCity = (city: City, isNew: boolean = false) => {
     // 💡 지능형 중복 체크: 이미 DB에 비슷한 좌표의 도시가 있는지 확인 (약 15km 반경)
@@ -40,6 +53,7 @@ export default function CitySearch() {
     setSelectedCity(city)
     setSearchQuery("")
     setGeoResults([])
+    setNoMatchFor(null)
     setIsSearchOpen(false)
   }
 
@@ -50,12 +64,16 @@ export default function CitySearch() {
           <Search className={`w-4 h-4 transition-colors ${isSearchOpen ? 'text-cyan-400' : 'text-white/30'}`} />
           <input
             type="text"
-            placeholder="어디로 떠날까요? (도시명 영어로 검색)"
+            placeholder="어디로 떠날까요? (도시·나라 이름)"
             className="bg-transparent border-none focus:ring-0 text-sm text-white placeholder:text-white/50 w-full ml-2 outline-none"
             value={searchQuery}
             onFocus={() => setIsSearchOpen(true)}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && searchCity(searchQuery)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setNoMatchFor(null)
+            }}
+            // 한글 조합 중 Enter(글자 확정)로 덜 쓴 검색어가 나가지 않게
+            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && runGeoSearch()}
           />
         </div>
         {isSearchOpen && (
@@ -65,6 +83,7 @@ export default function CitySearch() {
                setIsSearchOpen(false)
                setSearchQuery("")
                setGeoResults([])
+               setNoMatchFor(null)
             }}
             className="px-4 py-2 text-white/50 hover:text-white transition-colors border-l border-white/10"
           >
@@ -74,24 +93,26 @@ export default function CitySearch() {
       </div>
 
       <AnimatePresence>
-        {isSearchOpen && (searchQuery.length >= 2 || geoResults.length > 0) && (
+        {isSearchOpen && (query.length >= minLength || geoResults.length > 0) && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             className="absolute top-full left-0 right-0 mt-2 mx-0 md:mx-4 bg-slate-900 border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[300px] z-[60]"
           >
-            {dbCities && dbCities.filter(c => c.name.toLowerCase().includes(searchQuery.toLowerCase())).length > 0 && (
+            {dbMatches.length > 0 && (
               <div className="flex flex-col">
-                {dbCities.filter(c => c.name.toLowerCase().includes(searchQuery.toLowerCase())).map(city => (
+                {dbMatches.map(city => (
                   <button
                     key={`db-${city.name}`}
                     onClick={() => handleSelectCity(city)}
                     className="w-full px-4 py-3 text-left hover:bg-white/5 flex items-center justify-between group border-b border-white/5"
                   >
                     <div className="flex flex-col">
-                      <span className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors">{city.name}</span>
-                      <span className="text-[11px] text-white/60 uppercase">{city.countryCode} • Activated</span>
+                      <span className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors">{cityLabel(city)}</span>
+                      <span className="text-[11px] text-white/60 uppercase">
+                        {cityLabel(city) !== city.name && `${city.name} · `}{city.countryCode} • Activated
+                      </span>
                     </div>
                     <GlobeIcon className="w-4 h-4 text-cyan-500/50 group-hover:text-cyan-400" />
                   </button>
@@ -99,13 +120,18 @@ export default function CitySearch() {
               </div>
             )}
             <button
-              onClick={() => searchCity(searchQuery)}
+              onClick={runGeoSearch}
               disabled={geoLoading}
               className="w-full px-4 py-4 bg-cyan-600/10 hover:bg-cyan-600/20 text-cyan-400 text-[11px] md:text-xs font-bold flex items-center justify-center gap-2 transition-all border-b border-white/5"
             >
               {geoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
               전 세계 데이터베이스 검색하기
             </button>
+            {noMatchFor === query && (
+              <p className="px-4 py-3 text-xs text-white/60 border-b border-white/5">
+                찾는 곳이 없어요. 영어나 현지 이름으로 찾아 보세요 (예: Tokyo, 東京)
+              </p>
+            )}
             <div className="overflow-y-auto no-scrollbar">
               {geoResults.map((res, i) => (
                 <button

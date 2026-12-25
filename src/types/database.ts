@@ -78,6 +78,7 @@ export type Database = {
       }
       cities: {
         Row: {
+          aliases: string[]
           country_code: string
           created_at: string | null
           currency_code: string
@@ -88,11 +89,14 @@ export type Database = {
           lat: number
           lng: number
           name: string
+          names: NonNullable<Json>
           priority: number | null
           timezone: string
+          wikidata_id: string | null
         }
         ComputedFields: never
         Insert: {
+          aliases?: string[]
           country_code: string
           created_at?: string | null
           currency_code: string
@@ -103,10 +107,13 @@ export type Database = {
           lat: number
           lng: number
           name: string
+          names?: NonNullable<Json>
           priority?: number | null
           timezone: string
+          wikidata_id?: string | null
         }
         Update: {
+          aliases?: string[]
           country_code?: string
           created_at?: string | null
           currency_code?: string
@@ -117,8 +124,10 @@ export type Database = {
           lat?: number
           lng?: number
           name?: string
+          names?: NonNullable<Json>
           priority?: number | null
           timezone?: string
+          wikidata_id?: string | null
         }
         Relationships: [
           {

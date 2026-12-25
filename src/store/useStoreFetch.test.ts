@@ -35,7 +35,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }))
 vi.spyOn(console, 'error').mockImplementation(() => {})
 
 const row = { display_name: 'Seoul', lat: 1, lng: 2, timezone: 'Asia/Seoul', country_code: 'KR', currency_code: 'KRW', priority: 1 }
-const seoul = { name: 'Seoul', lat: 1, lng: 2, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW', priority: 1 }
+const seoul = { name: 'Seoul', lat: 1, lng: 2, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW', priority: 1, names: {}, aliases: [] }
 const netError = { message: 'TypeError: Failed to fetch' }
 
 beforeEach(() => {
@@ -44,6 +44,22 @@ beforeEach(() => {
   h.rpcs = {}
   useStore.setState({ cities: [], citiesError: false, joinedRooms: [] })
   useAuth.setState({ user: { id: 'me' } as never })
+})
+
+describe('fetchCities 여러 언어 이름 (D-19)', () => {
+  it('names·aliases를 옮기고, 모양이 이상하면 글자만 남긴다', async () => {
+    h.tables.cities = { data: [
+      { ...row, names: { ko: '서울', ja: 'ソウル' }, aliases: ['서울특별시'] },
+      { ...row, display_name: 'Spot', names: ['서울'], aliases: ['ok', 3, null] },
+      { ...row, display_name: 'Old', names: null, aliases: null },
+    ], error: null }
+    await useStore.getState().fetchCities()
+    expect(useStore.getState().cities.map((c) => [c.name, c.names, c.aliases])).toEqual([
+      ['Seoul', { ko: '서울', ja: 'ソウル' }, ['서울특별시']],
+      ['Spot', {}, ['ok']],
+      ['Old', {}, []],
+    ])
+  })
 })
 
 describe('fetchCities 실패 표시 (BUG-03)', () => {
