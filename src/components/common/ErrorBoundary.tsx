@@ -1,5 +1,6 @@
 import React, { Component, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { getT } from '@/store/useLocale'
 
 interface Props {
   children: ReactNode
@@ -55,7 +56,8 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback
       }
 
-      // 기본 에러 화면
+      // 기본 에러 화면 (클래스 컴포넌트라 훅 대신 그릴 때의 언어)
+      const t = getT()
       return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 to-black flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-slate-800/50 backdrop-blur-sm border border-red-500/20 rounded-2xl p-8 shadow-2xl">
@@ -64,8 +66,8 @@ export class ErrorBoundary extends Component<Props, State> {
                 <AlertTriangle className="w-6 h-6 text-red-500" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-white">Oops! Something went wrong</h1>
-                <p className="text-sm text-white/50">렌더링 중 오류가 발생했습니다</p>
+                <h1 className="text-xl font-bold text-white">{t.dashboard.errorTitle}</h1>
+                <p className="text-sm text-white/50">{t.dashboard.errorDetail}</p>
               </div>
             </div>
 
@@ -77,7 +79,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 {this.state.errorInfo && (
                   <details className="mt-2">
                     <summary className="text-xs text-white/60 cursor-pointer hover:text-white/80">
-                      Stack trace
+                      {t.dashboard.stackTrace}
                     </summary>
                     <pre className="text-[11px] text-white/50 mt-2 overflow-auto max-h-48">
                       {this.state.errorInfo.componentStack}
@@ -92,18 +94,18 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
                 className="flex-1 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold rounded-xl transition-all"
               >
-                다시 시도
+                {t.common.retry}
               </button>
               <button
                 onClick={() => window.location.reload()}
                 className="flex-1 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl transition-all"
               >
-                새로고침
+                {t.dashboard.reload}
               </button>
             </div>
 
             <p className="text-xs text-white/50 text-center mt-6">
-              문제가 지속되면 페이지를 새로고침해주세요
+              {t.dashboard.errorHint}
             </p>
           </div>
         </div>

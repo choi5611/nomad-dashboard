@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import AuthDialog from "./AuthDialog"
 import { authErrorMessage } from "./authErrorMessage"
 import { keepSharedPostForLogin } from "@/hooks/useSharedPostLink"
+import { getT, useT } from "@/store/useLocale"
 
 interface LoginModalProps {
   isOpen: boolean
@@ -14,13 +15,8 @@ interface LoginModalProps {
 type Provider = 'github' | 'google'
 type View = 'signin' | 'signup' | 'forgot'
 
-const HEADINGS: Record<View, [title: string, description: string]> = {
-  signin: ["Hello Traveler!", "로그인하고 경험을 공유하세요."],
-  signup: ["계정 만들기", "노마드 커뮤니티의 일원이 되어보세요."],
-  forgot: ["비밀번호 찾기", "가입한 이메일로 비밀번호 재설정 링크를 보내 드려요."],
-}
-
 export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
+  const t = useT()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [passwordConfirm, setPasswordConfirm] = useState("")
@@ -34,7 +30,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     e.preventDefault()
     // 가입은 한 번 더 입력받아 오타 난 비밀번호로 계정이 만들어지지 않게
     if (isSignUp && password !== passwordConfirm) {
-      toast.error("비밀번호가 서로 달라요. 다시 확인해 주세요.")
+      toast.error(getT().auth.passwordMismatch)
       return
     }
     setLoading(true)
@@ -45,20 +41,16 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
         if (error) throw error
         // 없는 이메일에도 서버는 성공을 줘서(가입 여부 숨김) 문구도 "가입한 이메일이면"
-        toast.success("재설정 메일을 보냈어요.", {
-          description: "가입한 이메일이면 곧 링크가 도착해요. 스팸함도 확인해 주세요."
-        })
+        toast.success(getT().auth.resetSent, { description: getT().auth.resetSentDetail })
         setView('signin')
       } else if (isSignUp) {
         const { error } = await supabase.auth.signUp({ email, password })
         if (error) throw error
-        toast.success("확인 이메일을 보냈습니다!", {
-          description: "메일함을 확인하여 계정을 활성화해주세요."
-        })
+        toast.success(getT().auth.signupSent, { description: getT().auth.signupSentDetail })
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
-        toast.success("로그인되었습니다.")
+        toast.success(getT().auth.signedIn)
         onClose()
       }
     } catch (error) {
@@ -83,7 +75,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const inputClass = "w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all text-sm"
 
   return (
-    <AuthDialog title={HEADINGS[view][0]} description={HEADINGS[view][1]} onClose={onClose}>
+    <AuthDialog title={t.auth.views[view].title} description={t.auth.views[view].description} onClose={onClose}>
       <div className="space-y-3">
         {/* 소셜 로그인 버튼 */}
         {view !== 'forgot' && (
@@ -100,7 +92,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                 </svg>
-                Google로 시작하기
+                {t.auth.continueWithGoogle}
               </button>
               <button
                 type="button"
@@ -108,7 +100,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 className="flex items-center justify-center gap-3 py-3 bg-[#24292e] hover:bg-[#2c3238] border border-white/10 rounded-xl text-white font-semibold transition-all shadow-lg"
               >
                 <Github className="w-5 h-5" />
-                GitHub으로 시작하기
+                {t.auth.continueWithGithub}
               </button>
             </div>
 
@@ -117,7 +109,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 <div className="w-full border-t border-white/5"></div>
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-slate-900 px-2 text-white/50 font-medium">또는 이메일로 계속하기</span>
+                <span className="bg-slate-900 px-2 text-white/50 font-medium">{t.auth.orEmail}</span>
               </div>
             </div>
           </>
@@ -132,8 +124,8 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 type="email"
                 name="email"
                 autoComplete="username"
-                aria-label="이메일 주소"
-                placeholder="이메일 주소"
+                aria-label={t.auth.email}
+                placeholder={t.auth.email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className={`${inputClass} pl-11`}
@@ -145,8 +137,8 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 type="password"
                 name="password"
                 autoComplete={isSignUp ? "new-password" : "current-password"}
-                aria-label="비밀번호"
-                placeholder="비밀번호"
+                aria-label={t.auth.password}
+                placeholder={t.auth.password}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={inputClass}
@@ -159,8 +151,8 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
                 type="password"
                 name="password-confirm"
                 autoComplete="new-password"
-                aria-label="비밀번호 확인"
-                placeholder="비밀번호 확인"
+                aria-label={t.auth.passwordConfirm}
+                placeholder={t.auth.passwordConfirm}
                 value={passwordConfirm}
                 onChange={(e) => setPasswordConfirm(e.target.value)}
                 className={inputClass}
@@ -173,9 +165,9 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             disabled={loading}
             className="w-full py-3.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-cyan-900/20 text-sm"
           >
-            {loading ? "처리 중..." : { signin: "로그인", signup: "가입하기", forgot: "재설정 링크 보내기" }[view]}
+            {loading ? t.auth.processing : t.auth.views[view].submit}
           </button>
-          {isSignUp && <p className="text-center text-[11px] text-white/60">가입하면 다른 사용자에게 접속 국가(나라 단위)가 국기로, 가입 국가와 나라가 바뀐 횟수가 프로필에 보입니다.</p>}
+          {isSignUp && <p className="text-center text-[11px] text-white/60">{t.auth.signupNotice}</p>}
         </form>
 
         {view === 'signin' && (
@@ -184,18 +176,18 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             onClick={() => setView('forgot')}
             className="block mx-auto text-sm text-white/60 hover:text-white/70 transition-colors"
           >
-            비밀번호를 잊으셨나요?
+            {t.auth.forgotPassword}
           </button>
         )}
 
         <p className="text-center text-sm text-white/60 mt-6">
-          {view === 'signin' ? "아직 계정이 없으신가요?" : view === 'signup' ? "이미 계정이 있으신가요?" : "비밀번호가 생각나셨나요?"}
+          {view === 'signin' ? t.auth.noAccount : view === 'signup' ? t.auth.haveAccount : t.auth.rememberedPassword}
           <button
             type="button"
             onClick={() => setView(view === 'signin' ? 'signup' : 'signin')}
             className="ml-2 text-cyan-400 hover:text-cyan-300 font-medium transition-colors"
           >
-            {view === 'signin' ? "회원가입하기" : "로그인하기"}
+            {view === 'signin' ? t.auth.goSignup : t.auth.goSignin}
           </button>
         </p>
       </div>

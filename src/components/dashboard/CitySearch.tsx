@@ -4,11 +4,12 @@ import { useStore, type City } from "@/store/useStore"
 import { useState } from "react"
 import { useGeocoding } from "@/hooks/useGeocoding"
 import { cityLabel, cityMatches } from "@/utils/cityNames"
-import { useNameLocale } from "@/store/useLocale"
+import { useNameLocale, useT } from "@/store/useLocale"
 
 // 위쪽 가운데 도시 검색: 이미 있는 도시는 바로, 없으면 전 세계 지명 검색(Geocoding)으로 탐사 핀을 꽂는다
 export default function CitySearch() {
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
+  const t = useT()
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const dbCities = useStore((state) => state.cities)
   const setDiscoveredCity = useStore((state) => state.setDiscoveredCity)
@@ -66,7 +67,7 @@ export default function CitySearch() {
           <Search className={`w-4 h-4 transition-colors ${isSearchOpen ? 'text-cyan-400' : 'text-white/30'}`} />
           <input
             type="text"
-            placeholder="어디로 떠날까요? (도시·나라 이름)"
+            placeholder={t.dashboard.searchPlaceholder}
             className="bg-transparent border-none focus:ring-0 text-sm text-white placeholder:text-white/50 w-full ml-2 outline-none"
             value={searchQuery}
             onFocus={() => setIsSearchOpen(true)}
@@ -80,7 +81,7 @@ export default function CitySearch() {
         </div>
         {isSearchOpen && (
           <button
-            aria-label="검색 닫기"
+            aria-label={t.dashboard.closeSearch}
             onClick={() => {
                setIsSearchOpen(false)
                setSearchQuery("")
@@ -113,7 +114,7 @@ export default function CitySearch() {
                     <div className="flex flex-col">
                       <span className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors">{cityLabel(city)}</span>
                       <span className="text-[11px] text-white/60 uppercase">
-                        {cityLabel(city) !== city.name && `${city.name} · `}{city.countryCode} • Activated
+                        {cityLabel(city) !== city.name && `${city.name} · `}{city.countryCode} • {t.dashboard.activated}
                       </span>
                     </div>
                     <GlobeIcon className="w-4 h-4 text-cyan-500/50 group-hover:text-cyan-400" />
@@ -127,11 +128,11 @@ export default function CitySearch() {
               className="w-full px-4 py-4 bg-cyan-600/10 hover:bg-cyan-600/20 text-cyan-400 text-[11px] md:text-xs font-bold flex items-center justify-center gap-2 transition-all border-b border-white/5"
             >
               {geoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-              전 세계 데이터베이스 검색하기
+              {t.dashboard.searchWorld}
             </button>
             {noMatchFor === query && (
               <p className="px-4 py-3 text-xs text-white/60 border-b border-white/5">
-                찾는 곳이 없어요. 영어나 현지 이름으로 찾아 보세요 (예: Tokyo, 東京)
+                {t.dashboard.noMatch}
               </p>
             )}
             <div className="overflow-y-auto no-scrollbar">
@@ -143,7 +144,7 @@ export default function CitySearch() {
                 >
                   <div className="flex flex-col">
                     <span className="text-sm font-medium text-white/80 group-hover:text-cyan-300">{res.name}</span>
-                    <span className="text-[11px] text-white/50 uppercase">{res.countryCode} • Discovery Candidate</span>
+                    <span className="text-[11px] text-white/50 uppercase">{res.countryCode} • {t.dashboard.discoveryCandidate}</span>
                   </div>
                   <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
                 </button>

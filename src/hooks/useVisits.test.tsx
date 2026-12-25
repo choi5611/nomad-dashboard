@@ -58,13 +58,13 @@ describe('메달·여행 기록의 방문 조회 (PERF-16)', () => {
     h.visits = { data: null, error: { message: 'boom' } }
     renderBoth()
 
-    expect(await screen.findAllByText('방문 기록을 불러오지 못했습니다.')).toHaveLength(2)
-    expect(screen.queryByText('No Certification Found')).toBeNull()
+    expect(await screen.findAllByText(/방문 기록을 불러오지 못했/)).toHaveLength(2)
+    expect(screen.queryByText('아직 인증한 방문이 없어요')).toBeNull()
   })
 
   it('엣지: userId가 없으면 조회하지 않고 빈 상태', async () => {
     renderBoth('')
-    expect(await screen.findByText('No Certification Found')).toBeInTheDocument()
+    expect(await screen.findByText('아직 인증한 방문이 없어요')).toBeInTheDocument()
     expect(h.tables).toEqual([])
   })
 })

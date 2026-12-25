@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { getT } from "@/store/useLocale"
 
 interface WeatherData {
   temperature: number
@@ -80,14 +81,15 @@ export function getWeatherIcon(code: number) {
 }
 
 export function getWeatherLabel(code: number) {
-  if (code === 0) return "Clear Sky"
-  if (code === 1 || code === 2) return "Partly Cloudy"
-  if (code === 3) return "Overcast"
-  if (code >= 45 && code <= 48) return "Foggy"
-  if (code >= 51 && code <= 67) return "Rainy"
-  if (code >= 71 && code <= 77) return "Snowy"
-  if (code >= 80 && code <= 82) return "Rain Showers"
-  if (code === 85 || code === 86) return "Snow Showers"
-  if (code >= 95 && code <= 99) return "Thunderstorm"
-  return "Unknown"
+  const l = getT().dashboard.weatherLabels
+  if (code === 0) return l.clear
+  if (code === 1 || code === 2) return l.partlyCloudy
+  if (code === 3) return l.overcast
+  if (code >= 45 && code <= 48) return l.fog
+  if (code >= 51 && code <= 67) return l.rain
+  if (code >= 71 && code <= 77) return l.snow
+  if (code >= 80 && code <= 82) return l.rainShowers
+  if (code === 85 || code === 86) return l.snowShowers
+  if (code >= 95 && code <= 99) return l.thunderstorm
+  return l.unknown
 }

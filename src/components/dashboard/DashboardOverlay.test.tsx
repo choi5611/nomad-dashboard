@@ -67,7 +67,7 @@ const insertDone = (i: number, error: unknown = null) =>
     h.inserts[i].resolve({ error })
     await settle()
   })
-const verified = () => screen.queryByText('Verified')
+const verified = () => screen.queryByText('방문 완료')
 
 let client: QueryClient
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -93,7 +93,7 @@ describe('DashboardOverlay 방문 인증', () => {
 
     select(TOKYO)
     expect(verified()).not.toBeInTheDocument()
-    expect(screen.getByText('Locked')).toBeInTheDocument()
+    expect(screen.getByText('인증 불가')).toBeInTheDocument()
   })
 
   it('도시를 바꿔도 방문 기록을 다시 요청하지 않는다 (사용자당 한 번, 메달·여행 기록과 같은 캐시)', async () => {
@@ -114,7 +114,7 @@ describe('DashboardOverlay 방문 인증', () => {
     renderOverlay()
 
     expect(verified()).not.toBeInTheDocument()
-    expect(screen.getByText('Verify')).toBeInTheDocument()
+    expect(screen.getByText('방문 인증')).toBeInTheDocument()
   })
 
   it('다른 계정으로 바뀌면 응답 전에도 앞사람의 Verified가 보이지 않는다', async () => {
@@ -144,7 +144,7 @@ describe('DashboardOverlay 방문 인증', () => {
     signIn('u1')
     renderOverlay()
     await answer([])
-    fireEvent.click(screen.getByText('Verify'))
+    fireEvent.click(screen.getByText('방문 인증'))
 
     select(TOKYO)
     await insertDone(0)
@@ -161,7 +161,7 @@ describe('DashboardOverlay 방문 인증', () => {
     signIn('u1')
     renderOverlay()
     await answer(['tokyo'])
-    fireEvent.click(screen.getByText('Verify'))
+    fireEvent.click(screen.getByText('방문 인증'))
     await insertDone(0)
 
     const visits = client.getQueryData<{ city_id: string }[]>(['visits', 'u1'])
@@ -173,11 +173,11 @@ describe('DashboardOverlay 방문 인증', () => {
     signIn('u1')
     renderOverlay()
     await answer([])
-    fireEvent.click(screen.getByText('Verify'))
+    fireEvent.click(screen.getByText('방문 인증'))
 
     await insertDone(0, { code: '23505', message: 'duplicate' })
 
-    expect(h.toast.error).toHaveBeenCalledWith('이미 방문 인증된 도시입니다.')
+    expect(h.toast.error).toHaveBeenCalledWith('이미 방문 인증한 도시예요.')
     expect(verified()).toBeInTheDocument()
   })
 
@@ -185,13 +185,13 @@ describe('DashboardOverlay 방문 인증', () => {
     signIn('u1')
     renderOverlay()
     await answer([])
-    fireEvent.click(screen.getByText('Verify'))
+    fireEvent.click(screen.getByText('방문 인증'))
 
     await insertDone(0, { code: '23503', message: 'unknown city: seoul' })
 
     expect(h.toast.error).toHaveBeenCalledWith('방문 인증 실패: 대상을 찾을 수 없어요. 그 사이 삭제됐을 수 있어요')
     expect(verified()).not.toBeInTheDocument()
-    expect(screen.getByText('Verify')).toBeInTheDocument()
+    expect(screen.getByText('방문 인증')).toBeInTheDocument()
   })
 
   it('조회가 실패하면 Verified를 띄우지 않는다', async () => {
@@ -211,7 +211,7 @@ describe('DashboardOverlay 방문 인증', () => {
 
     expect(h.lists).toHaveLength(0)
     expect(verified()).not.toBeInTheDocument()
-    expect(screen.queryByText('Verify')).not.toBeInTheDocument()
+    expect(screen.queryByText('방문 인증')).not.toBeInTheDocument()
   })
 })
 
@@ -220,7 +220,7 @@ describe('DashboardOverlay 내 아바타 (N22·BUG-34, 데스크톱 헤더)', ()
     h.mobile = false
     act(() => useAuth.setState({ user: { id: 'u1' } as User, profile: { id: 'u1', username: 'me', avatar_url } as Profile }))
     renderOverlay()
-    return screen.getByAltText('Profile').getAttribute('src')
+    return screen.getByAltText('내 프로필').getAttribute('src')
   }
 
   it('되어야 함: 허용된 주소(Google 프로필 사진)는 그대로', () => {
@@ -255,9 +255,9 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
   })
   it('부제 줄은 자리가 모자라면 배지를 다음 줄로 (부제가 몇 글자로 잘리지 않게)', () => {
     renderOverlay()
-    const row = screen.getByText(/Global Command Center/).closest('p')!.parentElement!
+    const row = screen.getByText(/글로벌 관제 센터/).closest('p')!.parentElement!
     expect(row.className).toContain('flex-wrap')
-    expect(screen.getByText(/Global Command Center/).closest('p')!.className).toContain('max-w-full')
+    expect(screen.getByText(/글로벌 관제 센터/).closest('p')!.className).toContain('max-w-full')
   })
 })
 

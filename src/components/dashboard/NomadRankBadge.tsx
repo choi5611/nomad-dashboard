@@ -1,12 +1,14 @@
 import { motion } from "framer-motion"
 import { getNomadRank, getRankProgress } from "@/utils/rankUtils"
 import AnimatedNumber from "@/components/ui/AnimatedNumber"
+import { useT } from "@/store/useLocale"
 
 interface NomadRankBadgeProps {
   xp: number
 }
 
 export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
+  const t = useT()
   const rank = getNomadRank(xp)
   const Icon = rank.icon
   const progress = getRankProgress(xp)
@@ -21,16 +23,16 @@ export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
           <Icon className="w-5 h-5" />
         </div>
         <div>
-          <p className="text-[11px] text-white/60 uppercase tracking-widest font-bold">Nomad Standing</p>
+          <p className="text-[11px] text-white/60 uppercase tracking-widest font-bold">{t.dashboard.rankTitle}</p>
           <p className={`text-sm font-bold tracking-tight ${rank.color}`}>{rank.name}</p>
         </div>
       </div>
 
       <div className="space-y-1.5">
         <div className="flex justify-between text-[11px] uppercase font-mono tracking-tighter">
-          <span className="text-white/60">Knowledge (XP)</span>
+          <span className="text-white/60">{t.dashboard.xpLabel}</span>
           <span className="text-white/60">
-            <AnimatedNumber value={xp} /> / {rank.nextLevelXp === 99999 ? 'MAX' : rank.nextLevelXp}
+            <AnimatedNumber value={xp} /> / {rank.nextLevelXp === 99999 ? t.dashboard.maxRank : rank.nextLevelXp}
           </span>
         </div>
         <div className="h-1 bg-white/5 rounded-full overflow-hidden">

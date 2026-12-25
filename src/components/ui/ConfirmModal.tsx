@@ -1,6 +1,7 @@
 import { useId, useState } from "react"
 import { AlertCircle, Loader2 } from "lucide-react"
 import Dialog, { DialogTitle } from "./Dialog"
+import { useT } from "@/store/useLocale"
 
 interface ConfirmModalProps {
   isOpen: boolean
@@ -18,12 +19,13 @@ export default function ConfirmModal({
   isOpen,
   title,
   message,
-  confirmText = "확인",
-  cancelText = "취소",
+  confirmText,
+  cancelText,
   onConfirm,
   onClose,
   variant = "danger"
 }: ConfirmModalProps) {
+  const t = useT()
   const messageId = useId()
   const [pending, setPending] = useState(false)
   if (!isOpen) return null
@@ -72,7 +74,7 @@ export default function ConfirmModal({
           disabled={pending}
           className="flex-1 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white font-medium transition-colors"
         >
-          {cancelText}
+          {cancelText ?? t.common.cancel}
         </button>
         <button
           type="button"
@@ -85,7 +87,7 @@ export default function ConfirmModal({
           }`}
         >
           {pending && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-          {confirmText}
+          {confirmText ?? t.common.confirm}
         </button>
       </div>
     </Dialog>

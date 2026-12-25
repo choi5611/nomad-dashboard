@@ -1,10 +1,11 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import LoginModal from './LoginModal'
+import { useLocale } from '@/store/useLocale'
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -44,7 +45,7 @@ function Opener() {
 describe('LoginModal 닫기·포커스 (UX-17)', () => {
   it('이름이 붙은 모달 dialog로 열리고 창에 포커스가 간다', () => {
     renderOpen()
-    const dialog = screen.getByRole('dialog', { name: 'Hello Traveler!' })
+    const dialog = screen.getByRole('dialog', { name: '반가워요, 여행자님!' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveFocus()
   })
@@ -114,7 +115,7 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
     expect(screen.queryByText(/접속 국가/)).toBeNull() // 로그인 화면에는 고지 없음
     await user.click(screen.getByRole('button', { name: '회원가입하기' }))
     expect(screen.getByRole('dialog', { name: '계정 만들기' })).toBeInTheDocument()
-    expect(screen.getByText('가입하면 다른 사용자에게 접속 국가(나라 단위)가 국기로, 가입 국가와 나라가 바뀐 횟수가 프로필에 보입니다.')).toBeInTheDocument()
+    expect(screen.getByText('가입하면 다른 사용자에게 접속 국가(나라 단위)가 국기로, 가입 국가와 나라가 바뀐 횟수가 프로필에 보여요.')).toBeInTheDocument()
     expect(screen.getByLabelText('비밀번호')).toHaveAttribute('autocomplete', 'new-password')
     expect(screen.getByLabelText('비밀번호 확인')).toHaveAttribute('autocomplete', 'new-password')
   })
@@ -146,7 +147,7 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
     await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
     await user.type(screen.getByLabelText('비밀번호'), 'wrong')
     await user.click(screen.getByRole('button', { name: '로그인' }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('이메일 또는 비밀번호가 잘못되었습니다.'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('이메일 또는 비밀번호가 맞지 않아요.'))
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -180,7 +181,7 @@ describe('LoginModal 비밀번호 찾기 (UX-02)', () => {
     await user.click(screen.getByRole('button', { name: '재설정 링크 보내기' }))
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', { redirectTo: window.location.origin })
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('재설정 메일을 보냈어요.', expect.objectContaining({ description: expect.stringContaining('가입한 이메일이면') })))
-    expect(screen.getByRole('dialog', { name: 'Hello Traveler!' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '반가워요, 여행자님!' })).toBeInTheDocument()
     expect(screen.getByLabelText('이메일 주소')).toHaveValue('a@b.co') // 입력한 이메일은 그대로
     expect(onClose).not.toHaveBeenCalled()
     expect(auth.signInWithPassword).not.toHaveBeenCalled()
@@ -225,6 +226,26 @@ describe('LoginModal 비밀번호 찾기 (UX-02)', () => {
   it('로그인하기로 돌아갈 수 있다', async () => {
     const { user } = await openForgot()
     await user.click(screen.getByRole('button', { name: '로그인하기' }))
-    expect(screen.getByRole('dialog', { name: 'Hello Traveler!' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '반가워요, 여행자님!' })).toBeInTheDocument()
+  })
+})
+
+describe('LoginModal 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('영어를 고르면 제목·입력칸·버튼·오류 안내가 영어로', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    auth.signInWithPassword.mockResolvedValueOnce({ data: { user: null, session: null }, error: { message: 'Invalid login credentials' } } as never)
+    const { user } = renderOpen()
+    expect(screen.getByRole('dialog', { name: 'Hello, traveler!' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Email address'), 'a@b.co')
+    await user.type(screen.getByLabelText('Password'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Wrong email or password.'))
+    await user.click(screen.getByRole('button', { name: 'Sign up' }))
+    expect(screen.getByRole('dialog', { name: 'Create account' })).toBeInTheDocument()
   })
 })

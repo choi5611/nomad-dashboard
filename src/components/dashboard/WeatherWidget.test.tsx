@@ -55,20 +55,20 @@ afterEach(() => {
 describe('WeatherWidget', () => {
   it('받은 날씨를 보여 준다', async () => {
     render(show(SEOUL), { wrapper })
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
 
     await reply(SEOUL, 3, 81)
 
     expect(screen.getByText('3°C')).toBeInTheDocument()
-    expect(screen.getByText('Rain Showers')).toBeInTheDocument()
+    expect(screen.getByText('소나기')).toBeInTheDocument()
   })
 
   it('요청이 실패하면 Loading...에 멈추지 않고 한 번 더 시도한 뒤 Not Available', async () => {
     failing.add(SEOUL.lat)
     render(show(SEOUL), { wrapper })
 
-    expect(await screen.findByText('Not Available')).toBeInTheDocument()
-    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
+    expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument()
     expect(callsFor(SEOUL)).toBe(2)
   })
 
@@ -79,7 +79,7 @@ describe('WeatherWidget', () => {
 
     rerender(show(TOKYO))
 
-    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
     expect(screen.queryByText('3°C')).not.toBeInTheDocument()
   })
 
@@ -139,7 +139,7 @@ describe('WeatherWidget', () => {
     expect(screen.getByText('-2°C')).toBeInTheDocument()
     await waitFor(() => expect(callsFor(SEOUL)).toBe(2))
     expect(screen.getByText('-2°C')).toBeInTheDocument()
-    expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
+    expect(screen.queryByText('정보 없음')).not.toBeInTheDocument()
   })
 
   it('저장된 값이 다른 도시 것이면 쓰지 않는다', async () => {
@@ -150,7 +150,7 @@ describe('WeatherWidget', () => {
     failing.add(SEOUL.lat)
     render(show(SEOUL), { wrapper })
 
-    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
     expect(screen.queryByText('10°C')).not.toBeInTheDocument()
   })
 })

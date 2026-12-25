@@ -19,6 +19,7 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { useApplyProfileLocale } from "@/hooks/useLocaleSetting"
+import { getT, useT } from "@/store/useLocale"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
 import ErrorState from "@/components/common/ErrorState"
 
@@ -26,6 +27,7 @@ import ErrorState from "@/components/common/ErrorState"
 const Scene = lazy(() => import("@/components/canvas/Scene"))
 
 function App() {
+  const t = useT()
   const setSession = useAuth((state) => state.setSession)
   const user = useAuth((state) => state.user)
   const isMobile = useMediaQuery("(max-width: 767px)")
@@ -97,8 +99,8 @@ function App() {
       if (!active || !isAuthImplicitGrantRedirectError(error)) return
       toast.error(
         error.details?.code === 'otp_expired'
-          ? '링크가 만료됐거나 이미 사용됐어요. 다시 요청해 주세요.'
-          : '로그인하지 못했어요. 다시 시도해 주세요.',
+          ? getT().auth.linkExpired
+          : getT().auth.loginFailed,
       )
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
     })
@@ -131,7 +133,7 @@ function App() {
       {citiesFailed && (
         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 z-20 flex justify-center px-6 pointer-events-none">
           <div className="pointer-events-auto w-full max-w-xs rounded-2xl border border-white/10 bg-slate-900/90 shadow-2xl">
-            <ErrorState message="도시 목록을 불러오지 못했어요" onRetry={fetchCities} />
+            <ErrorState message={t.dashboard.citiesLoadFailed} onRetry={fetchCities} />
           </div>
         </div>
       )}
@@ -146,7 +148,7 @@ function App() {
       <div role="status" className="fixed inset-x-0 top-0 z-[110] flex justify-center pointer-events-none pt-[env(safe-area-inset-top)]">
         {!isOnline && (
           <p className="mt-2 px-4 py-2 rounded-full bg-amber-400 text-slate-900 text-sm font-medium shadow-lg">
-            오프라인이에요. 연결되면 자동으로 다시 불러와요.
+            {t.dashboard.offline}
           </p>
         )}
       </div>

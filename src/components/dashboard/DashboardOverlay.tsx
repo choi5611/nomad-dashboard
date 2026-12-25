@@ -18,10 +18,11 @@ import { useVisits, type Visit } from "@/hooks/useVisits"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { avatarSrc } from "@/utils/media"
 import { cityLabel } from "@/utils/cityNames"
-import { useNameLocale } from "@/store/useLocale"
+import { getT, useNameLocale, useT } from "@/store/useLocale"
 
 export default function DashboardOverlay() {
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
+  const t = useT()
   // Store selectors
   const selectedCity = useStore((state) => state.selectedCity)
   
@@ -65,17 +66,17 @@ export default function DashboardOverlay() {
       if (error) {
         if (error.code === '23505') {
             markVisited()
-            toast.error("이미 방문 인증된 도시입니다.")
+            toast.error(getT().dashboard.alreadyVisited)
         } else {
             throw error
         }
       } else {
         markVisited()
-        toast.success(`${selectedCity.name} 방문 인증 완료! (+50 XP)`)
+        toast.success(getT().dashboard.checkInDone(cityLabel(selectedCity)))
         fetchProfile(userId) // XP 갱신
       }
     } catch (e) {
-      toast.error("방문 인증 실패: " + userErrorMessage(e))
+      toast.error(getT().dashboard.checkInFailed(userErrorMessage(e)))
     } finally {
       setCheckingIn(false)
     }
@@ -98,13 +99,13 @@ export default function DashboardOverlay() {
         <div className={`pointer-events-auto flex-1 basis-0 min-w-[8rem] w-full ${sidebarWidth ? 'xl:w-auto' : 'md:w-auto'}`}>
           <div className="flex flex-wrap items-center gap-2 md:gap-3">
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-600 drop-shadow-sm truncate">
-                <span>{selectedCity ? cityLabel(selectedCity) : "Nomad OS"}</span>
+                <span>{selectedCity ? cityLabel(selectedCity) : t.dashboard.noCityTitle}</span>
             </h1>
             {user && selectedCity && (
                 hasVisited ? (
                     <div className="flex items-center gap-1.5 px-2 py-0.5 md:px-2.5 md:py-1 bg-green-500/10 border border-green-500/30 rounded-full shrink-0">
                         <CheckCircle2 className="w-3 md:w-3.5 h-3 md:h-3.5 text-green-400" />
-                        <span className="text-[11px] font-bold text-green-400 uppercase tracking-tighter">Verified</span>
+                        <span className="text-[11px] font-bold text-green-400 uppercase tracking-tighter">{t.dashboard.visited}</span>
                     </div>
                 ) : (
                     <button 
@@ -118,7 +119,7 @@ export default function DashboardOverlay() {
                     >
                         <MapPin className={`w-3 md:w-3.5 h-3 md:h-3.5 ${canVerifyLocation ? "text-cyan-400 group-hover:animate-bounce" : "text-white/20"}`} />
                         <span className={`text-[11px] font-bold uppercase tracking-tighter ${canVerifyLocation ? "text-cyan-400" : "text-white/50"}`}>
-                            {checkingIn ? "Wait" : canVerifyLocation ? "Verify" : "Locked"}
+                            {checkingIn ? t.dashboard.checkingIn : canVerifyLocation ? t.dashboard.checkIn : t.dashboard.checkInLocked}
                         </span>
                     </button>
                 )
@@ -127,12 +128,12 @@ export default function DashboardOverlay() {
           {/* 자리가 모자라면 온라인 배지를 다음 줄로 (부제가 "GLO…"로 잘리던 것) */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
             <p className="max-w-full text-blue-200/80 text-xs md:text-sm truncate uppercase tracking-wide md:tracking-widest font-mono">
-              <span>{selectedCity ? `Global Command Center • ${selectedCity.countryCode}` : "Select a city to begin"}</span>
+              <span>{selectedCity ? t.dashboard.commandCenter(selectedCity.countryCode) : t.dashboard.pickCity}</span>
             </p>
             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
               <div className="w-1 h-1 rounded-full bg-green-400 animate-pulse" />
               <span className="text-xs md:text-[11px] font-bold text-white/60 uppercase tracking-tighter whitespace-nowrap">
-                <AnimatedNumber value={globalOnlineCount} suffix=" nomads online" />
+                <AnimatedNumber value={globalOnlineCount} suffix={t.dashboard.onlineSuffix(globalOnlineCount)} />
               </span>
             </div>
           </div>
@@ -147,16 +148,16 @@ export default function DashboardOverlay() {
             {selectedCity && <div className={sidebarWidth ? "hidden 2xl:block" : "hidden lg:block"}><ClockWidget timezone={selectedCity.timezone} /></div>}
             {user ? (
               <button onClick={() => openSettings()} className="flex items-center gap-2 p-1.5 pr-3 lg:pr-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all group shrink-0">
-                <img src={avatarSrc(profile?.avatar_url, user.id)} alt="Profile" className="w-7 h-7 lg:w-8 lg:h-8 rounded-full border border-cyan-500/30" />
+                <img src={avatarSrc(profile?.avatar_url, user.id)} alt={t.dashboard.myProfile} className="w-7 h-7 lg:w-8 lg:h-8 rounded-full border border-cyan-500/30" />
                 {!profile ? <div className="h-4 w-16 lg:w-20 bg-white/10 rounded animate-pulse" /> : <span className="text-xs lg:text-sm font-medium text-white/70 group-hover:text-white truncate max-w-[80px] lg:max-w-[120px]">{profile.username}</span>}
               </button>
             ) : (
-              <button onClick={openLoginModal} className="px-3 lg:px-4 py-1.5 lg:py-2 bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/30 rounded-xl text-cyan-400 text-xs lg:text-sm font-bold transition-all shrink-0">Login</button>
+              <button onClick={openLoginModal} className="px-3 lg:px-4 py-1.5 lg:py-2 bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/30 rounded-xl text-cyan-400 text-xs lg:text-sm font-bold transition-all shrink-0">{t.common.login}</button>
             )}
             <div className="shrink-0"><NotificationCenter /></div>
             <button
               onClick={toggleChat}
-              aria-label="채팅"
+              aria-label={t.dashboard.chat}
               className={`p-2.5 lg:p-3 rounded-xl border transition-all shadow-lg relative shrink-0 ${isChatOpen ? "bg-cyan-500 border-cyan-400 text-white" : "bg-white/5 border-white/10 text-white/50 hover:text-white"}`}
             >
               <MessageSquare className="w-4 h-4 lg:w-5 lg:h-5" />

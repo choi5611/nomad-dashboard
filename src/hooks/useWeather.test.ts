@@ -58,26 +58,26 @@ describe("fetchWeather", () => {
 // open-meteo 문서의 WMO 코드 표 (https://open-meteo.com/en/docs)
 describe("getWeatherIcon / getWeatherLabel", () => {
   it.each([
-    [0, "☀️", "Clear Sky"],
-    [2, "⛅", "Partly Cloudy"],
-    [3, "☁️", "Overcast"],
-    [48, "🌫️", "Foggy"],
-    [57, "🌧️", "Rainy"],
-    [67, "🌧️", "Rainy"],
-    [77, "❄️", "Snowy"],
-    [80, "🌦️", "Rain Showers"],
-    [82, "🌦️", "Rain Showers"],
-    [85, "🌨️", "Snow Showers"],
-    [86, "🌨️", "Snow Showers"],
-    [97, "⛈️", "Thunderstorm"],
-    [99, "⛈️", "Thunderstorm"],
+    [0, "☀️", "맑음"],
+    [2, "⛅", "구름 조금"],
+    [3, "☁️", "흐림"],
+    [48, "🌫️", "안개"],
+    [57, "🌧️", "비"],
+    [67, "🌧️", "비"],
+    [77, "❄️", "눈"],
+    [80, "🌦️", "소나기"],
+    [82, "🌦️", "소나기"],
+    [85, "🌨️", "눈 소나기"],
+    [86, "🌨️", "눈 소나기"],
+    [97, "⛈️", "뇌우"],
+    [99, "⛈️", "뇌우"],
   ])("코드 %i → %s %s", (code, icon, label) => {
     expect(getWeatherIcon(code)).toBe(icon)
     expect(getWeatherLabel(code)).toBe(label)
   })
 
-  it.each([4, 79, 83, 84, 87, 100, -1, NaN])("표에 없는 코드 %d는 ❓ Unknown", (code) => {
+  it.each([4, 79, 83, 84, 87, 100, -1, NaN])("표에 없는 코드 %d는 ❓ 알 수 없음", (code) => {
     expect(getWeatherIcon(code)).toBe("❓")
-    expect(getWeatherLabel(code)).toBe("Unknown")
+    expect(getWeatherLabel(code)).toBe("알 수 없음")
   })
 })

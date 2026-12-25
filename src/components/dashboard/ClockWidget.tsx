@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { GlassCard, CardHeader, CardTitle, CardContent } from "@/components/dashboard/GlassCard"
 import { Clock } from "lucide-react"
+import { useT } from "@/store/useLocale"
 
 interface ClockWidgetProps {
   timezone: string
@@ -17,6 +18,7 @@ function validTimeZone(timeZone: string) {
 }
 
 export default function ClockWidget({ timezone }: ClockWidgetProps) {
+  const t = useT()
   const [time, setTime] = useState(new Date())
 
   // 시:분만 보여 주므로 매초가 아니라 다음 분 경계에만 다시 그린다 (모든 시간대 오프셋이 분 단위라 UTC 분 경계와 같음)
@@ -38,7 +40,7 @@ export default function ClockWidget({ timezone }: ClockWidgetProps) {
     <GlassCard className="w-48">
       <CardHeader className="p-3 pb-1">
         <CardTitle className="text-sm font-medium text-blue-200 flex items-center gap-2">
-          <Clock className="w-4 h-4" /> <span>Local Time</span>
+          <Clock className="w-4 h-4" /> <span>{t.dashboard.localTime}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="p-3 pt-1">

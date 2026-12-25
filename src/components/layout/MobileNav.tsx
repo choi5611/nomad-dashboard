@@ -2,10 +2,12 @@ import { Globe, MessageSquare, Users, Settings } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { motion } from "framer-motion"
+import { useT } from "@/store/useLocale"
 
 type View = 'globe' | 'community' | 'chat' | 'settings'
 
 export default function MobileNav() {
+  const t = useT()
   const { isSidebarOpen, isChatOpen, isSettingsOpen, setActiveView } = useStore(
     useShallow((s) => ({ isSidebarOpen: s.isSidebarOpen, isChatOpen: s.isChatOpen, isSettingsOpen: s.isSettingsOpen, setActiveView: s.setActiveView })),
   )
@@ -18,10 +20,10 @@ export default function MobileNav() {
   else if (isSidebarOpen) activeView = 'community'
 
   const navItems: { id: View; icon: typeof Globe; label: string; badge?: number }[] = [
-    { id: 'globe', icon: Globe, label: 'Explore' },
-    { id: 'community', icon: Users, label: 'Feed' },
-    { id: 'chat', icon: MessageSquare, label: 'Chat', badge: totalUnread },
-    { id: 'settings', icon: Settings, label: 'Me' },
+    { id: 'globe', icon: Globe, label: t.dashboard.nav.globe },
+    { id: 'community', icon: Users, label: t.dashboard.nav.community },
+    { id: 'chat', icon: MessageSquare, label: t.dashboard.nav.chat, badge: totalUnread },
+    { id: 'settings', icon: Settings, label: t.dashboard.nav.settings },
   ]
 
   return (

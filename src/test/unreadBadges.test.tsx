@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useStore } from '@/store/useStore'
@@ -34,9 +34,11 @@ const room = (id: string, is_anonymous: boolean) => ({ id, name: id, is_open: is
 
 function badges() {
   const [city, friends, open] = screen.getByLabelText('탭 배지').textContent!.split('/').map(Number)
+  // 하단바 탭도 이름이 '채팅'이라 (D-56) 하단바 안·밖으로 나눈다
+  const nav = within(screen.getByRole('navigation')).getByRole('button', { name: /채팅/ })
   return {
-    header: screen.getByRole('button', { name: '채팅' }).textContent,
-    nav: screen.getByRole('button', { name: /Chat/ }).textContent!.replace('Chat', ''),
+    header: screen.getAllByRole('button', { name: '채팅' }).find((b) => !nav.contains(b))!.textContent,
+    nav: nav.textContent!.replace('채팅', ''),
     tabs: { city, friends, open, sum: city + friends + open },
   }
 }

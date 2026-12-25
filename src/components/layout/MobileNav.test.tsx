@@ -1,15 +1,16 @@
 import { render, screen, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useStore } from '@/store/useStore'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import MobileNav from './MobileNav'
+import { useLocale } from '@/store/useLocale'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 const button = (label: string) => screen.getByRole('button', { name: new RegExp(label) })
 // 강조된 탭은 text-cyan-400, 나머지는 text-white/40
 const activeLabels = () =>
-  ['Explore', 'Feed', 'Chat', 'Me'].filter((l) => button(l).className.includes('text-cyan-400'))
+  ['지구본', '피드', '채팅', '내 정보'].filter((l) => button(l).className.includes('text-cyan-400'))
 
 const dm = { type: 'dm' as const, id: 'B', name: 'B' }
 const room = (id: string) => ({ id, name: id, is_open: false, is_anonymous: false })
@@ -29,25 +30,25 @@ describe('MobileNav 강조', () => {
   it('채팅을 닫으면 열어 둔 대화가 남아 있어도 Chat이 아니라 지구본이 강조된다', () => {
     useStore.setState({ activeChat: dm })
     render(<MobileNav />)
-    expect(activeLabels()).toEqual(['Explore'])
+    expect(activeLabels()).toEqual(['지구본'])
   })
 
   it('대화가 남아 있어도 피드를 보고 있으면 Feed가 강조된다', () => {
     useStore.setState({ activeChat: dm, isSidebarOpen: true })
     render(<MobileNav />)
-    expect(activeLabels()).toEqual(['Feed'])
+    expect(activeLabels()).toEqual(['피드'])
   })
 
   it('채팅이 열려 있으면 Chat이 강조된다', () => {
     useStore.setState({ isChatOpen: true, isSidebarOpen: true })
     render(<MobileNav />)
-    expect(activeLabels()).toEqual(['Chat'])
+    expect(activeLabels()).toEqual(['채팅'])
   })
 
   it('설정이 열려 있으면 채팅·피드보다 Me가 우선', () => {
     useStore.setState({ isSettingsOpen: true, isChatOpen: true, isSidebarOpen: true, activeChat: dm })
     render(<MobileNav />)
-    expect(activeLabels()).toEqual(['Me'])
+    expect(activeLabels()).toEqual(['내 정보'])
   })
 })
 
@@ -55,28 +56,28 @@ describe('MobileNav 안 읽음 배지', () => {
   it('도시·DM·들어가 있는 방 안 읽음을 모두 더해 Chat에 표시한다', () => {
     useStore.setState({ unreadState: { city: 2, dms: { a: 3, b: 0 }, rooms: { r: 5 } }, joinedRooms: [room('r')] })
     render(<MobileNav />)
-    expect(button('Chat')).toHaveTextContent('10')
+    expect(button('채팅')).toHaveTextContent('10')
   })
 
   it('막혀야 함: 나간 방(내 방 목록에 없음)의 남은 안 읽음은 세지 않는다', () => {
     useStore.setState({ unreadState: { city: 0, dms: { a: 1 }, rooms: { left: 7, r: 2 } }, joinedRooms: [room('r')] })
     render(<MobileNav />)
-    expect(button('Chat').textContent).toBe('3Chat')
+    expect(button('채팅').textContent).toBe('3채팅')
 
     act(() => useStore.setState({ unreadState: { city: 0, dms: {}, rooms: { left: 7 } } }))
-    expect(button('Chat').textContent).toBe('Chat')
+    expect(button('채팅').textContent).toBe('채팅')
   })
 
   it('합계가 0이면 배지를 그리지 않는다', () => {
     useStore.setState({ unreadState: { city: 0, dms: { a: 0 }, rooms: { r: 0 } } })
     render(<MobileNav />)
-    expect(button('Chat').textContent).toBe('Chat')
+    expect(button('채팅').textContent).toBe('채팅')
   })
 
   it('99를 넘으면 99+로 표시한다', () => {
     useStore.setState({ unreadState: { city: 99, dms: { a: 1 }, rooms: {} } })
     render(<MobileNav />)
-    expect(button('Chat')).toHaveTextContent('99+')
+    expect(button('채팅')).toHaveTextContent('99+')
   })
 })
 
@@ -100,6 +101,19 @@ describe('MobileNav 다시 그리기 (PERF-11)', () => {
     const counted = renderCountingUpdates(<MobileNav />)
     act(() => useStore.getState().setActiveView('community'))
     expect(counted.updates).toBe(1)
-    expect(activeLabels()).toEqual(['Feed'])
+    expect(activeLabels()).toEqual(['피드'])
+  })
+})
+
+describe('MobileNav 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('언어를 바꾸면 다시 열지 않아도 탭 이름이 바로 바뀐다', async () => {
+    render(<MobileNav />)
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['지구본', '피드', '채팅', '내 정보'])
+    await act(() => useLocale.getState().setLocale('en'))
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Explore', 'Feed', 'Chat', 'Me'])
   })
 })

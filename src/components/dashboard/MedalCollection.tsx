@@ -2,12 +2,14 @@ import { Loader2, Award } from "lucide-react"
 import { motion } from "framer-motion"
 import { useVisits } from "@/hooks/useVisits"
 import { formatDate } from "@/utils/formatDate"
+import { useT } from "@/store/useLocale"
 
 interface MedalCollectionProps {
   userId: string
 }
 
 export default function MedalCollection({ userId }: MedalCollectionProps) {
+  const t = useT()
   const { data: visits = [], isPending, isError } = useVisits(userId)
   const loading = !!userId && isPending
 
@@ -19,14 +21,14 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
     )
   }
 
-  if (isError) return <p className="py-8 text-center text-xs text-white/60">방문 기록을 불러오지 못했습니다.</p>
+  if (isError) return <p className="py-8 text-center text-xs text-white/60">{t.dashboard.medalsLoadFailed}</p>
 
   return (
     <div className="grid grid-cols-4 gap-4" style={{ perspective: "1000px" }}>
       {visits.length === 0 ? (
         <div className="col-span-4 py-8 text-center border border-dashed border-white/5 rounded-2xl bg-white/5">
-          <p className="text-xs text-white/50 uppercase tracking-widest font-bold mb-1">No Certification Found</p>
-          <p className="text-[11px] text-white/50">Certified visits will appear as medals</p>
+          <p className="text-xs text-white/50 uppercase tracking-widest font-bold mb-1">{t.dashboard.noMedals}</p>
+          <p className="text-[11px] text-white/50">{t.dashboard.noMedalsHint}</p>
         </div>
       ) : (
         visits.map((visit, index) => (
@@ -72,12 +74,12 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
             {/* Tooltip - Increased height to avoid overlapping */}
             <div className="absolute bottom-[100%] left-1/2 -translate-x-1/2 mb-4 opacity-0 pointer-events-none z-[100] transform translate-y-2 group-hover/medal:opacity-100 group-hover/medal:translate-y-0 transition-all duration-300">
               <div className="bg-slate-900 border border-cyan-500/30 px-3 py-1.5 rounded-lg shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-                 <p className="text-[11px] text-cyan-400 font-mono uppercase tracking-tighter mb-0.5">Verification Signal</p>
+                 <p className="text-[11px] text-cyan-400 font-mono uppercase tracking-tighter mb-0.5">{t.dashboard.medalTooltip}</p>
                  <p className="text-[11px] text-white font-bold whitespace-nowrap">
-                   Base: {visit.city_id.toUpperCase()}
+                   {t.dashboard.medalCity(visit.city_id.toUpperCase())}
                  </p>
                  <p className="text-[11px] text-white/60 font-mono mt-1">
-                   Lat-Trace: {formatDate(visit.created_at) || 'Unknown Date'}
+                   {t.dashboard.medalDate(formatDate(visit.created_at) || t.dashboard.unknownDate)}
                  </p>
               </div>
               {/* Tooltip Arrow */}

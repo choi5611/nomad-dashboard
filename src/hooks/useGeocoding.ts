@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { useStore, type City } from "@/store/useStore"
+import { getT } from "@/store/useLocale"
 
 // Photon 응답(GeoJSON)에서 쓰는 부분만. 외부 데이터라 값마다 확인한다
 interface PhotonFeature {
@@ -64,7 +65,7 @@ export function useGeocoding() {
       return mappedResults
     } catch (error) {
       console.error("Discovery Search failed:", error)
-      if (id === latest.current) toast.error("도시 검색에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+      if (id === latest.current) toast.error(getT().dashboard.searchFailed)
       return null
     } finally {
       if (id === latest.current) setLoading(false)

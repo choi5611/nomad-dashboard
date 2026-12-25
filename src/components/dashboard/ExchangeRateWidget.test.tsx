@@ -59,12 +59,12 @@ afterEach(() => {
 describe('ExchangeRateWidget', () => {
   it('받은 환율과 기준일(ECB)을 보여 준다', async () => {
     render(show('KRW'), { wrapper })
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
 
     await respond('KRW', { KRW: 1400 })
 
     expect(screen.getByText('1400 KRW')).toBeInTheDocument()
-    expect(screen.getByText('ECB rate · 2026-12-21')).toBeInTheDocument()
+    expect(screen.getByText('ECB 기준 환율 · 2026-12-21')).toBeInTheDocument()
     expect(screen.queryByText('Live Rate')).not.toBeInTheDocument()
   })
 
@@ -85,7 +85,7 @@ describe('ExchangeRateWidget', () => {
 
     await respond('KRW', { KRW: 1400 })
 
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
     expect(screen.queryByText('1400 JPY')).not.toBeInTheDocument()
   })
 
@@ -93,11 +93,11 @@ describe('ExchangeRateWidget', () => {
     const { rerender } = render(show('KRW'), { wrapper })
     rerender(show('USD'))
 
-    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument()
     await respond('KRW', { KRW: 1400 })
 
     expect(screen.getByText('1 USD')).toBeInTheDocument()
-    expect(screen.getByText('Base Currency')).toBeInTheDocument()
+    expect(screen.getByText('기준 통화')).toBeInTheDocument()
     expect(callsFor('USD')).toBe(0)
   })
 
@@ -109,14 +109,14 @@ describe('ExchangeRateWidget', () => {
     await fail('KRW')
 
     expect(screen.getByText('150 JPY')).toBeInTheDocument()
-    expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
+    expect(screen.queryByText('정보 없음')).not.toBeInTheDocument()
   })
 
   it('요청이 실패하면 한 번 더 시도하고, 또 실패하면 0을 환율처럼 보이지 않고 Not Available', async () => {
     always.KRW = () => Promise.reject(new TypeError('Failed to fetch'))
     render(show('KRW'), { wrapper })
 
-    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
     expect(screen.queryByText('0 KRW')).not.toBeInTheDocument()
     expect(callsFor('KRW')).toBe(2)
   })
@@ -134,31 +134,31 @@ describe('ExchangeRateWidget', () => {
     always.KRW = async () => ok({})
     always.JPY = async () => ({ ok: false, status: 404 }) as Response
     const { rerender } = render(show('KRW'), { wrapper })
-    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
 
     rerender(show('JPY'))
-    expect(await screen.findByText('Not Available')).toBeInTheDocument()
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
     expect(screen.getByText('JPY')).toBeInTheDocument()
   })
 
   it('실패 뒤 다른 통화로 바꾸면 다시 받아서 보여 준다', async () => {
     always.KRW = () => Promise.reject(new TypeError('Failed to fetch'))
     const { rerender } = render(show('KRW'), { wrapper })
-    await screen.findByText('Not Available')
+    await screen.findByText('정보 없음')
     rerender(show('JPY'))
 
     await respond('JPY', { JPY: 150 })
 
     expect(screen.getByText('150 JPY')).toBeInTheDocument()
-    expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
+    expect(screen.queryByText('정보 없음')).not.toBeInTheDocument()
   })
 
   it('지원하지 않는 통화(유로로 바뀐 BGN 포함)는 요청하지 않고 Not Available', () => {
     const { rerender } = render(show('VND'), { wrapper })
-    expect(screen.getByText('Not Available')).toBeInTheDocument()
+    expect(screen.getByText('정보 없음')).toBeInTheDocument()
 
     rerender(show('BGN'))
-    expect(screen.getByText('Not Available')).toBeInTheDocument()
+    expect(screen.getByText('정보 없음')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -171,7 +171,7 @@ describe('ExchangeRateWidget', () => {
     rerender(show('KRW'))
 
     expect(screen.getByText('1400 KRW')).toBeInTheDocument()
-    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument()
     expect(callsFor('KRW')).toBe(1)
   })
 
@@ -204,6 +204,6 @@ describe('ExchangeRateWidget', () => {
     await fail('KRW')
 
     expect(screen.getByText('1400 KRW')).toBeInTheDocument()
-    expect(screen.queryByText('Not Available')).not.toBeInTheDocument()
+    expect(screen.queryByText('정보 없음')).not.toBeInTheDocument()
   })
 })

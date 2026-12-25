@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react"
 import { X } from "lucide-react"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
+import { useT } from "@/store/useLocale"
 
 interface AuthDialogProps {
   title: string
@@ -12,6 +13,7 @@ interface AuthDialogProps {
 // 로그인·새 비밀번호 창의 틀 (닫기·포커스·Tab 가두기는 공통 Dialog). 화면이 바뀌어 누른 버튼이 사라져도 포커스는 창에 남음
 export default function AuthDialog({ title, description, onClose, children }: AuthDialogProps) {
   const descId = useId()
+  const t = useT()
 
   return (
     <Dialog
@@ -22,7 +24,7 @@ export default function AuthDialog({ title, description, onClose, children }: Au
     >
       <button
         type="button"
-        aria-label="닫기"
+        aria-label={t.common.close}
         onClick={onClose}
         className="absolute top-4 right-4 text-white/50 hover:text-white transition-colors"
       >
