@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { userErrorMessage, reportErrorMessage } from './errorMessage'
+import { useLocale } from '@/store/useLocale'
 
 // supabase-js가 돌려주는 오류 모양 { code, message } — 문구는 supabase/migrations의 실제 raise·제약 이름
 const pg = (code: string, message: string) => ({ code, message, details: null, hint: null })
@@ -94,5 +95,27 @@ describe('reportErrorMessage (신고 창, D-46)', () => {
   it('회귀: 다른 화면의 23505·42501 문구는 그대로', () => {
     expect(userErrorMessage(pg('23505', 'duplicate key'))).toBe('이미 처리된 요청이에요')
     expect(userErrorMessage(pg('42501', 'permission denied'))).toBe('이 작업을 할 권한이 없어요')
+  })
+})
+
+describe('화면 언어 (D-56): 부르는 때의 언어로 안내', () => {
+  afterEach(async () => {
+    await useLocale.getState().setLocale('ko')
+  })
+
+  it('되어야 함: 영어 화면이면 속도 제한·권한·모르는 오류·신고 안내가 영어', async () => {
+    await useLocale.getState().setLocale('en')
+    expect(userErrorMessage(pg('P0001', 'rate_limited:messages'))).toBe("You're sending messages too fast. Please wait a moment and try again")
+    expect(userErrorMessage(pg('42501', 'permission denied'))).toBe("You don't have permission to do this")
+    expect(userErrorMessage(pg('42703', 'column "foo" does not exist'))).toBe('Please try again in a moment')
+    expect(userErrorMessage(pg('23514', 'violates check constraint "dm_len"'))).toBe('Messages can be up to 2,000 characters')
+    expect(reportErrorMessage(pg('23505', 'duplicate key'))).toBe("You've already reported this")
+  })
+
+  it('회귀: 영어였다가 한국어로 되돌리면 한국어 (언어를 모듈을 불러올 때 고정하지 않음)', async () => {
+    await useLocale.getState().setLocale('en')
+    await useLocale.getState().setLocale('ko')
+    expect(userErrorMessage(null)).toBe('잠시 후 다시 시도해 주세요')
+    expect(reportErrorMessage(pg('42501', 'rls'))).toBe('신고할 수 없는 대상이에요')
   })
 })

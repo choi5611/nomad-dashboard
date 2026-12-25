@@ -1,45 +1,46 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { getNomadRank, getRankProgress } from "./rankUtils";
+import { useLocale } from "@/store/useLocale";
 
 describe("getNomadRank", () => {
   it("XP 0이면 Newcomer", () => {
-    expect(getNomadRank(0).name).toBe("Newcomer");
+    expect(getNomadRank(0).name).toBe("새내기");
   });
 
   it("XP 50이면 Active Voyager", () => {
-    expect(getNomadRank(50).name).toBe("Active Voyager");
+    expect(getNomadRank(50).name).toBe("활발한 항해자");
   });
 
   it("XP 200이면 Steady Traveler", () => {
-    expect(getNomadRank(200).name).toBe("Steady Traveler");
+    expect(getNomadRank(200).name).toBe("꾸준한 여행자");
   });
 
   it("XP 500이면 Elite Explorer", () => {
-    expect(getNomadRank(500).name).toBe("Elite Explorer");
+    expect(getNomadRank(500).name).toBe("엘리트 탐험가");
   });
 
   it("XP 1000이면 Grand Nomad", () => {
-    expect(getNomadRank(1000).name).toBe("Grand Nomad");
+    expect(getNomadRank(1000).name).toBe("그랜드 노마드");
   });
 
   it("XP 49는 아직 Newcomer", () => {
-    expect(getNomadRank(49).name).toBe("Newcomer");
+    expect(getNomadRank(49).name).toBe("새내기");
   });
 
   it("XP 199는 아직 Active Voyager", () => {
-    expect(getNomadRank(199).name).toBe("Active Voyager");
+    expect(getNomadRank(199).name).toBe("활발한 항해자");
   });
 
   it("XP 499는 아직 Steady Traveler", () => {
-    expect(getNomadRank(499).name).toBe("Steady Traveler");
+    expect(getNomadRank(499).name).toBe("꾸준한 여행자");
   });
 
   it("XP 999는 아직 Elite Explorer", () => {
-    expect(getNomadRank(999).name).toBe("Elite Explorer");
+    expect(getNomadRank(999).name).toBe("엘리트 탐험가");
   });
 
   it("XP 안 넣으면 기본값 0으로 Newcomer", () => {
-    expect(getNomadRank().name).toBe("Newcomer");
+    expect(getNomadRank().name).toBe("새내기");
   });
 
   it("Newcomer의 다음 레벨은 50", () => {
@@ -52,6 +53,19 @@ describe("getNomadRank", () => {
 
   it("넣은 XP 값이 그대로 돌아온다", () => {
     expect(getNomadRank(777).xp).toBe(777);
+  });
+});
+
+describe("등급 이름은 화면 언어 (D-56, 라벨만이라 저장하지 않음)", () => {
+  afterEach(async () => {
+    await useLocale.getState().setLocale("ko");
+  });
+
+  it("되어야 함: 영어 화면이면 영어 이름, 색·구간은 그대로", async () => {
+    const ko = getNomadRank(500);
+    await useLocale.getState().setLocale("en");
+    expect([0, 50, 200, 500, 1000].map((xp) => getNomadRank(xp).name)).toEqual(["Newcomer", "Active Voyager", "Steady Traveler", "Elite Explorer", "Grand Nomad"]);
+    expect({ ...getNomadRank(500), name: ko.name }).toEqual(ko);
   });
 });
 

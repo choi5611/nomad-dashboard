@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/store/useAuth"
+import { getT } from "@/store/useLocale"
 
 /**
  * 로그인해야 쓰는 창: 열린 채 로그아웃되면(다른 탭·세션 만료 포함) 닫고 이유를 알린다. 지금 사용자를 돌려준다.
@@ -10,7 +11,7 @@ export function useCloseOnLogout(isOpen: boolean, onClose: () => void) {
   const user = useAuth((s) => s.user)
   // onClose가 상태를 비우며 매번 새 함수여도 다시 실행되지 않게 (열림·로그인이 바뀔 때만 한 번)
   const close = useEffectEvent(() => {
-    toast.info("로그아웃되어 창을 닫았어요")
+    toast.info(getT().system.closedOnLogout)
     onClose()
   })
   useEffect(() => {

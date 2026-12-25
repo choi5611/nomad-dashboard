@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/store/useAuth'
+import { getT } from '@/store/useLocale'
 import type { ChatRoom } from '@/types/friend'
 import { textRecord } from '@/utils/cityNames'
 
@@ -228,10 +229,11 @@ export const useStore = create<AppState>((set, get) => ({
     // 실패하면 빈 목록처럼 보이지 않게 알리고 다시 시도 (같은 id라 실시간 갱신이 연달아 실패해도 한 개, 성공하면 닫음)
     const fail = (err: unknown) => {
       console.error('Error fetching joined rooms:', err)
-      toast.error('채팅방 목록을 불러오지 못했어요', {
+      const t = getT()
+      toast.error(t.system.joinedRoomsFailed, {
         id: JOINED_ROOMS_ERROR_TOAST,
         duration: Infinity,
-        action: { label: '다시 시도', onClick: () => useStore.getState().fetchJoinedRooms(userId) },
+        action: { label: t.common.retry, onClick: () => useStore.getState().fetchJoinedRooms(userId) },
       })
     }
     // 기다리는 사이 로그아웃·계정 전환이 있었으면 앞사람 방 목록을 다시 넣지 않는다 (fetchProfile과 같은 경쟁)

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useLocale } from '@/store/useLocale'
 import { avatarSrc, compressImage, extensionOf, isAllowedAvatarUrl, mediaFileError, mp4Duration, postMediaKind, videoLengthError } from './media'
 // ffmpeg로 만든 실제 파일: 아이폰처럼 mdat 뒤에 moov가 있는 HEVC MOV 75초, moov가 앞에 있는 H.264 MP4 60초
 import hevc75sMov from '@/test/fixtures/hevc-75s.mov?inline'
@@ -37,6 +38,24 @@ describe('mediaFileError: 고를 때 형식·크기 검사 (버킷 한도와 같
     expect(mediaFileError(fakeFile('a.svg', 'image/svg+xml', 1))).toMatch(/지원하지 않는 형식/)
     expect(mediaFileError(fakeFile('a.avi', 'video/x-msvideo', 1))).toMatch(/지원하지 않는 형식/)
     expect(mediaFileError(fakeFile('noext', '', 1))).toMatch(/지원하지 않는 형식/)
+  })
+
+  describe('화면 언어 (D-56)', () => {
+    afterEach(async () => {
+      await useLocale.getState().setLocale('ko')
+    })
+
+    it('되어야 함: 영어 화면이면 영어 안내 (파일 이름은 그대로 앞에)', async () => {
+      await useLocale.getState().setLocale('en')
+      expect(mediaFileError(fakeFile('big.mp4', 'video/mp4', 50 * MB + 1))).toBe('big.mp4: Videos can be up to 50 MB.')
+      expect(mediaFileError(fakeFile('a.heic', 'image/heic', 1))).toMatch(/^a\.heic: Unsupported format/)
+    })
+
+    it('회귀: 한국어로 되돌리면 한국어 안내', async () => {
+      await useLocale.getState().setLocale('en')
+      await useLocale.getState().setLocale('ko')
+      expect(mediaFileError(fakeFile('big.gif', 'image/gif', 10 * MB + 1))).toBe('big.gif: GIF는 10MB까지 올릴 수 있어요.')
+    })
   })
 })
 
@@ -277,7 +296,7 @@ describe('videoLengthError: 동영상은 1분까지 (61초 넘는 것만 막음)
 
   it.each([61.01, 75, 3600])('%s초 → 막고 "동영상은 1분까지" 안내', async (seconds) => {
     meta = seconds
-    expect(await videoLengthError(mp4('long.mp4'))).toBe('long.mp4: 동영상은 1분까지 올릴 수 있습니다.')
+    expect(await videoLengthError(mp4('long.mp4'))).toBe('long.mp4: 동영상은 1분까지 올릴 수 있어요.')
   })
 
   it('읽은 뒤 미리 만든 주소를 해제', async () => {

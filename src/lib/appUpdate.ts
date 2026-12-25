@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { getT } from '@/store/useLocale'
 
 const RELOAD_AT_KEY = 'nomad_chunk_reload_at'
 const RELOAD_GUARD_MS = 10_000
@@ -34,10 +35,11 @@ export function watchForNewVersion(entryPath: string) {
     }
     notified = true
     // id: 확인이 겹쳐도 토스트는 하나
-    toast('새 버전이 있어요', {
+    const t = getT().system
+    toast(t.newVersion, {
       id: 'new-version',
       duration: Infinity,
-      action: { label: '새로고침', onClick: () => window.location.reload() },
+      action: { label: t.reload, onClick: () => window.location.reload() },
     })
   }
   document.addEventListener('visibilitychange', check)

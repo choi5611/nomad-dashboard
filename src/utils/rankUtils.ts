@@ -1,7 +1,8 @@
 import { Trophy, Compass, Star, Crown, Rocket, type LucideIcon } from "lucide-react"
+import { getT } from "@/store/useLocale"
 
 export interface NomadRank {
-  name: string
+  name: string // 화면 라벨 (부르는 때의 화면 언어, 저장하지 않음)
   xp: number
   color: string
   icon: LucideIcon
@@ -10,8 +11,9 @@ export interface NomadRank {
 }
 
 export const getNomadRank = (xp: number = 0): NomadRank => {
+  const names = getT().system.ranks
   if (xp >= 1000) return { 
-    name: 'Grand Nomad', 
+    name: names.grandNomad, 
     xp, 
     color: 'text-amber-400', 
     icon: Crown,
@@ -19,7 +21,7 @@ export const getNomadRank = (xp: number = 0): NomadRank => {
     nextLevelXp: 99999 
   }
   if (xp >= 500) return { 
-    name: 'Elite Explorer', 
+    name: names.eliteExplorer, 
     xp, 
     color: 'text-purple-400', 
     icon: Rocket,
@@ -27,7 +29,7 @@ export const getNomadRank = (xp: number = 0): NomadRank => {
     nextLevelXp: 1000 
   }
   if (xp >= 200) return { 
-    name: 'Steady Traveler', 
+    name: names.steadyTraveler, 
     xp, 
     color: 'text-cyan-400', 
     icon: Star,
@@ -35,7 +37,7 @@ export const getNomadRank = (xp: number = 0): NomadRank => {
     nextLevelXp: 500 
   }
   if (xp >= 50) return { 
-    name: 'Active Voyager', 
+    name: names.activeVoyager, 
     xp, 
     color: 'text-green-400', 
     icon: Compass,
@@ -43,7 +45,7 @@ export const getNomadRank = (xp: number = 0): NomadRank => {
     nextLevelXp: 200 
   }
   return { 
-    name: 'Newcomer', 
+    name: names.newcomer, 
     xp, 
     color: 'text-white/40', 
     icon: Trophy,

@@ -1,6 +1,7 @@
 /**
  * 글·아바타 사진/동영상: 압축, 고를 때 검사, 화면에 띄워도 되는 주소인지
  */
+import { getT } from '@/store/useLocale';
 
 interface CompressOptions {
   maxWidth?: number;
@@ -79,12 +80,12 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** 글 첨부로 고른 파일의 문제 (없으면 null). 올리기 전에 걸러 큰 파일을 끝까지 올린 뒤에야 실패하지 않게 */
 export function mediaFileError(file: File): string | null {
-  if (VIDEO_TYPES.includes(file.type)) return file.size > 50 * MB ? `${file.name}: 동영상은 50MB까지 올릴 수 있습니다.` : null;
+  if (VIDEO_TYPES.includes(file.type)) return file.size > 50 * MB ? getT().system.media.videoTooBig(file.name) : null;
   // GIF는 움직임이 사라지지 않게 변환하지 않고 그대로 올림
-  if (file.type === 'image/gif') return file.size > 10 * MB ? `${file.name}: GIF는 10MB까지 올릴 수 있습니다.` : null;
+  if (file.type === 'image/gif') return file.size > 10 * MB ? getT().system.media.gifTooBig(file.name) : null;
   // 1200px로 줄여 올리지만 너무 큰 원본은 휴대폰에서 디코딩이 실패할 수 있음
-  if (PHOTO_TYPES.includes(file.type)) return file.size > 20 * MB ? `${file.name}: 사진은 20MB까지 올릴 수 있습니다.` : null;
-  return `${file.name}: 지원하지 않는 형식입니다 (사진 JPG·PNG·WebP·GIF, 동영상 MP4·WebM·MOV).`;
+  if (PHOTO_TYPES.includes(file.type)) return file.size > 20 * MB ? getT().system.media.photoTooBig(file.name) : null;
+  return getT().system.media.unsupported(file.name);
 }
 
 /** 1분 넘는 동영상이면 안내 (아니면 null). 길이를 읽어야 해서 비동기라 mediaFileError를 통과한 동영상에만 */
@@ -93,7 +94,7 @@ export async function videoLengthError(file: File): Promise<string | null> {
   // shortcut: 길이를 못 읽는 영상은 통과, 서버 길이 검사가 생기면 막기
   if (seconds === null) return null;
   // 비용 때문에 1분까지. 딱 1분으로 찍어도 60.0x초로 나올 수 있어 1초 여유
-  return seconds > 61 ? `${file.name}: 동영상은 1분까지 올릴 수 있습니다.` : null;
+  return seconds > 61 ? getT().system.media.videoTooLong(file.name) : null;
 }
 
 /** 동영상 길이(초), 모르면 null. 브라우저가 못 여는 코덱(HEVC를 HEVC 디코더 없는 크롬 등)이면 MP4·MOV 머리글에서 */
