@@ -101,4 +101,4 @@ jobs:
           # shortcut: 매일 전체(덤프 30개 + 사진·영상)를 다시 올림 — 사진·영상이 1GB를 넘으면 Release나 외부 저장소로 옮길 것
           git push -q -f origin snapshot:main
           echo "올림: $NAME, 덤프 $(ls dumps | wc -l)개, 사진·영상 $(find media -type f | wc -l)개 ($(du -sh media | cut -f1)), 지워질 예정 $(wc -l < media-removed.tsv)개"
-          if [ "$failed" -gt 0 ]; then echo "::error::사진·영상 $failed개를 받지 못함 (DB 덤프는 올라감)"; exit 1; fi
+          if [ "$failed" -gt 0 ]; then echo "::error::사진·영상 ${failed}개를 받지 못함 (DB 덤프는 올라감)"; exit 1; fi
