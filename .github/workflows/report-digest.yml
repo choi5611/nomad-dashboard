@@ -1,0 +1,30 @@
+name: Report digest
+
+# 신고 알림 (D-46): 매시, 직전 1시간(정시 기준)에 들어온 신고 수만 운영자 웹훅(디스코드·슬랙)으로 보냄. 신고 내용은 보내지 않음(대시보드에서 확인)
+# 웹훅 주소는 저장소 secret REPORT_WEBHOOK_URL(사용자가 만듦), 없으면 건너뜀. 공개 저장소라 로그에 건수도 남기지 않음
+# shortcut: GitHub 예약 실행이 1시간 넘게 밀리면 그 시간의 신고는 알림에서 빠짐(신고는 그대로 저장됨), 놓치면 안 될 때 마지막 알림 시각을 기록하는 방식으로
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify new reports
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          WEBHOOK: ${{ secrets.REPORT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$WEBHOOK" ]; then
+            echo "::warning::SUPABASE_DB_URL 또는 REPORT_WEBHOOK_URL secret이 없어 건너뜀"
+            exit 0
+          fi
+          n=$(psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select count(*) from public.reports where created_at >= date_trunc('hour', now()) - interval '1 hour' and created_at < date_trunc('hour', now())")
+          [ "$n" -gt 0 ] || exit 0
+          text="새 신고 ${n}건 (지난 1시간). Supabase 대시보드 → Table Editor → reports"
+          # 디스코드는 content, 슬랙은 text를 읽음
+          curl -fsS -o /dev/null -H 'Content-Type: application/json' -d "{\"content\":\"$text\",\"text\":\"$text\"}" "$WEBHOOK"
