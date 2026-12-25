@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { useCloseOnLogout, authChangedSince } from "@/hooks/useCloseOnLogout"
 import type { ChatRoom } from "@/types/friend"
+import { getT, useT } from "@/store/useLocale"
 
 interface CreateChatModalProps {
   isOpen: boolean
@@ -15,6 +16,7 @@ interface CreateChatModalProps {
 }
 
 export default function CreateChatModal({ isOpen, onClose, onSuccess, initialData }: CreateChatModalProps) {
+  const t = useT()
   const user = useCloseOnLogout(isOpen, onClose)
   const fieldId = useId()
   const [name, setName] = useState("")
@@ -45,7 +47,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
     e.preventDefault()
     if (!user) return
     if (!name.trim()) {
-      toast.error("방 이름을 입력해주세요.")
+      toast.error(t.chat.nameRequired)
       return
     }
 
@@ -79,11 +81,11 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
 
         if (!updateResult || updateResult.length === 0) {
           console.error('No rows updated in chat_rooms - possible RLS issue')
-          toast.error("개설자만 수정할 수 있습니다.")
+          toast.error(getT().chat.ownerOnlyEdit)
           return
         }
 
-        toast.success("방 정보가 수정되었습니다!")
+        toast.success(getT().chat.roomUpdated)
         onSuccess(initialData.id, name.trim(), isOpenChat)
       } else {
         // 방과 내 멤버 행을 서버가 한 트랜잭션으로 만든다 (중간에 끊겨도 멤버 0명 방이 남지 않음, 방장 = 나)
@@ -96,14 +98,14 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
 
         if (authChangedSince(user.id)) return
         if (error) throw error
-        toast.success("채팅방이 생성되었습니다!")
+        toast.success(getT().chat.roomCreated)
         onSuccess(roomId as string, roomData.name, isOpenChat)
       }
       handleClose()
     } catch (err) {
       if (authChangedSince(user.id)) return
       console.error('Room action error:', err)
-      toast.error(`${isEditMode ? "수정" : "생성"} 실패: ` + userErrorMessage(err))
+      toast.error((isEditMode ? getT().chat.updateFailed : getT().chat.createFailed)(userErrorMessage(err)))
     } finally {
       setIsSubmitting(false)
     }
@@ -134,15 +136,15 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
           </div>
           <div>
             <DialogTitle className="text-lg font-bold text-white uppercase tracking-tight">
-              {isEditMode ? "Update Channel" : "Create Channel"}
+              {isEditMode ? t.chat.editRoomTitle : t.chat.createRoomTitle}
             </DialogTitle>
             <p className="text-[11px] text-amber-500/80 font-mono tracking-widest uppercase">
-              {isEditMode ? "Manage your community settings" : "Start a new conversation"}
+              {isEditMode ? t.chat.editRoomSubtitle : t.chat.createRoomSubtitle}
             </p>
           </div>
         </div>
         <button
-          aria-label="닫기"
+          aria-label={t.common.close}
           onClick={handleClose}
           className="p-2 hover:bg-white/5 rounded-xl text-white/60 hover:text-white transition-colors"
         >
@@ -153,7 +155,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Room Name */}
         <div className="space-y-1.5">
-          <label htmlFor={`${fieldId}-name`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">Channel Name</label>
+          <label htmlFor={`${fieldId}-name`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">{t.chat.roomName}</label>
           <div className="relative group">
             <div className="absolute inset-0 bg-amber-500/5 rounded-xl blur-sm group-focus-within:bg-amber-500/10 transition-all" />
             <input
@@ -162,7 +164,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
               maxLength={10}
               value={name}
               onChange={e => setName(e.target.value)}
-              placeholder="예: 서울노마드 (최대 10자)"
+              placeholder={t.chat.roomNamePlaceholder}
               className="relative w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
               autoFocus={!isEditMode}
             />
@@ -171,13 +173,13 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
 
         {/* Description */}
         <div className="space-y-1.5">
-          <label htmlFor={`${fieldId}-description`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">Mission / Description</label>
+          <label htmlFor={`${fieldId}-description`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">{t.chat.description}</label>
           <textarea
             id={`${fieldId}-description`}
             maxLength={100}
             value={description}
             onChange={e => setDescription(e.target.value)}
-            placeholder="어떤 이야기를 나누는 곳인가요? (최대 100자)"
+            placeholder={t.chat.descriptionPlaceholder}
             className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm h-24 resize-none"
           />
         </div>
@@ -185,14 +187,14 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
         {/* Tags */}
         <div className="space-y-1.5">
           <label htmlFor={`${fieldId}-tags`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1 flex items-center gap-1">
-            <Hash className="w-3 h-3" /> <span>Search Tags</span>
+            <Hash className="w-3 h-3" /> <span>{t.chat.tags}</span>
           </label>
           <input
             id={`${fieldId}-tags`}
             type="text"
             value={tags}
             onChange={e => setTags(e.target.value)}
-            placeholder="공백이나 쉼표로 구분 (예: 개발, 여행, 서울)"
+            placeholder={t.chat.tagsPlaceholder}
             className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
           />
         </div>
@@ -205,14 +207,14 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
               {isOpenChat ? <Globe className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             </div>
             <div>
-              <p className="text-xs font-bold text-white">{isEditMode ? (isOpenChat ? "Listed Lounge" : "Hidden Lounge") : (isOpenChat ? "Public Lounge" : "Private Group")}</p>
-              <p className="text-[11px] text-white/60 uppercase">{isEditMode ? (isOpenChat ? "Anyone can find & join" : "Current members only") : (isOpenChat ? "Everyone can join & search" : "Invite only channel")}</p>
+              <p className="text-xs font-bold text-white">{isEditMode ? (isOpenChat ? t.chat.listedLounge : t.chat.hiddenLounge) : (isOpenChat ? t.chat.publicLounge : t.chat.privateGroup)}</p>
+              <p className="text-[11px] text-white/60 uppercase">{isEditMode ? (isOpenChat ? t.chat.listedHint : t.chat.hiddenHint) : (isOpenChat ? t.chat.publicLoungeHint : t.chat.privateGroupHint)}</p>
             </div>
           </div>
           <button
             role="switch"
             aria-checked={isOpenChat}
-            aria-label={isEditMode ? "라운지 목록에 보이기" : "Public Lounge"}
+            aria-label={isEditMode ? t.chat.showInList : t.chat.publicLounge}
             type="button"
             onClick={() => setIsOpenChat(!isOpenChat)}
             className={`w-12 h-6 rounded-full transition-all relative ${isOpenChat ? "bg-amber-500" : "bg-slate-700"}`}
@@ -229,7 +231,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
             onClick={handleClose}
             className="flex-1 px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-widest transition-all"
           >
-            {isEditMode ? "Cancel" : "Abort"}
+            {t.common.cancel}
           </button>
           <button
             disabled={!name.trim() || isSubmitting}
@@ -238,9 +240,9 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
             {isSubmitting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : isEditMode ? (
-              <><Save className="w-4 h-4" /> <span>Save Changes</span></>
+              <><Save className="w-4 h-4" /> <span>{t.common.save}</span></>
             ) : (
-              <span>Initialize</span>
+              <span>{t.chat.create}</span>
             )}
           </button>
         </div>

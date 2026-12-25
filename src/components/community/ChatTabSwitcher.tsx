@@ -1,4 +1,5 @@
 import { MapPin, Users, Sparkles } from "lucide-react"
+import { useT } from "@/store/useLocale"
 
 interface ChatTabSwitcherProps {
   activeTab: 'city' | 'friends' | 'open'
@@ -11,6 +12,7 @@ interface ChatTabSwitcherProps {
 }
 
 export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }: ChatTabSwitcherProps) {
+  const t = useT()
   return (
     <div className="flex gap-2 p-1 bg-black/20 rounded-xl border border-white/5">
       <button
@@ -23,7 +25,7 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
         }`}
       >
         <MapPin className="w-3.5 h-3.5" />
-        CITY HUB
+        {t.chat.tabCity}
         {activeTab !== 'city' && unreadCounts.city > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900">
             {unreadCounts.city > 99 ? '99+' : unreadCounts.city}
@@ -40,7 +42,7 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
         }`}
       >
         <Users className="w-3.5 h-3.5" />
-        FRIENDS
+        {t.chat.tabFriends}
         {activeTab !== 'friends' && unreadCounts.friends > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900">
             {unreadCounts.friends > 99 ? '99+' : unreadCounts.friends}
@@ -57,7 +59,7 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
         }`}
       >
         <Sparkles className="w-3.5 h-3.5" />
-        OPEN
+        {t.chat.tabLounges}
         {activeTab !== 'open' && unreadCounts.open > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900">
             {unreadCounts.open > 99 ? '99+' : unreadCounts.open}

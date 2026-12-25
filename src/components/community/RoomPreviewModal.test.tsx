@@ -11,23 +11,23 @@ describe('RoomPreviewModal 방 종류별 문구 (BUG-06)', () => {
   it('라운지 목록에서 열면 공개 라운지 문구와 입장 버튼', async () => {
     const onJoin = vi.fn()
     render(<RoomPreviewModal isOpen onClose={vi.fn()} room={lounge} onJoin={onJoin} />)
-    expect(screen.getByText('Anonymous Public Lounge')).toBeInTheDocument()
-    expect(screen.getByText('About this lounge')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Establish Connection/ }))
+    expect(screen.getByText('익명 공개 라운지')).toBeInTheDocument()
+    expect(screen.getByText('라운지 소개')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /참여하기/ }))
     expect(onJoin).toHaveBeenCalledWith('l1', 'Lounge')
   })
 
   it('막혀야 함: 비공개 그룹의 정보 창에는 라운지·익명 문구가 없다', () => {
     render(<RoomPreviewModal isOpen onClose={vi.fn()} room={group} />)
-    expect(screen.getByText('Private Group')).toBeInTheDocument()
-    expect(screen.getByText('About this group')).toBeInTheDocument()
-    expect(screen.getByText('No mission statement provided for this group.')).toBeInTheDocument()
+    expect(screen.getByText('비공개 그룹')).toBeInTheDocument()
+    expect(screen.getByText('그룹 소개')).toBeInTheDocument()
+    expect(screen.getByText('아직 소개가 없어요')).toBeInTheDocument()
     expect(screen.queryByText(/Lounge|Anonymous/)).not.toBeInTheDocument()
   })
 
   it('막혀야 함: 이미 들어온 방(입장 동작 없음)에는 입장 버튼이 없다', () => {
     render(<RoomPreviewModal isOpen onClose={vi.fn()} room={lounge} />)
-    expect(screen.queryByRole('button', { name: /Establish Connection/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /참여하기/ })).not.toBeInTheDocument()
   })
 })
 

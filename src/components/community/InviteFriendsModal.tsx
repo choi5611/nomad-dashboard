@@ -7,6 +7,7 @@ import { userErrorMessage } from "@/utils/errorMessage"
 import type { Friend } from "@/types/friend"
 import { avatarSrc } from "@/utils/media"
 import { useCloseOnLogout, authChangedSince } from "@/hooks/useCloseOnLogout"
+import { getT, useT } from "@/store/useLocale"
 
 interface InviteFriendsModalProps {
   isOpen: boolean
@@ -25,6 +26,7 @@ export default function InviteFriendsModal({
   friends,
   onSuccess
 }: InviteFriendsModalProps) {
+  const t = useT()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [isInviting, setIsInviting] = useState(false)
@@ -63,13 +65,13 @@ export default function InviteFriendsModal({
       if (authChangedSince(userId)) return
       if (error) throw error
 
-      toast.success(`${inviteIds.length}명의 친구를 초대했습니다!`)
+      toast.success(getT().chat.invited(inviteIds.length))
       onSuccess()
       handleClose()
     } catch (err) {
       if (authChangedSince(userId)) return
       console.error('Invite error:', err)
-      toast.error("초대 실패: " + userErrorMessage(err))
+      toast.error(getT().chat.inviteFailed(userErrorMessage(err)))
     } finally {
       setIsInviting(false)
     }
@@ -95,11 +97,11 @@ export default function InviteFriendsModal({
             <UserPlus className="w-5 h-5" />
           </div>
           <div>
-            <DialogTitle className="text-lg font-bold text-white uppercase tracking-tight">Invite Nomads</DialogTitle>
-            <p className="text-[11px] text-indigo-400 font-mono tracking-widest uppercase">Expand your crew</p>
+            <DialogTitle className="text-lg font-bold text-white uppercase tracking-tight">{t.chat.inviteFriends}</DialogTitle>
+            <p className="text-[11px] text-indigo-400 font-mono tracking-widest uppercase">{t.chat.inviteSubtitle}</p>
           </div>
         </div>
-        <button aria-label="닫기" onClick={handleClose} className="p-2 hover:bg-white/5 rounded-xl text-white/60 hover:text-white transition-colors">
+        <button aria-label={t.common.close} onClick={handleClose} className="p-2 hover:bg-white/5 rounded-xl text-white/60 hover:text-white transition-colors">
           <X className="w-5 h-5" />
         </button>
       </div>
@@ -111,7 +113,7 @@ export default function InviteFriendsModal({
           type="text"
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
-          placeholder="Search nomads..."
+          placeholder={t.chat.searchFriends}
           className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus:border-indigo-500/50 transition-all"
         />
       </div>
@@ -121,7 +123,7 @@ export default function InviteFriendsModal({
         {filteredFriends.length === 0 ? (
           <div className="py-20 text-center opacity-30 flex flex-col items-center gap-3">
             <Users className="w-8 h-8" />
-            <p className="text-xs">초대할 수 있는 친구가 없습니다.</p>
+            <p className="text-xs">{t.chat.noInvitableFriends}</p>
           </div>
         ) : (
           filteredFriends.map(friend => (
@@ -159,7 +161,7 @@ export default function InviteFriendsModal({
           onClick={handleInvite}
           className="w-full py-3 bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2"
         >
-          {isInviting ? <Loader2 className="w-4 h-4 animate-spin" /> : `Send Invitations (${inviteIds.length})`}
+          {isInviting ? <Loader2 className="w-4 h-4 animate-spin" /> : t.chat.sendInvites(inviteIds.length)}
         </button>
       </div>
     </Dialog>

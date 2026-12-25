@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { dayBreakLabel } from './chatDate'
+import { useLocale } from '@/store/useLocale'
 
 // 기기 시간대 기준 (테스트도 로컬 시각으로 만든다)
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).toISOString()
@@ -19,5 +20,18 @@ describe('dayBreakLabel 채팅 날짜 구분선 (BUG-32)', () => {
 
   it('엣지: 올해가 아니면 연도까지', () => {
     expect(dayBreakLabel(at(2025, 12, 31), undefined, now)).toMatch(/^2025년 12월 31일/)
+  })
+})
+
+describe('dayBreakLabel 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await useLocale.getState().setLocale('ko')
+  })
+
+  it('되어야 함: 영어 화면이면 Today·Yesterday·영어 날짜 (ko-KR로 박혀 있지 않음)', async () => {
+    await useLocale.getState().setLocale('en')
+    expect(dayBreakLabel(at(2026, 12, 22, 0, 1), undefined, now)).toBe('Today')
+    expect(dayBreakLabel(at(2026, 12, 21, 23, 59), undefined, now)).toBe('Yesterday')
+    expect(dayBreakLabel(at(2026, 12, 20), undefined, now)).toBe('Sun, December 20')
   })
 })

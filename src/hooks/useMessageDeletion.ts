@@ -2,8 +2,9 @@ import { useCallback, useState } from "react"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { supabase } from "@/lib/supabase"
+import { getT } from "@/store/useLocale"
 
-// DB 함수(delete_own_message)가 원문 대신 넣는 문구와 같게
+// DB 함수(delete_own_message)가 원문 대신 넣는 문구와 같게 (저장된 값이라 번역하지 않음, 화면은 deleted_at을 보고 t.chat.deleted를 그림)
 const DELETED_CONTENT = '삭제된 메시지입니다'
 
 // 보낸 지 5분 안 내 메시지 삭제 + 삭제 상태 표시 (DM·방은 useMessages, 도시는 useCityChat)
@@ -23,7 +24,7 @@ export function useMessageDeletion() {
   const deleteMessage = useCallback(async (id: string) => {
     const { error } = await supabase.rpc('delete_own_message', { p_id: id })
     if (error) {
-      toast.error(`메시지를 삭제하지 못했어요: ${userErrorMessage(error)}`)
+      toast.error(getT().chat.deleteMessageFailed(userErrorMessage(error)))
       return
     }
     markDeleted(id, new Date().toISOString())

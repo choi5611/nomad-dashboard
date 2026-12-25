@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Trash2 } from "lucide-react"
 import ConfirmModal from "@/components/ui/ConfirmModal"
+import { useT } from "@/store/useLocale"
 
 interface DeletableBubbleProps {
   createdAt: string
@@ -13,6 +14,7 @@ const LONG_PRESS_MS = 500
 
 // 보낸 지 5분 안의 내 메시지: 데스크톱은 호버 버튼, 모바일은 길게 누르기(우클릭)로 삭제 확인창. 5분이 지나면 메뉴가 사라짐
 export default function DeletableBubble({ createdAt, onDelete, children }: DeletableBubbleProps) {
+  const t = useT()
   const [expired, setExpired] = useState(() => Date.now() - new Date(createdAt).getTime() >= DELETE_WINDOW_MS)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const pressTimer = useRef<number | undefined>(undefined)
@@ -67,8 +69,8 @@ export default function DeletableBubble({ createdAt, onDelete, children }: Delet
         {children}
         <button
           type="button"
-          aria-label="메시지 삭제"
-          title="삭제"
+          aria-label={t.chat.deleteMessage}
+          title={t.common.delete}
           onClick={() => setConfirmOpen(true)}
           className="absolute right-full top-1/2 -translate-y-1/2 mr-1 p-1 text-white/60 hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
         >
@@ -78,9 +80,10 @@ export default function DeletableBubble({ createdAt, onDelete, children }: Delet
       {/* 말풍선의 누르기 핸들러 밖에 둠 (확인창 자체는 body로 뜸) */}
       <ConfirmModal
         isOpen={confirmOpen}
-        title="메시지 삭제"
-        message="모든 사람에게서 이 메시지를 삭제할까요?"
-        confirmText="삭제"
+        title={t.chat.deleteMessage}
+        message={t.chat.deleteMessageConfirm}
+        confirmText={t.common.delete}
+        cancelText={t.common.cancel}
         onConfirm={onDelete}
         onClose={() => setConfirmOpen(false)}
       />

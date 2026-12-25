@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { useStore } from "@/store/useStore"
+import { getT } from "@/store/useLocale"
 import { useInfiniteMessages } from "./useInfiniteMessages"
 import { useMessageDeletion } from "./useMessageDeletion"
 import { fetchSenderProfile, isOwnAnonymousMessage } from "./messageSenders"
@@ -171,7 +172,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
 
     // MessageItem이 '[SYSTEM]' 접두 메시지를 시스템 공지로 렌더링하므로 위장 입력 차단
     if (content.trimStart().startsWith('[SYSTEM]')) {
-      toast.error("사용할 수 없는 메시지 형식입니다.")
+      toast.error(getT().chat.invalidFormat)
       return
     }
 
@@ -200,7 +201,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       console.error(`[Chat-Flow] Send Failed:`, err)
       // 1:1 권한 오류는 친구가 아닌 사이 (끊었거나 차단, 어느 쪽인지는 알 수 없음)
       const notFriend = chat.type === 'dm' && (err as { code?: unknown } | null)?.code === '42501'
-      toast.error(notFriend ? '친구에게만 메시지를 보낼 수 있어요' : `전송 실패: ${userErrorMessage(err)}`)
+      toast.error(notFriend ? getT().chat.friendsOnly : getT().chat.sendFailed(userErrorMessage(err)))
     } finally {
       pendingSendsRef.current--
       // 잡아 둔 내 메시지 풀기 (이 기기에서 보낸 것은 id가 같아 걸러지고, 다른 기기에서 보낸 것만 남음)
@@ -225,17 +226,17 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       if (deleteError) throw deleteError
       // RLS에 막히면 오류 없이 0행 (다른 멤버가 있는 방장)
       if (count === 0) {
-        toast.error("방장을 넘긴 뒤 나갈 수 있어요")
+        toast.error(getT().chat.transferBeforeLeave)
         return
       }
 
-      toast.success(chat.type === 'open' ? "라운지에서 퇴장했습니다." : "그룹에서 퇴장했습니다.")
+      toast.success(chat.type === 'open' ? getT().chat.leftLounge : getT().chat.leftGroup)
       // 나간 방의 안 읽음이 하단·헤더 합계에 남지 않게 (다시 열 수 없으니 여기서 지움)
       useStore.getState().resetUnread('room', chat.id)
       useStore.getState().fetchJoinedRooms(user.id)
       onBack()
     } catch (err) {
-      toast.error("나가지 못했어요: " + userErrorMessage(err))
+      toast.error(getT().chat.leaveFailed(userErrorMessage(err)))
     }
   }
 

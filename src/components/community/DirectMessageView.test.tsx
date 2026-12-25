@@ -157,32 +157,32 @@ describe('DirectMessageView 초대 버튼', () => {
 
   it('실명 그룹(group)에는 초대 버튼이 있다', async () => {
     await renderView(groupChat)
-    expect(screen.getByTitle('Invite Nomads')).toBeInTheDocument()
+    expect(screen.getByTitle('친구 초대')).toBeInTheDocument()
   })
 
   it('라운지(open)에는 초대 버튼이 없다 (동의 없이 익명 방에 넣지 않음)', async () => {
     await renderView({ type: 'open', id: 'l1', name: 'Lounge' })
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('# Lounge')
-    expect(screen.queryByTitle('Invite Nomads')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('친구 초대')).not.toBeInTheDocument()
   })
 
   it('초대 창에는 수락된 친구만 넘긴다 (보낸·받은 요청이 섞이면 묶음 초대 전체가 RLS로 실패)', async () => {
     await renderView(groupChat)
-    await userEvent.click(screen.getByTitle('Invite Nomads'))
+    await userEvent.click(screen.getByTitle('친구 초대'))
     expect(screen.getByText('invite-list:bob')).toBeInTheDocument()
   })
 
   it('DM에는 초대 버튼이 없다', async () => {
     await renderView({ type: 'dm', id: 'friend-1', name: 'Friend' })
-    expect(screen.queryByTitle('Invite Nomads')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('친구 초대')).not.toBeInTheDocument()
   })
 })
 
 describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
   const lounge: ChatInfo = { type: 'open', id: 'r1', name: 'Lounge' }
-  const leaveButton = () => screen.queryByTitle(/Leave Group|Exit Lounge/)
+  const leaveButton = () => screen.queryByTitle(/그룹 나가기|라운지 나가기/)
   const transferButton = () => screen.queryByTitle('방장 넘기기')
-  const deleteButton = () => screen.queryByTitle('방 삭제')
+  const deleteButton = () => screen.queryByTitle(/^(방|라운지) 삭제$/)
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -199,7 +199,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     expect(transferButton()).not.toBeInTheDocument()
     expect(deleteButton()).not.toBeInTheDocument()
     await userEvent.click(leaveButton()!)
-    expect(screen.getByText(/정말 이 채팅방을 나가시겠습니까/)).toBeInTheDocument()
+    expect(screen.getByText(/이 그룹에서 나갈까요/)).toBeInTheDocument()
   })
 
   it('다른 멤버가 있는 방장: 넘기기·삭제가 있고, 나가기는 확인창 대신 "방장을 넘긴 뒤" 안내', async () => {
@@ -208,7 +208,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     expect(deleteButton()).toBeInTheDocument()
     await userEvent.click(leaveButton()!)
     expect(toast.info).toHaveBeenCalledWith('방장을 넘긴 뒤 나갈 수 있어요')
-    expect(screen.queryByText(/정말 이 채팅방을 나가시겠습니까/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/이 그룹에서 나갈까요/)).not.toBeInTheDocument()
   })
 
   it('혼자 남은 방장: 나가기 자리에 방 삭제 (넘기기 없음)', async () => {
@@ -235,7 +235,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     await userEvent.click(deleteButton()!)
     expect(screen.getByText("'Server Name' 방을 삭제할까요? 멤버 3명 모두에게서 방이 사라지고, 지금까지 주고받은 메시지가 모두 삭제돼요. 삭제하면 되돌릴 수 없어요.")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '취소' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }))
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
 
     expect(h.rpc).toHaveBeenCalledWith('delete_room', { p_room_id: 'r1' })
     expect(toast.success).toHaveBeenCalledWith("'Server Name' 방을 삭제했어요")
@@ -283,7 +283,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     const onBack = vi.fn()
     await renderView(groupChat, onBack)
     await userEvent.click(deleteButton()!)
-    await userEvent.click(screen.getByRole('button', { name: '삭제하기' }))
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
     expect(toast.error).toHaveBeenCalledWith('삭제하지 못했어요: 방장만 방을 삭제할 수 있어요')
     expect(onBack).not.toHaveBeenCalled()
     expect(useStore.getState().unreadState.rooms.r1).toBe(3)
@@ -357,7 +357,7 @@ describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('방 정보를 불러오지 못했어요: 이 작업을 할 권한이 없어요'))
     expect(screen.queryByText(/room-info/)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByTitle('방 삭제'))
+    await userEvent.click(screen.getByTitle(/^(방|라운지) 삭제$/))
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
     expect(screen.queryByText(/방을 삭제할까요/)).not.toBeInTheDocument()
   })
@@ -376,10 +376,10 @@ describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
     h.rpc = vi.fn(async () => ({ data: null, error: { message: 'boom' } }))
     useStore.setState({ joinedRooms: [room({ created_by: 'me', is_open: true, is_anonymous: true })] })
     await renderView({ type: 'open', id: 'r1', name: 'Lounge' })
-    expect(screen.getByTitle(/Exit Lounge/)).toBeInTheDocument()
+    expect(screen.getByTitle(/라운지 나가기/)).toBeInTheDocument()
     expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByTitle('방 삭제'))
+    await userEvent.click(screen.getByTitle(/^(방|라운지) 삭제$/))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/^방 정보를 불러오지 못했어요: /)))
     expect(screen.queryByText(/라운지를 삭제할까요/)).not.toBeInTheDocument()
   })
@@ -387,14 +387,14 @@ describe('DirectMessageView 방 정보 (BUG-03, BUG-06, CH-07)', () => {
   it('엣지: 그룹은 인원 세기가 실패해도 보이는 멤버 수로', async () => {
     h.rpc = vi.fn(async () => ({ data: null, error: { message: 'boom' } }))
     await renderView(groupChat)
-    await userEvent.click(screen.getByTitle('방 삭제'))
+    await userEvent.click(screen.getByTitle(/^(방|라운지) 삭제$/))
     expect(screen.getByText(/멤버 2명 모두에게서/)).toBeInTheDocument()
   })
 
   it('엣지: 인원을 받기 전에는 방장을 "혼자"로 보지 않는다 (나가기·넘기기가 삭제로 바뀌지 않음)', async () => {
     h.rpc = vi.fn(() => new Promise(() => {})) // 인원 세기가 끝나지 않음
     await renderView(groupChat)
-    expect(screen.getByTitle(/Leave Group/)).toBeInTheDocument()
+    expect(screen.getByTitle(/그룹 나가기/)).toBeInTheDocument()
     expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
   })
 })
@@ -430,7 +430,7 @@ describe('DirectMessageView 혼자인 라운지 방장에게 누가 들어오면
     await flush()
     await flush()
     expect(screen.getByTitle('방장 넘기기')).toBeInTheDocument()
-    expect(screen.getByTitle(/Exit Lounge/)).toBeInTheDocument()
+    expect(screen.getByTitle(/라운지 나가기/)).toBeInTheDocument()
   })
 
   it('말이 없어도 30초마다 다시 센다 (혼자인 동안만)', async () => {

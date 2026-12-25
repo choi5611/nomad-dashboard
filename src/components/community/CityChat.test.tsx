@@ -1,8 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import type { CityMessage } from '@/types/city-chat'
 import { useStore } from '@/store/useStore'
+import { useLocale } from '@/store/useLocale'
 import CityChat from './CityChat'
 
 vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: vi.fn(), inView: false }) }))
@@ -33,7 +34,7 @@ describe('CityChat', () => {
 
   it('로그인 전에는 꺼진 입력창 대신 로그인 버튼 → 누르면 로그인 창 (UX-12)', () => {
     renderChat({ disabled: true, userId: undefined })
-    expect(screen.queryByPlaceholderText('Enter message...')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('메시지를 입력하세요')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '로그인하고 대화에 참여하기' }))
     expect(useStore.getState().isLoginModalOpen).toBe(true)
   })
@@ -87,5 +88,35 @@ describe('CityChat 차단한 사람 접기 (D-44)', () => {
   it('엣지: 차단한 사람이 없으면 접지 않는다', () => {
     renderChat({ messages: [msg('b', 'blocked', t(-1000))] })
     expect(screen.queryByText('차단한 사용자의 메시지')).toBeNull()
+  })
+})
+
+describe('CityChat 화면 언어 (D-56)', () => {
+  beforeAll(() => {
+    Element.prototype.scrollTo = vi.fn()
+  })
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('되어야 함: 영어로 바꾸면 접속자 줄·입력칸·날짜 구분선·삭제 표시가 영어로 (사용자가 쓴 글·이름은 그대로)', async () => {
+    const deleted = { ...msg('d', 'friend', t(-1_000)), deleted_at: t(-500), content: '삭제된 메시지입니다' }
+    renderChat({ onlineCount: 3, messages: [msg('m', 'friend', t(-2_000)), deleted] })
+    expect(screen.getByText('Seoul • 3명 접속 중')).toBeInTheDocument()
+
+    await act(() => useLocale.getState().setLocale('en'))
+    expect(screen.getByText('Seoul • 3 online')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Type a message')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeInTheDocument()
+    expect(screen.getByRole('separator', { name: 'Today' })).toBeInTheDocument()
+    expect(screen.getByText('This message was deleted')).toBeInTheDocument()
+    expect(screen.getByText('m 내용')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'friend' })).toHaveLength(2)
+  })
+
+  it('되어야 함: 로그인 전 버튼도 영어로', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    renderChat({ disabled: true, userId: undefined })
+    expect(screen.getByRole('button', { name: 'Log in to join the chat' })).toBeInTheDocument()
   })
 })

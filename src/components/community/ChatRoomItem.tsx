@@ -1,6 +1,7 @@
 import { useStore } from "@/store/useStore"
 import { Users, Pencil, Check, Sparkles } from "lucide-react"
 import type { ChatRoom } from "@/types/friend"
+import { useT } from "@/store/useLocale"
 
 // 개별 채팅방 아이템 컴포넌트
 interface ChatRoomItemProps {
@@ -22,6 +23,7 @@ export default function ChatRoomItem({
   setEditingRoomId,
   handleUpdateRoomName
 }: ChatRoomItemProps) {
+  const t = useT()
   const isEditing = editingRoomId === room.id
   // 셀렉터로 구독해야 부모가 다시 그리지 않아도 배지가 바뀐다
   const unreadCount = useStore((s) => s.unreadState.rooms[room.id] || 0)
@@ -57,13 +59,13 @@ export default function ChatRoomItem({
                   if (e.key === 'Enter') handleUpdateRoomName(room.id)
                   if (e.key === 'Escape') setEditingRoomId(null)
                 }}
-                placeholder="나에게만 보이는 이름"
-                aria-label="나에게만 보이는 방 이름"
+                placeholder={t.chat.privateNamePlaceholder}
+                aria-label={t.chat.privateNameLabel}
                 className="bg-white/10 border border-purple-500/50 rounded-lg px-2 py-1 text-sm text-white w-32 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/40 focus:border-purple-400"
                 autoFocus
               />
               <button
-                aria-label="방 이름 저장"
+                aria-label={t.chat.savePrivateName}
                 onClick={() => handleUpdateRoomName(room.id)}
                 className="p-1 hover:bg-green-500/20 rounded text-green-400"
               >
@@ -76,7 +78,7 @@ export default function ChatRoomItem({
                 <button
                   type="button"
                   onClick={openRoom}
-                  aria-label={unreadCount > 0 ? `${room.custom_name || room.name} (안 읽음 ${unreadCount})` : undefined}
+                  aria-label={unreadCount > 0 ? t.chat.unreadLabel(room.custom_name || room.name, unreadCount) : undefined}
                   className="block max-w-full truncate text-left uppercase after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500/50"
                 >
                   {room.custom_name || room.name}
@@ -84,8 +86,8 @@ export default function ChatRoomItem({
               </p>
               {/* 카카오톡처럼 멤버 누구나 자기 목록에서만 보이는 이름을 붙인다 (모두에게 보이는 이름은 방 설정 톱니에서 방장이) */}
               <button
-                aria-label="나에게만 보이는 방 이름 수정"
-                title="나에게만 보이는 방 이름 수정"
+                aria-label={t.chat.editPrivateName}
+                title={t.chat.editPrivateName}
                 onClick={() => {
                   setEditingRoomId(room.id)
                   setEditingName(room.custom_name || room.name)
@@ -98,7 +100,7 @@ export default function ChatRoomItem({
             </div>
           )}
           <p className="text-[11px] text-white/50 uppercase font-mono">
-            <span>{isLounge ? 'Public Lounge' : 'Private Group'}</span>
+            <span>{isLounge ? t.chat.anonLounge : t.chat.privateGroup}</span>
           </p>
         </div>
       </div>

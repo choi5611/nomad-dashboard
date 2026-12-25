@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { getFlagEmoji, countryLabel, countryHistory } from './city-chat'
+import { useLocale } from '@/store/useLocale'
 
 describe('getFlagEmoji', () => {
   it('두 글자 국가 코드는 국기 (소문자도)', () => {
@@ -49,5 +50,25 @@ describe('countryHistory', () => {
 
   it('엣지: 접속 국가가 비었는데 가입 국가만 있으면 가입 국가를 보여 줌', () => {
     expect(countryHistory({ ...base, country_code: null })).toBe('가입 국가: 대한민국')
+  })
+})
+
+describe('countryLabel·countryHistory 화면 언어 (D-56)', () => {
+  afterEach(async () => {
+    await useLocale.getState().setLocale('ko')
+  })
+
+  it('되어야 함: 영어 화면이면 문구와 나라 이름이 영어로 (같은 함수 이름·인자)', async () => {
+    await useLocale.getState().setLocale('en')
+    expect(countryLabel('TH')).toBe('Connected from: Thailand')
+    expect(countryHistory({ country_code: 'KR', signup_country: 'CN', country_changes: 1, created_at: '2026-12-23T00:00:00+00:00' }))
+      .toBe('Signed up in: China (recorded since 2026-12-24) · Country changed once')
+  })
+
+  it('회귀: 한국어로 되돌리면 다시 한국어 나라 이름 (언어별로 따로 만든 이름표를 섞지 않음)', async () => {
+    await useLocale.getState().setLocale('en')
+    countryLabel('TH')
+    await useLocale.getState().setLocale('ko')
+    expect(countryLabel('TH')).toBe('접속 국가: 태국')
   })
 })

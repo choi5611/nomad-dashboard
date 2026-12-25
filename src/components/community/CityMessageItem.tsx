@@ -5,6 +5,7 @@ import { getFlagEmoji, countryLabel } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
 import { avatarSrc } from "@/utils/media"
 import { ReportButton } from "./ReportDialog"
+import { getLocale, useT } from "@/store/useLocale"
 
 interface CityMessageItemProps {
   message: CityMessage
@@ -16,6 +17,7 @@ interface CityMessageItemProps {
 
 // 목록이 다시 그려져도 바뀐 메시지만 다시 그린다 (PERF-10)
 export default memo(function CityMessageItem({ message, isOwn, onProfileClick, onDelete, animate = false }: CityMessageItemProps) {
+  const t = useT()
   // 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)
   const countryCode = message.profiles?.country_code ?? ""
   const flag = getFlagEmoji(countryCode)
@@ -32,7 +34,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
       <img
         src={avatarSrc(message.profiles?.avatar_url, message.author_id)}
         className="w-8 h-8 rounded-lg border border-white/10 bg-slate-800 cursor-pointer hover:ring-2 hover:ring-cyan-500/50 transition-all"
-        alt="Avatar"
+        alt={t.chat.avatar}
         onClick={openProfile}
       />
       <div className={`max-w-[75%] flex flex-col ${isOwn ? 'items-end' : ''}`}>
@@ -44,11 +46,11 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
               </span>
             )}
             <span className="text-cyan-400/80 font-mono font-bold tracking-tighter uppercase">
-              Signal
+              {t.chat.signalTag}
             </span>
             {/* Tooltip */}
             <div className="absolute bottom-full left-0 mb-2 hidden group-hover:block bg-slate-800 text-[11px] text-cyan-300 px-2 py-1 rounded border border-cyan-500/30 whitespace-nowrap z-50">
-              접속 국가 (IP 기준, 정확하지 않을 수 있음)
+              {t.chat.countryTooltip}
             </div>
           </div>
           {/* 이름은 버튼: 키보드로도 프로필을 열게 (A11Y-02, 사진은 같은 동작이라 마우스용으로만) */}
@@ -57,17 +59,17 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
             onClick={openProfile}
             className="text-[11px] font-bold text-white/50 hover:text-white uppercase tracking-widest pl-1 transition-colors"
           >
-            {message.profiles?.username || 'Unknown'}
+            {message.profiles?.username || t.chat.unknownUser}
           </button>
           <span className="text-[11px] text-white/50 font-mono">
-            {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {message.pending ? t.chat.sending : new Date(message.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}
           </span>
           {/* 남의 메시지 신고: 마우스가 있는 기기에서만 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
           {!isOwn && !message.deleted_at && (
             <ReportButton
               targetType="city_message"
               targetId={message.id}
-              aria-label="메시지 신고"
+              aria-label={t.chat.reportMessage}
               className="p-1 text-white/50 hover:text-red-400 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 focus-visible:opacity-100"
             >
               <Flag className="w-3.5 h-3.5" />
@@ -81,7 +83,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
               ? 'bg-cyan-500/20 text-cyan-50 border border-cyan-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border border-white/10 rounded-tl-none'
           }`}>
-            {message.deleted_at ? <span className="italic text-white/60">삭제된 메시지입니다</span> : message.content}
+            {message.deleted_at ? <span className="italic text-white/60">{t.chat.deleted}</span> : message.content}
           </div>
         </DeletableBubble>
       </div>

@@ -4,6 +4,7 @@ import MessageItem from "./MessageItem"
 import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
 import { dayBreakLabel } from "@/utils/chatDate"
+import { useT } from "@/store/useLocale"
 import type { DMMessage } from "@/types/message"
 import type { RefObject } from "react"
 
@@ -23,7 +24,7 @@ interface MessageListProps {
   blockedIds?: ReadonlySet<string> // 그룹방에서만: 내가 차단한 사람의 메시지는 접는다 (익명 라운지는 숨기지 않음)
 }
 
-const senderName = (m: DMMessage) => (m.is_anonymous ? m.nickname : m.sender?.username || m.nickname) || "알 수 없음"
+const senderName = (m: DMMessage) => (m.is_anonymous ? m.nickname : m.sender?.username || m.nickname)
 
 export default function MessageList({
   messages,
@@ -40,6 +41,7 @@ export default function MessageList({
   onDeleteMessage,
   blockedIds
 }: MessageListProps) {
+  const t = useT()
   // 목록을 연 뒤에 온 메시지만 등장 애니메이션·스크린리더 안내 (기록·위로 불러온 옛 메시지는 조용히)
   const [openedAt] = useState(() => Date.now())
   const isNew = (m: DMMessage) => new Date(m.created_at).getTime() > openedAt
@@ -48,14 +50,14 @@ export default function MessageList({
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
     ? lastIncoming.content.startsWith('[SYSTEM]')
       ? lastIncoming.content.replace('[SYSTEM]', '').trim()
-      : `${senderName(lastIncoming)}: ${lastIncoming.content}`
+      : `${senderName(lastIncoming) || t.chat.unknownUser}: ${lastIncoming.content}`
     : ""
 
   return (
     <>
       {isReconnecting && (
         <p role="status" className="px-4 py-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
-          연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요
+          {t.chat.reconnecting}
         </p>
       )}
       {/* 새 메시지를 스크린리더가 읽는다 (A11Y-05). 목록 전체를 role="log"로 하면 위로 불러온 옛 메시지까지 읽어서 마지막 한 개만 */}
@@ -68,7 +70,7 @@ export default function MessageList({
         {loading ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 text-white/50">
             <Loader2 className="w-6 h-6 animate-spin" />
-            <p className="text-[11px] font-mono">SYNCHRONIZING STREAM...</p>
+            <p className="text-[11px] font-mono">{t.chat.loadingMessages}</p>
           </div>
         ) : (
           <>
@@ -77,7 +79,7 @@ export default function MessageList({
               {isFetchingNextPage && (
                 <div className="flex items-center gap-2 text-white/50 text-xs">
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  <span>Loading...</span>
+                  <span>{t.chat.loadingOlder}</span>
                 </div>
               )}
             </div>
@@ -112,7 +114,7 @@ export default function MessageList({
             className="pointer-events-auto flex items-center gap-2 px-4 py-2 bg-cyan-500 text-white rounded-full shadow-lg shadow-cyan-500/20 text-xs font-bold animate-bounce"
           >
             <ArrowDown className="w-3 h-3" />
-            New Message
+            {t.chat.newMessage}
           </button>
         </div>
       )}

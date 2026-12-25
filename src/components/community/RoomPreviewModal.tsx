@@ -1,6 +1,7 @@
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { X, Sparkles, Hash, ArrowRight, Info } from "lucide-react"
 import type { ChatRoom } from "@/types/friend"
+import { useT } from "@/store/useLocale"
 
 interface RoomPreviewModalProps {
   isOpen: boolean
@@ -11,9 +12,13 @@ interface RoomPreviewModalProps {
 }
 
 export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: RoomPreviewModalProps) {
+  const t = useT()
   if (!isOpen || !room) return null
-  // 비공개 그룹의 정보 창에 라운지 문구가 뜨지 않게 (BUG-06)
-  const kind = room.is_open ? "lounge" : "group"
+  // 비공개 그룹의 정보 창에 라운지 문구가 뜨지 않게 (BUG-06). 숨긴 라운지(익명·목록에 없음)도 라운지
+  const isLounge = room.is_open || room.is_anonymous
+  const kindLabel = room.is_anonymous
+    ? room.is_open ? t.chat.anonPublicLounge : t.chat.anonHiddenLounge
+    : room.is_open ? t.chat.publicLounge : t.chat.privateGroup
 
   return (
     <Dialog
@@ -24,7 +29,7 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
       <div className="h-32 bg-gradient-to-br from-amber-500/20 via-slate-900 to-slate-900 relative">
         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
         <button
-          aria-label="닫기"
+          aria-label={t.common.close}
           onClick={onClose}
           className="absolute top-4 right-4 p-2 bg-black/20 hover:bg-black/40 rounded-full text-white/50 hover:text-white transition-all backdrop-blur-md"
         >
@@ -47,7 +52,7 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
             </DialogTitle>
           </div>
           <p className="text-xs text-white/60 font-medium">
-            {room.is_anonymous ? "Anonymous " : ""}{room.is_open ? "Public Lounge" : "Private Group"}
+            {kindLabel}
           </p>
         </div>
 
@@ -55,10 +60,10 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
         <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
           <div className="flex items-center gap-2 mb-2 text-amber-500/80">
             <Info className="w-3 h-3" />
-            <span className="text-[11px] font-bold uppercase tracking-widest">About this {kind}</span>
+            <span className="text-[11px] font-bold uppercase tracking-widest">{isLounge ? t.chat.aboutLounge : t.chat.aboutGroup}</span>
           </div>
           <p className="text-sm text-white/70 leading-relaxed font-medium">
-            {room.description || `No mission statement provided for this ${kind}.`}
+            {room.description || t.chat.noDescription}
           </p>
         </div>
 
@@ -79,7 +84,7 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
             onClick={() => onJoin(room.id, room.name)}
             className="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black text-sm uppercase tracking-[0.2em] rounded-2xl shadow-[0_10px_30px_rgba(245,158,11,0.3)] transition-all flex items-center justify-center gap-2 group"
           >
-            Establish Connection
+            {t.chat.join}
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </button>
         )}

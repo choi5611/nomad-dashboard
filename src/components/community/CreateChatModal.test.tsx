@@ -71,7 +71,7 @@ describe('CreateChatModal 만들기: 방과 내 멤버 행을 서버 함수 한 
   it('라운지(기본): create_chat_room 한 번, 방·멤버를 직접 insert하지 않는다 (끊겨도 멤버 0명 방이 안 남음)', async () => {
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
 
     expect(h.rpcs).toEqual([['create_chat_room', { p_name: 'Lounge', p_description: null, p_tags: [], p_is_lounge: true }]])
     expect(h.queries).toEqual([])
@@ -81,8 +81,8 @@ describe('CreateChatModal 만들기: 방과 내 멤버 행을 서버 함수 한 
   it('비공개 그룹(토글 끔): p_is_lounge=false (실명 그룹)', async () => {
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Crew')
-    await user.click(screen.getByRole('switch', { name: 'Public Lounge' }))
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('switch', { name: '공개 라운지' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
 
     expect(h.rpcs).toEqual([['create_chat_room', expect.objectContaining({ p_name: 'Crew', p_is_lounge: false })]])
     expect(onSuccess).toHaveBeenCalledWith('new-room', 'Crew', false)
@@ -93,7 +93,7 @@ describe('CreateChatModal 만들기: 방과 내 멤버 행을 서버 함수 한 
     await user.type(screen.getByPlaceholderText(/서울노마드/), '  Lounge  ')
     await user.type(screen.getByPlaceholderText(/어떤 이야기/), '  Desc  ')
     await user.type(screen.getByPlaceholderText(/공백이나 쉼표/), '#dev, travel  #서울')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
 
     expect(h.rpcs[0][1]).toEqual({ p_name: 'Lounge', p_description: 'Desc', p_tags: ['dev', 'travel', '서울'], p_is_lounge: true })
   })
@@ -119,7 +119,7 @@ describe('CreateChatModal 만들기 실패 문구', () => {
     h.insertError = err
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
 
     expect(toast.error).toHaveBeenCalledWith(expected)
     expect(h.queries).toEqual([])
@@ -151,7 +151,7 @@ describe('CreateChatModal 편집: 익명 여부는 못 바꾸고 라운지만 �
   it('실명 그룹 저장: UPDATE에 is_open이 없고 name·description·tags만', async () => {
     const { user } = renderModal(group)
     await editFields(user)
-    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    await user.click(screen.getByRole('button', { name: /저장/ }))
 
     const update = firstOp('chat_rooms', 'update')
     expect(update?.ops[0][1]).toEqual({ name: 'New Name', description: 'Desc', tags: ['dev', 'travel'] })
@@ -165,9 +165,9 @@ describe('CreateChatModal 편집: 익명 여부는 못 바꾸고 라운지만 �
 
     await editFields(user)
     await user.click(toggle)
-    expect(screen.getByText('Hidden Lounge')).toBeInTheDocument()
-    expect(screen.queryByText('Private Group')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    expect(screen.getByText('숨긴 라운지')).toBeInTheDocument()
+    expect(screen.queryByText('비공개 그룹')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /저장/ }))
 
     expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({
       name: 'New Name',
@@ -183,7 +183,7 @@ describe('CreateChatModal 편집: 익명 여부는 못 바꾸고 라운지만 �
     expect(toggle).toHaveAttribute('aria-checked', 'false')
 
     await user.click(toggle)
-    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    await user.click(screen.getByRole('button', { name: /저장/ }))
     expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({ name: 'Lounge', description: null, tags: [], is_open: true })
   })
 })
@@ -200,7 +200,7 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
     const name = screen.getByPlaceholderText(/서울노마드/)
     await user.clear(name)
     await user.type(name, 'New Name')
-    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    await user.click(screen.getByRole('button', { name: /저장/ }))
 
     expect(firstOp('chat_rooms', 'update')?.ops[0][1]).toEqual({ name: 'New Name', description: null, tags: [] })
     expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
@@ -209,7 +209,7 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
 
   it('엣지: 이름을 안 바꾸고 저장해도 room_members는 건드리지 않는다', async () => {
     const { user } = renderModal({ ...group, custom_name: null })
-    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    await user.click(screen.getByRole('button', { name: /저장/ }))
     expect(firstOp('chat_rooms', 'update')).toBeDefined()
     expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
   })
@@ -218,7 +218,7 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
     h.rpcs = []
     const { user } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
     expect(h.queries.filter((q) => q.table === 'room_members')).toEqual([])
     expect(h.rpcs[0][1]).not.toHaveProperty('custom_name')
   })
@@ -227,13 +227,13 @@ describe('CreateChatModal 편집: 방장의 나에게만 보이는 이름(custom
 describe('CreateChatModal dialog (A11Y-01)', () => {
   it('만들기 창은 이름 칸에 바로 포커스, 수정 창은 창에 포커스 (각각 이름이 붙은 dialog)', () => {
     const { unmount } = render(<CreateChatModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />)
-    expect(screen.getByRole('dialog', { name: 'Create Channel' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '채팅방 만들기' })).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/서울노마드/)).toHaveFocus()
     unmount()
 
     const room: ChatRoom = { id: 'g1', name: 'Team', is_open: false, is_anonymous: false, description: null, tags: [] }
     render(<CreateChatModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} initialData={room} />)
-    expect(screen.getByRole('dialog', { name: 'Update Channel' })).toHaveFocus()
+    expect(screen.getByRole('dialog', { name: '방 정보 수정' })).toHaveFocus()
   })
 })
 
@@ -245,7 +245,7 @@ describe('CreateChatModal 공개 토글은 스위치 (A11Y-09)', () => {
 
   it('누르거나 Space·Enter를 누를 때마다 aria-checked가 바뀌고 Tab으로 갈 수 있다', async () => {
     const { user } = renderModal()
-    const toggle = screen.getByRole('switch', { name: 'Public Lounge' })
+    const toggle = screen.getByRole('switch', { name: '공개 라운지' })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
 
     await user.click(toggle)
@@ -263,15 +263,15 @@ describe('CreateChatModal 공개 토글은 스위치 (A11Y-09)', () => {
 describe('CreateChatModal 입력칸 이름 (label 연결)', () => {
   it('방 이름·설명·태그 칸을 라벨 글자로 찾을 수 있다 (스크린리더가 칸 이름을 읽음)', () => {
     renderModal()
-    expect(screen.getByLabelText('Channel Name')).toBe(screen.getByPlaceholderText(/서울노마드/))
-    expect(screen.getByLabelText('Mission / Description')).toBe(screen.getByPlaceholderText(/어떤 이야기/))
-    expect(screen.getByLabelText('Search Tags')).toBe(screen.getByPlaceholderText(/공백이나 쉼표/))
+    expect(screen.getByLabelText('방 이름')).toBe(screen.getByPlaceholderText(/서울노마드/))
+    expect(screen.getByLabelText('설명')).toBe(screen.getByPlaceholderText(/어떤 이야기/))
+    expect(screen.getByLabelText('검색 태그')).toBe(screen.getByPlaceholderText(/공백이나 쉼표/))
   })
 
   it('엣지: 창이 두 개 그려져도 라벨이 각자 자기 칸을 가리킨다 (id가 겹치지 않음)', () => {
     renderModal()
     renderModal({ id: 'g1', name: 'Crew', is_open: false, is_anonymous: false, tags: [] })
-    const names = screen.getAllByLabelText('Channel Name') as HTMLInputElement[]
+    const names = screen.getAllByLabelText('방 이름') as HTMLInputElement[]
     expect(names).toHaveLength(2)
     expect(names[0]).not.toBe(names[1])
     expect(names.map((n) => n.value)).toEqual(['', 'Crew'])
@@ -323,7 +323,7 @@ describe('CreateChatModal 창이 열린 채 로그아웃 (다른 탭·세션 만
     holdResponse()
     const { user, onSuccess, onClose } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
     expect(h.rpcs).toHaveLength(1)
 
     act(() => useAuth.setState({ user: null }))
@@ -341,7 +341,7 @@ describe('CreateChatModal 창이 열린 채 로그아웃 (다른 탭·세션 만
     h.insertError = { code: '42501', message: 'permission denied' }
     const { user, onSuccess } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
     act(() => useAuth.setState({ user: null }))
     await act(async () => release())
 
@@ -353,7 +353,7 @@ describe('CreateChatModal 창이 열린 채 로그아웃 (다른 탭·세션 만
   it('엣지: 수정 요청 중 다른 계정으로 바뀌면 결과를 버린다 (앞사람 기준 성공 처리·알림 없음)', async () => {
     holdResponse()
     const { user, onSuccess } = renderModal({ id: 'g1', name: 'Crew', is_open: false, is_anonymous: false, tags: [] })
-    await user.click(screen.getByRole('button', { name: /Save Changes/ }))
+    await user.click(screen.getByRole('button', { name: /저장/ }))
     act(() => useAuth.setState({ user: { id: 'other' } as User }))
     await act(async () => release())
 
@@ -365,11 +365,11 @@ describe('CreateChatModal 창이 열린 채 로그아웃 (다른 탭·세션 만
     holdResponse()
     const { user, onSuccess, onClose } = renderModal()
     await user.type(screen.getByPlaceholderText(/서울노마드/), 'Lounge')
-    await user.click(screen.getByRole('button', { name: 'Initialize' }))
+    await user.click(screen.getByRole('button', { name: '만들기' }))
     await act(async () => release())
 
     expect(onSuccess).toHaveBeenCalledWith('new-room', 'Lounge', true)
-    expect(toast.success).toHaveBeenCalledWith('채팅방이 생성되었습니다!')
+    expect(toast.success).toHaveBeenCalledWith('채팅방을 만들었어요')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

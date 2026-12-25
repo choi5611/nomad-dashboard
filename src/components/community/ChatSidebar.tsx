@@ -13,6 +13,8 @@ import CityChat from "./CityChat"
 import OpenChatRoomList from "./OpenChatRoomList"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useBlocks } from "@/hooks/useBlocks"
+import { useNameLocale, useT } from "@/store/useLocale"
+import { cityLabel } from "@/utils/cityNames"
 
 export default function ChatSidebar() {
   // 쓰는 값만 구독: 스토어 전체를 구독하면 지구본을 돌릴 때마다(lastInteraction) 채팅 화면 전체가 다시 그려진다 (PERF-11)
@@ -37,6 +39,8 @@ export default function ChatSidebar() {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { blockedIds } = useBlocks()
+  const t = useT()
+  useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
 
   // 도시 채팅 훅 — 채팅을 열었을 때만 기록·접속자·실시간을 받는다 (PERF-12, 도시 안 읽음은 useRealtimeSync가 따로 셈)
   const { 
@@ -108,10 +112,10 @@ export default function ChatSidebar() {
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-cyan-400 animate-pulse" />
                 <h2 className="text-lg font-bold text-white tracking-widest uppercase">
-                  Terminal
+                  {t.chat.title}
                 </h2>
               </div>
-              <button aria-label="채팅 닫기" onClick={closeChat} className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors">
+              <button aria-label={t.chat.closeChat} onClick={closeChat} className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -123,7 +127,7 @@ export default function ChatSidebar() {
               onTabChange={handleTabChange}
             />
             <p className="text-[11px] text-cyan-400/80 font-mono tracking-tighter truncate">
-              {selectedCity?.name.toUpperCase()} TERMINAL
+              {selectedCity && t.chat.cityTag(selectedCity.name.toUpperCase())}
             </p>
           </div>
 
@@ -138,7 +142,7 @@ export default function ChatSidebar() {
             ) : activeTab === 'city' ? (
               <CityChat
                 key={selectedCity?.name}
-                cityName={selectedCity?.name || ''}
+                cityName={selectedCity ? cityLabel(selectedCity) : ''}
                 messages={messages}
                 onlineCount={onlineCount}
                 isReconnecting={isReconnecting}

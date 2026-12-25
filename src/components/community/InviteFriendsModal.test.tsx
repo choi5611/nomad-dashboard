@@ -60,14 +60,14 @@ describe('InviteFriendsModal', () => {
     render(<InviteFriendsModal {...props} friends={[friend('bob'), friend('carol')]} onClose={onClose} onSuccess={onSuccess} />)
     await userEvent.click(screen.getByText('bob'))
     await userEvent.click(screen.getByText('carol'))
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (2)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (2)' }))
 
     expect(h.upserts).toEqual([{
       table: 'room_members',
       rows: [{ room_id: 'r1', user_id: 'bob' }, { room_id: 'r1', user_id: 'carol' }],
       opts: { onConflict: 'room_id,user_id', ignoreDuplicates: true },
     }])
-    expect(toast.success).toHaveBeenCalledWith('2명의 친구를 초대했습니다!')
+    expect(toast.success).toHaveBeenCalledWith('친구 2명을 초대했어요')
     expect(onSuccess).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
   })
@@ -77,17 +77,17 @@ describe('InviteFriendsModal', () => {
     await userEvent.click(screen.getByText('bob'))
     await userEvent.click(screen.getByText('carol'))
     rerender(<InviteFriendsModal {...props} friends={[friend('carol')]} onClose={vi.fn()} onSuccess={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (1)' }))
 
     expect(h.upserts[0].rows).toEqual([{ room_id: 'r1', user_id: 'carol' }])
-    expect(toast.success).toHaveBeenCalledWith('1명의 친구를 초대했습니다!')
+    expect(toast.success).toHaveBeenCalledWith('친구 1명을 초대했어요')
   })
 
   it('막혀야 함: 고른 친구가 모두 목록에서 빠지면 보낼 수 없다', async () => {
     const { rerender } = render(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={vi.fn()} onSuccess={vi.fn()} />)
     await userEvent.click(screen.getByText('bob'))
     rerender(<InviteFriendsModal {...props} friends={[]} onClose={vi.fn()} onSuccess={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Send Invitations (0)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '초대하기 (0)' })).toBeDisabled()
   })
 
   it('막혀야 함: 서버가 거부하면 오류 토스트, 창은 닫지 않는다', async () => {
@@ -96,7 +96,7 @@ describe('InviteFriendsModal', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
     await userEvent.click(screen.getByText('bob'))
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (1)' }))
 
     expect(toast.error).toHaveBeenCalledWith('초대 실패: 이 작업을 할 권한이 없어요')
     expect(onClose).not.toHaveBeenCalled()
@@ -108,14 +108,14 @@ describe('InviteFriendsModal dialog (A11Y-01)', () => {
   it('이름이 붙은 dialog, Esc로 닫으면 고른 친구를 비워 다음에 다시 열 때 남지 않는다', async () => {
     const onClose = vi.fn()
     const { rerender } = render(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
-    expect(screen.getByRole('dialog', { name: 'Invite Nomads' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '친구 초대' })).toBeInTheDocument()
     await userEvent.click(screen.getByText('bob'))
     await userEvent.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledTimes(1)
 
     rerender(<InviteFriendsModal {...props} isOpen={false} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
     rerender(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Send Invitations (0)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '초대하기 (0)' })).toBeDisabled()
   })
 })
 
@@ -148,7 +148,7 @@ describe('InviteFriendsModal 창이 열린 채 로그아웃 (다른 탭·세션 
     act(() => useAuth.setState({ user: me }))
     rerender(<InviteFriendsModal {...props} isOpen={false} friends={[friend('bob')]} onClose={onClose} onSuccess={onSuccess} />)
     rerender(<InviteFriendsModal {...props} friends={[friend('bob')]} onClose={onClose} onSuccess={onSuccess} />)
-    expect(screen.getByRole('button', { name: 'Send Invitations (0)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '초대하기 (0)' })).toBeDisabled()
   })
 
   it('막혀야 함: 로그인이 유지되면(다른 상태 변화) 닫지 않는다', () => {
@@ -170,7 +170,7 @@ describe('InviteFriendsModal 창이 열린 채 로그아웃 (다른 탭·세션 
     holdResponse()
     const { onClose, onSuccess } = setup()
     await userEvent.click(screen.getByText('bob'))
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (1)' }))
     expect(h.upserts).toHaveLength(1)
 
     act(() => useAuth.setState({ user: null }))
@@ -186,7 +186,7 @@ describe('InviteFriendsModal 창이 열린 채 로그아웃 (다른 탭·세션 
     h.error = { code: '42501', message: 'new row violates row-level security policy for table "room_members"' }
     setup()
     await userEvent.click(screen.getByText('bob'))
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (1)' }))
     act(() => useAuth.setState({ user: null }))
     await act(async () => release())
     expect(toast.error).not.toHaveBeenCalled()
@@ -197,7 +197,7 @@ describe('InviteFriendsModal 창이 열린 채 로그아웃 (다른 탭·세션 
     holdResponse()
     const { onSuccess } = setup()
     await userEvent.click(screen.getByText('bob'))
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (1)' }))
     act(() => useAuth.setState({ user: { id: 'other' } as User }))
     await act(async () => release())
     expect(toast.success).not.toHaveBeenCalled()
@@ -208,9 +208,9 @@ describe('InviteFriendsModal 창이 열린 채 로그아웃 (다른 탭·세션 
     holdResponse()
     const { onClose, onSuccess } = setup()
     await userEvent.click(screen.getByText('bob'))
-    await userEvent.click(screen.getByRole('button', { name: 'Send Invitations (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '초대하기 (1)' }))
     await act(async () => release())
-    expect(toast.success).toHaveBeenCalledWith('1명의 친구를 초대했습니다!')
+    expect(toast.success).toHaveBeenCalledWith('친구 1명을 초대했어요')
     expect(onSuccess).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
   })

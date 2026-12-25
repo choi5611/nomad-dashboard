@@ -5,6 +5,7 @@ import DeletableBubble from "./DeletableBubble"
 import { isAllowedAvatarUrl } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import { ReportButton } from "./ReportDialog"
+import { getLocale, useT } from "@/store/useLocale"
 
 interface MessageItemProps {
   message: DMMessage
@@ -16,7 +17,8 @@ interface MessageItemProps {
 
 // 목록이 다시 그려져도 바뀐 메시지만 다시 그린다 (PERF-10)
 export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelete, animate = false }: MessageItemProps) {
-  // [SYSTEM] 메시지 처리
+  const t = useT()
+  // [SYSTEM] 메시지 처리 (DB가 저장한 문구라 번역하지 않음)
   if (message.content.startsWith('[SYSTEM]')) {
     return (
       <div className={`flex justify-center my-4 ${animate ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2' : ''}`}>
@@ -31,7 +33,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
   // 익명(라운지) 메시지는 실명 프로필을 절대 사용하지 않는다
   // (히스토리 쿼리가 sender를 join해 오므로, 여기서 걸러야 실명 아바타/국가가 노출되지 않음)
   const senderProfile = message.is_anonymous ? null : (message.sender || message.profiles)
-  const username = senderProfile?.username || message.nickname || 'Unknown'
+  const username = senderProfile?.username || message.nickname || t.chat.unknownUser
   const avatarUrl = senderProfile?.avatar_url
   const countryCode = senderProfile?.country_code
   // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음
@@ -61,7 +63,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
             <ReportButton
               targetType="direct_message"
               targetId={message.id}
-              aria-label="메시지 신고"
+              aria-label={t.chat.reportMessage}
               className="p-1 text-white/50 hover:text-red-400 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 focus-visible:opacity-100"
             >
               <Flag className="w-3.5 h-3.5" />
@@ -79,11 +81,11 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
                 : 'bg-gradient-to-br from-indigo-500/20 to-blue-600/20 text-indigo-50 border-indigo-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border-white/10 rounded-tl-none'
           }`}>
-            {message.deleted_at ? <span className="italic text-white/60">삭제된 메시지입니다</span> : message.content}
+            {message.deleted_at ? <span className="italic text-white/60">{t.chat.deleted}</span> : message.content}
           </div>
         </DeletableBubble>
         <span className="text-[11px] text-white/50 font-mono mt-1 px-1">
-          {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {message.pending ? t.chat.sending : new Date(message.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>
     </div>

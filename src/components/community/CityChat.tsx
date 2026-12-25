@@ -3,6 +3,7 @@ import { Send, Loader2, ArrowDown, LogIn } from "lucide-react"
 import { useScrollBehavior } from "@/hooks/useScrollBehavior"
 import { useStore } from "@/store/useStore"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
+import { useT } from "@/store/useLocale"
 import { dayBreakLabel } from "@/utils/chatDate"
 import CityMessageItem from "./CityMessageItem"
 import BlockedFold from "./BlockedFold"
@@ -42,6 +43,7 @@ export default function CityChat({
   onDeleteMessage,
   blockedIds
 }: CityChatProps) {
+  const t = useT()
   const [inputValue, setInputValue] = useState("")
   const openLoginModal = useStore((s) => s.openLoginModal)
   const isOnline = useOnlineStatus()
@@ -52,7 +54,7 @@ export default function CityChat({
   const isBlocked = (m: CityMessage) => !!blockedIds?.has(m.author_id)
   const lastIncoming = [...messages].reverse().find((m) => !isOwn(m) && !isBlocked(m))
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
-    ? `${lastIncoming.profiles?.username || "알 수 없음"}: ${lastIncoming.content}`
+    ? `${lastIncoming.profiles?.username || t.chat.unknownUser}: ${lastIncoming.content}`
     : ""
 
   // 스크롤·옛 메시지 불러오기 (도시가 바뀌면 ChatSidebar가 key로 새로 그린다)
@@ -77,13 +79,13 @@ export default function CityChat({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       <div className="px-4 py-2 border-b border-white/5 bg-white/5 shrink-0">
         <p className="text-[11px] text-cyan-400 font-mono tracking-tighter uppercase">
-          {cityName} Terminal • {onlineCount} Active Nomads
+          {t.chat.cityOnline(cityName, onlineCount)}
         </p>
       </div>
       
       {isReconnecting && (
         <p role="status" className="px-4 py-1.5 text-[11px] font-mono text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
-          연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요
+          {t.chat.reconnecting}
         </p>
       )}
       {/* 새 메시지를 스크린리더가 읽는다 (A11Y-05). 목록 전체를 role="log"로 하면 위로 불러온 옛 메시지까지 읽어서 마지막 한 개만 */}
@@ -96,7 +98,7 @@ export default function CityChat({
         {loading ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 text-white/50">
             <Loader2 className="w-6 h-6 animate-spin" />
-            <p className="text-[11px] font-mono">INITIALIZING TERMINAL...</p>
+            <p className="text-[11px] font-mono">{t.chat.loadingMessages}</p>
           </div>
         ) : (
           <>
@@ -105,7 +107,7 @@ export default function CityChat({
               {isFetchingNextPage && (
                 <div className="flex items-center gap-2 text-white/50 text-[11px] font-mono">
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  <span>FETCHING HISTORY...</span>
+                  <span>{t.chat.loadingOlder}</span>
                 </div>
               )}
             </div>
@@ -140,7 +142,7 @@ export default function CityChat({
             className="pointer-events-auto flex items-center gap-2 px-4 py-2 bg-cyan-500 text-white rounded-full shadow-lg shadow-cyan-500/20 text-[11px] font-bold animate-bounce uppercase tracking-tighter"
           >
             <ArrowDown className="w-3 h-3" />
-            New Signal
+            {t.chat.newMessage}
           </button>
         </div>
       )}
@@ -154,24 +156,24 @@ export default function CityChat({
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 text-sm font-bold transition-colors"
           >
             <LogIn className="w-4 h-4" />
-            로그인하고 대화에 참여하기
+            {t.chat.loginToChat}
           </button>
         ) : (
           <form onSubmit={handleSubmit} className="relative">
             <input
               type="text"
-              aria-label="메시지"
+              aria-label={t.chat.messageInput}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               maxLength={1000}
-              placeholder="Enter message..."
+              placeholder={t.chat.placeholder}
               className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all font-mono text-sm leading-none"
             />
             <button
-              aria-label="메시지 전송"
+              aria-label={t.chat.sendMessage}
               type="submit"
               disabled={!inputValue.trim() || !isOnline}
-              title={isOnline ? undefined : "오프라인이라 보낼 수 없어요"}
+              title={isOnline ? undefined : t.chat.offlineCantSend}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
             >
               <Send className="w-5 h-5" />

@@ -19,6 +19,7 @@ import { useFriends } from "@/hooks/useFriends"
 import { useRoomInfo } from "@/hooks/useRoomInfo"
 import { useBlocks } from "@/hooks/useBlocks"
 import { supabase } from "@/lib/supabase"
+import { useT } from "@/store/useLocale"
 import type { ChatInfo, DMMessage } from "@/types/message"
 
 interface DirectMessageViewProps {
@@ -27,6 +28,7 @@ interface DirectMessageViewProps {
 }
 
 export default function DirectMessageView({ chat, onBack }: DirectMessageViewProps) {
+  const t = useT()
   const { user, profile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile })))
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
@@ -83,7 +85,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const withFreshRoomInfo = (open: () => void) => async () => {
     const { error } = await refetchRoomInfo()
     if (error) {
-      toast.error(`방 정보를 불러오지 못했어요: ${userErrorMessage(error)}`)
+      toast.error(t.chat.roomInfoFailed(userErrorMessage(error)))
       return
     }
     open()
@@ -92,7 +94,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
   // 다른 멤버가 있는 방장은 서버가 나가기를 막는다 (방장을 넘긴 뒤 나감)
   const handleLeaveClick = () => {
-    if (isOwner) toast.info("방장을 넘긴 뒤 나갈 수 있어요")
+    if (isOwner) toast.info(t.chat.transferBeforeLeave)
     else setIsLeaveModalOpen(true)
   }
 
@@ -111,20 +113,20 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const handleLoungeTransfer = async () => {
     const { error } = await supabase.rpc('transfer_room_owner', { p_room_id: chat.id })
     if (error) {
-      toast.error(`방장을 넘기지 못했어요: ${userErrorMessage(error)}`)
+      toast.error(t.chat.transferFailed(userErrorMessage(error)))
       return
     }
-    toast.success("방장을 넘기고 라운지에서 나왔어요")
+    toast.success(t.chat.loungeTransferred)
     closeRoom()
   }
 
   const handleDeleteRoom = async () => {
     const { error } = await supabase.rpc('delete_room', { p_room_id: chat.id })
     if (error) {
-      toast.error(`삭제하지 못했어요: ${userErrorMessage(error)}`)
+      toast.error(t.chat.deleteFailed(userErrorMessage(error)))
       return
     }
-    toast.success(`'${displayName}' ${chat.type === 'open' ? '라운지를' : '방을'} 삭제했어요`)
+    toast.success(chat.type === 'open' ? t.chat.loungeDeleted(displayName) : t.chat.roomDeleted(displayName))
     closeRoom()
   }
 
@@ -160,7 +162,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
       {isReadOnly ? (
         <p role="status" className="p-4 border-t border-white/10 bg-black/40 text-center text-xs text-white/60">
-          친구에게만 메시지를 보낼 수 있어요. 지난 대화는 그대로 볼 수 있어요.
+          {t.chat.readOnlyNotFriend}
         </p>
       ) : (
         <MessageInput
@@ -172,38 +174,34 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
 
       <ConfirmModal
         isOpen={isLeaveModalOpen}
-        title={chat.type === 'open' ? "Exit Lounge" : "Leave Group Chat"}
-        message={
-          chat.type === 'open' 
-            ? "이 오픈채팅방 목록에서 나가시겠습니까? 다시 입장하기 전까지 알림을 받을 수 없습니다."
-            : "정말 이 채팅방을 나가시겠습니까? 대화 내용은 더 이상 볼 수 없습니다."
-        }
-        confirmText="나가기"
-        cancelText="취소"
+        title={chat.type === 'open' ? t.chat.leaveLounge : t.chat.leaveGroup}
+        message={chat.type === 'open' ? t.chat.leaveLoungeConfirm : t.chat.leaveGroupConfirm}
+        confirmText={t.chat.leave}
+        cancelText={t.common.cancel}
         onConfirm={() => handleLeaveChat(onBack)}
         onClose={() => setIsLeaveModalOpen(false)}
       />
 
       <ConfirmModal
         isOpen={isDeleteModalOpen}
-        title={chat.type === 'open' ? "라운지 삭제" : "방 삭제"}
+        title={chat.type === 'open' ? t.chat.deleteLounge : t.chat.deleteRoom}
         message={
           chat.type === 'open'
-            ? `'${displayName}' 라운지를 삭제할까요? 참여자 ${memberCount}명의 익명 대화가 모두 삭제되고 라운지 목록에서도 사라져요. 되돌릴 수 없어요.`
-            : `'${displayName}' 방을 삭제할까요? 멤버 ${memberCount}명 모두에게서 방이 사라지고, 지금까지 주고받은 메시지가 모두 삭제돼요. 삭제하면 되돌릴 수 없어요.`
+            ? t.chat.deleteLoungeConfirm(displayName, memberCount ?? 0)
+            : t.chat.deleteRoomConfirm(displayName, memberCount ?? 0)
         }
-        confirmText="삭제하기"
-        cancelText="취소"
+        confirmText={t.common.delete}
+        cancelText={t.common.cancel}
         onConfirm={handleDeleteRoom}
         onClose={() => setIsDeleteModalOpen(false)}
       />
 
       <ConfirmModal
         isOpen={isTransferOpen && chat.type === 'open'}
-        title="방장 넘기고 나가기"
-        message="가장 오래 있던 참여자에게 방장을 넘기고 라운지에서 나갈까요? 익명 라운지라 누구에게 넘어가는지는 보이지 않아요."
-        confirmText="넘기고 나가기"
-        cancelText="취소"
+        title={t.chat.transferAndLeaveTitle}
+        message={t.chat.loungeTransferConfirm}
+        confirmText={t.chat.transferAndLeave}
+        cancelText={t.common.cancel}
         variant="info"
         onConfirm={handleLoungeTransfer}
         onClose={() => setIsTransferOpen(false)}

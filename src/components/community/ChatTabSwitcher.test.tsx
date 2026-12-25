@@ -8,16 +8,16 @@ describe('ChatTabSwitcher 선택 상태 (A11Y-09)', () => {
   it('보고 있는 탭만 aria-pressed=true — 색으로만 보이던 선택을 보조기기도 안다', () => {
     const { rerender } = render(<ChatTabSwitcher activeTab="friends" unreadCounts={none} onTabChange={vi.fn()} />)
     const pressed = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')
-    expect(pressed().map((b) => b.textContent)).toEqual(['FRIENDS'])
+    expect(pressed().map((b) => b.textContent)).toEqual(['친구'])
 
     rerender(<ChatTabSwitcher activeTab="open" unreadCounts={none} onTabChange={vi.fn()} />)
-    expect(pressed().map((b) => b.textContent)).toEqual(['OPEN'])
+    expect(pressed().map((b) => b.textContent)).toEqual(['라운지'])
   })
 
   it('누르면 그 탭으로 바꿔 달라고 알린다', () => {
     const onTabChange = vi.fn()
     render(<ChatTabSwitcher activeTab="city" unreadCounts={none} onTabChange={onTabChange} />)
-    fireEvent.click(screen.getByRole('button', { name: /OPEN/ }))
+    fireEvent.click(screen.getByRole('button', { name: /라운지/ }))
     expect(onTabChange).toHaveBeenCalledWith('open')
   })
 })

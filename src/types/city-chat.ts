@@ -1,3 +1,5 @@
+import { getLocale, getT, type Locale } from "@/store/useLocale"
+
 export interface CityMessage {
   id: string
   content: string
@@ -25,11 +27,15 @@ export const getFlagEmoji = (countryCode: string) => {
   return String.fromCodePoint(...codePoints)
 }
 
-const regionNames = new Intl.DisplayNames(["ko"], { type: "region" })
-const countryName = (countryCode: string) =>
-  /^[A-Za-z]{2}$/.test(countryCode) ? (regionNames.of(countryCode.toUpperCase()) ?? countryCode) : countryCode
-/** 국기 설명 "접속 국가: 태국" — 국기는 서버가 요청 IP로 정한 나라 (두 글자가 아니면 코드 그대로) */
-export const countryLabel = (countryCode: string) => `접속 국가: ${countryName(countryCode)}`
+// 나라 이름은 화면 언어로 (언어마다 한 번 만듦)
+const regionNames: Partial<Record<Locale, Intl.DisplayNames>> = {}
+const countryName = (countryCode: string) => {
+  if (!/^[A-Za-z]{2}$/.test(countryCode)) return countryCode
+  const locale = getLocale()
+  return (regionNames[locale] ??= new Intl.DisplayNames([locale], { type: "region" })).of(countryCode.toUpperCase()) ?? countryCode
+}
+/** 국기 설명 "접속 국가: 태국" — 국기는 서버가 요청 IP로 정한 나라 (두 글자가 아니면 코드 그대로). 화면 언어로 */
+export const countryLabel = (countryCode: string) => getT().chat.countryLabel(countryName(countryCode))
 
 // 가입 국가를 기록하기 시작한 날 (마이그레이션 20261224100000): 그 전 가입자는 이날 뒤 처음 판정된 나라
 const SIGNUP_COUNTRY_RECORDED_FROM = '2026-12-24'
@@ -41,11 +47,12 @@ export function countryHistory(p: {
   country_changes?: number | null
   created_at?: string | null
 }): string {
+  const t = getT().chat
   const parts: string[] = []
   if (p.signup_country && p.signup_country !== p.country_code) {
     const recordedLater = !!p.created_at && p.created_at < SIGNUP_COUNTRY_RECORDED_FROM
-    parts.push(`가입 국가: ${countryName(p.signup_country)}${recordedLater ? ` (${SIGNUP_COUNTRY_RECORDED_FROM}부터 기록)` : ''}`)
+    parts.push(`${t.signupCountry(countryName(p.signup_country))}${recordedLater ? t.recordedFrom(SIGNUP_COUNTRY_RECORDED_FROM) : ''}`)
   }
-  if (p.country_changes) parts.push(`나라 바뀐 횟수 ${p.country_changes}회`)
+  if (p.country_changes) parts.push(t.countryChanges(p.country_changes))
   return parts.join(' · ')
 }

@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/r
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
+import { getT } from "@/store/useLocale"
 import type { CityMessage } from "@/types/city-chat"
 import type { RealtimeChannel, User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
@@ -224,7 +225,7 @@ export function useCityChat(
 
     const tempId = Math.random().toString(36).substring(7)
     const senderProfile = {
-      username: profile?.username || user.email?.split('@')[0] || 'Unknown',
+      username: profile?.username || user.email?.split('@')[0] || getT().chat.unknownUser, // 화면용 (저장하지 않음)
       avatar_url: profile?.avatar_url || null,
       country_code: profile?.country_code || null // 없으면 국기를 그리지 않는다 (예전엔 'KR')
     }
@@ -259,7 +260,7 @@ export function useCityChat(
       )
     } catch (err) {
       setRealtimeMessages(prev => prev.filter(m => m.id !== tempId))
-      toast.error(`전송 실패: ${userErrorMessage(err)}`)
+      toast.error(getT().chat.sendFailed(userErrorMessage(err)))
     } finally {
       pendingSendsRef.current--
     }

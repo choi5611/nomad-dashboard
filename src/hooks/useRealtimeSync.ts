@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import { supabase } from "@/lib/supabase"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
+import { getT } from "@/store/useLocale"
 import { toast } from "sonner"
 import type { User } from "@supabase/supabase-js"
 import { isOwnAnonymousMessage } from "./messageSenders"
@@ -26,7 +27,7 @@ function closeDeletedRoom(roomId: string, userId: string) {
   if (!isOpen) return true
   setActiveChat(null)
   // 내가 지운 방이면 지운 쪽(DirectMessageView)에서 이미 알렸다
-  if (room?.created_by !== userId) toast.info(`방장이 '${room ? room.custom_name || room.name : activeChat?.name}' 방을 삭제했어요`)
+  if (room?.created_by !== userId) toast.info(getT().chat.roomDeletedByOwner((room ? room.custom_name || room.name : activeChat?.name) ?? ''))
   return true
 }
 

@@ -203,7 +203,7 @@ describe('말풍선 표시', () => {
     const onDelete = vi.fn()
     render(<CityMessageItem message={city({ id: 'c9', author_id: 'u9', created_at: new Date().toISOString(), profiles: { username: 'kim', avatar_url: null, country_code: null } })} isOwn onProfileClick={onProfileClick} onDelete={onDelete} />)
     fireEvent.click(screen.getByText('kim'))
-    fireEvent.click(screen.getByAltText('Avatar'))
+    fireEvent.click(screen.getByAltText('프로필 사진'))
     expect(onProfileClick).toHaveBeenCalledWith('u9')
     expect(onProfileClick).toHaveBeenCalledTimes(2)
     fireEvent.click(deleteButton()!)

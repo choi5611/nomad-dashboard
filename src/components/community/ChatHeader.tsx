@@ -1,6 +1,7 @@
 import { ChevronLeft, Sparkles, LogOut, Settings, UserPlus, Crown, Trash2 } from "lucide-react"
 import type { ChatInfo } from "@/types/message"
 import { avatarSrc } from "@/utils/media"
+import { useT } from "@/store/useLocale"
 
 interface ChatHeaderProps {
   chat: ChatInfo
@@ -15,6 +16,7 @@ interface ChatHeaderProps {
 }
 
 export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit, onInvite, onInfo, onTransfer, onDelete }: ChatHeaderProps) {
+  const t = useT()
   const isThemeAmber = chat.type === 'open'
   const title = chat.type === 'open' ? `# ${chat.name}` : chat.name
 
@@ -22,7 +24,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
     <div className="px-4 py-3 border-b border-white/10 bg-white/5 flex items-center justify-between">
       <div className="flex items-center gap-3">
         <button
-          aria-label="뒤로 가기"
+          aria-label={t.common.back}
           onClick={onBack}
           className="p-1.5 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-all"
         >
@@ -60,8 +62,8 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
               ) : title}
             </h3>
             <p className={`text-[11px] font-mono tracking-tighter uppercase flex items-center gap-1 ${isThemeAmber ? 'text-amber-500/70' : 'text-green-400'}`}>
-              <Sparkles className="w-2 h-2" /> {chat.type === 'open' ? 'Anonymous Session' : 'Private Chat'}
-              {chat.type === 'open' && <span className="ml-2 text-white/60">as {anonNickname}</span>}
+              <Sparkles className="w-2 h-2" /> {chat.type === 'open' ? t.chat.anonSession : t.chat.privateChat}
+              {chat.type === 'open' && <span className="ml-2 text-white/60">{t.chat.asNickname(anonNickname)}</span>}
             </p>
           </div>
         </div>
@@ -73,7 +75,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
           <button
             onClick={onInvite}
             className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-indigo-400 transition-all group relative"
-            title="Invite Nomads"
+            title={t.chat.inviteFriends}
           >
             <UserPlus className="w-4 h-4" />
           </button>
@@ -84,7 +86,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
           <button
             onClick={onEdit}
             className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-amber-400 transition-all"
-            title="Room Settings"
+            title={t.chat.roomSettings}
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -95,7 +97,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
           <button
             onClick={onTransfer}
             className="p-2 hover:bg-white/10 rounded-lg text-white/50 hover:text-amber-400 transition-all"
-            title="방장 넘기기"
+            title={t.chat.transferOwner}
           >
             <Crown className="w-4 h-4" />
           </button>
@@ -106,7 +108,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
           <button
             onClick={onLeave}
             className="p-2 hover:bg-red-500/10 rounded-lg text-white/50 hover:text-red-400 transition-all group relative"
-            title={chat.type === 'open' ? 'Exit Lounge' : 'Leave Group'}
+            title={chat.type === 'open' ? t.chat.leaveLounge : t.chat.leaveGroup}
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -117,7 +119,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
           <button
             onClick={onDelete}
             className="p-2 hover:bg-red-500/10 rounded-lg text-red-400/70 hover:text-red-400 transition-all"
-            title="방 삭제"
+            title={chat.type === 'open' ? t.chat.deleteLounge : t.chat.deleteRoom}
           >
             <Trash2 className="w-4 h-4" />
           </button>

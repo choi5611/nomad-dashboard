@@ -115,9 +115,9 @@ describe('OpenChatRoomList 목록 조회', () => {
   it('검색은 서버가: 입력이 멈춘 뒤 한 번만 보내고(글자마다 아님), 받은 결과를 그대로 보여 준다', async () => {
     await mount(null)
     h.rooms = [lounge('t1', 'Tokyo Night')]
-    fireEvent.change(screen.getByPlaceholderText(/Search by/), { target: { value: 't' } })
-    fireEvent.change(screen.getByPlaceholderText(/Search by/), { target: { value: 'to' } })
-    fireEvent.change(screen.getByPlaceholderText(/Search by/), { target: { value: ' tok ' } })
+    fireEvent.change(screen.getByPlaceholderText(/이름·설명·태그로 검색/), { target: { value: 't' } })
+    fireEvent.change(screen.getByPlaceholderText(/이름·설명·태그로 검색/), { target: { value: 'to' } })
+    fireEvent.change(screen.getByPlaceholderText(/이름·설명·태그로 검색/), { target: { value: ' tok ' } })
 
     expect(await screen.findByText('Tokyo Night')).toBeInTheDocument()
     expect(listRpcs().map(([, a]) => a.p_term)).toEqual(['', 'tok'])
@@ -172,25 +172,25 @@ describe('OpenChatRoomList 실시간: 목록을 다시 받지 않고 바뀐 행�
 })
 
 describe('OpenChatRoomList 빈 목록·조회 실패', () => {
-  it('라운지가 하나도 없으면 "아직 라운지가 없습니다" (검색 결과 문구 아님)', async () => {
+  it('라운지가 하나도 없으면 "아직 라운지가 없어요" (검색 결과 문구 아님)', async () => {
     h.rooms = []
-    await mount(null, {}, '아직 라운지가 없습니다.')
-    expect(screen.queryByText('검색 결과가 없습니다.')).not.toBeInTheDocument()
-    expect(screen.getByText(/Be the first/)).toBeInTheDocument()
+    await mount(null, {}, '아직 라운지가 없어요')
+    expect(screen.queryByText('검색 결과가 없어요')).not.toBeInTheDocument()
+    expect(screen.getByText(/첫 라운지를 만들어/)).toBeInTheDocument()
   })
 
-  it('검색해서 없으면 "검색 결과가 없습니다"', async () => {
+  it('검색해서 없으면 "검색 결과가 없어요"', async () => {
     await mount(null)
     h.rooms = []
-    fireEvent.change(screen.getByPlaceholderText(/Search by/), { target: { value: '없는말' } })
-    expect(await screen.findByText('검색 결과가 없습니다.')).toBeInTheDocument()
-    expect(screen.queryByText(/Be the first/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(/이름·설명·태그로 검색/), { target: { value: '없는말' } })
+    expect(await screen.findByText('검색 결과가 없어요')).toBeInTheDocument()
+    expect(screen.queryByText(/첫 라운지를 만들어/)).not.toBeInTheDocument()
   })
 
   it('막혀야 함: 조회가 실패하면 빈 목록 문구 대신 오류 카드, 다시 시도하면 목록', async () => {
     h.rpcError = { message: 'Failed to fetch' }
     await mount(null, {}, '라운지 목록을 불러오지 못했어요')
-    expect(screen.queryByText('아직 라운지가 없습니다.')).not.toBeInTheDocument()
+    expect(screen.queryByText('아직 라운지가 없어요')).not.toBeInTheDocument()
 
     h.rpcError = null
     fireEvent.click(screen.getByRole('button', { name: /다시 시도/ }))
@@ -202,7 +202,7 @@ describe('OpenChatRoomList 빈 목록·조회 실패', () => {
 describe('OpenChatRoomList 비로그인 만들기·입장', () => {
   it('만들기를 누르면 로그인 창을 연다 (만들기 창은 안 열림)', async () => {
     await mount(null)
-    fireEvent.click(screen.getByRole('button', { name: /CREATE LOUNGE/ }))
+    fireEvent.click(screen.getByRole('button', { name: /라운지 만들기/ }))
     expect(useStore.getState().isLoginModalOpen).toBe(true)
     expect(screen.queryByText('만들기 창')).not.toBeInTheDocument()
   })
@@ -218,7 +218,7 @@ describe('OpenChatRoomList 비로그인 만들기·입장', () => {
 
   it('로그인했으면 만들기 창을 연다', async () => {
     await mount({ id: 'u1' } as User)
-    fireEvent.click(screen.getByRole('button', { name: /CREATE LOUNGE/ }))
+    fireEvent.click(screen.getByRole('button', { name: /라운지 만들기/ }))
     expect(screen.getByText('만들기 창')).toBeInTheDocument()
     expect(useStore.getState().isLoginModalOpen).toBe(false)
   })

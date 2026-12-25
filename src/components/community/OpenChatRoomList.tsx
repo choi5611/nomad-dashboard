@@ -13,6 +13,7 @@ import type { ChatRoom } from "@/types/friend";
 import type { User } from "@supabase/supabase-js";
 import CreateChatModal from "./CreateChatModal";
 import RoomPreviewModal from "./RoomPreviewModal"; // 추가
+import { getT, useT } from "@/store/useLocale";
 
 interface OpenChatRoomListProps {
   user: User | null;
@@ -26,6 +27,7 @@ export default function OpenChatRoomList({
   onRoomCreated,
 }: OpenChatRoomListProps) {
   // 들어간 방은 스토어가 실시간으로 갖고 있다 (useRealtimeSync가 room_members를 구독)
+  const t = useT();
   const joinedRooms = useStore((s) => s.joinedRooms);
   // 부모(ChatSidebar)가 다시 그리지 않아도 배지가 바뀌게 직접 구독 (CH-08과 같은 이유)
   const roomUnread = useStore((s) => s.unreadState.rooms);
@@ -66,7 +68,7 @@ export default function OpenChatRoomList({
 
     if (error && error.code !== "23505") {
       console.error("Join error:", error);
-      toast.error("입장 실패: " + userErrorMessage(error));
+      toast.error(getT().chat.joinFailed(userErrorMessage(error)));
       // 그 사이 내려가거나 지워진 라운지면 목록에서도 빠지게
       queryClient.invalidateQueries({ queryKey: ["open-rooms"] });
       return;
@@ -82,14 +84,14 @@ export default function OpenChatRoomList({
       <div className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-[11px] font-bold text-amber-500 uppercase tracking-widest flex items-center gap-2">
-            <Sparkles className="w-3 h-3" /> <span>Anonymous Lounges</span>
+            <Sparkles className="w-3 h-3" /> <span>{t.chat.anonLounges}</span>
           </h3>
           <button
             onClick={() => (user ? setIsModalOpen(true) : openLoginModal())}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 rounded-xl text-[11px] font-bold transition-all group"
           >
             <Plus className="w-3 h-3 group-hover:rotate-90 transition-transform" />
-            CREATE LOUNGE
+            {t.chat.createLounge}
           </button>
         </div>
 
@@ -102,7 +104,7 @@ export default function OpenChatRoomList({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by name, description, tags..."
+            placeholder={t.chat.searchLounges}
             className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2 text-[11px] text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all font-mono"
           />
         </div>
@@ -114,11 +116,11 @@ export default function OpenChatRoomList({
           <div className="flex flex-col items-center justify-center py-20 gap-3 grayscale opacity-50">
             <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
             <p className="text-[11px] text-white font-mono tracking-widest uppercase">
-              Syncing Lounges...
+              {t.chat.loadingLounges}
             </p>
           </div>
         ) : isError ? (
-          <ErrorState message="라운지 목록을 불러오지 못했어요" onRetry={() => refetch()} />
+          <ErrorState message={t.chat.loungesLoadFailed} onRetry={() => refetch()} />
         ) : rooms.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center gap-4 border border-dashed border-white/5 rounded-3xl bg-white/[0.02]">
             <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center">
@@ -126,11 +128,11 @@ export default function OpenChatRoomList({
             </div>
             <div>
               <p className="text-xs text-white/60 font-bold">
-                {searched ? "검색 결과가 없습니다." : "아직 라운지가 없습니다."}
+                {searched ? t.chat.noSearchResults : t.chat.noLounges}
               </p>
               {!searched && (
                 <p className="text-[11px] text-white/50 uppercase mt-1">
-                  Be the first to create a lounge!
+                  {t.chat.firstLounge}
                 </p>
               )}
             </div>
