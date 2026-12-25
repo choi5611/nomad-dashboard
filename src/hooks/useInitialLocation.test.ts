@@ -270,3 +270,40 @@ describe('useInitialLocation', () => {
     })
   })
 })
+
+describe('첫 진입 자동 위치와 피드 (D-20)', () => {
+  const screen = (phone: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: phone && q.includes('max-width'), addEventListener() {}, removeEventListener() {} }))
+  beforeEach(() => useStore.setState({ isSidebarOpen: false }))
+
+  it('회귀: 휴대폰은 나라 도시를 고르되 피드는 열지 않음 (첫 화면 지구본)', () => {
+    screen(true)
+    language('ja-JP')
+    renderHook(() => useInitialLocation(null))
+    loadCities()
+    expect(selected()).toBe('Tokyo')
+    expect(useStore.getState().isSidebarOpen).toBe(false)
+  })
+
+  it('데스크톱은 지금처럼 피드를 연다', () => {
+    screen(false)
+    language('ja-JP')
+    renderHook(() => useInitialLocation(null))
+    loadCities()
+    expect(selected()).toBe('Tokyo')
+    expect(useStore.getState().isSidebarOpen).toBe(true)
+  })
+
+  it('엣지: matchMedia가 없는 환경은 데스크톱으로', () => {
+    vi.stubGlobal('matchMedia', undefined)
+    language('ja-JP')
+    renderHook(() => useInitialLocation(null))
+    loadCities()
+    expect(useStore.getState().isSidebarOpen).toBe(true)
+  })
+
+  it('휴대폰이어도 사용자가 고르면(검색·핀·알림) 피드를 연다', () => {
+    screen(true)
+    act(() => useStore.getState().setSelectedCity(BANGKOK))
+    expect(useStore.getState().isSidebarOpen).toBe(true)
+  })
+})

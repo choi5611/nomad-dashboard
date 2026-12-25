@@ -19,7 +19,7 @@ export interface City {
 
 interface AppState {
   selectedCity: City | null
-  setSelectedCity: (city: City, shouldPause?: boolean) => void
+  setSelectedCity: (city: City, shouldPause?: boolean, openSidebar?: boolean) => void
   isAutoRotating: boolean
   lastInteraction: number
   pauseRotation: () => void
@@ -93,9 +93,9 @@ const INITIAL_CITY: City = {
 
 export const useStore = create<AppState>((set, get) => ({
   selectedCity: INITIAL_CITY,
-  setSelectedCity: (city, shouldPause = true) => {
+  setSelectedCity: (city, shouldPause = true, openSidebar = true) => {
     const cityChanged = get().selectedCity?.name !== city.name
-    set({ selectedCity: city, isSidebarOpen: true })
+    set(openSidebar ? { selectedCity: city, isSidebarOpen: true } : { selectedCity: city })
     // 이전 도시 채팅의 안 읽음이 새 도시 것처럼 보이지 않게
     if (cityChanged) get().resetUnread('city')
     if (shouldPause) {
