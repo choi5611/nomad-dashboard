@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import AuthDialog from "./AuthDialog"
 import { authErrorMessage } from "./authErrorMessage"
+import { keepSharedPostForLogin } from "@/hooks/useSharedPostLink"
 
 interface LoginModalProps {
   isOpen: boolean
@@ -68,6 +69,8 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   }
 
   const handleOAuthLogin = async (provider: Provider) => {
+    // 쿼리 붙은 redirectTo가 대시보드 허용 목록에 맞는지 확인할 수 없어, 링크로 연 글은 세션에 적어 두고 돌아와서 연다 (D-52)
+    keepSharedPostForLogin()
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {

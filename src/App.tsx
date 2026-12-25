@@ -14,6 +14,7 @@ import { Toaster, toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import MobileNav from "@/components/layout/MobileNav"
 import { useInitialLocation } from "@/hooks/useInitialLocation"
+import { useSharedPostLink } from "@/hooks/useSharedPostLink"
 import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
@@ -52,8 +53,9 @@ function App() {
     return () => window.removeEventListener('online', refetch)
   }, [fetchCities])
 
-  // 2. 초기 위치 감지 및 설정 (Hook)
-  useInitialLocation(user)
+  // 2. 초기 위치 감지 및 설정 (Hook) — 공유 링크(?post=)로 들어왔으면 그 글의 도시가 우선
+  const holdInitialLocation = useSharedPostLink()
+  useInitialLocation(user, holdInitialLocation)
 
   // 3. 실시간 동기화 (알림, 채팅 참여 목록) (Hook)
   useRealtimeSync(user)

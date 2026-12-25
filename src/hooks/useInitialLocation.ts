@@ -17,7 +17,7 @@ function localeCountry(): string {
   }
 }
 
-export function useInitialLocation(user: { id: string } | null) {
+export function useInitialLocation(user: { id: string } | null, hold = false) {
   const appliedRef = useRef(false)
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const cities = useStore((state) => state.cities)
@@ -54,13 +54,14 @@ export function useInitialLocation(user: { id: string } | null) {
   const country = savedCountry ?? (!authLoading && !userId ? localeCountry() : null)
 
   // 3. 도시 목록이 온 뒤에 한 번만 그 나라 도시로 이동 (맞는 도시가 없으면 기본 도시 그대로)
+  //    공유 링크로 글을 여는 중이거나 열었으면(hold) 그 도시를 덮어쓰지 않는다 (D-52)
   useEffect(() => {
-    if (appliedRef.current || country === null) return
+    if (appliedRef.current || country === null || hold) return
     if (country) {
       if (cities.length === 0) return
       const matchingCity = cities.find((c) => c.countryCode === country)
       if (matchingCity) setSelectedCity(matchingCity, false)
     }
     appliedRef.current = true
-  }, [country, cities, setSelectedCity])
+  }, [country, cities, setSelectedCity, hold])
 }

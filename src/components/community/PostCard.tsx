@@ -151,7 +151,7 @@ const PostCard = memo(function PostCard({
         showComments={showComments}
         onToggleLike={toggleLike}
         onToggleComments={() => setShowComments(!showComments)}
-        content={post.content}
+        postId={post.id}
       />
 
       {/* Comment Section */}

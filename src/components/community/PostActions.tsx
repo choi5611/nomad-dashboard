@@ -1,6 +1,8 @@
 import { motion } from "framer-motion"
 import { Heart, MessageCircle, Share2 } from "lucide-react"
 import { toast } from "sonner"
+import { sharedPostUrl } from "@/hooks/useSharedPostLink"
+import { BASE_TITLE } from "@/hooks/useCityDocumentTitle"
 
 interface PostActionsProps {
   isLiked: boolean
@@ -9,7 +11,7 @@ interface PostActionsProps {
   showComments: boolean
   onToggleLike: () => void
   onToggleComments: () => void
-  content?: string // For sharing
+  postId: string // 공유 링크용
 }
 
 export default function PostActions({
@@ -19,14 +21,25 @@ export default function PostActions({
   showComments,
   onToggleLike,
   onToggleComments,
-  content
+  postId
 }: PostActionsProps) {
+  // 모바일은 공유 시트, 없으면(데스크톱) 링크 복사
   const handleShare = async () => {
+    const url = sharedPostUrl(postId)
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: BASE_TITLE, url })
+        return
+      } catch (e) {
+        // 사용자가 공유 시트를 닫은 건 실패가 아님. 그 밖의 실패(공유를 막은 인앱 브라우저 등)는 복사로
+        if (e instanceof DOMException && e.name === "AbortError") return
+      }
+    }
     try {
-      await navigator.clipboard.writeText(content || window.location.href)
-      toast.success("게시글 내용이 클립보드에 복사되었습니다!")
+      await navigator.clipboard.writeText(url)
+      toast.success("링크를 복사했어요")
     } catch {
-      toast.error("복사에 실패했습니다.")
+      toast.error("링크를 복사하지 못했어요")
     }
   }
 
@@ -61,8 +74,9 @@ export default function PostActions({
 
       <button
         onClick={handleShare}
+        aria-label="링크 공유"
         className="flex items-center gap-1 transition-colors hover:text-green-400 ml-auto"
-        title="내용 복사"
+        title="링크 공유"
       >
         <Share2 className="w-4 h-4" />
       </button>
