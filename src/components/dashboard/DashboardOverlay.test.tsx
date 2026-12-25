@@ -252,4 +252,10 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
     expect(header().className).toContain('md:flex-row')
     expect(header().className).not.toContain('xl:flex-row')
   })
+  it('부제 줄은 자리가 모자라면 배지를 다음 줄로 (부제가 몇 글자로 잘리지 않게)', () => {
+    renderOverlay()
+    const row = screen.getByText(/Global Command Center/).closest('p')!.parentElement!
+    expect(row.className).toContain('flex-wrap')
+    expect(screen.getByText(/Global Command Center/).closest('p')!.className).toContain('max-w-full')
+  })
 })

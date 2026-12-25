@@ -122,8 +122,9 @@ export default function DashboardOverlay() {
                 )
             )}
           </div>
-          <div className="flex items-center gap-3 mt-0.5">
-            <p className="text-blue-200/80 text-xs md:text-sm truncate uppercase tracking-wide md:tracking-widest font-mono">
+          {/* 자리가 모자라면 온라인 배지를 다음 줄로 (부제가 "GLO…"로 잘리던 것) */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
+            <p className="max-w-full text-blue-200/80 text-xs md:text-sm truncate uppercase tracking-wide md:tracking-widest font-mono">
               <span>{selectedCity ? `Global Command Center • ${selectedCity.countryCode}` : "Select a city to begin"}</span>
             </p>
             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
