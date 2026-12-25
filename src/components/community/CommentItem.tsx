@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react"
-import { Reply, Trash2 } from "lucide-react"
+import { Flag, Reply, Trash2 } from "lucide-react"
 import type { Comment } from "@/types/comment"
 import { avatarSrc } from "@/utils/media"
 import { formatDate } from "@/utils/formatDate"
+import { ReportButton } from "./ReportDialog"
 
 interface CommentItemProps {
   comment: Comment
@@ -94,6 +95,11 @@ export default function CommentItem({
             <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
               <Trash2 className="w-3 h-3" /> <span>삭제</span>
             </button>
+          )}
+          {!isAuthor && (
+            <ReportButton targetType="comment" targetId={comment.id} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
+              <Flag className="w-3 h-3" /> <span>신고</span>
+            </ReportButton>
           )}
         </div>
       </div>

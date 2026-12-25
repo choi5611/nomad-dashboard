@@ -1,6 +1,8 @@
-import { Trash2, type LucideIcon } from "lucide-react"
+import { Flag, Trash2, type LucideIcon } from "lucide-react"
+import { ReportButton } from "./ReportDialog"
 
 interface PostHeaderProps {
+  postId: string
   authorName: string
   avatarUrl: string
   formattedDate: string
@@ -12,6 +14,7 @@ interface PostHeaderProps {
 }
 
 export default function PostHeader({
+  postId,
   authorName,
   avatarUrl,
   formattedDate,
@@ -54,6 +57,16 @@ export default function PostHeader({
             >
               <Trash2 className="w-4 h-4" />
             </button>
+          )}
+          {!isAuthor && (
+            <ReportButton
+              targetType="post"
+              targetId={postId}
+              aria-label="게시글 신고"
+              className="p-1.5 text-white/50 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
+            >
+              <Flag className="w-4 h-4" />
+            </ReportButton>
           )}
         </div>
         <span className="text-xs text-white/50">{formattedDate}</span>

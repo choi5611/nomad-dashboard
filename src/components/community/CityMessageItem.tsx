@@ -1,8 +1,10 @@
 import { memo } from "react"
+import { Flag } from "lucide-react"
 import type { CityMessage } from "@/types/city-chat"
 import { getFlagEmoji, countryLabel } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
 import { avatarSrc } from "@/utils/media"
+import { ReportButton } from "./ReportDialog"
 
 interface CityMessageItemProps {
   message: CityMessage
@@ -23,7 +25,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
 
   return (
     <div
-      className={`flex items-start gap-3 ${isOwn ? 'flex-row-reverse' : ''} ${
+      className={`group/msg flex items-start gap-3 ${isOwn ? 'flex-row-reverse' : ''} ${
         animate ? `motion-safe:animate-in motion-safe:fade-in ${isOwn ? 'motion-safe:slide-in-from-right-5' : 'motion-safe:slide-in-from-left-5'}` : ''
       }`}
     >
@@ -60,6 +62,17 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
           <span className="text-[11px] text-white/50 font-mono">
             {message.pending ? '보내는 중…' : new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
+          {/* 남의 메시지 신고: 마우스가 있는 기기에서만 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
+          {!isOwn && !message.deleted_at && (
+            <ReportButton
+              targetType="city_message"
+              targetId={message.id}
+              aria-label="메시지 신고"
+              className="p-1 text-white/50 hover:text-red-400 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 focus-visible:opacity-100"
+            >
+              <Flag className="w-3.5 h-3.5" />
+            </ReportButton>
+          )}
         </div>
         <DeletableBubble createdAt={message.created_at} onDelete={canDelete ? () => onDelete(message.id) : undefined}>
           {/* 긴 단어·URL도 말풍선 안에서 줄바꿈 (BUG-31) */}

@@ -1,9 +1,10 @@
 import { memo } from "react"
-import { LogOut } from "lucide-react"
+import { Flag, LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
 import DeletableBubble from "./DeletableBubble"
 import { isAllowedAvatarUrl } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
+import { ReportButton } from "./ReportDialog"
 
 interface MessageItemProps {
   message: DMMessage
@@ -38,7 +39,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
 
   return (
     <div
-      className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${
+      className={`group/msg flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${
         animate ? 'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:zoom-in-95' : ''
       }`}
     >
@@ -55,6 +56,17 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
             )}
             {message.is_anonymous ? message.nickname : username}
           </span>
+          {/* 남의 메시지 신고 (익명 라운지 포함 — 보낸 사람은 서버만 앎). 마우스가 있는 기기에서만 올렸을 때 보임 (UX-04) */}
+          {!message.deleted_at && (
+            <ReportButton
+              targetType="direct_message"
+              targetId={message.id}
+              aria-label="메시지 신고"
+              className="p-1 text-white/50 hover:text-red-400 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 focus-visible:opacity-100"
+            >
+              <Flag className="w-3.5 h-3.5" />
+            </ReportButton>
+          )}
         </div>
       )}
       <div className={`max-w-[85%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>

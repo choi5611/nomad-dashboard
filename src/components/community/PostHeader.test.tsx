@@ -1,7 +1,9 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { Building2 } from 'lucide-react'
+import type { User } from '@supabase/supabase-js'
+import { useAuth } from '@/store/useAuth'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import PostHeader from './PostHeader'
 
@@ -9,6 +11,7 @@ function renderHeader(isAuthor: boolean, onProfileClick?: () => void) {
   const onDelete = vi.fn()
   render(
     <PostHeader
+      postId="p1"
       authorName="alice"
       avatarUrl="https://api.dicebear.com/7.x/avataaars/svg?seed=a"
       formattedDate="2026. 12. 22."
@@ -52,5 +55,33 @@ describe('PostHeader 작성자 프로필 (A11Y-02)', () => {
     renderHeader(false)
     expect(screen.getByText('alice')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'alice' })).toBeNull()
+  })
+})
+
+describe('PostHeader 글 신고 (D-46)', () => {
+  // 화면을 먼저 내린 뒤 로그아웃 상태로 (그린 채 바꾸면 신고 버튼·창이 act 밖에서 다시 그려짐)
+  afterEach(() => {
+    cleanup()
+    useAuth.setState({ user: null })
+  })
+
+  it('되어야 함: 로그인했으면 남의 글에 신고 버튼이 마우스 없이도 보이고, 누르면 게시글 신고 창', async () => {
+    useAuth.setState({ user: { id: 'me' } as User })
+    renderHeader(false)
+    const button = screen.getByRole('button', { name: '게시글 신고' })
+    expectVisibleWithoutHover(button)
+    await userEvent.click(button)
+    expect(screen.getByRole('dialog', { name: '게시글 신고' })).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 내 글에는 신고 버튼이 없다', () => {
+    useAuth.setState({ user: { id: 'me' } as User })
+    renderHeader(true)
+    expect(screen.queryByRole('button', { name: '게시글 신고' })).toBeNull()
+  })
+
+  it('막혀야 함: 비로그인에게는 신고 버튼이 없다', () => {
+    renderHeader(false)
+    expect(screen.queryByRole('button', { name: '게시글 신고' })).toBeNull()
   })
 })

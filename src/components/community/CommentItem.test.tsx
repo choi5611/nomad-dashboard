@@ -1,6 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import type { User } from '@supabase/supabase-js'
+import { useAuth } from '@/store/useAuth'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import CommentItem from './CommentItem'
 
@@ -211,5 +213,41 @@ describe('CommentItem 작성자 프로필 (A11Y-02)', () => {
     expect(screen.getByRole('button', { name: 'alice' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(onAvatarClick).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CommentItem 신고 (D-46)', () => {
+  // 화면을 먼저 내린 뒤 로그아웃 상태로 (그린 채 바꾸면 신고 버튼·창이 act 밖에서 다시 그려짐)
+  afterEach(() => {
+    cleanup()
+    useAuth.setState({ user: null })
+  })
+  const renderAs = (me: string | null) => {
+    useAuth.setState({ user: me ? ({ id: me } as User) : null })
+    render(
+      <CommentItem
+        comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
+        currentUserId={me ?? undefined}
+        onReply={vi.fn()}
+        onDelete={vi.fn()}
+        onAvatarClick={vi.fn()}
+      />,
+    )
+  }
+
+  it('되어야 함: 남의 댓글은 답글 옆 신고 버튼(마우스 없이도 보임), 누르면 댓글 신고 창', async () => {
+    renderAs('b')
+    const button = screen.getByRole('button', { name: '신고' })
+    expectVisibleWithoutHover(button)
+    await userEvent.click(button)
+    expect(screen.getByRole('dialog', { name: '댓글 신고' })).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 내 댓글·비로그인에는 신고 버튼이 없다', () => {
+    renderAs('a')
+    expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
+    cleanup()
+    renderAs(null)
+    expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
   })
 })

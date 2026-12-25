@@ -14,6 +14,9 @@ const RATE_LIMITED = new Map([
   ['new_account_group_rooms', '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 그룹을 하루 5개까지 만들 수 있어요'],
   ['posts', '글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'],
   ['comments', '댓글을 너무 빨리 쓰고 있어요. 잠시 후 다시 써 주세요'],
+  // 신고 (D-46 신고 마이그레이션)
+  ['reports', '신고는 하루 20번까지 할 수 있어요'],
+  ['new_account_reports', '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 신고를 하루 5번까지 할 수 있어요'],
 ])
 
 // CHECK 제약 이름 (23514, 오류 문구에 "제약 이름"으로 들어옴)
@@ -40,9 +43,16 @@ const RAISED = new Map([
   ['lounge ownership goes to the longest-staying member', '라운지 방장은 가장 오래 있던 참여자에게 넘어가요'],
   ['username can be changed once every 30 days', '닉네임은 30일에 한 번만 바꿀 수 있어요'], // 20261101090005_xp_farming_guards.sql
   ['visit_country_mismatch', '지금 접속한 나라의 도시만 방문 인증할 수 있어요'], // 20261223100000_server_country.sql
+  ['report_self', '자기 자신이나 내 글은 신고할 수 없어요'], // D-46 신고 마이그레이션
 ])
 
-export function userErrorMessage(err: unknown): string {
+// 신고 창에서만: 같은 대상을 다시 신고(unique 위반)·볼 수 없는 대상(RLS). 서버 문구(속도 제한·report_self)가 이보다 먼저
+const REPORT_CODES = new Map([
+  ['23505', '이미 신고한 대상이에요'],
+  ['42501', '신고할 수 없는 대상이에요'],
+])
+
+export function userErrorMessage(err: unknown, byCode?: Map<unknown, string>): string {
   const { code, message } = (typeof err === 'object' && err !== null ? err : {}) as { code?: unknown; message?: unknown }
   const msg = typeof message === 'string' ? message : ''
 
@@ -51,6 +61,8 @@ export function userErrorMessage(err: unknown): string {
   }
   const raised = RAISED.get(msg)
   if (raised) return raised
+  const special = byCode?.get(code)
+  if (special) return special
 
   switch (code) {
     case '23514': {
@@ -69,3 +81,5 @@ export function userErrorMessage(err: unknown): string {
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return '인터넷 연결을 확인해 주세요'
   return '잠시 후 다시 시도해 주세요'
 }
+
+export const reportErrorMessage = (err: unknown) => userErrorMessage(err, REPORT_CODES)

@@ -500,3 +500,26 @@ describe('UserProfileModal 차단 (D-44)', () => {
     expect(screen.queryByRole('button', { name: '차단하기' })).toBeNull()
   })
 })
+
+describe('UserProfileModal 신고 (D-46)', () => {
+  const reportWrites = () => h.log.filter((e) => e.table === 'reports')
+
+  it('되어야 함: 남의 프로필 아래 신고하기 → 사용자 신고 창 → 사유를 고르고 보내면 user로 그 사람 id만 보낸다', async () => {
+    renderModal('a')
+    await userEvent.click(await screen.findByRole('button', { name: '신고하기' }))
+    const dialog = screen.getByRole('dialog', { name: '사용자 신고' })
+    await userEvent.click(within(dialog).getByRole('radio', { name: '사칭' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: '신고하기' }))
+
+    expect(reportWrites().map((e) => e.calls)).toStrictEqual([[['insert', [{ target_type: 'user', target_id: 'a', reason: 'impersonation' }]]]])
+    expect(toast.success).toHaveBeenCalledWith('신고가 접수됐어요. 운영자가 확인할게요')
+    expect(screen.queryByRole('dialog', { name: '사용자 신고' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: /^name-a/ })).toBeInTheDocument() // 프로필 창은 그대로
+  })
+
+  it('막혀야 함: 내 프로필에는 신고 버튼이 없다', async () => {
+    renderModal(ME)
+    await screen.findByText(`name-${ME}`)
+    expect(screen.queryByRole('button', { name: '신고하기' })).toBeNull()
+  })
+})

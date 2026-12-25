@@ -1,9 +1,25 @@
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { User } from '@supabase/supabase-js'
 import type { DMMessage } from '@/types/message'
 import type { CityMessage } from '@/types/city-chat'
+import { useAuth } from '@/store/useAuth'
+import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import MessageItem from './MessageItem'
 import CityMessageItem from './CityMessageItem'
+
+// 신고 창이 보내는 insert만 기록한다 (성공 응답)
+const h = vi.hoisted(() => ({ inserts: [] as { table: string; row: unknown }[] }))
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => ({
+      insert: (row: unknown) => {
+        h.inserts.push({ table, row })
+        return Promise.resolve({ data: null, error: null })
+      },
+    }),
+  },
+}))
 
 const NOW = new Date('2026-12-22T09:00:00.000Z').getTime()
 const ago = (ms: number) => new Date(NOW - ms).toISOString()
@@ -194,5 +210,65 @@ describe('말풍선 표시', () => {
     fireEvent.pointerDown(screen.getByRole('button', { name: '삭제' }))
     fireEvent.click(screen.getByRole('button', { name: '삭제' }))
     expect(onDelete).toHaveBeenCalledWith('c9')
+  })
+})
+
+describe('메시지 신고 (D-46)', () => {
+  beforeEach(() => {
+    h.inserts = []
+    useAuth.setState({ user: { id: 'me' } as User })
+  })
+  // 화면을 먼저 내린 뒤 로그아웃 상태로 (그린 채 바꾸면 신고 버튼·창이 act 밖에서 다시 그려짐)
+  afterEach(() => {
+    cleanup()
+    useAuth.setState({ user: null })
+  })
+  const reportButton = () => screen.queryByRole('button', { name: '메시지 신고' })
+  const sendReport = async () => {
+    fireEvent.click(reportButton()!)
+    const dialog = screen.getByRole('dialog', { name: '메시지 신고' })
+    fireEvent.click(within(dialog).getByRole('radio', { name: '스팸·광고' }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: '신고하기' })))
+  }
+
+  it('되어야 함: 1:1·그룹방 남의 메시지는 신고 버튼(마우스 없이도 보임) → direct_message로 그 메시지 id', async () => {
+    render(<MessageItem message={dm({ id: 'm7', sender_id: 'friend' })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    expectVisibleWithoutHover(reportButton()!)
+    await sendReport()
+    expect(h.inserts).toEqual([{ table: 'reports', row: { target_type: 'direct_message', target_id: 'm7', reason: 'spam' } }])
+  })
+
+  it('되어야 함: 익명 라운지 남의 메시지도 신고할 수 있다 (보낸 사람은 서버만 앎)', async () => {
+    render(<MessageItem message={dm({ id: 'm8', sender_id: null, is_anonymous: true, nickname: '익명 여우' })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    await sendReport()
+    expect(h.inserts).toEqual([{ table: 'reports', row: { target_type: 'direct_message', target_id: 'm8', reason: 'spam' } }])
+  })
+
+  it('되어야 함: 도시 채팅 남의 메시지 → city_message로 그 메시지 id', async () => {
+    render(<CityMessageItem message={city({ id: 'c7', author_id: 'other' })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expectVisibleWithoutHover(reportButton()!)
+    await sendReport()
+    expect(h.inserts).toEqual([{ table: 'reports', row: { target_type: 'city_message', target_id: 'c7', reason: 'spam' } }])
+  })
+
+  it('막혀야 함: 내 메시지(익명 라운지의 내 것 포함)에는 신고 버튼이 없다', () => {
+    render(<MessageItem message={dm()} isOwn isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<MessageItem message={dm({ id: 'm2', sender_id: null, is_anonymous: true, nickname: '익명 여우' })} isOwn isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<CityMessageItem message={city()} isOwn onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(reportButton()).toBeNull()
+  })
+
+  it('막혀야 함: 삭제된 메시지·시스템 메시지에는 신고 버튼이 없다', () => {
+    render(<MessageItem message={dm({ sender_id: 'friend', content: '삭제된 메시지입니다', deleted_at: ago(0) })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<CityMessageItem message={city({ author_id: 'other', content: '삭제된 메시지입니다', deleted_at: ago(0) })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    render(<MessageItem message={dm({ id: 'sys', sender_id: 'friend', content: '[SYSTEM] kim님이 나갔습니다' })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    expect(reportButton()).toBeNull()
+  })
+
+  it('막혀야 함: 비로그인(도시 채팅 읽기)에는 신고 버튼이 없다', () => {
+    useAuth.setState({ user: null })
+    render(<CityMessageItem message={city({ author_id: 'other' })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    render(<MessageItem message={dm({ id: 'm3', sender_id: 'friend' })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    expect(reportButton()).toBeNull()
   })
 })

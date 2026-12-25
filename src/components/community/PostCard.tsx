@@ -119,6 +119,7 @@ const PostCard = memo(function PostCard({
     >
       {/* Post Header */}
       <PostHeader
+        postId={post.id}
         authorName={authorName}
         avatarUrl={avatarUrl}
         formattedDate={formattedDate}

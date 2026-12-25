@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { userErrorMessage } from './errorMessage'
+import { userErrorMessage, reportErrorMessage } from './errorMessage'
 
 // supabase-js가 돌려주는 오류 모양 { code, message } — 문구는 supabase/migrations의 실제 raise·제약 이름
 const pg = (code: string, message: string) => ({ code, message, details: null, hint: null })
@@ -16,6 +16,8 @@ describe('userErrorMessage', () => {
     [pg('P0001', 'rate_limited:new_account_group_rooms'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 그룹을 하루 5개까지 만들 수 있어요'],
     [pg('P0001', 'rate_limited:posts'), '글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'],
     [pg('P0001', 'rate_limited:comments'), '댓글을 너무 빨리 쓰고 있어요. 잠시 후 다시 써 주세요'],
+    [pg('P0001', 'rate_limited:reports'), '신고는 하루 20번까지 할 수 있어요'],
+    [pg('P0001', 'rate_limited:new_account_reports'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 신고를 하루 5번까지 할 수 있어요'],
   ])('속도 제한: %o', (err, expected) => {
     expect(userErrorMessage(err)).toBe(expected)
   })
@@ -41,6 +43,7 @@ describe('userErrorMessage', () => {
     [pg('P0001', 'new owner must be another member of the room'), '방에 있는 다른 멤버에게만 넘길 수 있어요'],
     [pg('P0001', 'username can be changed once every 30 days'), '닉네임은 30일에 한 번만 바꿀 수 있어요'],
     [pg('P0001', 'visit_country_mismatch'), '지금 접속한 나라의 도시만 방문 인증할 수 있어요'],
+    [pg('P0001', 'report_self'), '자기 자신이나 내 글은 신고할 수 없어요'],
     [pg('42501', 'new row violates row-level security policy for table "room_members"'), '이 작업을 할 권한이 없어요'],
     [pg('42501', 'permission denied for table chat_rooms'), '이 작업을 할 권한이 없어요'],
     [pg('23505', 'duplicate key value violates unique constraint "room_members_room_id_user_id_key"'), '이미 처리된 요청이에요'],
@@ -73,5 +76,23 @@ describe('userErrorMessage', () => {
     expect(userErrorMessage(null)).toBe('잠시 후 다시 시도해 주세요')
     expect(userErrorMessage(pg('P0001', 'constructor'))).toBe('잠시 후 다시 시도해 주세요')
     expect(userErrorMessage(pg('P0001', 'rate_limited:toString'))).toBe('너무 자주 시도하고 있어요. 잠시 후 다시 해 주세요')
+  })
+})
+
+describe('reportErrorMessage (신고 창, D-46)', () => {
+  it.each([
+    [pg('23505', 'duplicate key value violates unique constraint "reports_once"'), '이미 신고한 대상이에요'],
+    [pg('42501', 'new row violates row-level security policy for table "reports"'), '신고할 수 없는 대상이에요'],
+    [pg('P0001', 'rate_limited:reports'), '신고는 하루 20번까지 할 수 있어요'],
+    [pg('42501', 'report_self'), '자기 자신이나 내 글은 신고할 수 없어요'], // 서버 문구가 코드보다 먼저
+    [pg('23514', 'new row for relation "reports" violates check constraint "reports_detail_len"'), '입력한 내용이 너무 길거나 형식에 맞지 않아요'],
+    [{ code: '', message: 'TypeError: Failed to fetch' }, '인터넷 연결을 확인해 주세요'],
+  ])('%o → 안내', (err, expected) => {
+    expect(reportErrorMessage(err)).toBe(expected)
+  })
+
+  it('회귀: 다른 화면의 23505·42501 문구는 그대로', () => {
+    expect(userErrorMessage(pg('23505', 'duplicate key'))).toBe('이미 처리된 요청이에요')
+    expect(userErrorMessage(pg('42501', 'permission denied'))).toBe('이 작업을 할 권한이 없어요')
   })
 })
