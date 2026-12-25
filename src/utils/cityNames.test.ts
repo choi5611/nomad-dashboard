@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cityLabel, cityMatches, textRecord } from './cityNames'
+import { cityLabel, cityMatches, countryShortName, textRecord } from './cityNames'
 
 const TOKYO = {
   name: 'Tokyo', countryCode: 'JP',
@@ -67,5 +67,27 @@ describe('textRecord (DB의 names 모양 확인)', () => {
     expect(textRecord(['도쿄'])).toEqual({})
     expect(textRecord(null)).toEqual({})
     expect(textRecord('도쿄')).toEqual({})
+  })
+})
+
+describe('countryShortName (D-19 지구본 먼 거리 이름표)', () => {
+  it('브라우저 첫 언어의 짧은 나라 이름', () => {
+    expect(countryShortName('KR', ['ko-KR'])).toBe('한국')
+    expect(countryShortName('JP', ['ja'])).toBe('日本')
+    expect(countryShortName('KR', ['en-US', 'ko'])).toBe('South Korea')
+  })
+  it('엣지: 긴 공식 이름 대신 짧은 이름 (홍콩·미국·영국)', () => {
+    expect(countryShortName('HK', ['ko'])).toBe('홍콩')
+    expect(countryShortName('US', ['en'])).toBe('US')
+    expect(countryShortName('GB', ['en'])).toBe('UK')
+  })
+  it('엣지: 소문자 코드도, 언어가 없으면 영어', () => {
+    expect(countryShortName('th', ['ko'])).toBe('태국')
+    expect(countryShortName('TH', [])).toBe('Thailand')
+  })
+  it('막혀야 함: 두 글자가 아닌 코드는 undefined (도시 이름으로 대신)', () => {
+    expect(countryShortName('', ['ko'])).toBeUndefined()
+    expect(countryShortName('KOR', ['ko'])).toBeUndefined()
+    expect(countryShortName('K1', ['ko'])).toBeUndefined()
   })
 })

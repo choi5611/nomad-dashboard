@@ -30,19 +30,26 @@ export function cityLabel(city: Pick<City, 'name' | 'names'>, langs: readonly st
 const norm = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s\-'’.·]/g, '')
 
 const regionNames = new Map<string, Intl.DisplayNames | null>()
-function countryName(code: string, lang: string): string | undefined {
-  if (!regionNames.has(lang)) {
+function countryName(code: string, lang: string, style: 'long' | 'short' = 'long'): string | undefined {
+  const key = `${lang}|${style}`
+  if (!regionNames.has(key)) {
     try {
-      regionNames.set(lang, new Intl.DisplayNames([lang], { type: 'region' }))
+      regionNames.set(key, new Intl.DisplayNames([lang], { type: 'region', style }))
     } catch {
-      regionNames.set(lang, null) // 잘못된 언어 태그
+      regionNames.set(key, null) // 잘못된 언어 태그
     }
   }
   try {
-    return regionNames.get(lang)?.of(code)
+    return regionNames.get(key)?.of(code)
   } catch {
     return undefined // 두 글자가 아닌 옛 코드 등
   }
+}
+
+/** 지구본 이름표용 나라 이름: 브라우저 첫 언어의 짧은 이름(한국·미국·UK·홍콩). 코드가 두 글자가 아니면 undefined */
+export function countryShortName(code: string, langs: readonly string[] = userLangs()): string | undefined {
+  if (!/^[A-Za-z]{2}$/.test(code)) return undefined
+  return countryName(code.toUpperCase(), langs[0] ?? 'en', 'short')
 }
 
 /** 검색어가 도시 이름(모든 언어·다른 표기) 또는 나라 이름(브라우저 언어·영어)에 들어 있으면 true */

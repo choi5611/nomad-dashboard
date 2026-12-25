@@ -102,4 +102,16 @@ describe('Globe 이름표 언어 (D-19)', () => {
     await r.unmount()
     vi.restoreAllMocks()
   })
+
+  it('회귀: 멀리서 보는 나라 이름도 브라우저 언어로 (영어 고정 아님)', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
+    useStore.setState({ cities: [{ ...city('Seoul', 1), names: { ko: '서울' } }, city('Busan', 2)] })
+    const r = await setup()
+    await r.step()
+    pinRenders.length = 0
+    await r.zoomTo(30)
+    expect(pinRenders).toEqual(['한국'])
+    await r.unmount()
+    vi.restoreAllMocks()
+  })
 })

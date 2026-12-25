@@ -6,57 +6,7 @@ import Pin from "./Pin"
 import { GLOBE_RADIUS } from "./math"
 import { useStore } from "@/store/useStore"
 import { useCityActivity } from "@/hooks/useCityActivity"
-import { cityLabel } from "@/utils/cityNames"
-
-// 국가 코드 -> 한글 국가명 매핑
-const COUNTRY_NAMES: Record<string, string> = {
-  KR: "SOUTH KOREA",
-  JP: "JAPAN",
-  TH: "THAILAND",
-  ID: "INDONESIA",
-  SG: "SINGAPORE",
-  VN: "VIETNAM",
-  MY: "MALAYSIA",
-  TW: "TAIWAN",
-  HK: "HONG KONG",
-  CN: "CHINA",
-  IN: "INDIA",
-  PH: "PHILIPPINES",
-  KZ: "KAZAKHSTAN",
-  RU: "RUSSIA",
-  GB: "UNITED KINGDOM",
-  FR: "FRANCE",
-  PT: "PORTUGAL",
-  ES: "SPAIN",
-  IT: "ITALY",
-  DE: "GERMANY",
-  NL: "NETHERLANDS",
-  CZ: "CZECH REPUBLIC",
-  AT: "AUSTRIA",
-  CH: "SWITZERLAND",
-  SE: "SWEDEN",
-  IS: "ICELAND",
-  GR: "GREECE",
-  US: "USA",
-  CA: "CANADA",
-  MX: "MEXICO",
-  BR: "BRAZIL",
-  AR: "ARGENTINA",
-  CL: "CHILE",
-  PE: "PERU",
-  CO: "COLOMBIA",
-  AE: "UAE",
-  SA: "SAUDI ARABIA",
-  IL: "ISRAEL",
-  TR: "TURKEY",
-  EG: "EGYPT",
-  ZA: "SOUTH AFRICA",
-  KE: "KENYA",
-  MA: "MOROCCO",
-  AU: "AUSTRALIA",
-  NZ: "NEW ZEALAND",
-  MV: "MALDIVES"
-}
+import { cityLabel, countryShortName } from "@/utils/cityNames"
 
 // three.js examples(MIT) 텍스처를 WebP로 변환해 직접 서빙 (JPG 1049KB → 259KB)
 // 색상은 2048 유지, 입체감·반사용 normal/specular는 1024로 충분
@@ -161,7 +111,7 @@ export default function Globe({ reducedMotion = false }: { reducedMotion?: boole
           key={city.name}
           lat={city.lat} 
           lng={city.lng} 
-          label={isFar ? (COUNTRY_NAMES[city.countryCode] || cityLabel(city)) : cityLabel(city)} 
+          label={isFar ? (countryShortName(city.countryCode)?.toUpperCase() || cityLabel(city)) : cityLabel(city)} 
           activityCount={activities[city.name.toLowerCase()] || 0}
           reducedMotion={reducedMotion}
           onSelect={() => setSelectedCity(city)} 
