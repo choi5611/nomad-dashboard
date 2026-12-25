@@ -96,5 +96,7 @@ const feed: Dict['feed'] = {
   topPercent: (percent: string) => `Top ${percent}%`,
 
   blockedMessage: 'Message from a blocked user',
+
+  popularTags: ['food', 'digitalnomad', 'cafe', 'thailand', 'slowtravel', 'coworking'],
 }
 export default feed

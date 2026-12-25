@@ -104,4 +104,7 @@ export default {
   topPercent: (percent: string) => `상위 ${percent}%`,
 
   blockedMessage: '차단한 사용자의 메시지',
+
+  // 누르면 그 해시태그로 거르는 인기 태그 (언어마다 사람들이 쓰는 태그가 달라서 따로)
+  popularTags: ['맛집', '디지털노마드', '카페', '태국', '한달살기', '작업공간'],
 }

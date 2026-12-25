@@ -26,7 +26,7 @@ function collectPageErrors(page: Page) {
 // e2e는 한국어 브라우저로 고정(D-56)이라 검색 결과·피드 제목은 한국어 이름 (D-19)
 async function selectCity(page: Page, query: string, label: string) {
   await page.getByPlaceholder(/어디로 떠날까요/).fill(query)
-  await page.getByRole('button', { name: new RegExp(`^${label} .*Activated`) }).click()
+  await page.getByRole('button', { name: new RegExp(`^${label} .*등록된 도시`) }).click()
   await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible()
 }
 
@@ -38,7 +38,7 @@ test.describe('desktop', () => {
     await page.goto('/')
     await expect(page).toHaveTitle(/Nomad Dashboard/)
     await expect(page.locator('canvas').first()).toBeVisible()
-    await expect(page.getByText(/nomads online/)).toBeVisible()
+    await expect(page.getByText(/명 접속 중/)).toBeVisible()
     await expect(page.getByText('EQUATOR/MERIDIAN')).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -47,22 +47,22 @@ test.describe('desktop', () => {
     const errors = collectPageErrors(page)
     await page.goto('/')
     await selectCity(page, 'Tokyo', '도쿄')
-    await expect(page).toHaveTitle('Tokyo · Nomad Dashboard')
+    await expect(page).toHaveTitle('도쿄 · Nomad Dashboard')
     await expect(page.getByText('게시글을 불러오는 중...')).toHaveCount(0)
     expect(errors).toEqual([])
   })
 
   test('로그인 버튼을 누르면 로그인 모달이 열린다', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Login', exact: true }).click()
-    await expect(page.getByText('Hello Traveler!')).toBeVisible()
+    await page.getByRole('button', { name: '로그인', exact: true }).click()
+    await expect(page.getByText('반가워요, 여행자님!')).toBeVisible()
     await expect(page.getByPlaceholder('이메일 주소')).toBeVisible()
   })
 
   // 재설정 메일은 보내지 않음 (화면 전환·닫기만)
   test('로그인 창에서 비밀번호 찾기로 갈 수 있고, Esc로 닫힌다', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Login', exact: true }).click()
+    await page.getByRole('button', { name: '로그인', exact: true }).click()
     await page.getByRole('button', { name: '비밀번호를 잊으셨나요?' }).click()
     await expect(page.getByRole('dialog', { name: '비밀번호 찾기' })).toBeVisible()
     await expect(page.getByRole('button', { name: '재설정 링크 보내기' })).toBeVisible()
@@ -74,9 +74,9 @@ test.describe('desktop', () => {
   test('피드의 리더보드 창은 화면 가운데에 뜨고, Esc로 닫으면 연 버튼으로 포커스가 돌아간다', async ({ page }) => {
     await page.goto('/')
     await selectCity(page, 'Tokyo', '도쿄')
-    const opener = page.getByTitle('리더보드 (Ranking)')
+    const opener = page.getByTitle('리더보드', { exact: true })
     await opener.click()
-    const dialog = page.getByRole('dialog', { name: 'Nomad Leaderboard' })
+    const dialog = page.getByRole('dialog', { name: '노마드 리더보드' })
     await expect(dialog).toBeVisible()
     const box = (await dialog.boundingBox())!
     expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2)
@@ -89,9 +89,9 @@ test.describe('desktop', () => {
     await page.goto('/')
     await selectCity(page, 'Seoul', '서울')
     await page.getByTitle('실시간 채팅').click()
-    await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
-    await expect(page.getByText('CITY HUB')).toBeVisible()
-    await expect(page.getByPlaceholder('Enter message...')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '채팅', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '도시', exact: true })).toBeVisible()
+    await expect(page.getByPlaceholder('메시지를 입력하세요')).toHaveCount(0)
     await expect(page.getByRole('button', { name: '로그인하고 대화에 참여하기' })).toBeVisible()
   })
 })
@@ -157,7 +157,7 @@ test.describe('배포 뒤 옛 페이지', () => {
 
   test('탭으로 돌아왔을 때 새 배포가 있으면 새로고침 안내를 띄운다', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/nomads online/)).toBeVisible()
+    await expect(page.getByText(/명 접속 중/)).toBeVisible()
     const notice = page.locator('[data-sonner-toast]', { hasText: '새 버전이 있어요' })
     const backToTab = async () => {
       const checked = page.waitForResponse((r) => new URL(r.url()).pathname === '/' && r.request().resourceType() === 'fetch')
@@ -192,11 +192,11 @@ test.describe('mobile', () => {
     const errors = collectPageErrors(page)
     await page.goto('/')
     const nav = page.locator('nav')
-    await nav.getByRole('button', { name: 'Chat', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Terminal' })).toBeVisible()
-    await nav.getByRole('button', { name: 'Me', exact: true }).click()
+    await nav.getByRole('button', { name: '채팅', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '채팅', exact: true })).toBeVisible()
+    await nav.getByRole('button', { name: '내 정보', exact: true }).click()
     await expect(page.getByText('사용자 설정')).toBeVisible()
-    await expect(page.getByText('로그인이 필요합니다').first()).toBeVisible()
+    await expect(page.getByText('로그인이 필요해요').first()).toBeVisible()
     expect(errors).toEqual([])
   })
 })

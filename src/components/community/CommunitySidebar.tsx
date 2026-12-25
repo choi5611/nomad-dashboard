@@ -19,8 +19,6 @@ import { cityLabel } from "@/utils/cityNames"
 import { getT, useNameLocale, useT } from "@/store/useLocale"
 
 // 해시태그 값이라 번역하지 않는다 (누르면 이 글자로 글을 거름)
-const POPULAR_TAGS = ["맛집", "디지털노마드", "카페", "태국", "한달살기", "작업공간"]
-
 export default function CommunitySidebar() {
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
   const t = useT()
@@ -224,7 +222,7 @@ export default function CommunitySidebar() {
         
         {/* Popular Tags Suggestion */}
         <div className="flex flex-wrap gap-1.5 mt-2">
-          {POPULAR_TAGS.map(tag => (
+          {t.feed.popularTags.map(tag => (
             <button
               key={tag}
               onClick={() => setSelectedTag(tag)}

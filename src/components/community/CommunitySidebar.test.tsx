@@ -556,6 +556,8 @@ describe('CommunitySidebar 화면 언어 (D-56)', () => {
     expect(within(card('s0')).getByRole('button', { name: '0 comments' })).toBeInTheDocument()
     expect(screen.getByText('s0 내용')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '전체' })).toBeNull()
+    expect(screen.getByRole('button', { name: '#coworking' })).toBeInTheDocument() // 인기 태그도 그 언어 사람들이 쓰는 태그
+    expect(screen.queryByRole('button', { name: '#카페' })).toBeNull()
   })
 
   it('엣지: 영어로 걸러서 없을 때 문구도 영어 (카테고리 이름이 문장 안에 들어감)', async () => {

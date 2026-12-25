@@ -55,8 +55,8 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
               <div className="absolute inset-[1.5px] rounded-full bg-slate-900/90 backdrop-blur-md z-10 flex items-center justify-center">
                 <div className="relative z-20 flex flex-col items-center">
                   <Award className="w-6 h-6 text-cyan-400 group-hover/medal:text-cyan-300 transition-colors" />
-                  {/* 모든 메달에 같은 도장 글자 — 장식이라 크기 예외 (A11Y-06) */}
-                  <span aria-hidden="true" className="text-[7px] text-cyan-400/50 font-mono font-bold mt-0.5 tracking-tighter">CERTIFIED</span>
+                  {/* 모든 메달에 같은 도장 글자 — 장식이라 크기 예외 (A11Y-06). 스스로 누르는 방문 기록이라 CERTIFIED(인증됨)는 사실과 달라 VISITED */}
+                  <span aria-hidden="true" className="text-[7px] text-cyan-400/50 font-mono font-bold mt-0.5 tracking-tighter">VISITED</span>
                 </div>
               </div>
               

@@ -21,7 +21,7 @@ const fakePosts = Array.from({ length: TOTAL }, (_, i) => ({
 
 // 피드 조회를 커서(created_at=lt.…)·limit대로 잘라 돌려준다. 다음 페이지 요청(커서)을 모은다
 // 로그인 안 한 첫 화면은 브라우저 언어의 지역으로 도시를 고르므로, 지역 없는 언어로 (en-US면 테스트 중에 미국 도시로 바뀌어 사이드바가 바뀜)
-test.use({ locale: 'en' })
+test.use({ locale: 'en' }) // 화면도 영어 (D-56)
 
 async function fakeFeed(page: Page) {
   const cursors: string[] = []
@@ -42,8 +42,8 @@ test('피드: 스크롤 영역이 화면 안에서 끝나고, 끝까지 내리�
   if (isMobile) {
     await page.locator('nav').getByRole('button', { name: 'Feed', exact: true }).click()
   } else {
-    await page.getByPlaceholder(/어디로 떠날까요/).fill('Tokyo')
-    await page.getByRole('button', { name: /^Tokyo .*Activated/ }).click()
+    await page.getByPlaceholder(/Where to\?/).fill('Tokyo')
+    await page.getByRole('button', { name: /^Tokyo .*Active/ }).click()
   }
 
   const sidebar = page.locator('div.fixed.z-50', { has: page.getByRole('heading', { level: 2 }) })
