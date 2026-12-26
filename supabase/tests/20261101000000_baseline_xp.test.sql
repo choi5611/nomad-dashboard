@@ -38,7 +38,7 @@ select tests.ok(pg_temp.xp('alice') = 0 and pg_temp.xp('bob') = 0 and pg_temp.xp
 -------------------------------------------------------------------------------
 -- 글 +10 (WritePostForm.tsx 모양)
 select tests.login(tests.id('alice'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', 'alice 글1')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', 'alice 글1')$$, 1);
 select tests.logout();
 select tests.ok(pg_temp.xp('alice') = 10, '글 작성 +10');
 
@@ -100,7 +100,7 @@ select pg_temp.blocked($$update likes set user_id = tests.id('bob') where user_i
 -- 남의 글 지우기 (작성자 XP -10 시키기)
 select pg_temp.blocked($$delete from posts where id = pg_temp.post('alice 글1')$$);
 -- 남 이름으로 글 쓰기 (남에게 +10)
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'free', 'carol인 척')$$, 'row-level security');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'tip', 'carol인 척')$$, 'row-level security');
 -- 남의 방문 인증 (남에게 +50)
 select tests.expect_error($$insert into visits (user_id, city_id) values (tests.id('carol'), 'seoul')$$, 'row-level security');
 select tests.logout();
@@ -144,7 +144,7 @@ select tests.ok(pg_temp.xp('bob') = 0 and pg_temp.xp('carol') = 0, '좋아요 �
 -- 0 아래로 안 내려감: 좋아요 취소, 글 삭제
 update profiles set xp = 0 where id = tests.id('alice');
 select tests.login(tests.id('alice'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', 'alice 글2')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', 'alice 글2')$$, 1);
 select tests.login(tests.id('bob'));
 select tests.expect_rows($$insert into likes (post_id, user_id) values (pg_temp.post('alice 글2'), tests.id('bob'))$$, 1);
 select tests.logout();
@@ -161,7 +161,7 @@ select tests.logout();
 select tests.ok(pg_temp.xp('alice') = 0, 'XP 5에서 글 삭제 → 0');
 
 -- 서비스 키·대시보드(auth.uid() 없음)로 넣고 지운 글도 작성자에게 +10/-10 (현재 동작)
-insert into posts (id, author_id, city_id, category, content) values (tests.id('svc'), tests.id('carol'), 'seoul', 'free', '서비스 키 글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('svc'), tests.id('carol'), 'seoul', 'tip', '서비스 키 글');
 select tests.ok(pg_temp.xp('carol') = 10, '서비스 키 글 +10');
 delete from posts where id = tests.id('svc');
 select tests.ok(pg_temp.xp('carol') = 0, '서비스 키 글 삭제 -10');

@@ -7,8 +7,8 @@ select tests.create_user('alice'), tests.create_user('bob');
 -- 앱처럼 로그인한 사용자가 글·채팅을 남김 (도시 id는 대소문자가 섞일 수 있음)
 select tests.login(tests.id('alice'));
 insert into posts (author_id, city_id, category, content) values
-  (tests.id('alice'), 'Zz-Seoul', 'free', '글'),
-  (tests.id('alice'), 'zz-tokyo', 'free', '오래된 글');
+  (tests.id('alice'), 'Zz-Seoul', 'tip', '글'),
+  (tests.id('alice'), 'zz-tokyo', 'tip', '오래된 글');
 insert into messages (content, author_id, city_id) values
   ('채팅', tests.id('alice'), 'zz-seoul'),
   ('지운 채팅', tests.id('alice'), 'zz-tokyo'),

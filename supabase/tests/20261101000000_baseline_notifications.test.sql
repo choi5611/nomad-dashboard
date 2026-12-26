@@ -31,8 +31,8 @@ $$;
 -- 준비 (postgres): alice 글, bob 글
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol'), tests.create_user('dave');
 insert into posts (id, author_id, city_id, category, content) values
-  (tests.id('apost'), tests.id('alice'), 'seoul', 'free', 'alice 글'),
-  (tests.id('bpost'), tests.id('bob'), 'seoul', 'free', 'bob 글');
+  (tests.id('apost'), tests.id('alice'), 'seoul', 'tip', 'alice 글'),
+  (tests.id('bpost'), tests.id('bob'), 'seoul', 'tip', 'bob 글');
 
 -------------------------------------------------------------------------------
 -- 좋아요
@@ -143,7 +143,7 @@ select tests.ok((select bool_and(is_read) from notifications where receiver_id =
 
 -- 막혀야 함 (20261222132100): 받은 사람도 읽음 표시 말고는 못 바꿈
 -- 예전엔 bob이 자기 알림을 (carol, alice 글) 좋아요처럼 고쳐 두면 notify_on_like 중복 검사에 걸려 carol 좋아요 알림이 alice에게 안 갔음
-insert into posts (id, author_id, city_id, category, content) values (tests.id('apost2'), tests.id('alice'), 'seoul', 'free', 'alice 글2');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('apost2'), tests.id('alice'), 'seoul', 'tip', 'alice 글2');
 select tests.login(tests.id('bob'));
 select pg_temp.blocked($$update notifications set sender_id = tests.id('carol'), post_id = tests.id('apost2'), type = 'like' where receiver_id = tests.id('bob')$$);
 select pg_temp.blocked($$update notifications set type = 'like' where receiver_id = tests.id('bob')$$);

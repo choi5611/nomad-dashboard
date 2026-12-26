@@ -405,6 +405,9 @@ describe('CommunitySidebar 빈 목록 문구 (UX-11)·인기 태그 (UX-14)', ()
 
     fireEvent.click(screen.getByRole('button', { name: '맛집' }))
     await empty('아직 맛집 글이 없어요.')
+    // BUG-02: 카페 탭 (예전엔 라벨·아이콘만 있고 탭이 없었음)
+    fireEvent.click(screen.getByRole('button', { name: '카페' }))
+    await empty('아직 카페 글이 없어요.')
     fireEvent.click(screen.getByRole('button', { name: '전체' }))
 
     fireEvent.change(screen.getByPlaceholderText('글·사용자·태그 검색'), { target: { value: '없는말' } })

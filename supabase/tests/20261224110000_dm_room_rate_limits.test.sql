@@ -147,7 +147,7 @@ select tests.ok((select count(*) from chat_rooms where name like '서비스 라�
 -------------------------------------------------------------------------------
 select tests.create_user('m1'), tests.create_user('m2'), tests.create_user('m3'), tests.create_user('m4'),
   tests.create_user('m5'), tests.create_user('m6'), tests.create_user('m7');
-insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('m7'), 'seoul', 'free', 'm7 글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('m7'), 'seoul', 'tip', 'm7 글');
 update profiles set xp = 0;
 select tests.login(tests.id('frank'));
 -- 7명 → 앞 5명만, 글 작성자(m7)는 6번째 이후라 멘션 대신 comment 알림

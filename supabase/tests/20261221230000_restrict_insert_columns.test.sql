@@ -11,7 +11,7 @@ update profiles set country_code = 'KR' where id = tests.id('alice'); -- 방문 
 insert into chat_rooms (id, name, created_by, is_open, is_anonymous) values (tests.id('group'), '그룹', tests.id('alice'), false, false);
 insert into room_members (room_id, user_id) values (tests.id('group'), tests.id('alice'));
 insert into chat_rooms (id, name, created_by, is_open, is_anonymous) values (tests.id('lounge'), '라운지', tests.id('bob'), true, true);
-insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('bob'), 'seoul', 'free', 'bob 글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('bob'), 'seoul', 'tip', 'bob 글');
 
 -- 앱이 넣는 모양은 모두 성공
 select tests.login(tests.id('alice'));
@@ -27,7 +27,7 @@ select tests.expect_rows($$insert into chat_rooms (name, created_by) values ('�
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('lounge'), tests.id('alice'))$$, 1);
 select tests.expect_rows($$insert into room_members (room_id, user_id) values (tests.id('group'), tests.id('alice')), (tests.id('group'), tests.id('bob')) on conflict (room_id, user_id) do nothing$$, 1);
 -- WritePostForm.tsx
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content, image_urls) values (tests.id('alice'), 'seoul', 'free', '내 글', array['https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/post-images/' || tests.id('alice') || '/a.webp'])$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content, image_urls) values (tests.id('alice'), 'seoul', 'tip', '내 글', array['https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/post-images/' || tests.id('alice') || '/a.webp'])$$, 1);
 -- useCommentSubmit.ts: 댓글 / 답글
 select tests.expect_rows($$insert into comments (post_id, author_id, content, parent_id) values (tests.id('post'), tests.id('alice'), '댓글', null)$$, 1);
 select tests.expect_rows($$insert into comments (post_id, author_id, content, parent_id) select tests.id('post'), tests.id('alice'), '답글', id from comments where content = '댓글'$$, 1);
@@ -65,8 +65,8 @@ select tests.expect_error($$insert into room_members (id, room_id, user_id) valu
 select tests.expect_error($$insert into room_members (joined_at, room_id, user_id) values (now(), tests.id('lounge'), tests.id('alice'))$$, 'permission denied for table room_members');
 select tests.expect_error($$insert into room_members (created_at, room_id, user_id) values (now(), tests.id('lounge'), tests.id('alice'))$$, 'permission denied for table room_members');
 select tests.expect_error($$insert into room_members (custom_name, room_id, user_id) values ('x', tests.id('lounge'), tests.id('alice'))$$, 'permission denied for table room_members');
-select tests.expect_error($$insert into posts (id, author_id, city_id, category, content) values (gen_random_uuid(), tests.id('alice'), 'seoul', 'free', 'x')$$, 'permission denied for table posts');
-select tests.expect_error($$insert into posts (created_at, author_id, city_id, category, content) values (now() - interval '2 hours', tests.id('alice'), 'seoul', 'free', 'x')$$, 'permission denied for table posts');
+select tests.expect_error($$insert into posts (id, author_id, city_id, category, content) values (gen_random_uuid(), tests.id('alice'), 'seoul', 'tip', 'x')$$, 'permission denied for table posts');
+select tests.expect_error($$insert into posts (created_at, author_id, city_id, category, content) values (now() - interval '2 hours', tests.id('alice'), 'seoul', 'tip', 'x')$$, 'permission denied for table posts');
 select tests.expect_error($$insert into comments (id, post_id, author_id, content) values (gen_random_uuid(), tests.id('post'), tests.id('alice'), 'x')$$, 'permission denied for table comments');
 select tests.expect_error($$insert into comments (created_at, post_id, author_id, content) values (now() - interval '1 hour', tests.id('post'), tests.id('alice'), 'x')$$, 'permission denied for table comments');
 select tests.expect_error($$insert into likes (id, post_id, user_id) values (gen_random_uuid(), tests.id('post'), tests.id('carol'))$$, 'permission denied for table likes');
@@ -105,7 +105,7 @@ select tests.expect_error($$insert into messages (content, author_id, city_id) v
 select tests.expect_error($$insert into direct_messages (sender_id, receiver_id, content) values (tests.id('alice'), tests.id('bob'), 'x')$$, 'permission denied for table direct_messages');
 select tests.expect_error($$insert into chat_rooms (name, created_by) values ('x', tests.id('alice'))$$, 'permission denied for table chat_rooms');
 select tests.expect_error($$insert into room_members (room_id, user_id) values (tests.id('lounge'), tests.id('carol'))$$, 'permission denied for table room_members');
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', 'x')$$, 'permission denied for table posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', 'x')$$, 'permission denied for table posts');
 select tests.expect_error($$insert into comments (post_id, author_id, content) values (tests.id('post'), tests.id('alice'), 'x')$$, 'permission denied for table comments');
 select tests.expect_error($$insert into likes (post_id, user_id) values (tests.id('post'), tests.id('carol'))$$, 'permission denied for table likes');
 select tests.expect_error($$insert into friendships (user_id, friend_id) values (tests.id('bob'), tests.id('carol'))$$, 'permission denied for table friendships');

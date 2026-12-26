@@ -118,7 +118,7 @@ const cases: Case[] = [
   },
   {
     name: 'WritePostForm',
-    ui: () => ({ el: <WritePostForm onClose={vi.fn()} onPostCreate={vi.fn()} tabs={[{ id: 'free', label: '자유' }]} />, sent: () => h.inserts }),
+    ui: () => ({ el: <WritePostForm onClose={vi.fn()} onPostCreate={vi.fn()} />, sent: () => h.inserts }),
     input: () => screen.getByRole('textbox'),
     button: () => screen.getByRole('button', { name: /게시물 올리기/ }),
     title: '오프라인이라 올릴 수 없어요',

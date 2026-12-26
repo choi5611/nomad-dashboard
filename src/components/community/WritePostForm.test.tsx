@@ -81,7 +81,7 @@ let urlSeq = 0
 function setup() {
   const onClose = vi.fn()
   const onPostCreate = vi.fn()
-  const utils = render(<WritePostForm onClose={onClose} onPostCreate={onPostCreate} tabs={[{ id: 'free', label: '자유' }]} />)
+  const utils = render(<WritePostForm onClose={onClose} onPostCreate={onPostCreate} />)
   const input = utils.container.querySelector('input[type="file"]') as HTMLInputElement
   // accept 검사를 건너뛰어 잘못된 형식도 고른 것처럼
   const user = userEvent.setup({ applyAccept: false })
@@ -337,14 +337,28 @@ describe('WritePostForm 저장 실패 문구', () => {
 describe('WritePostForm 카테고리 선택 상태 (A11Y-09)', () => {
   it('고른 카테고리만 aria-pressed=true, 다른 것을 누르면 옮겨 간다', async () => {
     const user = userEvent.setup()
-    render(<WritePostForm onClose={vi.fn()} onPostCreate={vi.fn()} tabs={[{ id: 'all', label: '전체' }, { id: 'free', label: '자유' }, { id: 'tip', label: '팁' }]} />)
-    const free = screen.getByRole('button', { name: '자유' })
+    render(<WritePostForm onClose={vi.fn()} onPostCreate={vi.fn()} />)
+    const experience = screen.getByRole('button', { name: '경험담' })
     const tip = screen.getByRole('button', { name: '팁' })
-    expect(screen.queryByRole('button', { name: '전체' })).toBeNull()
+    expect(experience).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(tip)
     expect(tip).toHaveAttribute('aria-pressed', 'true')
-    expect(free).toHaveAttribute('aria-pressed', 'false')
+    expect(experience).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('BUG-02: 고를 수 있는 건 경험담·맛집·카페·팁 — 노마드(사용자 검색 탭)·전체는 없고, 카페로 올리면 cafe로 저장', async () => {
+    h.inserts = []
+    const { user } = setup()
+    const options = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed')).map((b) => b.textContent)
+    expect(options).toEqual(['경험담', '맛집', '카페', '팁'])
+    expect(screen.queryByRole('button', { name: '노마드' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '전체' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: '카페' }))
+    await writeAndSubmit(user)
+    await waitFor(() => expect(h.inserts).toHaveLength(1))
+    expect(h.inserts[0].category).toBe('cafe')
   })
 })
 

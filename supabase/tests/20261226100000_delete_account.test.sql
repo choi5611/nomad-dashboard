@@ -15,9 +15,9 @@ select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('
 insert into friendships (user_id, friend_id, status) values
   (tests.id('alice'), tests.id('bob'), 'accepted'), (tests.id('carol'), tests.id('alice'), 'accepted'), (tests.id('bob'), tests.id('carol'), 'accepted');
 insert into posts (id, author_id, city_id, category, content) values
-  (tests.id('apost'), tests.id('alice'), 'seoul', 'free', 'alice 글'),
-  (tests.id('bpost'), tests.id('bob'), 'seoul', 'free', 'bob 글'),
-  (tests.id('cpost'), tests.id('carol'), 'seoul', 'free', 'carol 글');
+  (tests.id('apost'), tests.id('alice'), 'seoul', 'tip', 'alice 글'),
+  (tests.id('bpost'), tests.id('bob'), 'seoul', 'tip', 'bob 글'),
+  (tests.id('cpost'), tests.id('carol'), 'seoul', 'tip', 'carol 글');
 insert into comments (id, post_id, author_id, content) values
   (tests.id('a_on_b'), tests.id('bpost'), tests.id('alice'), 'alice가 bob 글에'),
   (tests.id('b_on_a'), tests.id('apost'), tests.id('bob'), 'bob이 alice 글에'),

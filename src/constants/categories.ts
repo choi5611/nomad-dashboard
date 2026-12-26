@@ -20,6 +20,9 @@ const POST_CATEGORIES = new Map<string, { icon: LucideIcon; key: CategoryKey }>(
 
 const OTHER = { icon: Building2, key: 'other' } as const
 
+/** 글쓰기에서 고르는 카테고리 = DB가 받는 값(posts_category_allowed, BUG-02·todo2 D-09) */
+export const POST_CATEGORY_IDS = [...POST_CATEGORIES.keys()]
+
 /** 글의 category 값 → 아이콘·라벨(부르는 때의 화면 언어). 모르는 값은 '기타' */
 export function postCategory(category: string): PostCategory {
   const { icon, key } = POST_CATEGORIES.get(category) ?? OTHER

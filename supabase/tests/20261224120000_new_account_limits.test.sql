@@ -25,7 +25,7 @@ begin
 end $$;
 -- 앱 모양 (WritePostForm.tsx·useMessages.ts·CreateChatModal.tsx)
 create function pg_temp.posts(n int) returns int language sql as $$
-  select pg_temp.tries(n, $q$insert into public.posts (author_id, city_id, category, content) values (auth.uid(), 'seoul', 'free', '글 #')$q$)
+  select pg_temp.tries(n, $q$insert into public.posts (author_id, city_id, category, content) values (auth.uid(), 'seoul', 'tip', '글 #')$q$)
 $$;
 create function pg_temp.dms(n int) returns int language sql as $$
   select pg_temp.tries(n, $q$insert into public.direct_messages (sender_id, receiver_id, content) values (auth.uid(), tests.id('owner'), 'DM #')$q$)
@@ -56,7 +56,7 @@ insert into auth.users (id, email) values (tests.id('no_time'), 'no_time@test.lo
 insert into chat_rooms (name, created_by, is_open, is_anonymous, created_at) values ('L', tests.id('owner'), true, true, now() - interval '30 days');
 insert into room_members (room_id, user_id) select tests.room('L'), id from profiles;
 insert into friendships (user_id, friend_id, status) select tests.id('owner'), id, 'accepted' from profiles where id <> tests.id('owner');
-insert into posts (id, author_id, city_id, category, content) values (tests.id('target'), tests.id('owner'), 'seoul', 'free', '댓글 받을 글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('target'), tests.id('owner'), 'seoul', 'tip', '댓글 받을 글');
 update profiles set xp = 0;
 
 -------------------------------------------------------------------------------
@@ -87,9 +87,9 @@ select tests.logout();
 -------------------------------------------------------------------------------
 -- 5개째까지 되고 6번째 거부. 링크 글도 됨 (기능은 막지 않음)
 select tests.login(tests.id('g_new'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('g_new'), 'seoul', 'free', '소개 https://example.com')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('g_new'), 'seoul', 'tip', '소개 https://example.com')$$, 1);
 select tests.ok(pg_temp.posts(4) = 4, 'g_new 4개 더');
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('g_new'), 'seoul', 'free', '6번째')$$, 'rate_limited:new_account_posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('g_new'), 'seoul', 'tip', '6번째')$$, 'rate_limited:new_account_posts');
 -- 댓글은 그대로 (보통 10분 30개): 10개 됨
 select tests.ok(pg_temp.tries(10, $q$insert into comments (post_id, author_id, content) values (tests.id('target'), auth.uid(), '댓글 #')$q$) = 10, 'g_new 댓글 10개');
 select tests.logout();
@@ -113,21 +113,21 @@ select tests.ok(pg_temp.posts_of('g_edge') = 6 and pg_temp.posts_of('g_old') = 6
 -- 글 창: 1초 모자란 하루 전 4개는 세고 정확히 하루 전 3개는 안 셈 → 1개 더
 select pg_temp.signup('e_win', 'email', interval '2 days');
 insert into posts (author_id, city_id, category, content, created_at)
-  select tests.id('e_win'), 'seoul', 'free', '창 안 ' || i, now() - interval '23 hours 59 minutes 59 seconds' from generate_series(1, 4) i
-  union all select tests.id('e_win'), 'seoul', 'free', '창 경계 ' || i, now() - interval '1 day' from generate_series(1, 3) i;
+  select tests.id('e_win'), 'seoul', 'tip', '창 안 ' || i, now() - interval '23 hours 59 minutes 59 seconds' from generate_series(1, 4) i
+  union all select tests.id('e_win'), 'seoul', 'tip', '창 경계 ' || i, now() - interval '1 day' from generate_series(1, 3) i;
 select tests.login(tests.id('e_win'));
 select tests.ok(pg_temp.posts(3) = 1, 'e_win 1개 더');
 -- 막혀야 함: 작성 시각을 직접 넣어 창 밖으로 (컬럼 권한)
-select tests.expect_error($$insert into posts (author_id, city_id, category, content, created_at) values (tests.id('e_win'), 'seoul', 'free', '과거', now() - interval '2 days')$$, '42501');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content, created_at) values (tests.id('e_win'), 'seoul', 'tip', '과거', now() - interval '2 days')$$, '42501');
 select tests.logout();
 -- 한 번에 6줄이면 전체 거부
 select pg_temp.signup('g_bulk', 'google', interval '1 day');
 select tests.login(tests.id('g_bulk'));
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) select tests.id('g_bulk'), 'seoul', 'free', 'n ' || i from generate_series(1, 6) i$$, 'rate_limited:new_account_posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) select tests.id('g_bulk'), 'seoul', 'tip', 'n ' || i from generate_series(1, 6) i$$, 'rate_limited:new_account_posts');
 select tests.logout();
 select tests.ok((select count(*) from posts where author_id = tests.id('g_bulk')) = 0, '6줄 한 번에 → 하나도 안 남음');
 -- 서비스 키는 새 계정 이름으로도 됨
-insert into posts (author_id, city_id, category, content) select tests.id('g_new'), 'seoul', 'free', '서비스 ' || i from generate_series(1, 3) i;
+insert into posts (author_id, city_id, category, content) select tests.id('g_new'), 'seoul', 'tip', '서비스 ' || i from generate_series(1, 3) i;
 select tests.ok((select count(*) from posts where author_id = tests.id('g_new')) = 8, '서비스 키 글 3개 추가');
 
 -------------------------------------------------------------------------------

@@ -18,7 +18,7 @@ create function pg_temp.set_avatar(who text, url text) returns text language sql
 $$;
 create function pg_temp.post(who text, urls text[]) returns text language sql as $$
   select format('insert into posts (author_id, city_id, category, content, image_urls) values (%L, %L, %L, %L, %L)',
-    tests.id(who), 'seoul', 'free', '글', urls)
+    tests.id(who), 'seoul', 'tip', '글', urls)
 $$;
 -- alice 폴더의 글 사진 주소
 create function pg_temp.mine(path text) returns text language sql as $$

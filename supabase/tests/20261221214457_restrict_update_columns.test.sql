@@ -8,7 +8,7 @@ insert into friendships (id, user_id, friend_id) values (tests.id('bob-alice'), 
 insert into chat_rooms (id, name, created_by) values (tests.id('room'), '방', tests.id('alice'));
 insert into chat_rooms (id, name, created_by) values (tests.id('room2'), '다른 방', tests.id('carol'));
 insert into room_members (room_id, user_id) values (tests.id('room'), tests.id('alice')), (tests.id('room'), tests.id('bob'));
-insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('alice'), 'seoul', 'free', '글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('alice'), 'seoul', 'tip', '글');
 insert into comments (id, post_id, author_id, content) values (tests.id('comment'), tests.id('post'), tests.id('alice'), '댓글');
 
 -- friendships: 보낸 사람(bob)은 수락 못 함 → RLS로 0행

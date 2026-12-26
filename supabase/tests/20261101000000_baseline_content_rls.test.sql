@@ -22,8 +22,8 @@ end $$;
 -- 준비 (postgres)
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol');
 insert into posts (id, author_id, city_id, category, content) values
-  (tests.id('apost'), tests.id('alice'), 'seoul', 'free', 'alice 글'),
-  (tests.id('bpost'), tests.id('bob'), 'seoul', 'free', 'bob 글');
+  (tests.id('apost'), tests.id('alice'), 'seoul', 'tip', 'alice 글'),
+  (tests.id('bpost'), tests.id('bob'), 'seoul', 'tip', 'bob 글');
 insert into comments (id, post_id, author_id, content) values (tests.id('bcomment'), tests.id('apost'), tests.id('bob'), 'bob 댓글');
 insert into likes (post_id, user_id) values (tests.id('apost'), tests.id('bob'));
 insert into messages (id, content, author_id, city_id) values (tests.id('bmsg'), 'bob 채팅', tests.id('bob'), 'seoul');
@@ -77,12 +77,12 @@ insert into direct_messages (sender_id, receiver_id, content) values (null, test
 -- 쓰기: 본인 이름으로만
 -------------------------------------------------------------------------------
 select tests.login(tests.id('carol'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'free', 'carol 글')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'tip', 'carol 글')$$, 1);
 select tests.expect_rows($$insert into comments (post_id, author_id, content) values (tests.id('apost'), tests.id('carol'), 'carol 댓글')$$, 1);
 select tests.expect_rows($$insert into likes (post_id, user_id) values (tests.id('apost'), tests.id('carol'))$$, 1);
 select tests.expect_rows($$insert into messages (content, author_id, city_id) values ('carol 채팅', tests.id('carol'), 'seoul')$$, 1);
 -- 막혀야 함: 남 이름으로
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', '위장 글')$$, 'row-level security');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '위장 글')$$, 'row-level security');
 select tests.expect_error($$insert into comments (post_id, author_id, content) values (tests.id('apost'), tests.id('alice'), '위장 댓글')$$, 'row-level security');
 select tests.expect_error($$insert into likes (post_id, user_id) values (tests.id('bpost'), tests.id('alice'))$$, 'row-level security');
 select tests.expect_error($$insert into messages (content, author_id, city_id) values ('위장 채팅', tests.id('alice'), 'seoul')$$, 'row-level security');
@@ -133,8 +133,8 @@ select tests.ok(not exists (select 1 from comments where post_id = tests.id('apo
 -- 엣지: 길이 한도 정확히 N자는 되고 N+1자는 거부
 -------------------------------------------------------------------------------
 select tests.login(tests.id('bob'));
-select tests.expect_rows(format($$insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'seoul', 'free', %L)$$, repeat('가', 5000)), 1);
-select tests.expect_error(format($$insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'seoul', 'free', %L)$$, repeat('가', 5001)), 'posts_len');
+select tests.expect_rows(format($$insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'seoul', 'tip', %L)$$, repeat('가', 5000)), 1);
+select tests.expect_error(format($$insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'seoul', 'tip', %L)$$, repeat('가', 5001)), 'posts_len');
 select tests.expect_rows(format($$insert into comments (post_id, author_id, content) values (tests.id('bpost'), tests.id('bob'), %L)$$, repeat('가', 1000)), 1);
 select tests.expect_error(format($$insert into comments (post_id, author_id, content) values (tests.id('bpost'), tests.id('bob'), %L)$$, repeat('가', 1001)), 'comments_len');
 select tests.expect_rows(format($$insert into messages (content, author_id, city_id) values (%L, tests.id('bob'), 'seoul')$$, repeat('가', 1000)), 1);

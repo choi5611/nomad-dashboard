@@ -23,8 +23,8 @@ select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('
 update auth.users set created_at = now() - interval '1 hour' where id = tests.id('dave'); -- dave만 새 계정 (create_user는 1년 전 가입)
 insert into friendships (user_id, friend_id, status) values (tests.id('alice'), tests.id('bob'), 'accepted');
 insert into posts (id, author_id, city_id, category, content, image_urls) values
-  (tests.id('bpost'), tests.id('bob'), 'seoul', 'free', 'bob 글', array['https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/post-images/' || tests.id('bob') || '/1.webp']),
-  (tests.id('apost'), tests.id('alice'), 'seoul', 'free', 'alice 글', null);
+  (tests.id('bpost'), tests.id('bob'), 'seoul', 'tip', 'bob 글', array['https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/post-images/' || tests.id('bob') || '/1.webp']),
+  (tests.id('apost'), tests.id('alice'), 'seoul', 'tip', 'alice 글', null);
 insert into comments (id, post_id, author_id, content) values (tests.id('bcomment'), tests.id('apost'), tests.id('bob'), 'bob 댓글');
 insert into messages (id, author_id, city_id, content) values (tests.id('bcity'), tests.id('bob'), 'seoul', 'bob 도시 채팅');
 insert into chat_rooms (id, name, created_by, is_open, is_anonymous) values
@@ -140,7 +140,7 @@ select tests.logout();
 -- 하루 제한: 새 계정 5번, 보통 20번 (막힌 시도는 세지 않음)
 -------------------------------------------------------------------------------
 insert into posts (id, author_id, city_id, category, content)
-  select tests.id('p' || i), tests.id('bob'), 'seoul', 'free', 'bob 글 ' || i from generate_series(1, 25) i;
+  select tests.id('p' || i), tests.id('bob'), 'seoul', 'tip', 'bob 글 ' || i from generate_series(1, 25) i;
 select tests.login(tests.id('dave'));
 select tests.expect_rows(pg_temp.report('post', tests.id('p' || i)), 1) from generate_series(1, 5) i;
 select tests.ok(pg_temp.err(pg_temp.report('post', tests.id('p6'))) = 'P0001: rate_limited:new_account_reports', '새 계정: 6번째 막힘');

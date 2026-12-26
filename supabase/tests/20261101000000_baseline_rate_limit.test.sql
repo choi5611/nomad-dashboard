@@ -8,7 +8,7 @@ begin;
 create function pg_temp.write_posts(n int, tag text) returns void language plpgsql as $$
 begin
   for i in 1..n loop
-    insert into public.posts (author_id, city_id, category, content) values (auth.uid(), 'seoul', 'free', tag || i);
+    insert into public.posts (author_id, city_id, category, content) values (auth.uid(), 'seoul', 'tip', tag || i);
   end loop;
 end $$;
 create function pg_temp.write_comments(n int, tag text) returns void language plpgsql as $$
@@ -32,15 +32,15 @@ end $$;
 
 -- 준비 (postgres): 댓글을 달 dave의 글, 공식 도시 서울
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol'), tests.create_user('dave'), tests.create_user('erin'), tests.create_user('gina');
-insert into posts (id, author_id, city_id, category, content) values (tests.id('target'), tests.id('dave'), 'seoul', 'free', '댓글 받을 글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('target'), tests.id('dave'), 'seoul', 'tip', '댓글 받을 글');
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code)
   values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW');
 update profiles set country_code = 'KR' where id = tests.id('gina'); -- 방문 인증은 서버가 정한 나라의 도시만 (20261223100000)
 -- carol: 창 안(1시간·10분·1분·하루에서 1초 모자람)에 한도보다 하나 적게, 창 경계(정확히 기간 전)·밖에 여러 개
 insert into posts (author_id, city_id, category, content, created_at)
-  select tests.id('carol'), 'seoul', 'free', '창 안 ' || i, now() - interval '59 minutes 59 seconds' from generate_series(1, 9) i
-  union all select tests.id('carol'), 'seoul', 'free', '창 경계 ' || i, now() - interval '1 hour' from generate_series(1, 5) i
-  union all select tests.id('carol'), 'seoul', 'free', '창 밖 ' || i, now() - interval '2 hours' from generate_series(1, 5) i;
+  select tests.id('carol'), 'seoul', 'tip', '창 안 ' || i, now() - interval '59 minutes 59 seconds' from generate_series(1, 9) i
+  union all select tests.id('carol'), 'seoul', 'tip', '창 경계 ' || i, now() - interval '1 hour' from generate_series(1, 5) i
+  union all select tests.id('carol'), 'seoul', 'tip', '창 밖 ' || i, now() - interval '2 hours' from generate_series(1, 5) i;
 insert into comments (post_id, author_id, content, created_at)
   select tests.id('target'), tests.id('carol'), '창 안 ' || i, now() - interval '9 minutes 59 seconds' from generate_series(1, 29) i
   union all select tests.id('target'), tests.id('carol'), '창 경계 ' || i, now() - interval '10 minutes' from generate_series(1, 5) i;
@@ -62,7 +62,7 @@ update profiles set xp = 0;
 -- 정확히 10번째까지 되고 11번째는 거부, 거부된 글은 안 남고 XP도 없음
 select tests.login(tests.id('alice'));
 select pg_temp.write_posts(10, 'alice 글 ');
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', '11번째')$$, 'rate_limited:posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '11번째')$$, 'rate_limited:posts');
 select tests.logout();
 select tests.ok(pg_temp.count_of('posts', 'author_id', 'alice') = 10, '글 10개만 남음');
 select tests.ok((select xp from profiles where id = tests.id('alice')) = 100, '거부된 글은 XP 없음');
@@ -70,24 +70,24 @@ select tests.ok((select xp from profiles where id = tests.id('alice')) = 100, '�
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$insert into comments (post_id, author_id, content) values (tests.id('target'), tests.id('alice'), '글 한도여도 댓글은 됨')$$, 1);
 select tests.login(tests.id('bob'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'seoul', 'free', 'bob 글')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'seoul', 'tip', 'bob 글')$$, 1);
 -- 창: 1초 모자란 9개는 세고, 정확히 1시간 전·그보다 전은 안 셈 → carol은 하나만 더
 select tests.login(tests.id('carol'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'free', 'carol 10번째')$$, 1);
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'free', 'carol 11번째')$$, 'rate_limited:posts');
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'tip', 'carol 10번째')$$, 1);
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('carol'), 'seoul', 'tip', 'carol 11번째')$$, 'rate_limited:posts');
 -- 한 번에 여러 줄(배열 insert): 11줄이면 전체 거부
 select tests.login(tests.id('erin'));
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) select tests.id('erin'), 'seoul', 'free', 'erin ' || i from generate_series(1, 11) i$$, 'rate_limited:posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) select tests.id('erin'), 'seoul', 'tip', 'erin ' || i from generate_series(1, 11) i$$, 'rate_limited:posts');
 select tests.logout();
 select tests.ok(pg_temp.count_of('posts', 'author_id', 'erin') = 0, '11줄 한 번에 → 하나도 안 남음');
 -- 현재 동작: 지운 글은 안 셈 → 하나 지우면 하나 더 씀 (글 XP는 +10/-10이라 남는 것 없음)
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$delete from posts where content = 'alice 글 1'$$, 1);
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', '지운 자리')$$, 1);
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'free', '다시 11번째')$$, 'rate_limited:posts');
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '지운 자리')$$, 1);
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '다시 11번째')$$, 'rate_limited:posts');
 select tests.logout();
 -- 서비스 키는 제한 없음
-insert into posts (author_id, city_id, category, content) select tests.id('alice'), 'seoul', 'free', '서비스 ' || i from generate_series(1, 12) i;
+insert into posts (author_id, city_id, category, content) select tests.id('alice'), 'seoul', 'tip', '서비스 ' || i from generate_series(1, 12) i;
 select tests.ok(pg_temp.count_of('posts', 'author_id', 'alice') = 22, '서비스 키 글 12개 추가됨');
 
 -------------------------------------------------------------------------------
@@ -159,7 +159,7 @@ select tests.ok((select count(*) from cities where is_official) = 6, '공식 도
 select tests.login(tests.id('gina'));
 set local timezone = 'Etc/GMT-14';
 select pg_temp.write_posts(10, 'gina 글 ');
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('gina'), 'seoul', 'free', 'gina 11번째')$$, 'rate_limited:posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('gina'), 'seoul', 'tip', 'gina 11번째')$$, 'rate_limited:posts');
 select pg_temp.write_comments(30, 'gina 댓글 ');
 select tests.expect_error($$insert into comments (post_id, author_id, content) values (tests.id('target'), tests.id('gina'), 'gina 31번째')$$, 'rate_limited:comments');
 select pg_temp.write_messages(20, 'gina 채팅 ');
@@ -169,7 +169,7 @@ select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.i
 -- 시간대를 -12시간으로: 예전엔 created_at이 12시간 뒤로 들어가 피드 맨 위에 머묾
 set local timezone = 'Etc/GMT+12';
 select tests.login(tests.id('erin'));
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('erin'), 'seoul', 'free', 'erin 미래 글')$$, 1);
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('erin'), 'seoul', 'tip', 'erin 미래 글')$$, 1);
 select tests.logout();
 select tests.create_user('frank'); -- 가입 트리거의 profiles.updated_at
 reset timezone;

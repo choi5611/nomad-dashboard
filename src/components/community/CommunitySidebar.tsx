@@ -26,6 +26,7 @@ export default function CommunitySidebar() {
     { id: "all", label: t.feed.tabAll },
     { id: "experience", label: t.feed.category.experience },
     { id: "restaurant", label: t.feed.category.restaurant },
+    { id: "cafe", label: t.feed.category.cafe },
     { id: "tip", label: t.feed.category.tip },
     { id: "users", label: t.feed.tabUsers },
   ]
@@ -316,7 +317,6 @@ export default function CommunitySidebar() {
         <WritePostForm
           onClose={() => setIsWriting(false)}
           onPostCreate={() => queryClient.invalidateQueries({ queryKey: ["posts"] })}
-          tabs={tabs}
         />
       )}
       <LeaderboardModal isOpen={isLeaderboardOpen} onClose={() => setIsLeaderboardOpen(false)} />

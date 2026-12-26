@@ -18,7 +18,7 @@ select tests.create_user('kor', null, '{"username": "김민호"}');
 select tests.create_user('under', null, '{"username": "mi_nho"}');
 select tests.create_user('long');
 update profiles set username = 'abcdefghijklmno' where id = tests.id('long'); -- 닉네임 최대 15자 (가입 자동 닉네임은 10자라 직접)
-insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('bob'), 'seoul', 'free', '글');
+insert into posts (id, author_id, city_id, category, content) values (tests.id('post'), tests.id('bob'), 'seoul', 'tip', '글');
 
 select tests.login(tests.id('alice'));
 insert into comments (post_id, author_id, content)

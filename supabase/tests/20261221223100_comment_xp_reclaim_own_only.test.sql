@@ -10,8 +10,8 @@ $$;
 -- 준비 (postgres로 넣어도 XP 지급 트리거는 돎 → 아래에서 기준값 100으로 맞춤)
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol');
 insert into posts (id, author_id, city_id, category, content) values
-  (tests.id('post1'), tests.id('alice'), 'seoul', 'free', '글1'),
-  (tests.id('post2'), tests.id('alice'), 'seoul', 'free', '글2');
+  (tests.id('post1'), tests.id('alice'), 'seoul', 'tip', '글1'),
+  (tests.id('post2'), tests.id('alice'), 'seoul', 'tip', '글2');
 insert into comments (id, post_id, author_id, content, parent_id) values
   -- post1: bob 댓글, 그 댓글에 carol 답글, alice 본인 댓글 → alice가 글을 지울 때
   (tests.id('p1-bob'), tests.id('post1'), tests.id('bob'), 'bob 댓글', null),

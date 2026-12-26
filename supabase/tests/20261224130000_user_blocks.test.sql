@@ -31,9 +31,9 @@ select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('
 insert into friendships (user_id, friend_id, status) values
   (tests.id('alice'), tests.id('bob'), 'accepted'), (tests.id('carol'), tests.id('alice'), 'accepted'), (tests.id('bob'), tests.id('carol'), 'accepted');
 insert into posts (id, author_id, city_id, category, content) values
-  (tests.id('apost'), tests.id('alice'), 'seoul', 'free', 'alice 글'),
-  (tests.id('bpost'), tests.id('bob'), 'seoul', 'free', 'bob 글'),
-  (tests.id('cpost'), tests.id('carol'), 'seoul', 'free', 'carol 글');
+  (tests.id('apost'), tests.id('alice'), 'seoul', 'tip', 'alice 글'),
+  (tests.id('bpost'), tests.id('bob'), 'seoul', 'tip', 'bob 글'),
+  (tests.id('cpost'), tests.id('carol'), 'seoul', 'tip', 'carol 글');
 insert into comments (id, post_id, author_id, content) values (tests.id('acomment'), tests.id('cpost'), tests.id('alice'), 'alice 댓글');
 insert into chat_rooms (id, name, created_by, is_open, is_anonymous) values
   (tests.id('G'), 'G', tests.id('alice'), false, false), (tests.id('L'), 'L', tests.id('alice'), true, true);

@@ -4,8 +4,8 @@ begin;
 -- 준비 (postgres): alice 글 2개, bob이 글1에 댓글
 select tests.create_user('alice'), tests.create_user('bob');
 insert into posts (id, author_id, city_id, category, content) values
-  (tests.id('post1'), tests.id('alice'), 'seoul', 'free', '글1'),
-  (tests.id('post2'), tests.id('alice'), 'seoul', 'free', '글2');
+  (tests.id('post1'), tests.id('alice'), 'seoul', 'tip', '글1'),
+  (tests.id('post2'), tests.id('alice'), 'seoul', 'tip', '글2');
 insert into comments (id, post_id, author_id, content) values (tests.id('c1'), tests.id('post1'), tests.id('bob'), '글1 댓글');
 
 -- 되어야 함: 같은 글의 댓글에 답글, 부모 없는 댓글 (앱 CommentSection의 INSERT 모양)
