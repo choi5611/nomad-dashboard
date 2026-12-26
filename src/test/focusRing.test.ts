@@ -19,3 +19,13 @@ describe('입력창 포커스 표시 (A11Y-08)', () => {
     expect(Object.keys(sources).length).toBeGreaterThan(30)
   })
 })
+
+describe('화면 꾸밈에 남의 서버 이미지를 쓰지 않음', () => {
+  it("클래스의 배경 이미지(bg-[url(...)])는 외부 주소가 아님 — 열 때마다 사용자 IP가 그 서버로 가고, 서버가 사라지면 깨짐", () => {
+    const external = Object.entries(sources)
+      .filter(([file]) => !file.endsWith('.test.tsx'))
+      .flatMap(([file, src]) => (/bg-\[url\(['"]?(https?:)?\/\//.test(src) ? [file] : []))
+    expect(external).toEqual([])
+  })
+})
+

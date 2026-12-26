@@ -59,7 +59,6 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
         {/* Header Section */}
         <div className="relative shrink-0">
             <div className="h-24 bg-gradient-to-br from-indigo-950 to-slate-900 relative">
-                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-20" />
                 <button
                     aria-label={t.common.close}
                     onClick={onClose}

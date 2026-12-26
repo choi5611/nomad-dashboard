@@ -27,7 +27,6 @@ export default function RoomPreviewModal({ isOpen, onClose, room, onJoin }: Room
     >
       {/* Header / Cover */}
       <div className="h-32 bg-gradient-to-br from-amber-500/20 via-slate-900 to-slate-900 relative">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
         <button
           aria-label={t.common.close}
           onClick={onClose}
