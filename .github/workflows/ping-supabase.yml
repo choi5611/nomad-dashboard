@@ -5,6 +5,9 @@ on:
     - cron: "0 0 * * *" # 매일 (UTC 기준 자정)
   workflow_dispatch: {}     # 필요하면 수동 실행 버튼
 
+permissions:
+  actions: write # 아래 '예약 작업 다시 켜 두기'용 (그 밖의 권한 없음)
+
 jobs:
   ping:
     runs-on: ubuntu-latest
@@ -21,3 +24,12 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      - name: 예약 작업 다시 켜 두기
+        # GitHub은 저장소 활동이 60일 없으면 예약 작업을 끔 → 핑·백업·신고 요약이 함께 멈춤 (OPS-05). 켜기 API를 부르면 그 60일이 다시 시작됨
+        if: always()
+        run: |
+          for wf in ping-supabase.yml backup.yml report-digest.yml; do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/enable"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
