@@ -1,6 +1,8 @@
 -- 기존 규칙: 가입 프로필(handle_new_user), 프로필 수정(본인만, 닉네임 30일 제한), 친구 요청 RLS, 방문 기록 공개 범위(여행 기록 숨기기),
 --   도시 목록, 방 멤버 확인(is_room_member). 닉네임 글자 규칙은 20261222120000, 자동 닉네임은 20261221223000 테스트에 있음
 begin;
+-- 마이그레이션이 넣은 QA 계정(아직 운영에 없는 것)이 있으면 프로필 수가 달라져서 비우고 시작 (rollback으로 되돌려짐)
+delete from auth.users;
 
 create function pg_temp.blocked(sql text) returns void language plpgsql as $$
 declare n int;
