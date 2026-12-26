@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderR3F } from '@/test/r3f'
 import { useStore, type City } from '@/store/useStore'
 import Globe from './Globe'
+import { hiddenByOverlap } from './math'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/hooks/useCityActivity', () => ({ useCityActivity: () => ({}) }))
+const activity: Record<string, number> = {}
+vi.mock('@/hooks/useCityActivity', () => ({ useCityActivity: () => activity }))
 vi.mock('@react-three/drei', () => ({
   useTexture: Object.assign(() => [null, null, null], { preload: () => {} }),
 }))
@@ -12,13 +14,29 @@ vi.mock('@react-three/drei', () => ({
 // 핀이 그려질 때마다 라벨을 기록 (= 핀 다시 렌더링 횟수)
 const pinRenders: string[] = []
 const pinReduced: (boolean | undefined)[] = []
-vi.mock('./Pin', () => ({
-  default: ({ label, reducedMotion }: { label: string; reducedMotion?: boolean }) => {
+// 이름표 상자의 화면 위치 (라벨별). 없으면 크기 0
+const boxes: Record<string, { left: number; top: number; right: number; bottom: number }> = {}
+vi.mock('./Pin', async () => {
+  const { useEffect } = await import('react')
+  function MockPin({ label, reducedMotion, pillRef }: { label: string; reducedMotion?: boolean; pillRef?: (el: HTMLElement | null) => void }) {
     pinRenders.push(label)
     pinReduced.push(reducedMotion)
+    // 진짜 Pin처럼 이름표 상자를 DOM에 그리고 ref를 붙임 (ref 함수가 바뀌면 React처럼 떼었다 다시 붙임)
+    useEffect(() => {
+      const el = document.createElement('div')
+      el.dataset.label = label
+      el.getBoundingClientRect = () => (boxes[label] ?? { left: 0, top: 0, right: 0, bottom: 0 }) as DOMRect
+      document.body.append(el)
+      pillRef?.(el)
+      return () => {
+        pillRef?.(null)
+        el.remove()
+      }
+    }, [label, pillRef])
     return null
-  },
-}))
+  }
+  return { default: MockPin }
+})
 
 const city = (name: string, priority?: number): City => ({
   name, priority, lat: 0, lng: 0, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW',
@@ -115,3 +133,61 @@ describe('Globe 이름표 언어 (D-19)', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('Globe 이름표 겹침 (멀리서 가까운 나라끼리 겹치던 것)', () => {
+  const pill = (label: string) => document.querySelector<HTMLElement>(`[data-label="${label}"]`)!
+  const opacity = (...labels: string[]) => labels.map((l) => pill(l).style.opacity)
+  const box = (left: number, top = 0) => ({ left, top, right: left + 60, bottom: top + 16 })
+  beforeEach(() => {
+    for (const k of Object.keys(boxes)) delete boxes[k]
+    for (const k of Object.keys(activity)) delete activity[k]
+  })
+
+  it('판정: 1px라도 겹치면 숨김, 맞닿기만 하면 아님, 크기 0 상자는 빼고, 숨긴 상자는 다른 상자를 숨기지 않음', () => {
+    const b = (l: number, t = 0) => ({ left: l, top: t, right: l + 10, bottom: t + 10 })
+    expect([...hiddenByOverlap([b(0), b(9)])]).toEqual([1])
+    expect([...hiddenByOverlap([b(0), b(10)])]).toEqual([]) // 옆으로 맞닿음
+    expect([...hiddenByOverlap([b(0), b(0, 10)])]).toEqual([]) // 위아래 맞닿음
+    expect([...hiddenByOverlap([b(0), b(9, 9)])]).toEqual([1]) // 모서리 1px
+    expect([...hiddenByOverlap([{ left: 0, top: 0, right: 0, bottom: 0 }, b(0)])]).toEqual([])
+    expect([...hiddenByOverlap([b(0), b(9), b(18)])]).toEqual([1])
+    expect([...hiddenByOverlap([])]).toEqual([])
+  })
+
+  it('겹치면 priority가 높은 이름표만 남고(목록 순서와 상관없이), 떨어지면 다시 보인다', async () => {
+    useStore.setState({ cities: [city('Busan', 2), city('Seoul', 1), city('Daegu', 2)] })
+    Object.assign(boxes, { Busan: box(40), Seoul: box(0), Daegu: box(300) })
+    const r = await renderR3F(<Globe />)
+    // 새 이름표는 숨긴 채로 시작해 겹침 계산 뒤 서서히 보임
+    expect(opacity('Seoul', 'Busan', 'Daegu')).toEqual(['0', '0', '0'])
+    await r.step(12)
+    expect(opacity('Seoul', 'Busan', 'Daegu')).toEqual(['1', '0', '1'])
+
+    boxes.Busan = box(150)
+    await r.step(12)
+    expect(opacity('Busan')).toEqual(['1'])
+    await r.unmount()
+  })
+
+  it('priority가 같으면 활동이 많은 도시가 남는다', async () => {
+    useStore.setState({ cities: [city('Busan', 2), city('Daegu', 2)] })
+    Object.assign(boxes, { Busan: box(0), Daegu: box(30, 8) })
+    activity.daegu = 3
+    const r = await renderR3F(<Globe />)
+    await r.step(12)
+    expect(opacity('Busan', 'Daegu')).toEqual(['0', '1'])
+    await r.unmount()
+  })
+
+  it('회귀: Globe가 다시 렌더링돼도 보이던 이름표를 다시 숨기지 않는다 (도시마다 같은 ref 함수 → 깜빡이지 않음)', async () => {
+    useStore.setState({ cities: [city('Seoul', 1)] })
+    boxes.Seoul = box(0)
+    const r = await renderR3F(<Globe />)
+    await r.step(12)
+    expect(opacity('Seoul')).toEqual(['1'])
+    await r.rerender(<Globe reducedMotion />)
+    expect(opacity('Seoul')).toEqual(['1'])
+    await r.unmount()
+  })
+})
+

@@ -381,3 +381,16 @@ describe('Pin 라벨이 너무 작거나 커지지 않음 (멀리서 글자 3px,
     await r.unmount()
   })
 })
+
+describe('Pin 이름표 상자 ref (Globe가 이름표끼리 겹치는지 보는 데 씀)', () => {
+  it('글자 상자를 넘기고, 라벨이 사라지면 null', async () => {
+    const got: { el: HTMLDivElement | null } = { el: null }
+    const r = await renderR3F(<Pin {...FRONT} label="A" pillRef={(el) => { got.el = el }} />)
+    await r.step(2)
+    expect(got.el?.textContent).toBe('A')
+    expect(got.el?.className).toContain('rounded-full')
+    await r.unmount()
+    expect(got.el).toBeNull()
+  })
+})
+

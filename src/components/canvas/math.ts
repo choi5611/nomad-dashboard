@@ -47,3 +47,17 @@ export function cityCameraDistance(aspect: number, fovDeg = 45) {
   const k = GLOBE_RADIUS / (Math.tan((fovDeg * Math.PI) / 360) * 1.5 * aspect)
   return Math.max(CITY_DISTANCE, Math.sqrt(GLOBE_RADIUS ** 2 + k * k))
 }
+
+type Box = { left: number; top: number; right: number; bottom: number }
+// 앞 순서가 이김: 이미 남긴 이름표와 겹치는(맞닿기만 한 건 아님) 이름표의 번호. 크기가 0인 상자(아직 안 그려짐)는 판정에서 뺌
+export function hiddenByOverlap(boxes: Box[]): Set<number> {
+  const kept: Box[] = []
+  const hidden = new Set<number>()
+  boxes.forEach((b, i) => {
+    if (b.right <= b.left && b.bottom <= b.top) return
+    const hit = kept.some((k) => b.left < k.right && b.right > k.left && b.top < k.bottom && b.bottom > k.top)
+    if (hit) hidden.add(i)
+    else kept.push(b)
+  })
+  return hidden
+}

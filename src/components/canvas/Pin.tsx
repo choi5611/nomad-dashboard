@@ -1,4 +1,5 @@
 import { useRef, useMemo, useEffect, useState } from 'react'
+import type { Ref } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { getPositionFromLatLon, labelDistanceFactor, labelScaleCorrection } from './math'
@@ -13,13 +14,15 @@ interface PinProps {
   // '동작 줄이기': 글로우를 맥동 없이 가운데 크기로 멈춤
   reducedMotion?: boolean
   onSelect?: (pos: THREE.Vector3) => void
+  // 이름표 상자(글자 부분). Globe가 이름표끼리 겹치는지 보는 데 씀
+  pillRef?: Ref<HTMLDivElement>
 }
 
 // 모든 핀이 같이 쓰는 지오메트리 (핀마다 새로 만들지 않음)
 const GLOW_GEOMETRY = new THREE.SphereGeometry(0.22, 16, 16)
 const HITBOX_GEOMETRY = new THREE.SphereGeometry(0.3, 16, 16)
 
-export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion = false, onSelect }: PinProps) {
+export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion = false, onSelect, pillRef }: PinProps) {
   const groupRef = useRef<THREE.Group>(null)
   const glowRef = useRef<THREE.Mesh>(null)
   const labelShownRef = useRef<boolean | null>(null)
@@ -134,7 +137,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
         >
           {/* 타이틀 뱃지 디자인 고도화 */}
           {/* backdrop-blur 금지: 라벨이 매 프레임 움직이는 캔버스 위에 있어 블러를 매 프레임 다시 계산 → 프레임 드롭(측정: 50→60fps) */}
-          <div className={`px-2 py-0.5 rounded-full border shadow-lg transition-all duration-300 ${
+          <div ref={pillRef} className={`px-2 py-0.5 rounded-full border shadow-lg transition-all duration-300 ${
             activityCount > 0 
               ? 'bg-cyan-500/30 border-cyan-400/50 shadow-cyan-500/20 scale-105' 
               : 'bg-slate-900/80 border-white/10'
