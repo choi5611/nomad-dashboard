@@ -45,6 +45,14 @@ describe('MobileNav 강조', () => {
     expect(activeLabels()).toEqual(['채팅'])
   })
 
+  it('스크린리더에도 지금 화면을 알린다: 강조된 탭만 aria-current=page', () => {
+    useStore.setState({ isChatOpen: true })
+    render(<MobileNav />)
+    const current = ['지구본', '피드', '채팅', '내 정보'].filter((l) => button(l).getAttribute('aria-current') === 'page')
+    expect(current).toEqual(['채팅'])
+    expect(button('지구본')).not.toHaveAttribute('aria-current')
+  })
+
   it('설정이 열려 있으면 채팅·피드보다 Me가 우선', () => {
     useStore.setState({ isSettingsOpen: true, isChatOpen: true, isSidebarOpen: true, activeChat: dm })
     render(<MobileNav />)

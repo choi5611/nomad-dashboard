@@ -34,8 +34,11 @@ export default function MobileNav() {
 
         return (
           <button
+            type="button"
             key={item.id}
             onClick={() => setActiveView(item.id)}
+            // 색·밑줄만으로는 스크린리더가 지금 화면을 모름
+            aria-current={isActive ? 'page' : undefined}
             className={`relative flex flex-col items-center gap-1 p-2 transition-all ${
               isActive ? "text-cyan-400" : "text-white/60"
             }`}
