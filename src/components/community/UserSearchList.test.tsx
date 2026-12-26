@@ -1,56 +1,34 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useStore } from '@/store/useStore'
 import UserSearchList from './UserSearchList'
 
-// 사용자 검색 결과와, 누른 사용자의 최근 글 조회(posts ... maybeSingle) 결과를 테스트가 정한다
+// 사용자 검색 결과를 테스트가 정한다. 누를 때 서버를 부르지 않는지 from을 본다
 const h = vi.hoisted(() => ({
   search: { data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() },
-  latestPost: null as { city_id: string } | null,
-  maybeSingle: vi.fn(),
+  from: vi.fn(),
 }))
 vi.mock('@/hooks/useUserSearch', () => ({ useUserSearch: () => h.search }))
-vi.mock('@/lib/supabase', () => ({
-  supabase: {
-    // .single()은 두지 않는다: 부르면 TypeError (0건이면 406이 나던 N13)
-    from: () => {
-      const q: Record<string, unknown> = { select: () => q, eq: () => q, order: () => q, limit: () => q }
-      q.maybeSingle = () => {
-        h.maybeSingle()
-        return Promise.resolve({ data: h.latestPost, error: null })
-      }
-      return q
-    },
-  },
-}))
+vi.mock('@/lib/supabase', () => ({ supabase: { from: h.from } }))
 vi.mock('./UserProfileModal', () => ({ default: ({ userId }: { userId: string }) => <div data-testid="profile">{userId}</div> }))
 
 const city = (name: string) => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode: 'KR', currencyCode: 'KRW' })
 
 beforeEach(() => {
   h.search = { data: [{ id: 'u1', username: '노마드킴', avatar_url: null, xp: 0 }], isLoading: false, isError: false, refetch: vi.fn() }
-  h.latestPost = null
-  h.maybeSingle.mockClear()
+  h.from.mockClear()
   useStore.setState({ selectedCity: city('Seoul'), cities: [city('Seoul'), city('Tokyo')] })
 })
 
 describe('UserSearchList', () => {
-  it('N13 엣지: 글이 하나도 없는 사용자를 눌러도 오류 없이 프로필만 열고 도시는 그대로', async () => {
+  it('D-12: 누르면 프로필만 열고 보던 지구본·피드 도시는 그대로 (최근 글 조회도 안 함)', async () => {
     render(<UserSearchList searchQuery="노마" />)
     fireEvent.click(screen.getByText('노마드킴'))
 
     expect(await screen.findByTestId('profile')).toHaveTextContent('u1')
-    await waitFor(() => expect(h.maybeSingle).toHaveBeenCalledTimes(1))
     expect(useStore.getState().selectedCity?.name).toBe('Seoul')
-  })
-
-  it('되어야 함: 최근 글이 있으면 그 도시로 이동', async () => {
-    h.latestPost = { city_id: 'tokyo' }
-    render(<UserSearchList searchQuery="노마" />)
-    fireEvent.click(screen.getByText('노마드킴'))
-
-    await waitFor(() => expect(useStore.getState().selectedCity?.name).toBe('Tokyo'))
+    expect(h.from).not.toHaveBeenCalled()
   })
 
   it('BUG-03 막혀야 함: 검색이 실패하면 "일치하는 노마드가 없습니다" 대신 오류 카드, 다시 시도', () => {

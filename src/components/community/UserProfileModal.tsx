@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
-import { X, Loader2, Award, Calendar, FileText } from "lucide-react"
+import { X, Loader2, Award, Calendar, FileText, MapPin } from "lucide-react"
+import { toast } from "sonner"
 import { supabase } from "@/lib/supabase"
 import { avatarSrc } from "@/utils/media"
 import { useFriendship } from "@/hooks/useFriendship"
@@ -15,6 +16,7 @@ import UserProfileActivityTab from "./UserProfileActivityTab"
 import UserProfileFriendActions from "./UserProfileFriendActions"
 import UserProfileBlockAction from "./UserProfileBlockAction"
 import { useT } from "@/store/useLocale"
+import { useStore } from "@/store/useStore"
 
 interface UserProfileModalProps {
   userId: string
@@ -43,6 +45,29 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
 
   const friendship = useFriendship(userId, isOpen)
   const blocks = useBlocks()
+
+  // 이 사람이 마지막으로 글을 쓴 도시로 지구본·피드를 옮기고 창을 닫음 (검색 결과를 누르면 프로필만 열림, D-12)
+  const cities = useStore((s) => s.cities)
+  const setSelectedCity = useStore((s) => s.setSelectedCity)
+  const [findingCity, setFindingCity] = useState(false)
+  const goToLatestCity = async () => {
+    setFindingCity(true)
+    const { data, error } = await supabase
+      .from('posts')
+      .select('city_id')
+      .eq('author_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    setFindingCity(false)
+    const city = data && cities.find((c) => c.name.toLowerCase() === data.city_id.toLowerCase())
+    if (error) toast.error(t.social.cityLookupFailed)
+    else if (!city) toast(t.social.noRecentCity)
+    else {
+      setSelectedCity(city)
+      onClose()
+    }
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 열 때마다 탭을 처음으로, 나누기 전 동작 그대로 둠
@@ -90,6 +115,17 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 )}
                 {profile && countryHistory(profile) && (
                   <p className="text-[11px] text-white/60">{countryHistory(profile)}</p>
+                )}
+                {profile && (
+                  <button
+                    type="button"
+                    onClick={goToLatestCity}
+                    disabled={findingCity}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-[11px] font-bold text-cyan-300 hover:bg-white/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+                  >
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.social.viewLatestCity}
+                  </button>
                 )}
             </div>
         </div>

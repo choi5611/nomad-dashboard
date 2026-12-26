@@ -57,6 +57,9 @@ export default {
   postLabel: '글',
   postsLoadFailed: '글을 불러오지 못했어요.',
   noPosts: '아직 쓴 글이 없어요.',
+  viewLatestCity: '최근 글 쓴 도시 보기',
+  noRecentCity: '아직 글을 쓴 도시가 없어요.',
+  cityLookupFailed: '도시를 찾지 못했어요. 다시 시도해 주세요.',
 
   // 배지 이름·설명 (constants/badges.ts, 키는 배지 id)
   badgeInfo: {

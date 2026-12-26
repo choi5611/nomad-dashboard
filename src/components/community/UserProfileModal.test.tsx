@@ -6,6 +6,7 @@ import type { User } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/store/useAuth'
+import { useStore } from '@/store/useStore'
 import UserProfileModal from './UserProfileModal'
 import { formatDate } from '@/utils/formatDate'
 
@@ -26,7 +27,7 @@ vi.mock('@/lib/supabase', () => {
     const entry = { table, calls: [] as Call[] }
     h.log.push(entry)
     const b: Record<string, unknown> = {}
-    for (const m of ['select', 'eq', 'or', 'order', 'insert', 'update', 'delete']) {
+    for (const m of ['select', 'eq', 'or', 'order', 'limit', 'insert', 'update', 'delete']) {
       b[m] = (...args: unknown[]) => {
         entry.calls.push([m, args])
         return b
@@ -54,7 +55,7 @@ vi.mock('@/lib/supabase', () => {
     },
   }
 })
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock('./TravelLog', () => ({ default: ({ userId }: { userId: string }) => <p>travel-{userId}</p> }))
 vi.mock('../dashboard/MedalCollection', () => ({ default: ({ userId }: { userId: string }) => <p>medals-{userId}</p> }))
 vi.mock('./PostCard', () => ({ default: ({ post }: { post: { content: string } }) => <p>{post.content}</p> }))
@@ -524,3 +525,53 @@ describe('UserProfileModal 신고 (D-46)', () => {
     expect(screen.queryByRole('button', { name: '신고하기' })).toBeNull()
   })
 })
+
+describe('UserProfileModal 최근 글 쓴 도시 보기 (D-12: 검색 결과를 누르면 프로필만 열림)', () => {
+  const city = (name: string) => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode: 'JP', currencyCode: 'JPY' })
+  const withLatestPost = (res: Res) => {
+    h.respond = (table, calls) => (table === 'posts' ? Promise.resolve(res) : defaultRespond(table, calls))
+  }
+  beforeEach(() => {
+    useStore.setState({ selectedCity: city('Seoul'), cities: [city('Seoul'), city('Tokyo')] })
+  })
+  const press = async () => fireEvent.click(await screen.findByRole('button', { name: '최근 글 쓴 도시 보기' }))
+
+  it('그 사람이 마지막으로 글을 쓴 도시로 옮기고 창을 닫는다 (도시 id 대소문자 무시)', async () => {
+    withLatestPost({ data: { city_id: 'tokyo' }, error: null })
+    const { onClose } = renderModal('u1')
+    await press()
+    await waitFor(() => expect(useStore.getState().selectedCity?.name).toBe('Tokyo'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    const q = h.log.find((e) => e.table === 'posts')!.calls
+    expect(q).toContainEqual(['eq', ['author_id', 'u1']])
+    expect(q).toContainEqual(['order', ['created_at', { ascending: false }]])
+  })
+
+  it('막혀야 함: 글이 없으면 안내만 — 도시 그대로, 창도 그대로', async () => {
+    withLatestPost({ data: null, error: null })
+    const { onClose } = renderModal('u1')
+    await press()
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('아직 글을 쓴 도시가 없어요.'))
+    expect(useStore.getState().selectedCity?.name).toBe('Seoul')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 글의 도시가 지구본 목록에 없으면(지워진 도시 등) 글이 없을 때와 같이', async () => {
+    withLatestPost({ data: { city_id: 'atlantis' }, error: null })
+    const { onClose } = renderModal('u1')
+    await press()
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('아직 글을 쓴 도시가 없어요.'))
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: 조회가 실패하면 오류 안내, 다시 누를 수 있음', async () => {
+    withLatestPost({ data: null, error: { message: 'boom' } })
+    const { onClose } = renderModal('u1')
+    await press()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('도시를 찾지 못했어요. 다시 시도해 주세요.'))
+    expect(useStore.getState().selectedCity?.name).toBe('Seoul')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '최근 글 쓴 도시 보기' })).toBeEnabled()
+  })
+})
+

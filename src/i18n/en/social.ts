@@ -55,6 +55,9 @@ const social: Dict['social'] = {
   postLabel: 'Post',
   postsLoadFailed: "Couldn't load posts.",
   noPosts: 'No posts yet.',
+  viewLatestCity: 'See their latest city',
+  noRecentCity: 'No posts in any city yet.',
+  cityLookupFailed: "Couldn't find the city. Please try again.",
 
   badgeInfo: {
     first_step: { name: 'First step', description: 'Wrote a first post on Nomad Dashboard.' },

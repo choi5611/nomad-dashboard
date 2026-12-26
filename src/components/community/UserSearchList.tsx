@@ -3,8 +3,6 @@ import { Loader2, Users, MapPin, Search } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useState } from "react"
 import UserProfileModal from "./UserProfileModal"
-import { supabase } from "@/lib/supabase"
-import { useStore } from "@/store/useStore"
 import { avatarSrc } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import ErrorState from "../common/ErrorState"
@@ -16,30 +14,9 @@ interface UserSearchListProps {
 
 export default function UserSearchList({ searchQuery }: UserSearchListProps) {
   const { data: users, isLoading, isError, refetch } = useUserSearch(searchQuery)
+  // 누르면 프로필만 연다 (보던 지구본·피드는 그대로). 그 사람 도시로 가기는 프로필 안 버튼 (D-12)
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
-  const setSelectedCity = useStore(state => state.setSelectedCity)
-  const cities = useStore(state => state.cities)
   const t = useT()
-
-  const handleUserClick = async (userId: string) => {
-    setSelectedUserId(userId)
-    
-    // 유저의 최근 게시글이 있는 도시를 찾아 그리로 이동 (선택 사항, 글이 없으면 그대로 — single()은 0건이면 406)
-    const { data: latestPost } = await supabase
-      .from('posts')
-      .select('city_id')
-      .eq('author_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (latestPost && latestPost.city_id) {
-      const city = cities.find(c => c.name.toLowerCase() === latestPost.city_id.toLowerCase())
-      if (city) {
-        setSelectedCity(city)
-      }
-    }
-  }
 
   if (searchQuery.length < 2) {
     return (
@@ -82,7 +59,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
-            onClick={() => handleUserClick(user.id)}
+            onClick={() => setSelectedUserId(user.id)}
             className="w-full text-left flex items-center gap-4 p-3 bg-white/5 border border-white/5 rounded-2xl hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 transition-all group"
           >
             <span className="relative">
