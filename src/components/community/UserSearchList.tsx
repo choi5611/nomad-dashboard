@@ -1,5 +1,5 @@
 import { useUserSearch } from "@/hooks/useUserSearch"
-import { Loader2, Users, MapPin, Search } from "lucide-react"
+import { Loader2, Users, ChevronRight, Search } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useState } from "react"
 import UserProfileModal from "./UserProfileModal"
@@ -89,8 +89,9 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
               </span>
             </span>
 
+            {/* 누르면 프로필이 열림 (도시로 가는 건 프로필 안 버튼, D-12) — 지도 핀이면 도시로 가는 줄 앎 */}
             <span className="p-2 bg-white/5 rounded-lg text-white/50 group-hover:text-cyan-400 transition-colors">
-              <MapPin className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </span>
           </motion.button>
         ))}

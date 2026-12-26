@@ -31,6 +31,13 @@ describe('UserSearchList', () => {
     expect(h.from).not.toHaveBeenCalled()
   })
 
+  it('D-12 후속: 줄 끝 아이콘은 지도 핀이 아니라 화살표 (누르면 도시 이동이 아니라 프로필)', () => {
+    h.search = { ...h.search, data: [{ id: 'u1', username: '노마드킴', avatar_url: null, xp: 0 }] }
+    const { container } = render(<UserSearchList searchQuery="노마" />)
+    expect(container.querySelector('.lucide-map-pin')).toBeNull()
+    expect(container.querySelector('.lucide-chevron-right')).not.toBeNull()
+  })
+
   it('BUG-17: 등급은 프로필·리더보드와 같은 이름 (XP 1,200 → 그랜드 노마드) — 예전엔 레벨 숫자(XP/1000+1)', () => {
     h.search = { ...h.search, data: [{ id: 'u1', username: '노마드킴', avatar_url: null, xp: 1200 }] }
     render(<UserSearchList searchQuery="노마" />)
