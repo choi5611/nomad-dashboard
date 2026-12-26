@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Profiler } from 'react'
 import * as THREE from 'three'
 import { renderR3F } from '@/test/r3f'
-import { getPositionFromLatLon, labelDistanceFactor } from './math'
+import { getPositionFromLatLon, labelDistanceFactor, labelScaleCorrection, LABEL_MAX_SCALE, LABEL_MIN_SCALE } from './math'
 import Pin from './Pin'
 
 vi.mock('./math', async (importOriginal) => {
@@ -72,7 +72,10 @@ describe('Pin 라벨 표시 (PERF-03)', () => {
   const label = () => document.body.querySelector<HTMLDivElement>('.select-none')
   // drei Html이 화면 위치를 쓰는 바깥 div (body > div[transform] > div[center] > 라벨)
   const labelPos = () => {
-    const m = /translate3d\(([-\d.e]+)px,\s*([-\d.e]+)px/.exec(label()!.parentElement!.parentElement!.style.transform)!
+    const pos = /translate3d\(([-\d.e]+)px,\s*([-\d.e]+)px/
+    let el: HTMLElement | null = label()
+    while (el && !pos.test(el.style.transform)) el = el.parentElement
+    const m = pos.exec(el!.style.transform)!
     return [Number(m[1]), Number(m[2])]
   }
   // 카메라를 옮기고 지구 중심을 보게 (자동 회전처럼 매 프레임 조금씩)
@@ -314,5 +317,67 @@ describe('Pin 라벨 크기는 캔버스 높이에 비례 (화면 크기와 상�
     expect(await labelScale({ width: 1408, height: 792 }) / base).toBeCloseTo(1.1)
     // 막혀야 함: 폭은 크기를 바꾸지 않는다 (지구본 크기는 높이로 정해짐)
     expect(await labelScale({ width: 375, height: 720 }) / base).toBeCloseTo(1)
+  })
+})
+
+describe('Pin 라벨이 너무 작거나 커지지 않음 (멀리서 글자 3px, 가까이서 21px까지 커지던 것)', () => {
+  // drei Html 배율 = distanceFactor / (2·tan(fov/2)·거리)
+  const htmlScale = (d: number, factor = 8) => factor / (2 * Math.tan(Math.PI / 8) * d)
+  it('배율 보정: Html 배율이 범위 안이면 1, 밖이면 범위 끝이 되게', () => {
+    expect(labelScaleCorrection(8, 7, 45)).toBe(1) // 1.38배 (노트북에서 도시를 고른 화면)
+    expect(labelScaleCorrection(8, 45, 45) * htmlScale(45)).toBeCloseTo(LABEL_MIN_SCALE)
+    expect(labelScaleCorrection(8, 3, 45) * htmlScale(3)).toBeCloseTo(LABEL_MAX_SCALE)
+    // 경계: 딱 범위 끝이면 그대로
+    const dMin = 8 / (2 * Math.tan(Math.PI / 8) * LABEL_MIN_SCALE)
+    expect(labelScaleCorrection(8, dMin, 45)).toBeCloseTo(1)
+  })
+
+  // 화면에 보이는 배율 = drei Html이 바깥 div에 쓰는 배율 × 보정 div 배율
+  const shownScale = () => {
+    const styles = Array.from(document.body.querySelectorAll('div')).map((d) => d.getAttribute('style') ?? '')
+    const scales = styles.flatMap((st) => [...st.matchAll(/scale\(([\d.e-]+)\)/g)].map((m) => Number(m[1])))
+    expect(scales.length).toBe(2) // Html 배율 + 보정 배율
+    return scales.reduce((a, b) => a * b, 1)
+  }
+  async function scaleAt(z: number) {
+    const r = await renderR3F(<Pin {...FRONT} label="A" />)
+    r.state().camera.position.set(0, 0, z)
+    r.state().camera.lookAt(0, 0, 0)
+    r.state().camera.updateMatrixWorld()
+    // 한 프레임씩: 보임을 알고 → 라벨을 그리고(React 반영은 act가 끝날 때) → Html·보정이 배율을 씀
+    for (let i = 0; i < 3; i++) await r.step()
+    const s = shownScale()
+    await r.unmount()
+    return s
+  }
+
+  it('멀리서도 최소 배율보다 작아지지 않는다', async () => {
+    expect(await scaleAt(30)).toBeCloseTo(LABEL_MIN_SCALE, 3)
+    expect(await scaleAt(50)).toBeCloseTo(LABEL_MIN_SCALE, 3)
+  })
+
+  it('가까이서는 최대 배율보다 커지지 않고, 그 사이는 거리에 반비례 (보정 없음)', async () => {
+    expect(await scaleAt(8)).toBeCloseTo(LABEL_MAX_SCALE, 3)
+    const f = labelDistanceFactor(600) // 테스트 캔버스 800×600
+    expect(await scaleAt(5.05 + 7)).toBeCloseTo(htmlScale(7, f), 3)
+    expect(await scaleAt(5.05 + 9)).toBeCloseTo(htmlScale(9, f), 3)
+  })
+
+  it('엣지: 지구 뒤로 숨었다 다시 보이면 새로 그린 라벨에도 보정이 들어간다', async () => {
+    const r = await renderR3F(<Pin {...FRONT} label="A" />)
+    const cam = r.state().camera
+    const place = (x: number, z: number) => { cam.position.set(x, 0, z); cam.lookAt(0, 0, 0); cam.updateMatrixWorld() }
+    const frames = async (n: number) => { for (let i = 0; i < n; i++) await r.step() }
+    place(0, 40)
+    await frames(3)
+    expect(shownScale()).toBeCloseTo(LABEL_MIN_SCALE, 3)
+    // 핀까지 거리는 그대로(34.95)인 옆자리 → 숨음 (거리가 같아 보정 값이 안 바뀌어도 새 라벨에 써야 함)
+    place(34.95, 5.05)
+    await frames(2)
+    expect(document.body.querySelector('.select-none')).toBeNull()
+    place(0, 40)
+    await frames(3)
+    expect(shownScale()).toBeCloseTo(LABEL_MIN_SCALE, 3)
+    await r.unmount()
   })
 })

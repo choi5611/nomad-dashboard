@@ -1,7 +1,7 @@
 import { useRef, useMemo, useEffect, useState } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { getPositionFromLatLon, labelDistanceFactor } from './math'
+import { getPositionFromLatLon, labelDistanceFactor, labelScaleCorrection } from './math'
 import { MapPin } from 'lucide-react'
 import * as THREE from 'three'
 
@@ -26,6 +26,9 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
   // 라벨(Html)은 보일 때만 그린다: 숨은 라벨도 Html이 매 프레임 화면 위치·크기·z-index를 계산해 DOM에 씀 (PERF-03)
   const [labelShown, setLabelShown] = useState(false)
   const hoveredRef = useRef(false)
+  // 라벨 배율 보정(labelScaleCorrection)을 쓰는 div와 마지막으로 쓴 값 (바뀔 때만 DOM에 씀)
+  const scaleBoxRef = useRef<HTMLDivElement>(null)
+  const scaleRef = useRef(0)
   const canvasHeight = useThree((s) => s.size.height)
   
   // 지표면에서 약간 띄우기
@@ -53,10 +56,21 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
     if (labelShownRef.current !== isVisible) {
       labelShownRef.current = isVisible
       setLabelShown(isVisible)
+      scaleRef.current = 0 // 다시 보일 때 새로 그린 라벨에도 배율을 씀
       // 가리킨 채로 지구 뒤로 돌아가면 더는 누를 수 없으므로 커서도 되돌림
       if (!isVisible && hoveredRef.current) {
         hoveredRef.current = false
         document.body.style.cursor = 'auto'
+      }
+    }
+
+    // 라벨이 너무 작거나 커지지 않게 (줌할 때만 값이 바뀜)
+    if (scaleBoxRef.current) {
+      const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 45
+      const k = labelScaleCorrection(labelDistanceFactor(canvasHeight), vecA.distanceTo(camera.position), fov)
+      if (Math.abs(k - scaleRef.current) > 0.005) {
+        scaleRef.current = k
+        scaleBoxRef.current.style.transform = `scale(${k})`
       }
     }
 
@@ -113,6 +127,8 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
         center 
         style={{ pointerEvents: 'none' }}
       >
+        {/* 배율 보정은 따로 감싼 div에 (안쪽 div의 위로 올리기 transform과 겹치지 않게, 기준점은 핀 위치) */}
+        <div ref={scaleBoxRef}>
         <div 
           className="flex flex-col items-center select-none -translate-y-[55%]"
         >
@@ -141,6 +157,7 @@ export default function Pin({ lat, lng, label, activityCount = 0, reducedMotion 
               style={{ filter: activityCount > 0 ? 'drop-shadow(0 0 3px rgba(34, 211, 238, 0.8))' : 'none' }}
             />
           </div>
+        </div>
         </div>
       </Html>}
 

@@ -3,7 +3,7 @@ import { CameraControls, Stars } from "@react-three/drei"
 import { Suspense, useRef, useEffect, useState, useSyncExternalStore } from "react"
 import Globe from "./Globe"
 import { useStore } from "@/store/useStore"
-import { getPositionFromLatLon, cityCameraDistance } from "./math"
+import { getPositionFromLatLon, cityCameraDistance, MAX_CAMERA_DISTANCE } from "./math"
 import type { PerspectiveCamera } from "three"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
@@ -76,7 +76,7 @@ export function SceneContent() {
       <pointLight position={[10, 10, 10]} />
       <Stars radius={100} depth={50} count={5000} factor={4} saturation={0} fade speed={1} />
       <Globe reducedMotion={reducedMotion} />
-      <CameraControls ref={cameraControlsRef} minDistance={8} maxDistance={50} />
+      <CameraControls ref={cameraControlsRef} minDistance={8} maxDistance={MAX_CAMERA_DISTANCE} />
     </>
   )
 }
