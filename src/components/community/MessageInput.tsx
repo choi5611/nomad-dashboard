@@ -7,7 +7,8 @@ import type { ChatInfo } from "@/types/message"
 interface MessageInputProps {
   chat: ChatInfo
   anonNickname: string
-  onSend: (content: string) => void
+  // 저장됐는지 돌려줌
+  onSend: (content: string) => Promise<boolean>
 }
 
 export default function MessageInput({ chat, anonNickname, onSend }: MessageInputProps) {
@@ -16,12 +17,14 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
   const isThemeAmber = chat.type === 'open'
   const isOnline = useOnlineStatus()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const content = inputValue.trim()
     // 오프라인이면 보내지 않고 쓰던 글을 그대로 둔다 (보내면 실패하고 입력칸만 비워짐)
-    if (!inputValue.trim() || !isOnline) return
-    onSend(inputValue.trim())
+    if (!content || !isOnline) return
     setInputValue("")
+    // 실패하면 쓰던 글을 되돌림 — 그사이 새로 쓰기 시작했으면 덮지 않음 (BUG-01)
+    if (!(await onSend(content))) setInputValue((now) => now || content)
   }
 
   return (

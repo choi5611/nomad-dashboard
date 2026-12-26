@@ -220,8 +220,9 @@ export function useCityChat(
     else channel.track({ online_at: new Date().toISOString() })
   }, [isStealth])
 
-  const handleSendMessage = async (content: string) => {
-    if (!user || !content.trim() || !cityId) return
+  // 저장됐는지 돌려줌 (실패하면 입력칸이 쓰던 글을 되돌림, BUG-01)
+  const handleSendMessage = async (content: string): Promise<boolean> => {
+    if (!user || !content.trim() || !cityId) return false
 
     const tempId = Math.random().toString(36).substring(7)
     const senderProfile = {
@@ -258,9 +259,11 @@ export function useCityChat(
       setRealtimeMessages(prev =>
         prev.map(m => m.id === tempId ? { ...inserted, profiles: senderProfile, clientKey: tempId } as CityMessage : m)
       )
+      return true
     } catch (err) {
       setRealtimeMessages(prev => prev.filter(m => m.id !== tempId))
       toast.error(getT().chat.sendFailed(userErrorMessage(err)))
+      return false
     } finally {
       pendingSendsRef.current--
     }

@@ -121,7 +121,7 @@ describe('useCityChat 보내는 중인 메시지 (BUG-33)', () => {
     const later = new Date(Date.now() + 3600_000).toISOString()
     h.history = { pages: [[{ id: 'o1', author_id: 'other', city_id: 'seoul', content: '남', created_at: later }]] }
     const { result } = renderHook(() => useCityChat('Seoul', me, null))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('내 것')
     })
@@ -130,7 +130,7 @@ describe('useCityChat 보내는 중인 메시지 (BUG-33)', () => {
 
     await act(async () => {
       respond({ data: { id: 'real-1', author_id: 'me', city_id: 'seoul', content: '내 것', created_at: new Date(Date.now() + 7200_000).toISOString() }, error: null })
-      await sending
+      expect(await sending).toBe(true)
     })
     expect(result.current.messages.map((m) => m.content)).toEqual(['남', '내 것'])
     expect(result.current.messages[1].pending).toBeFalsy()
@@ -234,7 +234,7 @@ describe('useCityChat 실시간으로 받은 내 메시지', () => {
   it('같은 기기: 실시간이 insert 응답보다 먼저 와도 한 번만, key는 처음(임시 id) 그대로', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useCityChat('Seoul', me, null))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello')
     })
@@ -270,7 +270,7 @@ describe('useCityChat 실시간으로 받은 내 메시지', () => {
   it('엣지: 전송이 실패하면 잡아 두었던 (다른 기기의) 내 메시지가 풀려 보인다', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useCityChat('Seoul', me, null))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello')
     })
@@ -338,8 +338,10 @@ describe('useCityChat 보내기 실패 문구', () => {
   ])('"전송 실패"만이 아니라 이유를: %o', async (error, expected) => {
     h.insertResult = Promise.resolve({ data: null, error })
     const { result } = renderHook(() => useCityChat('Seoul', me, null))
-    await act(() => result.current.handleSendMessage('hello'))
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.handleSendMessage('hello') })
 
+    expect(ok).toBe(false) // 입력칸이 쓰던 글을 되돌리게 (BUG-01)
     expect(toast.error).toHaveBeenCalledWith(expected)
     expect(result.current.messages).toHaveLength(0) // 낙관적 메시지는 빠진다
   })

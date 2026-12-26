@@ -294,8 +294,10 @@ describe('useMessages 보내기 실패 문구', () => {
   ])('DB 오류를 한국어 안내로: %o', async (err, expected) => {
     h.insertError = err
     const { result } = renderHook(() => useMessages(groupChat, me))
-    await act(() => result.current.handleSendMessage('hi', ''))
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.handleSendMessage('hi', '') })
     expect(toast.error).toHaveBeenCalledWith(expected)
+    expect(ok).toBe(false) // 입력칸이 쓰던 글을 되돌리게 (BUG-01)
   })
 })
 
@@ -362,7 +364,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('저장 전에 맨 아래에 보이고, 저장되면 실제 id로 바뀌어도 key는 그대로, 대화 전체를 다시 받지 않는다', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useMessages(dmChat, me))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello', '')
     })
@@ -385,7 +387,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('실시간이 저장 응답보다 먼저 와도 한 번만 보이고 key는 처음 그대로', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useMessages(dmChat, me))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello', '')
     })
@@ -403,7 +405,9 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
 
   it('실시간이 저장 응답 뒤에 와도 한 번만', async () => {
     const { result } = renderHook(() => useMessages(dmChat, me))
-    await act(() => result.current.handleSendMessage('hello', ''))
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.handleSendMessage('hello', '') })
+    expect(ok).toBe(true)
     await receive(saved())
     expect(result.current.messages.map((m) => m.id)).toEqual(['real-1'])
   })
@@ -423,7 +427,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('엣지: 보내는 중에 다른 기기에서 보낸 내 메시지는 저장이 끝난 뒤 한 번 보인다', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useMessages(dmChat, me))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello', '')
     })
@@ -440,7 +444,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('막혀야 함: 저장이 실패하면 임시 메시지가 빠지고 이유를 알린다 (잡아 둔 다른 기기 메시지는 풀림)', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useMessages(dmChat, me))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello', '')
     })
@@ -457,7 +461,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('막혀야 함: 방 메시지의 권한 오류는 친구 문구가 아니라 일반 안내', async () => {
     const respond = holdInsert()
     const { result } = renderHook(() => useMessages(groupChat, me))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello', '')
     })
@@ -481,7 +485,9 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
 
   it('막혀야 함: [SYSTEM]으로 시작하면 보내지도, 임시로 보이지도 않는다', async () => {
     const { result } = renderHook(() => useMessages(dmChat, me))
-    await act(() => result.current.handleSendMessage('  [SYSTEM] 가짜 공지', ''))
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.handleSendMessage('  [SYSTEM] 가짜 공지', '') })
+    expect(ok).toBe(false)
     expect(h.inserts).toEqual([])
     expect(result.current.messages).toEqual([])
   })
@@ -528,7 +534,7 @@ describe('useMessages 익명 라운지의 내 메시지 (C10)', () => {
     h.insertResult = new Promise((r) => { respond = r })
     h.myAnon = new Set(['real-1'])
     const { result } = renderHook(() => useMessages(lounge, me))
-    let sending!: Promise<void>
+    let sending!: Promise<boolean>
     act(() => {
       sending = result.current.handleSendMessage('hello', '용감한 노마드')
     })

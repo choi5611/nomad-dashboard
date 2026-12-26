@@ -166,14 +166,14 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     setRealtime({ list: [], cutMs: null })
   }, [chat.id])
 
-  // 메시지 전송 로직
-  const handleSendMessage = async (content: string, anonNickname: string) => {
-    if (!user || !content.trim()) return
+  // 메시지 전송 로직. 저장됐는지 돌려줌 (실패하면 입력칸이 쓰던 글을 되돌림, BUG-01)
+  const handleSendMessage = async (content: string, anonNickname: string): Promise<boolean> => {
+    if (!user || !content.trim()) return false
 
     // MessageItem이 '[SYSTEM]' 접두 메시지를 시스템 공지로 렌더링하므로 위장 입력 차단
     if (content.trimStart().startsWith('[SYSTEM]')) {
       toast.error(getT().chat.invalidFormat)
-      return
+      return false
     }
 
     const isLounge = chat.type === 'open'
@@ -196,12 +196,14 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       if (saved.is_anonymous) addOwnAnon(saved.id)
       // 실시간으로 먼저 와 있던 같은 메시지는 빼고 임시 메시지 자리에 넣는다 (key는 임시 id 그대로)
       setRealtimeBuffer(prev => prev.filter(m => m.id !== saved.id).map(m => m.id === tempId ? { ...saved, clientKey: tempId } : m))
+      return true
     } catch (err) {
       setRealtimeBuffer(prev => prev.filter(m => m.id !== tempId))
       console.error(`[Chat-Flow] Send Failed:`, err)
       // 1:1 권한 오류는 친구가 아닌 사이 (끊었거나 차단, 어느 쪽인지는 알 수 없음)
       const notFriend = chat.type === 'dm' && (err as { code?: unknown } | null)?.code === '42501'
       toast.error(notFriend ? getT().chat.friendsOnly : getT().chat.sendFailed(userErrorMessage(err)))
+      return false
     } finally {
       pendingSendsRef.current--
       // 잡아 둔 내 메시지 풀기 (이 기기에서 보낸 것은 id가 같아 걸러지고, 다른 기기에서 보낸 것만 남음)

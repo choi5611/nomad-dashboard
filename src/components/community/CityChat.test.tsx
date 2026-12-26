@@ -16,7 +16,7 @@ const msg = (id: string, author: string, created_at: string): CityMessage => ({
 
 function renderChat(patch: Partial<Parameters<typeof CityChat>[0]> = {}) {
   const props = {
-    cityName: 'Seoul', messages: [] as CityMessage[], onlineCount: 1, isReconnecting: false, userId: 'me', onSendMessage: vi.fn(),
+    cityName: 'Seoul', messages: [] as CityMessage[], onlineCount: 1, isReconnecting: false, userId: 'me', onSendMessage: vi.fn(async () => true),
     onProfileClick: vi.fn(), disabled: false, loading: false, hasNextPage: false, isFetchingNextPage: false, onFetchNextPage: vi.fn(),
     onDeleteMessage: vi.fn(), ...patch,
   }
@@ -47,6 +47,46 @@ describe('CityChat', () => {
     fireEvent.change(screen.getByLabelText('메시지'), { target: { value: '  안녕  ' } })
     fireEvent.click(send)
     expect(props.onSendMessage).toHaveBeenCalledWith('안녕')
+  })
+
+  describe('BUG-01: 보내기가 실패해도 쓰던 글이 사라지지 않음', () => {
+    const input = () => screen.getByLabelText<HTMLInputElement>('메시지')
+    const type = (v: string) => fireEvent.change(input(), { target: { value: v } })
+    const send = () => fireEvent.click(screen.getByRole('button', { name: '메시지 전송' }))
+    const holdSend = () => {
+      let done!: (ok: boolean) => void
+      const onSendMessage = vi.fn(() => new Promise<boolean>((r) => { done = r }))
+      return { onSendMessage, done: (ok: boolean) => act(async () => done(ok)) }
+    }
+
+    it('보내는 동안은 바로 비우고, 실패하면 쓰던 글을 되돌린다', async () => {
+      const s = holdSend()
+      renderChat({ onSendMessage: s.onSendMessage })
+      type('긴 메시지')
+      send()
+      expect(input().value).toBe('')
+      await s.done(false)
+      expect(input().value).toBe('긴 메시지')
+    })
+
+    it('성공하면 빈 칸 그대로', async () => {
+      const s = holdSend()
+      renderChat({ onSendMessage: s.onSendMessage })
+      type('안녕')
+      send()
+      await s.done(true)
+      expect(input().value).toBe('')
+    })
+
+    it('엣지: 기다리는 사이 새로 쓰기 시작했으면 실패해도 새 글을 덮지 않는다', async () => {
+      const s = holdSend()
+      renderChat({ onSendMessage: s.onSendMessage })
+      type('첫 글')
+      send()
+      type('다음 글')
+      await s.done(false)
+      expect(input().value).toBe('다음 글')
+    })
   })
 
   it('날짜 구분선·새 남의 메시지 읽기·재연결 안내 (BUG-32, A11Y-05, RT-01)', () => {
