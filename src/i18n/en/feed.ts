@@ -92,7 +92,8 @@ const feed: Dict['feed'] = {
   anonymousNomad: 'Anonymous nomad',
   me: 'Me',
   myRank: 'My rank',
-  topPercent: (percent: string) => `Top ${percent}%`,
+  rankOfTop100: (rank: number) => `#${rank} of the top 100`,
+  outsideTop100: 'Outside the top 100',
 
   blockedMessage: 'Message from a blocked user',
 

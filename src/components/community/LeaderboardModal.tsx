@@ -16,12 +16,14 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
   const t = useT()
   const { data: rankings, isLoading, isError, isFetching, refetch } = useLeaderboard(isOpen)
   const user = useAuth((state) => state.user)
+  const myProfile = useAuth((state) => state.profile)
 
   if (!isOpen) return null
 
   const myRankIndex = rankings?.findIndex(p => p.id === user?.id)
   const myRank = myRankIndex !== undefined && myRankIndex !== -1 ? myRankIndex + 1 : null
-  const myData = rankings && myRankIndex !== undefined && myRankIndex !== -1 ? rankings[myRankIndex] : null
+  // 100위 밖이면 순위 대신 'TOP 100 밖'과 내 프로필 XP (예전엔 내 칸이 아예 안 보였음, BUG-18)
+  const myData = rankings && myRankIndex !== undefined && myRankIndex !== -1 ? rankings[myRankIndex] : rankings ? myProfile : null
 
   return (
     <Dialog
@@ -134,7 +136,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
         <div className="p-4 bg-zinc-900/90 border-t border-white/10 backdrop-blur">
           <div className="flex items-center gap-4 p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30">
             <div className="w-8 text-center text-cyan-400 font-bold text-lg">
-              {myRank}
+              {myRank ?? '—'}
             </div>
             <img 
               src={avatarSrc(myData.avatar_url, myData.id)} 
@@ -144,7 +146,8 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
             <div className="flex-1">
               <div className="font-bold text-white">{t.feed.myRank}</div>
               <div className="text-xs text-cyan-400">
-                 {t.feed.topPercent(rankings && myRank ? ((myRank / rankings.length) * 100).toFixed(1) : "0")}
+                 {/* 받는 건 상위 100명뿐이라 '상위 x%'는 100명 중 비율이었음 (100등이면 상위 100%) → 100명 안 순위로 (BUG-18) */}
+                 {myRank ? t.feed.rankOfTop100(myRank) : t.feed.outsideTop100}
               </div>
             </div>
             <div className="text-right font-bold text-white">

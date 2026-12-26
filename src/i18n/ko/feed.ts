@@ -100,7 +100,8 @@ export default {
   anonymousNomad: '익명 노마드',
   me: '나',
   myRank: '나의 순위',
-  topPercent: (percent: string) => `상위 ${percent}%`,
+  rankOfTop100: (rank: number) => `TOP 100 중 ${rank}위`,
+  outsideTop100: 'TOP 100 밖',
 
   blockedMessage: '차단한 사용자의 메시지',
 

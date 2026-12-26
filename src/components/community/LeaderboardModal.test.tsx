@@ -38,7 +38,7 @@ beforeEach(() => {
   h.selects = []
   h.result = { data: [row('a', 300), row('me', 120)], error: null }
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  useAuth.setState({ user: { id: 'me' } as User })
+  useAuth.setState({ user: { id: 'me' } as User, profile: null })
 })
 
 describe('LeaderboardModal (PERF-12)', () => {
@@ -58,6 +58,28 @@ describe('LeaderboardModal (PERF-12)', () => {
     expect(h.selects).toEqual(['id, username, avatar_url, country_code, xp'])
     // 나라 코드는 서버가 정한 접속 국가라고 밝힌다
     expect(screen.getAllByRole('img', { name: '접속 국가: 대한민국' })[0]).toHaveAttribute('title', '접속 국가: 대한민국')
+  })
+
+  it('BUG-18: 내 칸은 100명 안 순위 — 예전엔 받은 100명 중 비율이라 2명이면 "상위 100%"', async () => {
+    render(<LeaderboardModal isOpen onClose={vi.fn()} />, { wrapper })
+    expect(await screen.findByText('TOP 100 중 2위')).toBeInTheDocument()
+    expect(screen.queryByText(/%/)).toBeNull()
+  })
+
+  it('BUG-18 엣지: 100위 밖이면(목록에 없음) 내 칸이 사라지지 않고 "TOP 100 밖"과 내 XP', async () => {
+    h.result = { data: [row('a', 300)], error: null }
+    useAuth.setState({ profile: { id: 'me', username: 'me', avatar_url: null, xp: 5 } as never })
+    render(<LeaderboardModal isOpen onClose={vi.fn()} />, { wrapper })
+    expect(await screen.findByText('TOP 100 밖')).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.getByText('5 XP')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 로그아웃 상태면 내 칸 없음', async () => {
+    useAuth.setState({ user: null, profile: null })
+    render(<LeaderboardModal isOpen onClose={vi.fn()} />, { wrapper })
+    expect(await screen.findByText('name-a')).toBeInTheDocument()
+    expect(screen.queryByText('나의 순위')).toBeNull()
   })
 
   it('BUG-17: 등급은 프로필과 같은 이름 (XP 300 → 꾸준한 여행자, 120 → 활발한 항해자) — 예전엔 화면마다 다른 레벨 숫자(XP/100+1)', async () => {
