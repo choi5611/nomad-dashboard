@@ -117,8 +117,17 @@ function App() {
   return (
     // h-dvh: 100vh(h-screen)는 iOS 사파리 주소창까지 포함한 높이라 아래가 잘림. dvh를 모르는 옛 브라우저는 h-screen 그대로. 하단 탭 자리는 아이폰 홈 표시줄(안전 영역)만큼 더
     <div className={`relative w-full h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-black text-white ${isMobile ? 'pb-[calc(72px+env(safe-area-inset-bottom))]' : ''}`}>
-      {/* 지구본(WebGL·텍스처) 오류가 피드·채팅까지 앱 전체를 내리지 않도록 따로 감쌈 */}
-      <ErrorBoundary fallback={<div className="absolute inset-0 bg-black" />}>
+      {/* 지구본(WebGL·텍스처) 오류가 피드·채팅까지 앱 전체를 내리지 않도록 따로 감쌈. 검은 화면 대신 안내 (WebGL이 없는 기기 포함) */}
+      <ErrorBoundary
+        fallback={
+          <div className="absolute inset-0 flex items-center justify-center bg-black px-6 text-center">
+            <div>
+              <p className="text-sm text-white/80">{t.dashboard.globeUnavailable}</p>
+              <p className="mt-1 text-xs text-white/60">{t.dashboard.globeUnavailableHint}</p>
+            </div>
+          </div>
+        }
+      >
         {/* 지구본 청크를 받는 동안 지구본 그리드 윤곽과 같은 자리·크기의 원 (카메라 거리 20·fov 45에서 지름 ≈ 화면 높이의 62.6%) */}
         <Suspense
           fallback={

@@ -18,6 +18,8 @@ export default {
   myProfile: '내 프로필',
   chat: '채팅',
   citiesLoadFailed: '도시 목록을 불러오지 못했어요',
+  globeUnavailable: '3D 지구본을 표시할 수 없어요',
+  globeUnavailableHint: '위 검색창에서 도시를 찾으면 피드와 채팅은 그대로 쓸 수 있어요',
   offline: '오프라인이에요. 연결되면 자동으로 다시 불러와요.',
   // 도시 검색
   searchPlaceholder: '어디로 떠날까요? (도시·나라 이름)',

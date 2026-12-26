@@ -16,6 +16,8 @@ const dashboard: Dict['dashboard'] = {
   myProfile: 'My profile',
   chat: 'Chat',
   citiesLoadFailed: "Couldn't load cities",
+  globeUnavailable: "Can't show the 3D globe",
+  globeUnavailableHint: 'Search for a city above to use the feed and chat',
   offline: "You're offline. We'll reload when you're back online.",
   searchPlaceholder: 'Where to? (city or country)',
   closeSearch: 'Close search',

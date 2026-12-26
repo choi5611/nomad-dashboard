@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   appRenders: 0,
   // 로그아웃 요청 결과 (테스트가 정함)
   signOut: null as null | (() => Promise<{ error: Error | null }>),
+  // 지구본이 그릴 때 던짐 (WebGL이 없는 기기)
+  sceneThrows: false,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -37,7 +39,12 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('@/hooks/useRealtimeSync', () => ({ useRealtimeSync: () => {} }))
 vi.mock('@/hooks/useInitialLocation', () => ({ useInitialLocation: () => {} }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
-vi.mock('@/components/canvas/Scene', () => ({ default: () => null }))
+vi.mock('@/components/canvas/Scene', () => ({
+  default: () => {
+    if (h.sceneThrows) throw new Error('Error creating WebGL context.')
+    return null
+  },
+}))
 vi.mock('@/components/dashboard/DashboardOverlay', () => ({ default: () => (h.appRenders++, null) }))
 vi.mock('@/components/community/CommunitySidebar', () => ({ default: () => null }))
 vi.mock('@/components/community/ChatSidebar', () => ({ default: () => null }))
@@ -225,6 +232,28 @@ describe('App 만료·취소된 인증 링크 안내 (UX-02)', () => {
   it('막혀야 함: 링크와 무관한 초기화 결과(오류 없음)에는 아무것도 띄우지 않는다', async () => {
     await act(async () => {})
     expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('App 지구본을 못 그리는 기기 (UX-20)', () => {
+  it('지구본이 실패하면(WebGL 없음 등) 검은 화면 대신 안내를 보이고, 나머지 화면은 그대로', () => {
+    expect(screen.queryByText('3D 지구본을 표시할 수 없어요')).toBeNull()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.sceneThrows = true
+    try {
+      const before = h.appRenders
+      render(
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>,
+      )
+      expect(screen.getByText('3D 지구본을 표시할 수 없어요')).toBeInTheDocument()
+      expect(screen.getByText(/위 검색창에서 도시를 찾으면/)).toBeInTheDocument()
+      expect(h.appRenders).toBeGreaterThan(before) // 검색창이 있는 대시보드는 그대로 그려짐
+    } finally {
+      h.sceneThrows = false
+      consoleError.mockRestore()
+    }
   })
 })
 

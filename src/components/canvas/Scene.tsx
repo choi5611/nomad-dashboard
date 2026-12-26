@@ -106,7 +106,17 @@ function useGlobePaused(isMobile: boolean) {
   return hidden || (covered && settled)
 }
 
+// three(r163~)는 WebGL2만 씀. 없으면 캔버스를 만들다 실패하는데 그 오류는 React 밖(비동기)이라 ErrorBoundary가 못 잡아 검은 화면만 남음
+// → 미리 확인해 그릴 때 던짐 (App의 ErrorBoundary가 안내를 보임). 확인용 컨텍스트는 바로 놓음 (동시에 열 수 있는 수가 정해져 있음)
+function hasWebGL2() {
+  const gl = document.createElement("canvas").getContext("webgl2")
+  gl?.getExtension("WEBGL_lose_context")?.loseContext()
+  return !!gl
+}
+
 export default function Scene() {
+  const [webgl2] = useState(hasWebGL2)
+  if (!webgl2) throw new Error("WebGL2 unavailable")
   const isMobile = useMediaQuery("(max-width: 767px)")
   const paused = useGlobePaused(isMobile)
   return (

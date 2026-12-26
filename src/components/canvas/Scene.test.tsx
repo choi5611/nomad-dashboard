@@ -43,7 +43,14 @@ const setHidden = (v: boolean) => act(() => {
 const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
 const set = (s: Partial<ReturnType<typeof useStore.getState>>) => act(() => { useStore.setState(s) })
 
+// jsdom에는 WebGL이 없음 → 있는 것처럼 (없을 때는 아래 UX-20에서 따로)
+let webgl2: object | null = {}
+const loseContext = vi.fn()
+
 beforeEach(() => {
+  webgl2 = { getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext } : null) }
+  loseContext.mockClear()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((type: string) => (type === 'webgl2' ? webgl2 : null)) as never)
   mobile = false
   reduced = false
   hidden = false
@@ -53,6 +60,23 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+})
+
+describe('Scene WebGL2가 없는 기기 (UX-20)', () => {
+  it('WebGL2가 없으면 그릴 때 던져 App의 ErrorBoundary가 안내를 보이게 한다 (캔버스는 만들지 않음)', () => {
+    webgl2 = null
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    canvas = undefined as unknown as CanvasProps
+    expect(() => render(<Scene />)).toThrow('WebGL2 unavailable')
+    expect(canvas).toBeUndefined()
+    consoleError.mockRestore()
+  })
+
+  it('있으면 그대로 그리고, 확인용 컨텍스트는 바로 놓는다', () => {
+    render(<Scene />)
+    expect(canvas).toBeDefined()
+    expect(loseContext).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('Scene 해상도 상한 (PERF-01)', () => {
