@@ -5,6 +5,7 @@ import { avatarSrc } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { useT } from "@/store/useLocale"
+import { getNomadRank } from "@/utils/rankUtils"
 
 interface LeaderboardModalProps {
   isOpen: boolean
@@ -112,7 +113,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
                      )}
                   </div>
                   <div className="text-xs text-zinc-400 flex items-center gap-1">
-                    {t.feed.level(Math.floor((profile.xp || 0) / 100) + 1)}
+                    {getNomadRank(profile.xp || 0).name}
                   </div>
                 </div>
 

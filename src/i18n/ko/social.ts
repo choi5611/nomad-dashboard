@@ -41,7 +41,6 @@ export default {
   searching: '노마드를 찾는 중…',
   searchFailed: '노마드를 검색하지 못했어요.',
   noUsers: '일치하는 노마드가 없어요.',
-  level: (n: number) => `레벨 ${n}`,
 
   // 프로필 창 (UserProfileModal·탭들)
   profile: '프로필',

@@ -7,6 +7,7 @@ import { avatarSrc } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import ErrorState from "../common/ErrorState"
 import { useT } from "@/store/useLocale"
+import { getNomadRank } from "@/utils/rankUtils"
 
 interface UserSearchListProps {
   searchQuery: string
@@ -84,7 +85,7 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
                 {user.username}
               </span>
               <span className="block text-[11px] text-white/60 font-mono uppercase tracking-widest mt-0.5">
-                XP {user.xp?.toLocaleString() || 0} • {t.social.level(Math.floor((user.xp || 0) / 1000) + 1)}
+                XP {user.xp?.toLocaleString() || 0} • {getNomadRank(user.xp || 0).name}
               </span>
             </span>
 

@@ -60,6 +60,13 @@ describe('LeaderboardModal (PERF-12)', () => {
     expect(screen.getAllByRole('img', { name: '접속 국가: 대한민국' })[0]).toHaveAttribute('title', '접속 국가: 대한민국')
   })
 
+  it('BUG-17: 등급은 프로필과 같은 이름 (XP 300 → 꾸준한 여행자, 120 → 활발한 항해자) — 예전엔 화면마다 다른 레벨 숫자(XP/100+1)', async () => {
+    render(<LeaderboardModal isOpen onClose={vi.fn()} />, { wrapper })
+    expect(await screen.findByText('꾸준한 여행자')).toBeInTheDocument()
+    expect(screen.getAllByText('활발한 항해자').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/레벨/)).toBeNull()
+  })
+
   it('막혀야 함: 조회가 실패하면 빈 목록 대신 안내, 다시 시도하면 보인다', async () => {
     h.result = { data: null, error: { message: 'boom' } }
     render(<LeaderboardModal isOpen onClose={vi.fn()} />, { wrapper })

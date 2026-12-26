@@ -98,7 +98,6 @@ export default {
   leaderboardTitle: '노마드 리더보드',
   rankingsLoadFailed: '순위를 불러오지 못했어요.',
   anonymousNomad: '익명 노마드',
-  level: (n: number) => `노마드 레벨 ${n}`,
   me: '나',
   myRank: '나의 순위',
   topPercent: (percent: string) => `상위 ${percent}%`,

@@ -40,7 +40,6 @@ const social: Dict['social'] = {
   searching: 'Searching nomads…',
   searchFailed: "Couldn't search nomads.",
   noUsers: 'No matching nomads.',
-  level: (n: number) => `Level ${n}`,
 
   profile: 'Profile',
   countrySince: (date: string) => `since ${date}`,

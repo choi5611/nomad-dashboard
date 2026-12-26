@@ -90,7 +90,6 @@ const feed: Dict['feed'] = {
   leaderboardTitle: 'Nomad leaderboard',
   rankingsLoadFailed: "Couldn't load the rankings.",
   anonymousNomad: 'Anonymous nomad',
-  level: (n: number) => `Nomad level ${n}`,
   me: 'Me',
   myRank: 'My rank',
   topPercent: (percent: string) => `Top ${percent}%`,
