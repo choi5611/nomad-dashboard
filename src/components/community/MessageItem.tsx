@@ -33,7 +33,8 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
   // 익명(라운지) 메시지는 실명 프로필을 절대 사용하지 않는다
   // (히스토리 쿼리가 sender를 join해 오므로, 여기서 걸러야 실명 아바타/국가가 노출되지 않음)
   const senderProfile = message.is_anonymous ? null : (message.sender || message.profiles)
-  const username = senderProfile?.username || message.nickname || t.chat.unknownUser
+  // 실명 방에서 보낸 사람이 비어 있으면 탈퇴한 사람 (D-57)
+  const username = senderProfile?.username || message.nickname || (message.sender_id ? t.chat.unknownUser : t.chat.deletedUser)
   const avatarUrl = senderProfile?.avatar_url
   const countryCode = senderProfile?.country_code
   // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음

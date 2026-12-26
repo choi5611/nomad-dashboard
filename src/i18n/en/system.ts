@@ -34,6 +34,7 @@ const system: Dict['system'] = {
     usernameCooldown: 'You can change your nickname once every 30 days',
     visitCountryMismatch: "You can only check in to cities in the country you're connecting from",
     reportSelf: "You can't report yourself or your own posts",
+    usernameMismatch: "The nickname doesn't match",
     alreadyReported: "You've already reported this",
     cannotReport: "This can't be reported",
     forbidden: "You don't have permission to do this",

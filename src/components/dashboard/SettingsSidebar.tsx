@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, User, Loader2 } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
@@ -14,6 +15,8 @@ import BlockedUsersList from "@/components/community/BlockedUsersList"
 import TravelLog from "@/components/community/TravelLog"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useLocaleSetting } from "@/hooks/useLocaleSetting"
+import { useDeleteAccount } from "@/hooks/useDeleteAccount"
+import ConfirmModal from "@/components/ui/ConfirmModal"
 import { isLocale, LOCALE_NAMES, LOCALES, useT } from "@/store/useLocale"
 
 export default function SettingsSidebar() {
@@ -24,6 +27,8 @@ export default function SettingsSidebar() {
   )
   const isMobile = useMediaQuery("(max-width: 767px)")
   const t = useT()
+  const { deleteAccount } = useDeleteAccount()
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
 
   // 프로필 업데이트 훅
   const { username, setUsername, loading, handleUpdateProfile, handleUpdatePrivacy } = useProfileUpdate(
@@ -213,6 +218,27 @@ export default function SettingsSidebar() {
                       <h3 className="text-sm font-bold text-white uppercase tracking-widest">{t.settings.myActivity}</h3>
                     </div>
                     <MyActivityList />
+                  </div>
+
+                  {/* 탈퇴 (D-57) */}
+                  <div className="pt-4 border-t border-white/5">
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteOpen(true)}
+                      className="w-full py-3 rounded-xl text-sm font-bold text-red-400/80 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                    >
+                      {t.settings.deleteAccount}
+                    </button>
+                    <ConfirmModal
+                      isOpen={isDeleteOpen}
+                      title={t.settings.deleteAccountTitle}
+                      message={t.settings.deleteAccountMessage}
+                      confirmText={t.settings.deleteAccountConfirm}
+                      confirmPhrase={profile?.username ?? ""}
+                      confirmPhraseLabel={t.settings.deleteAccountTypeNickname(profile?.username ?? "")}
+                      onConfirm={() => deleteAccount(profile?.username ?? "")}
+                      onClose={() => setIsDeleteOpen(false)}
+                    />
                   </div>
                 </>
               )}

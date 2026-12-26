@@ -54,5 +54,14 @@ const settings: Dict['settings'] = {
   loadMore: 'Load 10 more',
   showing: (n: number) => `Showing ${n}`,
   endOfPosts: "That's all",
+
+  deleteAccount: 'Delete account',
+  deleteAccountTitle: 'Delete your account?',
+  deleteAccountMessage:
+    'Your posts, comments, photos, likes, travel log and friends will be deleted, and this can\'t be undone. Your messages in group chats, lounges and city chats will change to "This message was deleted", and 1:1 conversations will disappear for the other person too. Rooms you own go to the member who has been there longest.',
+  deleteAccountTypeNickname: (nickname: string) => `Type your nickname "${nickname}" to confirm`,
+  deleteAccountConfirm: 'Delete forever',
+  accountDeleted: 'Your account was deleted. Thanks for being here.',
+  deleteAccountFailed: (reason: string) => `Couldn't delete your account: ${reason}`,
 }
 export default settings

@@ -51,7 +51,7 @@ export default function CityChat({
   const [openedAt] = useState(() => Date.now())
   const isNew = (m: CityMessage) => new Date(m.created_at).getTime() > openedAt
   const isOwn = (m: CityMessage) => m.author_id === userId
-  const isBlocked = (m: CityMessage) => !!blockedIds?.has(m.author_id)
+  const isBlocked = (m: CityMessage) => !!m.author_id && !!blockedIds?.has(m.author_id)
   const lastIncoming = [...messages].reverse().find((m) => !isOwn(m) && !isBlocked(m))
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
     ? `${lastIncoming.profiles?.username || t.chat.unknownUser}: ${lastIncoming.content}`

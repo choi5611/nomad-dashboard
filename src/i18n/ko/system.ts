@@ -36,6 +36,7 @@ export default {
     usernameCooldown: '닉네임은 30일에 한 번만 바꿀 수 있어요',
     visitCountryMismatch: '지금 접속한 나라의 도시만 방문 인증할 수 있어요',
     reportSelf: '자기 자신이나 내 글은 신고할 수 없어요',
+    usernameMismatch: '닉네임이 맞지 않아요',
     alreadyReported: '이미 신고한 대상이에요',
     cannotReport: '신고할 수 없는 대상이에요',
     forbidden: '이 작업을 할 권한이 없어요',

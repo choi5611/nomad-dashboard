@@ -48,6 +48,7 @@ const RAISED = new Map<string, ErrorKey>([
   ['username can be changed once every 30 days', 'usernameCooldown'], // 20261101090005_xp_farming_guards.sql
   ['visit_country_mismatch', 'visitCountryMismatch'], // 20261223100000_server_country.sql
   ['report_self', 'reportSelf'], // D-46 신고 마이그레이션
+  ['username_mismatch', 'usernameMismatch'], // 20261226100000_delete_account.sql
 ])
 
 export function userErrorMessage(err: unknown, byCode?: Map<unknown, string>): string {

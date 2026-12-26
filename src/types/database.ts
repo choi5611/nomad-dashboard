@@ -382,7 +382,7 @@ export type Database = {
       }
       messages: {
         Row: {
-          author_id: string
+          author_id: string | null
           city_id: string
           content: string
           created_at: string
@@ -391,7 +391,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          author_id: string
+          author_id?: string | null
           city_id: string
           content: string
           created_at?: string
@@ -399,7 +399,7 @@ export type Database = {
           id?: string
         }
         Update: {
-          author_id?: string
+          author_id?: string | null
           city_id?: string
           content?: string
           created_at?: string
@@ -773,6 +773,7 @@ export type Database = {
         Args: { p_member_ids: string[]; p_name: string }
         Returns: string
       }
+      delete_my_account: { Args: { p_username: string }; Returns: undefined }
       delete_own_message: { Args: { p_id: string }; Returns: undefined }
       delete_room: { Args: { p_room_id: string }; Returns: undefined }
       get_my_profile: {

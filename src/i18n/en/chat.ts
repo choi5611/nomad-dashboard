@@ -26,6 +26,7 @@ const chat: Dict['chat'] = {
   today: 'Today',
   yesterday: 'Yesterday',
   unknownUser: 'Unknown',
+  deletedUser: 'Deleted user',
   avatar: 'Profile photo',
   signalTag: 'Signal',
   countryTooltip: 'Connection country (by IP, may be inaccurate)',

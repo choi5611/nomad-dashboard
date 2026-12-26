@@ -211,6 +211,28 @@ describe('말풍선 표시', () => {
     fireEvent.click(screen.getByRole('button', { name: '삭제' }))
     expect(onDelete).toHaveBeenCalledWith('c9')
   })
+
+  it('탈퇴한 사람(D-57): 도시 채팅은 "탈퇴한 사용자"로 보이고 눌러도 프로필을 열지 않는다', () => {
+    const onProfileClick = vi.fn()
+    render(<CityMessageItem message={city({ author_id: null, content: '삭제된 메시지입니다', deleted_at: ago(0), profiles: null })} isOwn={false} onProfileClick={onProfileClick} onDelete={vi.fn()} />)
+    fireEvent.click(screen.getByText('탈퇴한 사용자'))
+    fireEvent.click(screen.getByAltText('프로필 사진'))
+    expect(onProfileClick).not.toHaveBeenCalled()
+  })
+
+  it('탈퇴한 사람(D-57): 실명 그룹방에서 보낸 사람이 비면 "탈퇴한 사용자", 익명 라운지는 익명 닉네임 그대로', () => {
+    render(<MessageItem message={dm({ id: 'g1', sender_id: null, is_anonymous: false, nickname: null, content: '삭제된 메시지입니다', deleted_at: ago(0) })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<MessageItem message={dm({ id: 'l1', sender_id: null, is_anonymous: true, nickname: '가면', content: '삭제된 메시지입니다', deleted_at: ago(0) })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    expect(screen.getByText('탈퇴한 사용자')).toBeInTheDocument()
+    expect(screen.getByText('가면')).toBeInTheDocument()
+  })
+
+  it('엣지: 보낸 사람 id는 있는데 프로필을 못 읽으면 탈퇴가 아니라 "알 수 없음"', () => {
+    render(<MessageItem message={dm({ id: 'g2', sender_id: 'u5', is_anonymous: false, nickname: null })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
+    render(<CityMessageItem message={city({ id: 'c5', author_id: 'u5', profiles: null })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(screen.getAllByText('알 수 없음')).toHaveLength(2)
+    expect(screen.queryByText('탈퇴한 사용자')).toBeNull()
+  })
 })
 
 describe('메시지 신고 (D-46)', () => {

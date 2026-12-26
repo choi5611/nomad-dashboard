@@ -21,7 +21,9 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
   // 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)
   const countryCode = message.profiles?.country_code ?? ""
   const flag = getFlagEmoji(countryCode)
-  const openProfile = () => onProfileClick(message.author_id)
+  const authorId = message.author_id
+  // 탈퇴한 사람은 열 프로필이 없음
+  const openProfile = () => { if (authorId) onProfileClick(authorId) }
   // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음
   const canDelete = isOwn && !message.deleted_at && !message.pending
 
@@ -59,7 +61,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
             onClick={openProfile}
             className="text-[11px] font-bold text-white/50 hover:text-white uppercase tracking-widest pl-1 transition-colors"
           >
-            {message.profiles?.username || t.chat.unknownUser}
+            {message.profiles?.username || (authorId ? t.chat.unknownUser : t.chat.deletedUser)}
           </button>
           <span className="text-[11px] text-white/50 font-mono">
             {message.pending ? t.chat.sending : new Date(message.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}

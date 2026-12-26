@@ -26,6 +26,7 @@ export default {
   today: '오늘',
   yesterday: '어제',
   unknownUser: '알 수 없음',
+  deletedUser: '탈퇴한 사용자',
   avatar: '프로필 사진',
   signalTag: 'Signal', // 장식용 꼬리표 (국기 옆)
   countryTooltip: '접속 국가 (IP 기준, 정확하지 않을 수 있음)',

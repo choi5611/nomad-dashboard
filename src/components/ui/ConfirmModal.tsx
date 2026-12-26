@@ -13,6 +13,9 @@ interface ConfirmModalProps {
   onConfirm: () => void | Promise<unknown>
   onClose: () => void
   variant?: "danger" | "info"
+  // 되돌릴 수 없는 일(탈퇴): 이 글자를 그대로 입력해야 확인 버튼이 눌림
+  confirmPhrase?: string
+  confirmPhraseLabel?: string
 }
 
 export default function ConfirmModal({
@@ -23,22 +26,34 @@ export default function ConfirmModal({
   cancelText,
   onConfirm,
   onClose,
-  variant = "danger"
+  variant = "danger",
+  confirmPhrase,
+  confirmPhraseLabel
 }: ConfirmModalProps) {
   const t = useT()
   const messageId = useId()
+  const phraseId = useId()
   const [pending, setPending] = useState(false)
+  const [typed, setTyped] = useState("")
   if (!isOpen) return null
+  // 맞출 글자가 비어 있으면(프로필을 아직 못 읽음) 눌리지 않게
+  const phraseMismatch = confirmPhrase !== undefined && (typed === "" || typed !== confirmPhrase)
+  // 닫혀도 컴포넌트는 남아 있어, 다음에 열 때 지난번 입력이 남지 않게
+  const close = () => {
+    setTyped("")
+    onClose()
+  }
 
   const handleConfirm = () => {
     // 타입이 void여도 실제로는 async 함수를 넘기는 곳이 있어 값으로 판단
+    if (phraseMismatch) return
     const result = onConfirm()
-    if (!(result instanceof Promise)) return onClose()
+    if (!(result instanceof Promise)) return close()
     setPending(true)
     result.then(
       () => {
         setPending(false) // 닫혀도 컴포넌트는 남아 있어 다음에 열 때 버튼이 잠겨 있지 않게
-        onClose()
+        close()
       },
       (error: unknown) => {
         // 실패 안내는 각 onConfirm이 함. 예상 못 한 예외면 닫지 않고 다시 누를 수 있게 두고 콘솔에 남김
@@ -51,7 +66,7 @@ export default function ConfirmModal({
   return (
     // 진행 중에는 Esc·배경으로도 닫지 않음 (끝났는지 모른 채 사라지지 않게)
     <Dialog
-      onClose={() => { if (!pending) onClose() }}
+      onClose={() => { if (!pending) close() }}
       aria-describedby={messageId}
       overlayClassName="bg-black/60 backdrop-blur-sm"
       className="max-w-sm bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-2xl"
@@ -67,10 +82,26 @@ export default function ConfirmModal({
         {message}
       </p>
 
+      {confirmPhrase !== undefined && (
+        <div className="mb-6 space-y-2">
+          <label htmlFor={phraseId} className="block text-xs text-white/70">{confirmPhraseLabel}</label>
+          <input
+            id={phraseId}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            disabled={pending}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-red-400/60 focus-visible:ring-2 focus-visible:ring-red-400/40"
+          />
+        </div>
+      )}
+
       <div className="flex gap-3">
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           disabled={pending}
           className="flex-1 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white font-medium transition-colors"
         >
@@ -79,7 +110,7 @@ export default function ConfirmModal({
         <button
           type="button"
           onClick={handleConfirm}
-          disabled={pending}
+          disabled={pending || phraseMismatch}
           className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 ${
             variant === "danger"
             ? "bg-red-500 hover:bg-red-600 text-white"

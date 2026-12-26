@@ -3,7 +3,7 @@ import { getLocale, getT, type Locale } from "@/store/useLocale"
 export interface CityMessage {
   id: string
   content: string
-  author_id: string
+  author_id: string | null // 탈퇴한 사람의 메시지는 비어 있음 (D-57)
   city_id: string
   created_at: string
   deleted_at?: string | null // 보낸 사람이 5분 안에 지운 메시지 (content는 표시 문구로 바뀜)

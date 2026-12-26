@@ -133,3 +133,57 @@ describe('ConfirmModal 비동기 확인 (UX-18)', () => {
     expect(confirmButton()).toBeEnabled()
   })
 })
+
+describe('ConfirmModal 글자 입력 확인 (탈퇴, D-57)', () => {
+  const renderPhrase = () => {
+    const onClose = vi.fn()
+    const onConfirm = vi.fn()
+    const view = (open = true) => (
+      <ConfirmModal isOpen={open} title="계정 삭제" message="되돌릴 수 없어요" confirmText="영구 삭제"
+        confirmPhrase="nomad_kim" confirmPhraseLabel="닉네임을 입력하세요" onConfirm={onConfirm} onClose={onClose} />
+    )
+    const r = render(view())
+    return { onClose, onConfirm, reopen: () => { r.rerender(view(false)); r.rerender(view()) } }
+  }
+  const input = () => screen.getByLabelText('닉네임을 입력하세요')
+  const confirm = () => screen.getByRole('button', { name: '영구 삭제' })
+
+  it('되어야 함: 글자를 그대로 입력해야 확인 버튼이 눌린다', () => {
+    const { onConfirm } = renderPhrase()
+    expect(confirm()).toBeDisabled()
+    fireEvent.change(input(), { target: { value: 'nomad_kim' } })
+    expect(confirm()).toBeEnabled()
+    fireEvent.click(confirm())
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 일부만·대소문자 다르게·뒤에 공백을 붙여 입력하면 눌리지 않는다', () => {
+    const { onConfirm } = renderPhrase()
+    for (const value of ['nomad', 'NOMAD_KIM', 'nomad_kim ']) {
+      fireEvent.change(input(), { target: { value } })
+      expect(confirm()).toBeDisabled()
+      fireEvent.click(confirm())
+    }
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('엣지: 취소하고 다시 열면 지난번 입력이 남지 않는다', () => {
+    const { onClose, reopen } = renderPhrase()
+    fireEvent.change(input(), { target: { value: 'nomad_kim' } })
+    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    reopen()
+    expect(input()).toHaveValue('')
+    expect(confirm()).toBeDisabled()
+  })
+
+  it('막혀야 함: 맞출 글자가 비어 있으면(프로필을 아직 못 읽음) 빈 입력으로도 눌리지 않는다', () => {
+    render(<ConfirmModal isOpen title="계정 삭제" message="m" confirmText="영구 삭제" confirmPhrase="" confirmPhraseLabel="닉네임" onConfirm={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '영구 삭제' })).toBeDisabled()
+  })
+
+  it('엣지: 글자 입력이 없는 보통 확인 창에는 입력칸이 없다', () => {
+    render(<ConfirmModal isOpen title="삭제" message="지울까요?" onConfirm={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+})

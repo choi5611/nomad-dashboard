@@ -57,4 +57,14 @@ export default {
   loadMore: '10개 더 보기',
   showing: (n: number) => `${n}개 보는 중`,
   endOfPosts: '마지막 글이에요',
+
+  // 탈퇴 (D-57, useDeleteAccount)
+  deleteAccount: '계정 삭제',
+  deleteAccountTitle: '계정을 삭제할까요?',
+  deleteAccountMessage:
+    '글·댓글·사진·좋아요·방문 기록·친구가 모두 지워지고 되돌릴 수 없어요. 그룹방·라운지·도시 채팅에 남긴 메시지는 "삭제된 메시지입니다"로 바뀌고, 1:1 대화는 상대방 쪽에서도 통째로 사라져요. 내가 방장인 방은 가장 오래 있던 멤버에게 넘어가요.',
+  deleteAccountTypeNickname: (nickname: string) => `확인하려면 닉네임 "${nickname}"을(를) 입력하세요`,
+  deleteAccountConfirm: '영구 삭제',
+  accountDeleted: '계정을 삭제했어요. 그동안 고마웠어요.',
+  deleteAccountFailed: (reason: string) => `계정을 삭제하지 못했어요: ${reason}`,
 }
