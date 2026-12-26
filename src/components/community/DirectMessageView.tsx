@@ -53,7 +53,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   const memberIds = roomInfo.data?.memberIds ?? []
 
   // 익명 닉네임 관리
-  const anonNickname = useAnonymousNickname(chat.id, chat.type)
+  const anonNickname = useAnonymousNickname(chat.id, chat.type, user?.id)
 
   const { messages, ownMessageIds, isReconnecting, loading, fetchNextPage, hasNextPage, isFetchingNextPage, handleSendMessage, handleDeleteMessage, handleLeaveChat } = useMessages(chat, user)
   const isOwnMessage = (m: DMMessage) => (!!user && (m.sender_id || m.user_id) === user.id) || ownMessageIds.has(m.id)
