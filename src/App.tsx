@@ -56,6 +56,18 @@ function App() {
     return () => window.removeEventListener('online', refetch)
   }, [fetchCities])
 
+  // 홈 화면 앱 바로가기(public/manifest.json shortcuts: /?tab=chat, /?tab=feed)로 열면 그 화면을 연다.
+  // 새로고침해도 다시 열리지 않게 주소에서 지움 (예전엔 주소만 바뀌고 아무것도 안 열렸음, SEO-02)
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const tab = url.searchParams.get('tab')
+    if (tab === null) return
+    url.searchParams.delete('tab')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    if (tab === 'chat') useStore.getState().setActiveView('chat')
+    else if (tab === 'feed') useStore.getState().setActiveView('community')
+  }, [])
+
   // 2. 초기 위치 감지 및 설정 (Hook) — 공유 링크(?post=)로 들어왔으면 그 글의 도시가 우선
   const holdInitialLocation = useSharedPostLink()
   useInitialLocation(user, holdInitialLocation)

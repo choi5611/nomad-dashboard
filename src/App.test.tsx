@@ -257,6 +257,45 @@ describe('App 지구본을 못 그리는 기기 (UX-20)', () => {
   })
 })
 
+describe('App 홈 화면 바로가기 (SEO-02, manifest.json shortcuts)', () => {
+  const openWith = (path: string) => {
+    useStore.setState({ isChatOpen: false, isSidebarOpen: false, isSettingsOpen: false })
+    window.history.replaceState(null, '', path)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>,
+    )
+  }
+  const opened = () => {
+    const { isChatOpen, isSidebarOpen } = useStore.getState()
+    return { isChatOpen, isSidebarOpen }
+  }
+
+  it('/?tab=chat이면 채팅, /?tab=feed면 피드를 열고, 주소에서 tab만 지운다 (다른 쿼리·해시는 그대로)', () => {
+    openWith('/?tab=chat&x=1#h')
+    expect(opened()).toEqual({ isChatOpen: true, isSidebarOpen: false })
+    expect(window.location.search).toBe('?x=1')
+    expect(window.location.hash).toBe('#h')
+
+    openWith('/?tab=feed')
+    expect(opened()).toEqual({ isChatOpen: false, isSidebarOpen: true })
+    expect(window.location.search).toBe('')
+  })
+
+  it('막혀야 함: 모르는 값은 아무것도 열지 않고(주소에선 지움), tab이 없으면 아무것도 안 함', () => {
+    openWith('/?tab=settings')
+    expect(opened()).toEqual({ isChatOpen: false, isSidebarOpen: false })
+    expect(useStore.getState().isSettingsOpen).toBe(false)
+    expect(window.location.search).toBe('')
+
+    openWith('/?x=1')
+    expect(opened()).toEqual({ isChatOpen: false, isSidebarOpen: false })
+    expect(window.location.search).toBe('?x=1')
+    window.history.replaceState(null, '', '/')
+  })
+})
+
 describe('App 화면 높이 (UX-05)', () => {
   it('iOS 주소창에 잘리지 않게 dvh를 쓰고, dvh를 모르는 브라우저는 100vh로 남긴다', () => {
     const root = document.body.querySelector('div > div.relative')
