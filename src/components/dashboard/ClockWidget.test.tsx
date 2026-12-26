@@ -27,7 +27,7 @@ describe('ClockWidget', () => {
 
   it('날짜가 하루 이른 시간대와 30분 단위 시간대도 맞게 보여 준다', () => {
     const { unmount } = render(<ClockWidget timezone="America/Los_Angeles" />)
-    shows('07:05', '2026-12-22 (Los_Angeles)')
+    shows('07:05', '2026-12-22 (Los Angeles)') // 시간대 이름의 밑줄은 띄어쓰기로 (BUG-13)
     unmount()
 
     render(<ClockWidget timezone="Asia/Kolkata" />)
@@ -48,7 +48,7 @@ describe('ClockWidget', () => {
 
   it('세 단계 시간대는 나라가 아니라 도시 이름', () => {
     render(<ClockWidget timezone="America/Argentina/Buenos_Aires" />)
-    shows('12:05', '2026-12-22 (Buenos_Aires)')
+    shows('12:05', '2026-12-22 (Buenos Aires)')
   })
 
   it('잘못된 시간대나 빈 값이 와도 앱이 죽지 않고 UTC로 보여 준다', () => {

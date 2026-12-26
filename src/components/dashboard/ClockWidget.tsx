@@ -49,7 +49,7 @@ export default function ClockWidget({ timezone }: ClockWidgetProps) {
         </div>
         <div className="text-xs text-white/60">
           {/* sv-SE 날짜 형식이 yyyy-MM-dd */}
-          <span>{time.toLocaleDateString("sv-SE", { timeZone })} ({timeZone.split("/").pop()})</span>
+          <span>{time.toLocaleDateString("sv-SE", { timeZone })} ({timeZone.split("/").pop()?.replace(/_/g, " ")})</span>
         </div>
       </CardContent>
     </GlassCard>
