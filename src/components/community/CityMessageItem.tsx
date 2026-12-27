@@ -3,6 +3,7 @@ import { Flag } from "lucide-react"
 import type { CityMessage } from "@/types/city-chat"
 import { getFlagEmoji, countryLabel } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
+import CountryFlag from "@/components/common/CountryFlag"
 import { avatarSrc } from "@/utils/media"
 import { ReportButton } from "./ReportDialog"
 import { getLocale, useT } from "@/store/useLocale"
@@ -20,7 +21,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
   const t = useT()
   // 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)
   const countryCode = message.profiles?.country_code ?? ""
-  const flag = getFlagEmoji(countryCode)
+  const hasFlag = !!getFlagEmoji(countryCode)
   const authorId = message.author_id
   // 탈퇴한 사람은 열 프로필이 없음
   const openProfile = () => { if (authorId) onProfileClick(authorId) }
@@ -42,9 +43,9 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
       <div className={`max-w-[75%] flex flex-col ${isOwn ? 'items-end' : ''}`}>
         <div className="flex items-center gap-1.5 mb-1">
           <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 rounded text-[11px] group relative">
-            {flag && (
+            {hasFlag && (
               <span className="drop-shadow-sm" role="img" title={countryLabel(countryCode)} aria-label={countryLabel(countryCode)}>
-                {flag}
+                <CountryFlag code={countryCode} />
               </span>
             )}
             <span className="text-cyan-400/80 font-mono font-bold tracking-tighter uppercase">

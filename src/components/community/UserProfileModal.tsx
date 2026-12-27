@@ -9,7 +9,8 @@ import { useFriendship } from "@/hooks/useFriendship"
 import { useBlocks } from "@/hooks/useBlocks"
 import TravelLog from "./TravelLog"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
-import { getFlagEmoji, countryLabel, countryHistory } from "@/types/city-chat"
+import { countryLabel, countryHistory } from "@/types/city-chat"
+import CountryFlag from "@/components/common/CountryFlag"
 import { formatDate } from "@/utils/formatDate"
 import UserProfileBioTab, { type ProfileDetail, PROFILE_DETAIL_COLUMNS } from "./UserProfileBioTab"
 import UserProfileActivityTab from "./UserProfileActivityTab"
@@ -109,7 +110,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 {/* 국기는 서버가 요청 IP로 정한 접속 국가 (refresh_my_country) */}
                 {profile?.country_code && (
                   <p className="mt-1 text-[11px] text-white/60">
-                    <span aria-hidden="true">{getFlagEmoji(profile.country_code)}</span> {countryLabel(profile.country_code)}
+                    <span aria-hidden="true"><CountryFlag code={profile.country_code} /></span> {countryLabel(profile.country_code)}
                     {profile.country_since && ` · ${t.social.countrySince(formatDate(profile.country_since))}`}
                   </p>
                 )}
