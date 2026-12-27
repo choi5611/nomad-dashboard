@@ -80,15 +80,14 @@ select tests.login(tests.id('erin'));
 select tests.expect_error($$insert into posts (author_id, city_id, category, content) select tests.id('erin'), 'seoul', 'tip', 'erin ' || i from generate_series(1, 11) i$$, 'rate_limited:posts');
 select tests.logout();
 select tests.ok(pg_temp.count_of('posts', 'author_id', 'erin') = 0, '11줄 한 번에 → 하나도 안 남음');
--- 현재 동작: 지운 글은 안 셈 → 하나 지우면 하나 더 씀 (글 XP는 +10/-10이라 남는 것 없음)
+-- 지운 글도 셈 (20261227100000부터, 전에는 하나 지우면 하나 더 씀)
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$delete from posts where content = 'alice 글 1'$$, 1);
-select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '지운 자리')$$, 1);
-select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '다시 11번째')$$, 'rate_limited:posts');
+select tests.expect_error($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', '지운 자리')$$, 'rate_limited:posts');
 select tests.logout();
 -- 서비스 키는 제한 없음
 insert into posts (author_id, city_id, category, content) select tests.id('alice'), 'seoul', 'tip', '서비스 ' || i from generate_series(1, 12) i;
-select tests.ok(pg_temp.count_of('posts', 'author_id', 'alice') = 22, '서비스 키 글 12개 추가됨');
+select tests.ok(pg_temp.count_of('posts', 'author_id', 'alice') = 21, '서비스 키 글 12개 추가됨');
 
 -------------------------------------------------------------------------------
 -- 댓글 10분 30개
