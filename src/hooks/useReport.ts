@@ -2,8 +2,8 @@ import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { getT } from "@/store/useLocale"
 
-// city_message는 도시 채팅(messages), direct_message는 1:1·그룹방·익명 라운지(direct_messages), user는 프로필
-export type ReportTargetType = "post" | "comment" | "city_message" | "direct_message" | "user"
+// city_message는 도시 채팅(messages), direct_message는 1:1·그룹방·익명 라운지(direct_messages), user는 프로필, city는 사용자가 발견한 도시 이름
+export type ReportTargetType = "post" | "comment" | "city_message" | "direct_message" | "user" | "city"
 
 const REASON_VALUES = ["spam", "abuse", "hate", "sexual", "impersonation", "other"] as const
 export type ReportReason = (typeof REASON_VALUES)[number]

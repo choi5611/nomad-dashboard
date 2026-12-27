@@ -1,7 +1,8 @@
 import ClockWidget from "./ClockWidget"
 import ExchangeRateWidget from "./ExchangeRateWidget"
 import WeatherWidget from "./WeatherWidget"
-import { MessageSquare, MapPin, CheckCircle2 } from "lucide-react"
+import { MessageSquare, MapPin, CheckCircle2, Flag } from "lucide-react"
+import { ReportButton } from "@/components/community/ReportDialog"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
@@ -72,6 +73,8 @@ export default function DashboardOverlay() {
         }
       } else {
         markVisited()
+        // 발견 도시면 첫 방문 기록으로 지구본에 작은 핀이 생김 (useVisitedSpots)
+        queryClient.invalidateQueries({ queryKey: ['visitedSpots'] })
         toast.success(getT().dashboard.checkInDone(cityLabel(selectedCity)))
         fetchProfile(userId) // XP 갱신
       }
@@ -123,6 +126,17 @@ export default function DashboardOverlay() {
                         </span>
                     </button>
                 )
+            )}
+            {/* 사용자가 발견한 도시 이름은 누구나 지구본에서 보므로 신고할 수 있게 (D-23, 내가 등록한 도시는 빼고) */}
+            {selectedCity?.id && selectedCity.priority === 3 && selectedCity.discovererId !== user?.id && (
+                <ReportButton
+                  targetType="city"
+                  targetId={selectedCity.id}
+                  aria-label={t.dashboard.reportCityName}
+                  className="p-1 rounded-full text-white/50 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+                >
+                  <Flag className="w-3.5 h-3.5" aria-hidden="true" />
+                </ReportButton>
             )}
           </div>
           {/* 자리가 모자라면 온라인 배지를 다음 줄로, 그래도 모자라면 부제를 두 줄로 (영어 부제가 피드 연 1280px에서 "GLOBAL COMMAND CE…"로 잘리던 것) */}

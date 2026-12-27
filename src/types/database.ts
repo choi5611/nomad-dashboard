@@ -842,6 +842,10 @@ export type Database = {
         Args: { p_new_owner?: string; p_room_id: string }
         Returns: undefined
       }
+      visited_discovered_cities: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
     }
     Enums: {
       [_ in never]: never

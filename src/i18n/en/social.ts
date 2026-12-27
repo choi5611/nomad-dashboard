@@ -121,6 +121,7 @@ const social: Dict['social'] = {
     city_message: 'Report message',
     direct_message: 'Report message',
     user: 'Report user',
+    city: 'Report city name',
   },
   reportNotice: "They won't be told",
   reportReason: 'Reason',

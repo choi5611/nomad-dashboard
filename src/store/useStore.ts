@@ -16,6 +16,8 @@ export interface City {
   priority?: number // 1: Country Representative, 2: Major City, 3: Spot
   names?: Record<string, string> // 언어별 표시 이름 (D-19, 화면 표시·검색에만)
   aliases?: string[] // 검색만 되는 다른 표기
+  id?: string // DB에서 받은 도시만 (검색으로 찾고 아직 등록 안 한 도시는 없음)
+  discovererId?: string | null // 처음 등록한 사용자 (발견 도시 이름 신고에서 내 도시는 버튼을 숨김)
 }
 
 interface AppState {
@@ -80,6 +82,8 @@ interface CityRow {
   priority?: number
   names?: unknown
   aliases?: unknown
+  id?: string
+  discoverer_id?: string | null
 }
 
 // 초기 기본값: 서울
@@ -188,6 +192,8 @@ export const useStore = create<AppState>((set, get) => ({
       priority: c.priority,
       names: textRecord(c.names),
       aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : [],
+      id: c.id,
+      discovererId: c.discoverer_id,
     }))
     // 고른 도시가 처음 기본값(INITIAL_CITY)이나 예전 목록의 것이면 받은 것으로 바꿔 여러 언어 이름(names)·최신 값이 따라오게.
     // 내용이 같으면 그대로 둠 (다시 연결할 때 받아도 카메라가 그 도시로 되돌아가지 않게)

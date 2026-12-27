@@ -7,6 +7,8 @@ import { hiddenByOverlap } from './math'
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 const activity: Record<string, number> = {}
 vi.mock('@/hooks/useCityActivity', () => ({ useCityActivity: () => activity }))
+let visitedSpots = new Set<string>()
+vi.mock('@/hooks/useVisitedSpots', () => ({ useVisitedSpots: () => visitedSpots }))
 vi.mock('@react-three/drei', () => ({
   useTexture: Object.assign(() => [null, null, null], { preload: () => {} }),
 }))
@@ -14,13 +16,15 @@ vi.mock('@react-three/drei', () => ({
 // 핀이 그려질 때마다 라벨을 기록 (= 핀 다시 렌더링 횟수)
 const pinRenders: string[] = []
 const pinReduced: (boolean | undefined)[] = []
+const pinSmall: [string, boolean | undefined][] = []
 // 이름표 상자의 화면 위치 (라벨별). 없으면 크기 0
 const boxes: Record<string, { left: number; top: number; right: number; bottom: number }> = {}
 vi.mock('./Pin', async () => {
   const { useEffect } = await import('react')
-  function MockPin({ label, reducedMotion, pillRef }: { label: string; reducedMotion?: boolean; pillRef?: (el: HTMLElement | null) => void }) {
+  function MockPin({ label, reducedMotion, small, pillRef }: { label: string; reducedMotion?: boolean; small?: boolean; pillRef?: (el: HTMLElement | null) => void }) {
     pinRenders.push(label)
     pinReduced.push(reducedMotion)
+    pinSmall.push([label, small])
     // 진짜 Pin처럼 이름표 상자를 DOM에 그리고 ref를 붙임 (ref 함수가 바뀌면 React처럼 떼었다 다시 붙임)
     useEffect(() => {
       const el = document.createElement('div')
@@ -45,6 +49,8 @@ const city = (name: string, priority?: number): City => ({
 beforeEach(() => {
   pinRenders.length = 0
   pinReduced.length = 0
+  pinSmall.length = 0
+  visitedSpots = new Set()
   useStore.setState({ cities: [city('Seoul', 1), city('Busan', 2), city('Spot', 3), city('NoPriority')] })
 })
 
@@ -92,6 +98,29 @@ describe('Globe 거리별 핀 (7부 작은 것: 거리 15)', () => {
     expect(pinRenders).toEqual([])
 
     await r.zoomTo(20)
+    expect(pinRenders).toEqual(['Seoul', 'Busan'])
+    await r.unmount()
+  })
+})
+
+describe('Globe 사용자가 발견한 도시 (UX-21)', () => {
+  it('방문 기록이 있는 발견 도시만 가까이서 작게, 멀리서는 안 보인다', async () => {
+    visitedSpots = new Set(['Spot', 'Unknown'])
+    const r = await setup()
+    await r.step()
+    expect(pinRenders).toEqual(['Seoul', 'Busan', 'Spot'])
+    expect(Object.fromEntries(pinSmall)).toEqual({ Seoul: false, Busan: false, Spot: true })
+
+    pinRenders.length = 0
+    await r.zoomTo(30)
+    expect(pinRenders).toEqual(['SOUTH KOREA'])
+    await r.unmount()
+  })
+
+  it('방문 기록이 없으면 발견 도시도 priority 없는 도시도 안 보인다', async () => {
+    visitedSpots = new Set(['Busan'])
+    const r = await setup()
+    await r.step()
     expect(pinRenders).toEqual(['Seoul', 'Busan'])
     await r.unmount()
   })

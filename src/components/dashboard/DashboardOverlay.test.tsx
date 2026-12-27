@@ -169,6 +169,20 @@ describe('DashboardOverlay 방문 인증', () => {
     expect(verified()).toBeInTheDocument()
   })
 
+  it('인증이 끝나면 발견 도시 핀 목록을 다시 받게 하고, 실패하면 그대로 둔다 (UX-21)', async () => {
+    signIn('u1')
+    renderOverlay()
+    await answer([])
+    client.setQueryData(['visitedSpots'], new Set<string>())
+    fireEvent.click(screen.getByText('방문 인증'))
+    await insertDone(0, { code: '23503', message: 'unknown city: seoul' })
+    expect(client.getQueryState(['visitedSpots'])?.isInvalidated).toBe(false)
+
+    fireEvent.click(screen.getByText('방문 인증'))
+    await insertDone(1)
+    expect(client.getQueryState(['visitedSpots'])?.isInvalidated).toBe(true)
+  })
+
   it('이미 인증된 도시(중복)라는 응답이면 Verified로 바뀐다', async () => {
     signIn('u1')
     renderOverlay()
@@ -271,5 +285,32 @@ describe('DashboardOverlay 도시 제목 언어 (D-56)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Seoul')
     await act(() => useLocale.getState().setLocale('ko'))
     vi.restoreAllMocks()
+  })
+})
+
+describe('DashboardOverlay 발견 도시 이름 신고 (D-23)', () => {
+  const SPOT: City = { ...city('Spot', 'KR'), priority: 3, id: 'c-spot', discovererId: 'u2' }
+  const reportButton = () => screen.queryByRole('button', { name: '도시 이름 신고 (사용자가 등록한 도시)' })
+
+  it('되어야 함: 로그인하면 남이 발견한 도시에 신고 버튼, 누르면 도시 신고 창', () => {
+    signIn('u1')
+    useStore.setState({ selectedCity: SPOT })
+    renderOverlay()
+    fireEvent.click(reportButton()!)
+    expect(screen.getByRole('dialog', { name: '도시 이름 신고' })).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 내가 발견한 도시·운영 도시·id 없는(등록 전) 도시·로그아웃이면 버튼 없음', () => {
+    signIn('u1')
+    for (const c of [{ ...SPOT, discovererId: 'u1' }, { ...SPOT, priority: 2 }, { ...SPOT, id: undefined }]) {
+      useStore.setState({ selectedCity: c })
+      const r = renderOverlay()
+      expect(reportButton()).toBeNull()
+      r.unmount()
+    }
+    act(() => useAuth.setState({ user: null, profile: null }))
+    useStore.setState({ selectedCity: SPOT })
+    renderOverlay()
+    expect(reportButton()).toBeNull()
   })
 })

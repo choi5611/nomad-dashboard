@@ -12,6 +12,7 @@ export default {
   checkIn: '방문 인증',
   checkingIn: '인증 중',
   checkInLocked: '인증 불가',
+  reportCityName: '도시 이름 신고 (사용자가 등록한 도시)',
   checkInDone: (city: string) => `${city} 방문 인증 완료! (+50 XP)`,
   alreadyVisited: '이미 방문 인증한 도시예요.',
   checkInFailed: (reason: string) => `방문 인증 실패: ${reason}`,

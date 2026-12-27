@@ -394,3 +394,22 @@ describe('Pin 이름표 상자 ref (Globe가 이름표끼리 겹치는지 보는
   })
 })
 
+
+describe('Pin 작은 핀 (UX-21 사용자가 발견한 도시)', () => {
+  it('small이면 이름표 글자·아이콘이 작고, 기본은 보통 크기', async () => {
+    const got: { el: HTMLDivElement | null } = { el: null }
+    let r = await renderR3F(<Pin {...FRONT} label="A" small pillRef={(el) => { got.el = el }} />)
+    await r.step(2)
+    expect(got.el?.className).toContain('px-1.5')
+    expect(got.el?.querySelector('span')?.className).toContain('text-[11px]')
+    expect(document.body.querySelector('svg')?.getAttribute('class')).toContain('w-2.5')
+    await r.unmount()
+
+    r = await renderR3F(<Pin {...FRONT} label="B" pillRef={(el) => { got.el = el }} />)
+    await r.step(2)
+    expect(got.el?.className).toContain('px-2')
+    expect(got.el?.querySelector('span')?.className).toContain('text-xs')
+    expect(document.body.querySelector('svg')?.getAttribute('class')).toContain('w-3.5')
+    await r.unmount()
+  })
+})

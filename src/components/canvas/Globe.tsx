@@ -5,6 +5,7 @@ import * as THREE from "three"
 import Pin from "./Pin"
 import { GLOBE_RADIUS, hiddenByOverlap } from "./math"
 import { useStore } from "@/store/useStore"
+import { useVisitedSpots } from "@/hooks/useVisitedSpots"
 import { useCityActivity } from "@/hooks/useCityActivity"
 import { cityLabel, countryShortName } from "@/utils/cityNames"
 import { useNameLocale } from "@/store/useLocale"
@@ -55,16 +56,17 @@ export default function Globe({ reducedMotion = false }: { reducedMotion?: boole
   // 카메라 거리가 25를 넘는지 (시작 거리 20). 핀 목록·라벨은 이것만 보므로 이 경계를 지날 때만 다시 렌더링
   const [isFar, setIsFar] = useState(false)
 
+  const visitedSpots = useVisitedSpots()
+
   // 현재 줌 레벨에 따라 보여줄 핀 필터링
   const visibleCities = useMemo(() => {
-    // 줌 거리에 상관없이 '스팟(priority 3)' 단위의 작은 도시는 핀을 표시하지 않음
-    // 사용자 요청: 작은 도시들이 너무 많아지는 것을 방지하고 검색을 통해서만 진입하게 함
     if (isFar) {
       return cities.filter(c => (c.priority || 3) === 1)
     }
-    // 최대 줌에서도 priority 2(주요 도시)까지만 표시
-    return cities.filter(c => (c.priority || 3) <= 2)
-  }, [isFar, cities])
+    // 가까이서는 주요 도시(priority 2)까지 + 사용자가 발견한 도시(priority 3) 중 방문 기록이 있는 것만 작게 (UX-21).
+    // 나머지 작은 도시는 너무 많아지지 않게 검색으로만 들어감
+    return cities.filter(c => (c.priority || 3) <= 2 || visitedSpots.has(c.name))
+  }, [isFar, cities, visitedSpots])
 
   // 이름표끼리 겹치면 앞 순서(priority 높은 것 → 활동 많은 것)만 남기고 뒤는 흐리게 숨김 (핀 아이콘은 남음).
   // 이름표가 화면에서 일정 크기 밑으로 안 작아져(labelScaleCorrection) 멀리서는 가까운 나라끼리 겹침 (예: 말레이시아·싱가포르)
@@ -140,6 +142,7 @@ export default function Globe({ reducedMotion = false }: { reducedMotion?: boole
           label={isFar ? (countryShortName(city.countryCode)?.toUpperCase() || cityLabel(city)) : cityLabel(city)} 
           activityCount={activities[city.name.toLowerCase()] || 0}
           reducedMotion={reducedMotion}
+          small={(city.priority || 3) === 3}
           onSelect={() => setSelectedCity(city)} 
           pillRef={pillRefs.get(city.name)}
         />

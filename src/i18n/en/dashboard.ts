@@ -10,6 +10,7 @@ const dashboard: Dict['dashboard'] = {
   checkIn: 'Check in',
   checkingIn: 'Checking…',
   checkInLocked: 'Locked',
+  reportCityName: 'Report city name (added by a user)',
   checkInDone: (city: string) => `Checked in to ${city}! (+50 XP)`,
   alreadyVisited: "You've already checked in to this city.",
   checkInFailed: (reason: string) => `Check-in failed: ${reason}`,

@@ -128,6 +128,7 @@ export default {
     city_message: '메시지 신고',
     direct_message: '메시지 신고',
     user: '사용자 신고',
+    city: '도시 이름 신고',
   },
   reportNotice: '상대에게는 알리지 않아요',
   reportReason: '신고 사유',
