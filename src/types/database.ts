@@ -776,6 +776,7 @@ export type Database = {
       delete_my_account: { Args: { p_username: string }; Returns: undefined }
       delete_own_message: { Args: { p_id: string }; Returns: undefined }
       delete_room: { Args: { p_room_id: string }; Returns: undefined }
+      export_my_data: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {

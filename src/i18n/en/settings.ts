@@ -55,6 +55,10 @@ const settings: Dict['settings'] = {
   showing: (n: number) => `Showing ${n}`,
   endOfPosts: "That's all",
 
+  exportData: 'Export my data (JSON)',
+  exportingData: 'Exporting…',
+  exportDataFailed: (reason: string) => `Couldn't export your data: ${reason}`,
+
   deleteAccount: 'Delete account',
   deleteAccountTitle: 'Delete your account?',
   deleteAccountMessage:

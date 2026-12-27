@@ -154,8 +154,10 @@ select tests.expect_error(format('insert into user_blocks (blocked_id) values (%
 select tests.login_anon();
 select tests.expect_error($$select * from user_blocks$$, 'permission denied for table user_blocks');
 select tests.logout();
--- API(public)에 차단 여부를 돌려주는 함수가 없음
-select tests.ok(not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and prosrc ilike '%user_blocks%'), 'public 함수는 user_blocks를 안 읽음');
+-- API(public)에 차단 여부를 돌려주는 함수가 없음. 내 데이터 내보내기는 내가 한 차단(본인이 원래 읽을 수 있는 행)만 넣음
+--   (나를 차단한 행이 안 나가는지는 20261227110000_export_my_data 테스트가 확인)
+select tests.ok(not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and prosrc ilike '%user_blocks%'
+  and proname <> 'export_my_data'), 'public 함수는 user_blocks를 안 읽음 (내보내기 빼고)');
 select tests.ok(not has_schema_privilege('authenticated', 'private', 'usage') and not has_schema_privilege('anon', 'private', 'usage'), 'private 스키마는 API 역할이 못 씀');
 
 -- 기존 도배 제한과 같이: 막힌 DM은 한도에 안 셈. bob은 1분 안에 방 메시지 5개(익명 포함)를 보냄 → 25개 더, 31번째는 한도

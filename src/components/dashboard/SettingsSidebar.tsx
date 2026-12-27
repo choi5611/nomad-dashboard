@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { X, User, Loader2 } from "lucide-react"
+import { X, User, Loader2, Download } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -16,6 +16,7 @@ import TravelLog from "@/components/community/TravelLog"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useLocaleSetting } from "@/hooks/useLocaleSetting"
 import { useDeleteAccount } from "@/hooks/useDeleteAccount"
+import { useExportMyData } from "@/hooks/useExportMyData"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { isLocale, LOCALE_NAMES, LOCALES, useT } from "@/store/useLocale"
 
@@ -28,6 +29,7 @@ export default function SettingsSidebar() {
   const isMobile = useMediaQuery("(max-width: 767px)")
   const t = useT()
   const { deleteAccount } = useDeleteAccount()
+  const { exportMyData, exporting } = useExportMyData()
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
 
   // 프로필 업데이트 훅
@@ -220,8 +222,17 @@ export default function SettingsSidebar() {
                     <MyActivityList />
                   </div>
 
-                  {/* 탈퇴 (D-57) */}
-                  <div className="pt-4 border-t border-white/5">
+                  {/* 내 데이터 내보내기·탈퇴 (D-57) */}
+                  <div className="pt-4 border-t border-white/5 space-y-1">
+                    <button
+                      type="button"
+                      onClick={exportMyData}
+                      disabled={exporting}
+                      className="w-full py-3 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {exporting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Download className="w-4 h-4" aria-hidden="true" />}
+                      {exporting ? t.settings.exportingData : t.settings.exportData}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setIsDeleteOpen(true)}

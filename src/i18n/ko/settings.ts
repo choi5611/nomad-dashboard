@@ -58,6 +58,11 @@ export default {
   showing: (n: number) => `${n}개 보는 중`,
   endOfPosts: '마지막 글이에요',
 
+  // 내 데이터 내보내기 (D-57, useExportMyData)
+  exportData: '내 데이터 내보내기 (JSON)',
+  exportingData: '내보내는 중…',
+  exportDataFailed: (reason: string) => `데이터를 내보내지 못했어요: ${reason}`,
+
   // 탈퇴 (D-57, useDeleteAccount)
   deleteAccount: '계정 삭제',
   deleteAccountTitle: '계정을 삭제할까요?',
