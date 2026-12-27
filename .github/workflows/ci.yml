@@ -100,7 +100,16 @@ jobs:
           # pg_dump는 서버(17)와 같은 메이저여야 해서 서비스 컨테이너(postgres:17)의 것을 씀
           # 공개 저장소라 덤프는 컨테이너 안에만 두고 로그·artifact로 내보내지 않음 (데이터는 --schema-only로 안 받음)
           # private: 마이그레이션이 남긴 백업 테이블 (테스트가 API에 안 보이는지 확인함, 구조만 받음)
-          docker exec -e DATABASE_URL "$PG" bash -c 'pg_dump "$DATABASE_URL" --schema-only --schema=public --schema=private --no-owner > /tmp/schema.sql'
+          # 덤프와 적용 기록 읽기 사이에 main migrate가 끼면 둘이 어긋나 "적용할 것 없음"으로 건너뜀 → 덤프 앞뒤 기록이 같을 때까지 (마이그레이션은 파일마다 적용·기록을 한 트랜잭션으로 커밋)
+          versions() { docker exec -e DATABASE_URL "$PG" psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version"; }
+          for try in 1 2 3; do
+            before=$(versions)
+            docker exec -e DATABASE_URL "$PG" bash -c 'pg_dump "$DATABASE_URL" --schema-only --schema=public --schema=private --no-owner > /tmp/schema.sql'
+            after=$(versions)
+            [ "$before" = "$after" ] && break
+            [ "$try" = 3 ] && { echo "::error::운영 마이그레이션이 덤프 중에 계속 바뀜, 다시 돌려 주세요"; exit 1; }
+            echo "덤프 중에 운영 마이그레이션이 적용됨, 다시 받음"; sleep 30
+          done
           # pg_dump --schema=public은 CREATE SCHEMA public을 넣는데 빈 DB에도 public이 이미 있어서 그 한 줄만 뺌
           docker exec "$PG" sed -i '/^CREATE SCHEMA public;$/d' /tmp/schema.sql
           sql() { docker exec -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -U postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
@@ -108,7 +117,7 @@ jobs:
           sql -o /dev/null -f /tmp/schema.sql
           sql -f /supabase/tests/setup/01_helpers.sql
           # 운영에 적용된 마이그레이션 버전만 복사 (version 컬럼만 읽음)
-          docker exec -e DATABASE_URL "$PG" bash -c 'set -o pipefail; psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations" | psql -U postgres -X -q -v ON_ERROR_STOP=1 -c "\copy supabase_migrations.schema_migrations (version) from stdin"'
+          printf '%s\n' "$after" | docker exec -i "$PG" psql -U postgres -X -q -v ON_ERROR_STOP=1 -c "\copy supabase_migrations.schema_migrations (version) from stdin"
           echo "운영 스키마 로드: 테이블 $(sql -Atc "select count(*) from pg_tables where schemaname = 'public'")개, 마이그레이션 기록 $(sql -Atc 'select count(*) from supabase_migrations.schema_migrations')개"
       - name: Apply migrations not yet in production
         if: steps.schema.outputs.skip != 'true'

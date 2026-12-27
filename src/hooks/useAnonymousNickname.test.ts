@@ -1,9 +1,12 @@
 import { renderHook } from '@testing-library/react'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useAnonymousNickname } from './useAnonymousNickname'
 
 describe('useAnonymousNickname', () => {
   beforeEach(() => localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
+  // 새로 만든 닉네임이 우연히(64분의 1) '용감한 노마드'와 같아 '다르다' 검사가 가끔 깨지지 않게 → '빛나는 아티스트'
+  const notBrave = () => vi.spyOn(Math, 'random').mockReturnValue(0.99)
 
   it('라운지 닉네임을 만들어 계정·방마다 저장하고, 나라를 넣지 않는다', () => {
     const { result } = renderHook(() => useAnonymousNickname('l1', 'open', 'A'))
@@ -14,6 +17,7 @@ describe('useAnonymousNickname', () => {
 
   it('BUG-27: 같은 기기라도 다른 계정은 같은 방에서 자기 닉네임을 쓴다 (예전엔 방 id만 키라 같은 닉네임)', () => {
     localStorage.setItem('anon_nick_A_l1', '용감한 노마드')
+    notBrave()
     const { result } = renderHook(() => useAnonymousNickname('l1', 'open', 'B'))
     expect(result.current).not.toBe('용감한 노마드')
     expect(localStorage.getItem('anon_nick_A_l1')).toBe('용감한 노마드')
@@ -37,6 +41,7 @@ describe('useAnonymousNickname', () => {
     const a = renderHook(() => useAnonymousNickname('l1', 'open', 'A'))
     expect(a.result.current).toBe('용감한 노마드')
     expect(localStorage.getItem('anon_nick_l1')).toBeNull()
+    notBrave()
     const b = renderHook(() => useAnonymousNickname('l1', 'open', 'B'))
     expect(b.result.current).not.toBe('용감한 노마드')
   })
