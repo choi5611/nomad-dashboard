@@ -32,6 +32,15 @@ describe('CityChat', () => {
     useStore.setState({ isLoginModalOpen: false })
   })
 
+  it('접속자 수를 받으면 숫자, 아직 모르면 도시 이름만 (RT-05)', () => {
+    const { unmount } = renderChat({ onlineCount: 3 })
+    expect(screen.getByText('Seoul • 3명 접속 중')).toBeInTheDocument()
+    unmount()
+    renderChat({ onlineCount: null })
+    expect(screen.getByText('Seoul')).toBeInTheDocument()
+    expect(screen.queryByText(/접속 중/)).toBeNull()
+  })
+
   it('로그인 전에는 꺼진 입력창 대신 로그인 버튼 → 누르면 로그인 창 (UX-12)', () => {
     renderChat({ disabled: true, userId: undefined })
     expect(screen.queryByPlaceholderText('메시지를 입력하세요')).not.toBeInTheDocument()

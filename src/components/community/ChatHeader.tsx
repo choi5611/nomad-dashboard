@@ -39,12 +39,12 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
               </div>
             ) : (
               <>
+                {/* 접속 여부는 보여 주지 않음 (예전 초록 점은 늘 켜져 있던 가짜, D-15) */}
                 <img
                   alt=""
                   src={avatarSrc(chat.avatar_url, chat.id)}
                   className="w-8 h-8 rounded-full border border-white/20 bg-slate-800"
                 />
-                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-slate-900 rounded-full" />
               </>
             )}
           </div>

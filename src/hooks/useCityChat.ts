@@ -44,7 +44,8 @@ export function useCityChat(
   const cityId = cityName?.toLowerCase()
   const queryClient = useQueryClient()
 
-  const [onlineCount, setOnlineCount] = useState(1)
+  // 어느 도시의 접속자 수인지 같이 둠: 첫 sync 전·도시를 옮긴 직후에는 모름(null) — 가짜 1명이나 옛 도시 수를 보이지 않게 (RT-05)
+  const [online, setOnline] = useState<{ cityId: string | undefined; count: number } | null>(null)
   // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리, 최근 MAX_REALTIME개만)
   const [realtime, setRealtime] = useState<RealtimeList<CityMessage>>({ list: [], cutMs: null })
   const setRealtimeMessages = useCallback(
@@ -158,7 +159,7 @@ export function useCityChat(
           if (closed) return // 나가는 중인 옛 도시 채널이 새 도시 접속자 수를 덮지 않게
           const newState = ch.presenceState()
           const count = Object.keys(newState).length
-          setOnlineCount(count)
+          setOnline({ cityId, count })
         })
         .subscribe(async (status) => {
           if (closed) return
@@ -276,7 +277,7 @@ export function useCityChat(
 
   return {
     messages,
-    onlineCount,
+    onlineCount: online && online.cityId === cityId ? online.count : null,
     isReconnecting: !!cityId && lostCityId === cityId,
     loading: isLoading,
     // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)

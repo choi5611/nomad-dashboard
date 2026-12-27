@@ -525,9 +525,23 @@ describe('useCityChat 접속자 수', () => {
     const original = ch.presenceState
     ch.presenceState = () => ({ a: [], b: [], c: [] })
     act(() => seoulSync())
-    expect(result.current.onlineCount).toBe(1)
+    expect(result.current.onlineCount).toBeNull()
     act(() => (h.handlers.sync as unknown as () => void)())
     expect(result.current.onlineCount).toBe(3)
+    ch.presenceState = original
+  })
+
+  it('회귀(RT-05): 첫 sync 전에는 가짜 1명 대신 모름(null), 도시를 옮기면 옛 도시 수 대신 다시 모름', () => {
+    h.history = { pages: [] }
+    const { result, rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    expect(result.current.onlineCount).toBeNull()
+    const ch = h.channel as unknown as { presenceState: () => object }
+    const original = ch.presenceState
+    ch.presenceState = () => ({ a: [], b: [] })
+    act(() => (h.handlers.sync as unknown as () => void)())
+    expect(result.current.onlineCount).toBe(2)
+    rerender({ city: 'Busan' })
+    expect(result.current.onlineCount).toBeNull()
     ch.presenceState = original
   })
 })
