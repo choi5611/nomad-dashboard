@@ -98,7 +98,7 @@ function App() {
           isChatOpen: false,
           activeChat: null,
           activeTab: 'city',
-          unreadState: { city: 0, dms: {}, rooms: {} },
+          unreadState: { dms: {}, rooms: {} },
           joinedRooms: [],
           navigationTarget: null,
         })

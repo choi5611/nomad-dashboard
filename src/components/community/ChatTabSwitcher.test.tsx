@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import ChatTabSwitcher from './ChatTabSwitcher'
 
-const none = { city: 0, friends: 0, open: 0 }
+const none = { friends: 0, open: 0 }
 
 describe('ChatTabSwitcher 선택 상태 (A11Y-09)', () => {
   it('보고 있는 탭만 aria-pressed=true — 색으로만 보이던 선택을 보조기기도 안다', () => {

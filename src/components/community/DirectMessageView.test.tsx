@@ -190,7 +190,7 @@ describe('DirectMessageView 방장 메뉴 (넘기기·삭제)', () => {
     h.tables = []
     h.rpc = vi.fn(async () => ({ data: null, error: null }))
     useAuth.setState({ user: { id: 'me' } as User, profile: null })
-    useStore.setState({ joinedRooms: [room({ created_by: 'me' })], fetchJoinedRooms: vi.fn(), unreadState: { city: 0, dms: {}, rooms: { r1: 3 } } })
+    useStore.setState({ joinedRooms: [room({ created_by: 'me' })], fetchJoinedRooms: vi.fn(), unreadState: { dms: {}, rooms: { r1: 3 } } })
   })
 
   it('일반 멤버는 나가기만 (넘기기·삭제 없음), 나가기는 확인창', async () => {

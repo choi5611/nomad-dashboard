@@ -72,22 +72,11 @@ export function useRealtimeSync(user: User | null) {
     }
   }, [user])
 
-  // 2. 안 읽음 배지: 도시·DM
+  // 2. 안 읽음 배지: DM (도시 채팅은 볼 때만 받아 세지 않음 — 채팅을 닫아 둔 사람에게 전 세계 도시 메시지가 가지 않게, C29 1단계)
   useEffect(() => {
     if (!user) return
     const { incrementUnread } = useStore.getState()
     const currentUserId = user.id
-
-    // 도시 채팅: shortcut: 서버 필터 없이 전 세계 도시 메시지를 받음, 도시 id 형식(공백) 결정(D-86) 뒤 city_id 필터
-    const cityChannel = supabase.channel(uniqueTopic('global-chat-tracker'))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-        const { isChatOpen, selectedCity, activeTab, activeChat } = useStore.getState()
-        // 내가 보고 있는 도시의 남의 메시지만 센다 (다른 도시 메시지는 City Hub에 보이지 않음)
-        if (isStale(currentUserId) || payload.new.author_id === currentUserId || payload.new.city_id !== selectedCity?.name.toLowerCase()) return
-        // 열린 대화가 있으면 탭과 무관하게 대화 화면이 그려져 도시 채팅은 안 보인다 (ChatSidebar 리셋 effect와 같은 규칙)
-        if (!(isChatOpen && !activeChat && activeTab === 'city')) incrementUnread('city')
-      })
-      .subscribe()
 
     // DM: 나에게 온 것만 서버가 보낸다 (RT-02)
     const dmChannel = supabase.channel(uniqueTopic('global-dm-tracker'))
@@ -101,7 +90,6 @@ export function useRealtimeSync(user: User | null) {
       .subscribe()
 
     return () => {
-      supabase.removeChannel(cityChannel)
       supabase.removeChannel(dmChannel)
     }
   }, [user])

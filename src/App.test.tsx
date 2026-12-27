@@ -65,7 +65,7 @@ function signedInAs(id: string) {
     isChatOpen: true,
     activeTab: 'friends',
     activeChat: { type: 'dm', id: 'friend-1', name: 'F' },
-    unreadState: { city: 3, dms: { 'friend-1': 2 }, rooms: { r1: 1 } },
+    unreadState: { dms: { 'friend-1': 2 }, rooms: { r1: 1 } },
     joinedRooms: [{ id: 'r1', name: 'R', created_by: id }],
     navigationTarget: { postId: 'p1' },
     selectedCity: seoul,
@@ -81,7 +81,7 @@ const cleared = {
   isChatOpen: false,
   activeTab: 'city',
   activeChat: null,
-  unreadState: { city: 0, dms: {}, rooms: {} },
+  unreadState: { dms: {}, rooms: {} },
   joinedRooms: [],
   navigationTarget: null,
 }

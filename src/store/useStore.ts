@@ -42,14 +42,14 @@ interface AppState {
   closeChat: () => void
   activeChat: { type: 'dm' | 'group' | 'open', id: string, name: string, avatar_url?: string } | null
   setActiveChat: (chat: { type: 'dm' | 'group' | 'open', id: string, name: string, avatar_url?: string } | null) => void
+  // 1:1·방만 (도시 채팅은 볼 때만 받아서 안 읽음이 없음, C29 1단계)
   unreadState: {
-    city: number,
     dms: Record<string, number>,
     rooms: Record<string, number>
   }
-  incrementUnread: (type: 'city' | 'dm' | 'room', id?: string) => void
-  resetUnread: (type: 'city' | 'dm' | 'room', id?: string) => void
-  // 1:1·방 안 읽음을 서버 값으로 (로그인·다시 연결 때, RT-06). 도시는 메모리 그대로
+  incrementUnread: (type: 'dm' | 'room', id: string) => void
+  resetUnread: (type: 'dm' | 'room', id?: string) => void
+  // 1:1·방 안 읽음을 서버 값으로 (로그인·다시 연결 때, RT-06)
   fetchUnread: (userId: string) => Promise<void>
   activeTab: 'city' | 'friends' | 'open'
   setActiveTab: (tab: 'city' | 'friends' | 'open') => void
@@ -123,10 +123,7 @@ const INITIAL_CITY: City = {
 export const useStore = create<AppState>((set, get) => ({
   selectedCity: INITIAL_CITY,
   setSelectedCity: (city, shouldPause = true, openSidebar = true) => {
-    const cityChanged = get().selectedCity?.name !== city.name
     set(openSidebar ? { selectedCity: city, isSidebarOpen: true } : { selectedCity: city })
-    // 이전 도시 채팅의 안 읽음이 새 도시 것처럼 보이지 않게
-    if (cityChanged) get().resetUnread('city')
     if (shouldPause) {
       get().pauseRotation()
     }
@@ -157,25 +154,21 @@ export const useStore = create<AppState>((set, get) => ({
   closeChat: () => set({ isChatOpen: false }),
   activeChat: null,
   setActiveChat: (chat) => set({ activeChat: chat }),
-  unreadState: { city: 0, dms: {}, rooms: {} },
+  unreadState: { dms: {}, rooms: {} },
   incrementUnread: (type, id) => set((state) => {
     const newState = { ...state.unreadState }
-    if (type === 'city') {
-      newState.city = Math.min(99, newState.city + 1)
-    } else if (type === 'dm' && id) {
+    if (type === 'dm') {
       newState.dms = { ...newState.dms, [id]: Math.min(99, (newState.dms[id] || 0) + 1) }
-    } else if (type === 'room' && id) {
+    } else {
       newState.rooms = { ...newState.rooms, [id]: Math.min(99, (newState.rooms[id] || 0) + 1) }
     }
     return { unreadState: newState }
   }),
   resetUnread: (type, id) => set((state) => {
     // 로그아웃 상태면 서버가 받지 않음(로그인한 사람만 부를 수 있음)
-    if (id && type !== 'city') markReadOnServer(type, id)
+    if (id) markReadOnServer(type, id)
     const newState = { ...state.unreadState }
-    if (type === 'city') {
-      newState.city = 0
-    } else if (type === 'dm' && id) {
+    if (type === 'dm' && id) {
       newState.dms = { ...newState.dms, [id]: 0 }
     } else if (type === 'room' && id) {
       newState.rooms = { ...newState.rooms, [id]: 0 }
@@ -199,7 +192,7 @@ export const useStore = create<AppState>((set, get) => ({
     // shortcut: 서버가 센 뒤 여기까지 오는 사이 온 실시간 +1은 덮여 빠질 수 있음, 다음에 다시 받을 때(다시 연결·새로고침) 맞춰짐
     const { isChatOpen, activeChat } = get()
     if (isChatOpen && activeChat) delete (activeChat.type === 'dm' ? dms : rooms)[activeChat.id]
-    set((state) => ({ unreadState: { ...state.unreadState, dms, rooms } }))
+    set({ unreadState: { dms, rooms } })
   },
   activeTab: 'city',
   setActiveTab: (tab) => set({ activeTab: tab }),
@@ -348,5 +341,5 @@ export function selectUnreadCounts({ unreadState, joinedRooms }: Pick<AppState, 
     if (room.is_anonymous) open += n
     else friends += n
   }
-  return { city: unreadState.city, friends, open, total: unreadState.city + friends + open }
+  return { friends, open, total: friends + open }
 }

@@ -25,21 +25,21 @@ vi.mock('@/components/community/DirectMessageView', () => ({ default: () => null
 vi.mock('@/components/community/UserProfileModal', () => ({ default: () => null }))
 // 채팅 탭: 받은 탭별 숫자를 그대로 보여 준다 (활성 탭 배지 숨김은 ChatTabSwitcher 몫)
 vi.mock('@/components/community/ChatTabSwitcher', () => ({
-  default: ({ unreadCounts }: { unreadCounts: { city: number; friends: number; open: number } }) => (
-    <output aria-label="탭 배지">{`${unreadCounts.city}/${unreadCounts.friends}/${unreadCounts.open}`}</output>
+  default: ({ unreadCounts }: { unreadCounts: { friends: number; open: number } }) => (
+    <output aria-label="탭 배지">{`${unreadCounts.friends}/${unreadCounts.open}`}</output>
   ),
 }))
 
 const room = (id: string, is_anonymous: boolean) => ({ id, name: id, is_open: is_anonymous, is_anonymous })
 
 function badges() {
-  const [city, friends, open] = screen.getByLabelText('탭 배지').textContent!.split('/').map(Number)
+  const [friends, open] = screen.getByLabelText('탭 배지').textContent!.split('/').map(Number)
   // 하단바 탭도 이름이 '채팅'이라 (D-56) 하단바 안·밖으로 나눈다
   const nav = within(screen.getByRole('navigation')).getByRole('button', { name: /채팅/ })
   return {
     header: screen.getAllByRole('button', { name: '채팅' }).find((b) => !nav.contains(b))!.textContent,
     nav: nav.textContent!.replace('채팅', ''),
-    tabs: { city, friends, open, sum: city + friends + open },
+    tabs: { friends, open, sum: friends + open },
   }
 }
 
@@ -66,21 +66,21 @@ const renderAll = () =>
   )
 
 describe('안 읽음 배지 세 곳', () => {
-  it('도시·DM·그룹·라운지·나간 방이 섞여도 헤더 = 하단바 = 탭 합계', () => {
+  it('DM·그룹·라운지·나간 방이 섞여도 헤더 = 하단바 = 탭 합계', () => {
     useStore.setState({
-      unreadState: { city: 2, dms: { a: 3, b: 1 }, rooms: { g: 4, l: 5, left: 6 } },
+      unreadState: { dms: { a: 3, b: 1 }, rooms: { g: 4, l: 5, left: 6 } },
       joinedRooms: [room('g', false), room('l', true)],
     })
     renderAll()
 
     const b = badges()
-    expect(b.tabs).toEqual({ city: 2, friends: 8, open: 5, sum: 15 })
-    expect(b.header).toBe('15')
-    expect(b.nav).toBe('15')
+    expect(b.tabs).toEqual({ friends: 8, open: 5, sum: 13 })
+    expect(b.header).toBe('13')
+    expect(b.nav).toBe('13')
   })
 
   it('나간 방만 남으면 세 곳 모두 배지가 없다', () => {
-    useStore.setState({ unreadState: { city: 0, dms: {}, rooms: { left: 6 } }, joinedRooms: [] })
+    useStore.setState({ unreadState: { dms: {}, rooms: { left: 6 } }, joinedRooms: [] })
     renderAll()
 
     const b = badges()
@@ -90,7 +90,7 @@ describe('안 읽음 배지 세 곳', () => {
   })
 
   it('들어간 방 목록이 실시간으로 바뀌면 세 곳이 같이 바뀐다', () => {
-    useStore.setState({ unreadState: { city: 0, dms: { a: 1 }, rooms: { g: 4 } }, joinedRooms: [room('g', false)] })
+    useStore.setState({ unreadState: { dms: { a: 1 }, rooms: { g: 4 } }, joinedRooms: [room('g', false)] })
     renderAll()
     expect(badges().header).toBe('5')
 
@@ -101,7 +101,7 @@ describe('안 읽음 배지 세 곳', () => {
   })
 
   it('99를 넘으면 헤더·하단바 모두 99+', () => {
-    useStore.setState({ unreadState: { city: 99, dms: {}, rooms: { l: 1 } }, joinedRooms: [room('l', true)] })
+    useStore.setState({ unreadState: { dms: { a: 99 }, rooms: { l: 1 } }, joinedRooms: [room('l', true)] })
     renderAll()
 
     const b = badges()

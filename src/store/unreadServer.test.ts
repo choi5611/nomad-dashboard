@@ -24,14 +24,14 @@ beforeEach(() => {
   h.calls = []
   h.result = { data: [], error: null }
   useAuth.setState({ user: { id: 'me' } as User })
-  useStore.setState({ unreadState: { city: 3, dms: { old: 5 }, rooms: { r0: 1 } }, isChatOpen: false, activeChat: null })
+  useStore.setState({ unreadState: { dms: { old: 5 }, rooms: { r0: 1 } }, isChatOpen: false, activeChat: null })
 })
 
 describe('fetchUnread', () => {
-  it('1:1·방은 서버 값으로 바꾸고 도시는 그대로', async () => {
+  it('1:1·방은 서버 값으로 바꿈 (예전 메모리 값은 버림)', async () => {
     h.result = { data: [{ kind: 'dm', id: 'bob', n: 2 }, { kind: 'room', id: 'g', n: 99 }], error: null }
     await useStore.getState().fetchUnread('me')
-    expect(useStore.getState().unreadState).toEqual({ city: 3, dms: { bob: 2 }, rooms: { g: 99 } })
+    expect(useStore.getState().unreadState).toEqual({ dms: { bob: 2 }, rooms: { g: 99 } })
   })
 
   it('지금 보고 있는 대화는 0으로 둔다', async () => {
@@ -45,7 +45,7 @@ describe('fetchUnread', () => {
   it('실패하거나 그 사이 계정이 바뀌면 그대로 둔다', async () => {
     h.result = { data: null, error: { message: 'boom' } }
     await useStore.getState().fetchUnread('me')
-    expect(useStore.getState().unreadState).toEqual({ city: 3, dms: { old: 5 }, rooms: { r0: 1 } })
+    expect(useStore.getState().unreadState).toEqual({ dms: { old: 5 }, rooms: { r0: 1 } })
 
     h.result = { data: [{ kind: 'dm', id: 'bob', n: 2 }], error: null }
     const pending = useStore.getState().fetchUnread('me')
@@ -79,14 +79,13 @@ describe('resetUnread → 서버에 읽음', () => {
     expect(marks()).toHaveLength(3)
   })
 
-  it('대화마다 따로 세고, 도시·전체 지우기는 서버에 안 보냄', async () => {
+  it('대화마다 따로 세고, 전체 지우기는 서버에 안 보냄', async () => {
     const { resetUnread } = useStore.getState()
     resetUnread('dm', 'bob')
     resetUnread('room', 'g')
-    resetUnread('city')
     resetUnread('dm')
     await vi.advanceTimersByTimeAsync(2000)
     expect(marks()).toEqual([{ p_kind: 'dm', p_id: 'bob' }, { p_kind: 'room', p_id: 'g' }])
-    expect(useStore.getState().unreadState).toEqual({ city: 0, dms: {}, rooms: { r0: 1, g: 0 } })
+    expect(useStore.getState().unreadState).toEqual({ dms: {}, rooms: { r0: 1, g: 0 } })
   })
 })

@@ -109,7 +109,7 @@ describe('useRealtimeSync 내 방 목록', () => {
     first.unmount()
     renderHook(() => useRealtimeSync(me))
     const topics = vi.mocked(supabase.channel).mock.calls.map(([topic]) => topic)
-    expect(topics.length).toBeGreaterThanOrEqual(6)
+    expect(topics.length).toBeGreaterThanOrEqual(4) // 한 번에 내 방 목록·DM 2개 (방이 없으면 내 방 채널은 없음)
     expect(new Set(topics).size).toBe(topics.length)
   })
 
@@ -133,13 +133,12 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
   const receiveRoomMessage = (roomId: string, sender = 'other') =>
     insert('direct_messages', { sender_id: sender, receiver_id: null, room_id: roomId })
   const receiveDm = (sender: string) => insert('direct_messages', { sender_id: sender, receiver_id: 'me', room_id: null })
-  const receiveCityMessage = (cityId = 'seoul', author = 'other') => insert('messages', { author_id: author, city_id: cityId })
 
   beforeEach(() => {
     useStore.setState({
       fetchJoinedRooms: vi.fn(),
       joinedRooms: [hiddenLounge, group],
-      unreadState: { city: 0, dms: {}, rooms: {} },
+      unreadState: { dms: {}, rooms: {} },
       selectedCity: seoul,
       isChatOpen: true,
       activeTab: 'city',
@@ -193,15 +192,8 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
     expect(unread().dms.other).toBe(1)
   })
 
-  it('막혀야 함: 대화가 열려 있으면 도시 탭이어도 도시 채팅은 안 보이므로 city가 는다', () => {
-    useStore.setState({ activeTab: 'city', activeChat: { type: 'dm', id: 'other', name: 'O' } })
-    receiveCityMessage()
-    expect(unread().city).toBe(1)
-  })
-
-  it('도시 채팅을 보는 중(도시 탭, 열린 대화 없음)이면 city가 안 는다', () => {
-    receiveCityMessage()
-    expect(unread().city).toBe(0)
+  it('막혀야 함: 도시 채팅은 여기서 구독하지 않는다 — 채팅을 닫아 둔 사람에게 도시 메시지가 가지 않음 (C29 1단계)', () => {
+    expect(live().some((b) => b.filter.table === 'messages')).toBe(false)
   })
 
   it('엣지: 그룹 id와 같은 id의 DM 대화가 열려 있어도 DM 판정은 type까지 본다', () => {
@@ -214,9 +206,7 @@ describe('useRealtimeSync 안읽음은 실제로 보이는 대화 기준', () =>
     useStore.setState({ isChatOpen: false })
     receiveRoomMessage('group', 'me')
     receiveRoomMessage('not-joined')
-    receiveCityMessage('tokyo')
-    receiveCityMessage('seoul', 'me')
-    expect(unread()).toEqual({ city: 0, dms: {}, rooms: {} })
+    expect(unread()).toEqual({ dms: {}, rooms: {} })
   })
 })
 
@@ -230,7 +220,7 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
   }
 
   beforeEach(() => {
-    useStore.setState({ fetchJoinedRooms: vi.fn(), joinedRooms: [lounge], unreadState: { city: 0, dms: {}, rooms: {} }, isChatOpen: false, activeChat: null })
+    useStore.setState({ fetchJoinedRooms: vi.fn(), joinedRooms: [lounge], unreadState: { dms: {}, rooms: {} }, isChatOpen: false, activeChat: null })
     renderHook(() => useRealtimeSync(me))
   })
 
@@ -272,7 +262,7 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
 describe('useRealtimeSync 로그아웃 직후 늦게 온 메시지 (BUG-28)', () => {
   const lounge: ChatRoom = { id: 'lounge', name: 'L', created_by: null, is_open: true, is_anonymous: true }
   const seoul = { name: 'Seoul', lat: 0, lng: 0, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
-  const empty = { city: 0, dms: {}, rooms: {} }
+  const empty = { dms: {}, rooms: {} }
   const unread = () => useStore.getState().unreadState
   const signOut = () => act(() => {
     useAuth.setState({ user: null })
@@ -284,17 +274,15 @@ describe('useRealtimeSync 로그아웃 직후 늦게 온 메시지 (BUG-28)', ()
     renderHook(() => useRealtimeSync(me))
   })
 
-  it('되어야 함: 로그인 중에는 도시·DM·방 메시지를 센다', async () => {
-    emit('messages', 'INSERT', { author_id: 'other', city_id: 'seoul' })
+  it('되어야 함: 로그인 중에는 DM·방 메시지를 센다', async () => {
     emit('direct_messages', 'INSERT', { sender_id: 'friend', receiver_id: 'me', room_id: null })
     emit('direct_messages', 'INSERT', { id: 'm1', sender_id: 'other', receiver_id: null, room_id: 'lounge' })
     await act(async () => {})
-    expect(unread()).toEqual({ city: 1, dms: { friend: 1 }, rooms: { lounge: 1 } })
+    expect(unread()).toEqual({ dms: { friend: 1 }, rooms: { lounge: 1 } })
   })
 
   it('막혀야 함: 로그아웃 뒤 구독을 정리하기 전에 온 메시지는 비운 안 읽음을 다시 채우지 않는다', async () => {
     signOut()
-    emit('messages', 'INSERT', { author_id: 'other', city_id: 'seoul' })
     emit('direct_messages', 'INSERT', { sender_id: 'friend', receiver_id: 'me', room_id: null })
     await act(async () => {})
     expect(unread()).toEqual(empty)
@@ -331,7 +319,7 @@ describe('useRealtimeSync 방 삭제 실시간 반영', () => {
       joinedRooms: [group, mine],
       isChatOpen: true,
       activeChat: { type: 'group', id: 'group', name: 'Opened' },
-      unreadState: { city: 0, dms: {}, rooms: { group: 2, other: 5 } },
+      unreadState: { dms: {}, rooms: { group: 2, other: 5 } },
     })
     renderHook(() => useRealtimeSync(me))
     fetchJoinedRooms.mockClear()
@@ -404,7 +392,7 @@ describe('useRealtimeSync 서버 필터', () => {
 
   beforeEach(() => {
     fetchJoinedRooms.mockClear()
-    useStore.setState({ fetchJoinedRooms, joinedRooms: [room('r2'), room('r1')], unreadState: { city: 0, dms: {}, rooms: {} }, isChatOpen: false, activeChat: null })
+    useStore.setState({ fetchJoinedRooms, joinedRooms: [room('r2'), room('r1')], unreadState: { dms: {}, rooms: {} }, isChatOpen: false, activeChat: null })
   })
 
   it('DM은 나에게 온 것만, 방 메시지·방 정보 변경은 내 방 것만 구독한다 (direct_messages 구독은 모두 필터가 있음)', () => {
@@ -412,8 +400,8 @@ describe('useRealtimeSync 서버 필터', () => {
     const filtersOf = (table: string, event: string) => live().filter((b) => b.filter.table === table && b.filter.event === event).map((b) => b.filter.filter)
     expect(filtersOf('direct_messages', 'INSERT').sort()).toEqual(['receiver_id=eq.me', 'room_id=in.(r1,r2)'])
     expect(filtersOf('chat_rooms', 'UPDATE')).toEqual(['id=in.(r1,r2)'])
-    // 도시 채팅은 도시 id 형식 결정(D-86) 전이라 필터 없음
-    expect(filtersOf('messages', 'INSERT')).toEqual([undefined])
+    // 도시 채팅은 여기서 구독하지 않음 (보는 동안만 useCityChat이, C29 1단계)
+    expect(filtersOf('messages', 'INSERT')).toEqual([])
   })
 
   it('막혀야 함: 남에게 간 DM·내가 없는 방 메시지·남의 방 정보 변경은 서버가 보내지 않는다', () => {
@@ -421,7 +409,7 @@ describe('useRealtimeSync 서버 필터', () => {
     emit('direct_messages', 'INSERT', { sender_id: 'a', receiver_id: 'b', room_id: null })
     emit('direct_messages', 'INSERT', { sender_id: 'a', receiver_id: null, room_id: 'stranger' })
     emit('chat_rooms', 'UPDATE', { id: 'stranger' })
-    expect(unread()).toEqual({ city: 0, dms: {}, rooms: {} })
+    expect(unread()).toEqual({ dms: {}, rooms: {} })
     expect(fetchJoinedRooms).toHaveBeenCalledTimes(1) // 처음 한 번만
   })
 

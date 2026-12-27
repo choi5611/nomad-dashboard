@@ -9,21 +9,10 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 const city = (name: string): City => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode: 'XX', currencyCode: 'USD' })
 
 describe('setSelectedCity', () => {
-  it('도시를 바꾸면 이전 도시 채팅의 안 읽음은 0, 같은 도시를 다시 고르면 유지', () => {
-    useStore.setState({ selectedCity: city('Seoul'), unreadState: { city: 3, dms: { a: 1 }, rooms: {} } })
-
-    useStore.getState().setSelectedCity(city('Seoul'), false)
-    expect(useStore.getState().unreadState.city).toBe(3)
-
+  it('도시를 바꿔도 1:1·방 안 읽음은 그대로', () => {
+    useStore.setState({ selectedCity: city('Seoul'), unreadState: { dms: { a: 1 }, rooms: { r1: 4 } } })
     useStore.getState().setSelectedCity(city('Tokyo'), false)
-    expect(useStore.getState().unreadState).toEqual({ city: 0, dms: { a: 1 }, rooms: {} })
-  })
-
-  it('도시를 바꿔도 방 안 읽음은 그대로, 고른 도시가 없던 상태에서 고르면 도시 안 읽음은 0', () => {
-    useStore.setState({ selectedCity: null, unreadState: { city: 2, dms: {}, rooms: { r1: 4 } } })
-
-    useStore.getState().setSelectedCity(city('Seoul'), false)
-    expect(useStore.getState().unreadState).toEqual({ city: 0, dms: {}, rooms: { r1: 4 } })
+    expect(useStore.getState().unreadState).toEqual({ dms: { a: 1 }, rooms: { r1: 4 } })
   })
 })
 
@@ -98,25 +87,25 @@ describe('fetchJoinedRooms 방장', () => {
 describe('selectUnreadCounts', () => {
   const room = (id: string, is_anonymous: boolean) => ({ id, name: id, is_open: is_anonymous, is_anonymous })
 
-  it('도시·DM·그룹·라운지를 탭별로 나누고 합계는 그 셋의 합', () => {
+  it('DM·그룹은 친구 탭, 라운지는 라운지 탭, 합계는 둘의 합', () => {
     const counts = selectUnreadCounts({
-      unreadState: { city: 2, dms: { a: 3, b: 0 }, rooms: { g: 4, l: 5 } },
+      unreadState: { dms: { a: 3, b: 0 }, rooms: { g: 4, l: 5 } },
       joinedRooms: [room('g', false), room('l', true)],
     })
-    expect(counts).toEqual({ city: 2, friends: 7, open: 5, total: 14 })
+    expect(counts).toEqual({ friends: 7, open: 5, total: 12 })
   })
 
   it('막혀야 함: 들어가 있지 않은 방(다른 기기에서 나감)은 어느 탭에도 합계에도 안 들어간다', () => {
     const counts = selectUnreadCounts({
-      unreadState: { city: 0, dms: { a: 1 }, rooms: { left: 9, g: 2 } },
+      unreadState: { dms: { a: 1 }, rooms: { left: 9, g: 2 } },
       joinedRooms: [room('g', false)],
     })
-    expect(counts).toEqual({ city: 0, friends: 3, open: 0, total: 3 })
+    expect(counts).toEqual({ friends: 3, open: 0, total: 3 })
   })
 
   it('엣지: 비어 있으면 모두 0, 들어간 방에 안 읽음 기록이 없어도 0', () => {
-    expect(selectUnreadCounts({ unreadState: { city: 0, dms: {}, rooms: {} }, joinedRooms: [room('g', false)] })).toEqual({
-      city: 0, friends: 0, open: 0, total: 0,
+    expect(selectUnreadCounts({ unreadState: { dms: {}, rooms: {} }, joinedRooms: [room('g', false)] })).toEqual({
+      friends: 0, open: 0, total: 0,
     })
   })
 })

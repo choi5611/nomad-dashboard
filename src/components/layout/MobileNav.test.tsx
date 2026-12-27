@@ -21,7 +21,7 @@ beforeEach(() => {
     isChatOpen: false,
     isSettingsOpen: false,
     activeChat: null,
-    unreadState: { city: 0, dms: {}, rooms: {} },
+    unreadState: { dms: {}, rooms: {} },
     joinedRooms: [],
   })
 })
@@ -61,29 +61,29 @@ describe('MobileNav 강조', () => {
 })
 
 describe('MobileNav 안 읽음 배지', () => {
-  it('도시·DM·들어가 있는 방 안 읽음을 모두 더해 Chat에 표시한다', () => {
-    useStore.setState({ unreadState: { city: 2, dms: { a: 3, b: 0 }, rooms: { r: 5 } }, joinedRooms: [room('r')] })
+  it('DM·들어가 있는 방 안 읽음을 모두 더해 Chat에 표시한다', () => {
+    useStore.setState({ unreadState: { dms: { a: 3, b: 0 }, rooms: { r: 5 } }, joinedRooms: [room('r')] })
     render(<MobileNav />)
-    expect(button('채팅')).toHaveTextContent('10')
+    expect(button('채팅')).toHaveTextContent('8')
   })
 
   it('막혀야 함: 나간 방(내 방 목록에 없음)의 남은 안 읽음은 세지 않는다', () => {
-    useStore.setState({ unreadState: { city: 0, dms: { a: 1 }, rooms: { left: 7, r: 2 } }, joinedRooms: [room('r')] })
+    useStore.setState({ unreadState: { dms: { a: 1 }, rooms: { left: 7, r: 2 } }, joinedRooms: [room('r')] })
     render(<MobileNav />)
     expect(button('채팅').textContent).toBe('3채팅')
 
-    act(() => useStore.setState({ unreadState: { city: 0, dms: {}, rooms: { left: 7 } } }))
+    act(() => useStore.setState({ unreadState: { dms: {}, rooms: { left: 7 } } }))
     expect(button('채팅').textContent).toBe('채팅')
   })
 
   it('합계가 0이면 배지를 그리지 않는다', () => {
-    useStore.setState({ unreadState: { city: 0, dms: { a: 0 }, rooms: { r: 0 } } })
+    useStore.setState({ unreadState: { dms: { a: 0 }, rooms: { r: 0 } } })
     render(<MobileNav />)
     expect(button('채팅').textContent).toBe('채팅')
   })
 
   it('99를 넘으면 99+로 표시한다', () => {
-    useStore.setState({ unreadState: { city: 99, dms: { a: 1 }, rooms: {} } })
+    useStore.setState({ unreadState: { dms: { a: 99, b: 1 }, rooms: {} } })
     render(<MobileNav />)
     expect(button('채팅')).toHaveTextContent('99+')
   })

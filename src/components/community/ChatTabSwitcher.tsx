@@ -4,7 +4,6 @@ import { useT } from "@/store/useLocale"
 interface ChatTabSwitcherProps {
   activeTab: 'city' | 'friends' | 'open'
   unreadCounts: {
-    city: number
     friends: number
     open: number
   }
@@ -26,11 +25,6 @@ export default function ChatTabSwitcher({ activeTab, unreadCounts, onTabChange }
       >
         <MapPin className="w-3.5 h-3.5" />
         {t.chat.tabCity}
-        {activeTab !== 'city' && unreadCounts.city > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900">
-            {unreadCounts.city > 99 ? '99+' : unreadCounts.city}
-          </span>
-        )}
       </button>
       <button
         onClick={() => onTabChange('friends')}

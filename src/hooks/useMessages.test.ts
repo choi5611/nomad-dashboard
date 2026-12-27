@@ -188,7 +188,7 @@ describe('useMessages 방 나가기', () => {
     vi.mocked(toast.error).mockClear()
     h.deleteError = null
     h.deleteCount = 1
-    useStore.setState({ fetchJoinedRooms: vi.fn(), unreadState: { city: 0, dms: { friend: 2 }, rooms: { 'room-1': 4, 'room-2': 1 } } })
+    useStore.setState({ fetchJoinedRooms: vi.fn(), unreadState: { dms: { friend: 2 }, rooms: { 'room-1': 4, 'room-2': 1 } } })
   })
 
   it('나가기에 성공하면 그 방의 안 읽음만 0 (다른 방·DM은 그대로)', async () => {
@@ -196,7 +196,7 @@ describe('useMessages 방 나가기', () => {
     const { result } = renderHook(() => useMessages(groupChat, me))
     await act(() => result.current.handleLeaveChat(onBack))
 
-    expect(useStore.getState().unreadState).toEqual({ city: 0, dms: { friend: 2 }, rooms: { 'room-1': 0, 'room-2': 1 } })
+    expect(useStore.getState().unreadState).toEqual({ dms: { friend: 2 }, rooms: { 'room-1': 0, 'room-2': 1 } })
     expect(useStore.getState().fetchJoinedRooms).toHaveBeenCalledWith('me')
     expect(onBack).toHaveBeenCalled()
   })
@@ -504,7 +504,7 @@ describe('useMessages 익명 라운지의 내 메시지 (C10)', () => {
     h.insertResult = null
     h.myAnon = new Set()
     h.anonError = null
-    useStore.setState({ unreadState: { city: 0, dms: {}, rooms: { 'lounge-1': 3 } } })
+    useStore.setState({ unreadState: { dms: {}, rooms: { 'lounge-1': 3 } } })
   })
 
   it('다른 기기에서 보낸 내 익명 메시지는 실시간으로 와도 내 메시지 (오른쪽)', async () => {

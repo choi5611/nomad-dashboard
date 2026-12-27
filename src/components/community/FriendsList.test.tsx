@@ -195,7 +195,7 @@ describe('FriendsList 안 읽음 배지는 스토어를 구독한다 (부모가 
     h.queries = []
     h.acceptedFriends = [{ id: 'bob', friendship_id: 'f1', username: 'bob', avatar_url: null, status: 'accepted', isRequester: true }]
     useAuth.setState({ user: { id: 'me' } as User, profile: null })
-    useStore.setState({ activeChat: null, unreadState: { city: 0, rooms: {}, dms: {} } })
+    useStore.setState({ activeChat: null, unreadState: { rooms: {}, dms: {} } })
   })
 
   it('방·DM 안 읽음이 바뀌면 바로 보인다', async () => {
@@ -205,13 +205,13 @@ describe('FriendsList 안 읽음 배지는 스토어를 구독한다 (부모가 
 
     // 방 수만 바뀜 (DM 객체는 그대로라 목록 전체는 다시 그려지지 않음)
     const { dms } = useStore.getState().unreadState
-    act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms } }))
+    act(() => useStore.setState({ unreadState: { rooms: { g1: 3 }, dms } }))
     expect(within(sectionOf('내 그룹방')).getByText('3')).toBeInTheDocument()
 
-    act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms: { bob: 2 } } }))
+    act(() => useStore.setState({ unreadState: { rooms: { g1: 3 }, dms: { bob: 2 } } }))
     expect(screen.getByRole('button', { name: '메시지 보내기 (안 읽음 2)' })).toBeInTheDocument()
 
-    act(() => useStore.setState({ unreadState: { city: 0, rooms: {}, dms: {} } }))
+    act(() => useStore.setState({ unreadState: { rooms: {}, dms: {} } }))
     expect(within(sectionOf('내 그룹방')).queryByText('3')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '메시지 보내기' })).toBeInTheDocument()
   })
@@ -264,7 +264,7 @@ describe('FriendsList 방 줄은 키보드로 들어간다 (A11Y-02)', () => {
     h.queries = []
     h.acceptedFriends = []
     useAuth.setState({ user: { id: 'me' } as User, profile: null })
-    useStore.setState({ activeChat: null, unreadState: { city: 0, rooms: {}, dms: {} } })
+    useStore.setState({ activeChat: null, unreadState: { rooms: {}, dms: {} } })
   })
 
   it('방 이름이 버튼 — Tab으로 가서 Enter로 들어가고, 연필 버튼은 따로 Tab이 멈춘다', async () => {
@@ -286,7 +286,7 @@ describe('FriendsList 방 줄은 키보드로 들어간다 (A11Y-02)', () => {
   it('안 읽음이 있으면 버튼 이름에 수가 들어간다', async () => {
     render(<FriendsList />)
     await loadRooms([othersGroup])
-    act(() => useStore.setState({ unreadState: { city: 0, rooms: { g1: 3 }, dms: {} } }))
+    act(() => useStore.setState({ unreadState: { rooms: { g1: 3 }, dms: {} } }))
     expect(screen.getByRole('button', { name: 'Crew (안 읽음 3)' })).toBeInTheDocument()
   })
 
@@ -311,7 +311,7 @@ describe('FriendsList 친구 삭제는 확인 창을 거친다 (BUG-04)', () => 
     h.acceptedFriends = [bob]
     h.deleteFriend.mockClear()
     useAuth.setState({ user: { id: 'me' } as User, profile: null })
-    useStore.setState({ activeChat: null, joinedRooms: [], unreadState: { city: 0, rooms: {}, dms: {} } })
+    useStore.setState({ activeChat: null, joinedRooms: [], unreadState: { rooms: {}, dms: {} } })
   })
 
   it('막혀야 함: 삭제 버튼만 눌러서는 지우지 않고 이름이 붙은 확인 창을 연다', async () => {

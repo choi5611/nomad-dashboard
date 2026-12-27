@@ -45,7 +45,7 @@ beforeEach(() => {
     activeChat: null,
     activeTab: 'city',
     joinedRooms: [],
-    unreadState: { city: 5, dms: { A: 2, B: 3 }, rooms: { r1: 4, r2: 1 } },
+    unreadState: { dms: { A: 2, B: 3 }, rooms: { r1: 4, r2: 1 } },
   })
 })
 
@@ -74,24 +74,15 @@ describe('ChatSidebar 대화 전환', () => {
 })
 
 describe('ChatSidebar 보고 있는 채팅의 안 읽음', () => {
-  it('채팅이 열려 도시 탭을 보고 있으면(대화 없음) 도시 안 읽음만 0', () => {
+  it('도시 탭을 보고 있으면(대화 없음) 1:1·방 안 읽음은 그대로', () => {
     render(<ChatSidebar />)
-    expect(unread()).toEqual({ city: 0, dms: { A: 2, B: 3 }, rooms: { r1: 4, r2: 1 } })
+    expect(unread()).toEqual({ dms: { A: 2, B: 3 }, rooms: { r1: 4, r2: 1 } })
   })
 
-  it('채팅이 닫혀 있으면 도시 안 읽음을 지우지 않고, 열면 그때 0', () => {
-    useStore.setState({ isChatOpen: false })
-    render(<ChatSidebar />)
-    expect(unread().city).toBe(5)
-
-    act(() => useStore.setState({ isChatOpen: true }))
-    expect(unread().city).toBe(0)
-  })
-
-  it('DM B를 보고 있으면 B만 0 — 다른 DM·방·도시는 그대로 (도시 탭이어도 도시 채팅은 안 보이는 중)', () => {
+  it('DM B를 보고 있으면 B만 0 — 다른 DM·방은 그대로', () => {
     useStore.setState({ activeChat: dmB })
     render(<ChatSidebar />)
-    expect(unread()).toEqual({ city: 5, dms: { A: 2, B: 0 }, rooms: { r1: 4, r2: 1 } })
+    expect(unread()).toEqual({ dms: { A: 2, B: 0 }, rooms: { r1: 4, r2: 1 } })
   })
 
   it('닫힌 채 쌓인 DM 안 읽음은 그 대화가 열린 채로 채팅을 다시 열면 0', () => {
@@ -106,30 +97,11 @@ describe('ChatSidebar 보고 있는 채팅의 안 읽음', () => {
   it.each(['group', 'open'] as const)('%s 방을 보고 있으면 그 방만 0 — 다른 방·DM은 그대로', (type) => {
     useStore.setState({ activeChat: { type, id: 'r1', name: 'Room' }, activeTab: type === 'open' ? 'open' : 'friends' })
     render(<ChatSidebar />)
-    expect(unread()).toEqual({ city: 5, dms: { A: 2, B: 3 }, rooms: { r1: 0, r2: 1 } })
-  })
-
-  it('친구 탭에서 대화를 안 열었으면 도시 안 읽음은 그대로, 다른 경로로 도시 탭이 되면 0', () => {
-    useStore.setState({ activeTab: 'friends' })
-    render(<ChatSidebar />)
-    expect(unread().city).toBe(5)
-
-    // 탭 버튼이 아닌 경로(알림·하단바 등)로 도시 탭이 된 경우
-    act(() => useStore.getState().setActiveTab('city'))
-    expect(unread().city).toBe(0)
-  })
-
-  it('대화에서 뒤로 나와 도시 탭이 보이면 도시 안 읽음도 0', () => {
-    useStore.setState({ activeChat: dmB })
-    render(<ChatSidebar />)
-    expect(unread().city).toBe(5)
-
-    act(() => useStore.getState().setActiveChat(null))
-    expect(unread().city).toBe(0)
+    expect(unread()).toEqual({ dms: { A: 2, B: 3 }, rooms: { r1: 0, r2: 1 } })
   })
 })
 
-// 채팅이 닫혀 있으면 도시 채팅 기록·접속자·실시간을 받지 않는다
+// 도시 채팅이 화면에 안 보이면(채팅 닫힘·다른 탭·대화 열림) 도시 채팅 기록·접속자·실시간을 받지 않는다 (PERF-12, C29 1단계)
 describe('ChatSidebar 도시 채팅 (PERF-12)', () => {
   beforeEach(() => {
     h.cityArgs = []
@@ -149,6 +121,23 @@ describe('ChatSidebar 도시 채팅 (PERF-12)', () => {
     expect(h.cityArgs.at(-1)).toBe('Seoul')
     act(() => useStore.setState({ isChatOpen: false }))
     expect(h.cityArgs.at(-1)).toBeUndefined()
+  })
+
+  it.each(['friends', 'open'] as const)('막혀야 함: 채팅이 열려 있어도 %s 탭이면 도시를 넘기지 않고, 도시 탭으로 돌아오면 다시', (tab) => {
+    useStore.setState({ activeTab: tab })
+    render(<ChatSidebar />)
+    expect(h.cityArgs.every((c) => c === undefined)).toBe(true)
+    act(() => useStore.getState().setActiveTab('city'))
+    expect(h.cityArgs.at(-1)).toBe('Seoul')
+  })
+
+  it('막혀야 함: 도시 탭이어도 대화를 열어 두면(대화 화면이 덮음) 끊고, 뒤로 나오면 다시', () => {
+    render(<ChatSidebar />)
+    expect(h.cityArgs.at(-1)).toBe('Seoul')
+    act(() => useStore.getState().setActiveChat(dmA))
+    expect(h.cityArgs.at(-1)).toBeUndefined()
+    act(() => useStore.getState().setActiveChat(null))
+    expect(h.cityArgs.at(-1)).toBe('Seoul')
   })
 })
 

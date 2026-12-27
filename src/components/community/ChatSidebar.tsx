@@ -42,7 +42,8 @@ export default function ChatSidebar() {
   const t = useT()
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
 
-  // 도시 채팅 훅 — 채팅을 열었을 때만 기록·접속자·실시간을 받는다 (PERF-12, 도시 안 읽음은 useRealtimeSync가 따로 셈)
+  // 도시 채팅 훅 — 도시 채팅이 화면에 보일 때만(채팅 열림 + 도시 탭 + 열린 대화 없음) 기록·접속자·실시간을 받는다 (PERF-12, C29 1단계)
+  // 다시 보이면 놓친 메시지를 다시 받음(useCityChat이 붙을 때 무효화). 도시 안 읽음 수는 없음
   const { 
     messages, 
     onlineCount, 
@@ -54,7 +55,7 @@ export default function ChatSidebar() {
     isFetchingNextPage, 
     fetchNextPage 
   } = useCityChat(
-    isChatOpen ? selectedCity?.name : undefined,
+    isChatOpen && activeTab === 'city' && !activeChat ? selectedCity?.name : undefined,
     user,
     profile
   )
@@ -69,8 +70,7 @@ export default function ChatSidebar() {
   useEffect(() => {
     if (!isChatOpen) return
     if (activeChat) resetUnread(activeChat.type === 'dm' ? 'dm' : 'room', activeChat.id)
-    else if (activeTab === 'city') resetUnread('city')
-  }, [isChatOpen, activeChat, activeTab, resetUnread])
+  }, [isChatOpen, activeChat, resetUnread])
 
   const handleTabChange = (tab: 'city' | 'friends' | 'open') => {
     setActiveTab(tab)

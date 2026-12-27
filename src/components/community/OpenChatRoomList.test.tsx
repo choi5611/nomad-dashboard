@@ -73,7 +73,7 @@ const fire = (event: string, payload: Payload) =>
 
 async function mount(user: User | null, rooms: Record<string, number> = {}, waitFor = 'Joined Lounge') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  useStore.setState({ unreadState: { city: 0, dms: {}, rooms } })
+  useStore.setState({ unreadState: { dms: {}, rooms } })
   const view = render(
     <QueryClientProvider client={client}>
       <OpenChatRoomList user={user} onRoomClick={onRoomClick} />
