@@ -72,9 +72,9 @@ select tests.expect_rows($$select 1 from direct_messages where content = '초대
 select tests.expect_rows($$select 1 from direct_messages where room_id = tests.room('그룹')$$, 1);
 select tests.expect_rows($$select 1 from direct_messages where content = '다시 들어온 뒤'$$, 1);
 
--- erin (라운지에 나중에 들어옴): 라운지는 그대로 들어오기 전 메시지도 보임 (표시 범위는 앱이 정함), 그룹은 안 보임
+-- erin (라운지에 지금 들어옴): 이틀 전 라운지 메시지는 안 보임 (20261227140000부터 서버도 '들어오기 1시간 전부터'), 그룹도 안 보임
 select tests.login(tests.id('erin'));
-select tests.expect_rows($$select 1 from direct_messages where content = '라운지 전'$$, 1);
+select tests.expect_rows($$select 1 from direct_messages where content = '라운지 전'$$, 0);
 select tests.expect_rows($$select 1 from direct_messages where room_id = tests.room('그룹')$$, 0);
 
 -- 멤버도 당사자도 아닌 사람·anon: 아무것도 못 봄
