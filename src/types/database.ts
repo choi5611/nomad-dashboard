@@ -807,10 +807,9 @@ export type Database = {
       is_room_member: { Args: { rid: string }; Returns: boolean }
       is_room_owner: { Args: { rid: string }; Returns: boolean }
       is_room_owner_with_others: { Args: { rid: string }; Returns: boolean }
-      mark_chat_read: { Args: { p_id: string; p_kind: string }; Returns: undefined }
-      my_unread_counts: {
-        Args: Record<PropertyKey, never>
-        Returns: { id: string; kind: string; n: number }[]
+      mark_chat_read: {
+        Args: { p_id: string; p_kind: string }
+        Returns: undefined
       }
       my_room_custom_names: {
         Args: Record<PropertyKey, never>
@@ -824,6 +823,14 @@ export type Database = {
         Returns: {
           owner_id: string
           room_id: string
+        }[]
+      }
+      my_unread_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          kind: string
+          n: number
         }[]
       }
       post_media_urls_ok: {
