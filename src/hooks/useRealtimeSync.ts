@@ -42,8 +42,9 @@ export function useRealtimeSync(user: User | null) {
       return
     }
     
-    const { fetchJoinedRooms } = useStore.getState()
+    const { fetchJoinedRooms, fetchUnread } = useStore.getState()
     fetchJoinedRooms(user.id)
+    fetchUnread(user.id) // 새로고침·앱을 안 연 동안 온 1:1·방 메시지 (RT-06)
     let subscribedOnce = false
 
     // 멤버십 또는 방 정보 변경 시 동기화
@@ -58,8 +59,11 @@ export function useRealtimeSync(user: User | null) {
       })
       .subscribe((status) => {
         if (status !== 'SUBSCRIBED') return
-        // 끊겼다 다시 붙으면 그 사이 바뀐 내 방 목록을 다시 받는다 (RT-01). 처음 붙을 땐 위에서 이미 받음
-        if (subscribedOnce) fetchJoinedRooms(user.id)
+        // 끊겼다 다시 붙으면 그 사이 바뀐 내 방 목록·안 읽음을 다시 받는다 (RT-01). 처음 붙을 땐 위에서 이미 받음
+        if (subscribedOnce) {
+          fetchJoinedRooms(user.id)
+          fetchUnread(user.id)
+        }
         subscribedOnce = true
       })
 

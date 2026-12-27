@@ -49,6 +49,8 @@ interface AppState {
   }
   incrementUnread: (type: 'city' | 'dm' | 'room', id?: string) => void
   resetUnread: (type: 'city' | 'dm' | 'room', id?: string) => void
+  // 1:1·방 안 읽음을 서버 값으로 (로그인·다시 연결 때, RT-06). 도시는 메모리 그대로
+  fetchUnread: (userId: string) => Promise<void>
   activeTab: 'city' | 'friends' | 'open'
   setActiveTab: (tab: 'city' | 'friends' | 'open') => void
   // 모바일 전용 뷰 관리
@@ -71,6 +73,28 @@ interface AppState {
 
 const AUTO_ROTATE_DELAY = 5000 // 5초 후 다시 회전
 const JOINED_ROOMS_ERROR_TOAST = 'joined-rooms-error'
+
+// 본 대화를 서버에 '여기까지 읽음'으로 (RT-06). 보는 동안 새 메시지마다 불리므로 대화마다 2초에 한 번:
+// 처음은 바로, 그 사이 다시 불리면 2초 뒤 한 번 더 (서버는 적는 순간의 시각을 씀)
+const READ_THROTTLE_MS = 2000
+const readTimers = new Map<string, { trailing: boolean }>()
+function markReadOnServer(kind: 'dm' | 'room', id: string) {
+  const key = `${kind}:${id}`
+  const timer = readTimers.get(key)
+  if (timer) {
+    timer.trailing = true
+    return
+  }
+  // 실패해도 안 읽음 수만 다음 로그인 때 예전 값이 될 뿐이라 알리지 않음 (다음에 볼 때 다시 적음)
+  const send = () => Promise.resolve().then(() => supabase.rpc('mark_chat_read', { p_kind: kind, p_id: id })).catch(() => {})
+  const state = { trailing: false }
+  readTimers.set(key, state)
+  void send()
+  setTimeout(() => {
+    readTimers.delete(key)
+    if (state.trailing) void send()
+  }, READ_THROTTLE_MS)
+}
 
 interface CityRow {
   display_name: string
@@ -146,6 +170,8 @@ export const useStore = create<AppState>((set, get) => ({
     return { unreadState: newState }
   }),
   resetUnread: (type, id) => set((state) => {
+    // 로그아웃 상태면 서버가 받지 않음(로그인한 사람만 부를 수 있음)
+    if (id && type !== 'city') markReadOnServer(type, id)
     const newState = { ...state.unreadState }
     if (type === 'city') {
       newState.city = 0
@@ -160,6 +186,21 @@ export const useStore = create<AppState>((set, get) => ({
     }
     return { unreadState: newState }
   }),
+  fetchUnread: async (userId) => {
+    // 실패하면 지금처럼 메모리 수만 (다시 연결될 때 다시 받음)
+    const res = await Promise.resolve().then(() => supabase.rpc('my_unread_counts')).catch(() => null)
+    const data = res && !res.error ? res.data : null
+    // 기다리는 사이 로그아웃·계정 전환이 있었으면 앞사람 수를 넣지 않음
+    if (!data || useAuth.getState().user?.id !== userId) return
+    const dms: Record<string, number> = {}
+    const rooms: Record<string, number> = {}
+    for (const row of data) (row.kind === 'dm' ? dms : rooms)[row.id] = row.n
+    // 지금 보고 있는 대화는 0 (받는 사이 읽은 것)
+    // shortcut: 서버가 센 뒤 여기까지 오는 사이 온 실시간 +1은 덮여 빠질 수 있음, 다음에 다시 받을 때(다시 연결·새로고침) 맞춰짐
+    const { isChatOpen, activeChat } = get()
+    if (isChatOpen && activeChat) delete (activeChat.type === 'dm' ? dms : rooms)[activeChat.id]
+    set((state) => ({ unreadState: { ...state.unreadState, dms, rooms } }))
+  },
   activeTab: 'city',
   setActiveTab: (tab) => set({ activeTab: tab }),
   setActiveView: (view) => set({

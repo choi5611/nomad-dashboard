@@ -50,7 +50,10 @@ function App() {
     const refetch = () => {
       fetchCities()
       const userId = useAuth.getState().user?.id
-      if (userId) useStore.getState().fetchJoinedRooms(userId)
+      if (userId) {
+        useStore.getState().fetchJoinedRooms(userId)
+        useStore.getState().fetchUnread(userId)
+      }
     }
     window.addEventListener('online', refetch)
     return () => window.removeEventListener('online', refetch)
