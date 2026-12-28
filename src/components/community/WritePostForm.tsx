@@ -46,7 +46,9 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
     let uploads: Upload[] = []
     try {
       // 1. 이미지 업로드
-      uploads = await uploadImages(user.id)
+      const uploaded = await uploadImages(user.id)
+      if (!uploaded) return // 저장 공간 한도 (안내는 uploadImages가 함, 쓴 글은 창에 그대로)
+      uploads = uploaded
       const imageUrls = uploads.map(u => supabase.storage.from(u.bucket).getPublicUrl(u.path).data.publicUrl)
 
       // 2. 게시글 저장 전: 임시 탐사 상태인지 체크하여 공식 등록

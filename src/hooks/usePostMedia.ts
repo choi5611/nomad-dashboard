@@ -3,13 +3,15 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { compressImage, extensionOf, mediaFileError, videoLengthError } from "@/utils/media"
 import { getT } from "@/store/useLocale"
+import { storageFullError } from "./myFiles"
 
 export type Upload = { bucket: 'post-images' | 'post-videos'; path: string }
 
-// 글 저장이 실패하면 이미 올린 파일을 지운다. 정리 실패는 원래 오류를 가리지 않게 기록만
-export async function removeUploads(uploads: Upload[]) {
+// 내 파일을 지운다 (글 저장 실패, 글 삭제·아바타 교체 뒤). 정리 실패는 원래 오류·성공을 가리지 않게 기록만 (던지지 않음)
+export async function removeUploads(uploads: { bucket: string; path: string }[]) {
   for (const bucket of new Set(uploads.map(u => u.bucket))) {
     const { error } = await supabase.storage.from(bucket).remove(uploads.filter(u => u.bucket === bucket).map(u => u.path))
+      .catch((e: unknown) => ({ error: e }))
     if (error) console.error("업로드 파일 정리 실패:", error)
   }
 }
@@ -75,23 +77,31 @@ export function usePostMedia() {
     setPreviews(prev => prev.filter((_, i) => i !== index))
   }
 
-  // 하나라도 실패하면 이미 올라간 것을 지우고 실패를 던진다
-  const uploadImages = async (userId: string): Promise<Upload[]> => {
-    const results = await Promise.allSettled(images.map(async (file): Promise<Upload> => {
-      const isVideo = file.type.startsWith('video/')
-      let finalFile = file
-
-      // 사진만 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
-      if (!isVideo && file.type !== 'image/gif') {
-        try {
-          finalFile = await compressImage(file, { maxWidth: 1200, quality: 0.7 })
-        } catch (err) {
-          console.error("Compression failed, using original file:", err)
-        }
+  // 하나라도 실패하면 이미 올라간 것을 지우고 실패를 던진다. 저장 공간 한도를 넘으면 안내하고 아무것도 올리지 않은 채 null
+  const uploadImages = async (userId: string): Promise<Upload[] | null> => {
+    // 사진만 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
+    const files = await Promise.all(images.map(async (file) => {
+      if (file.type.startsWith('video/') || file.type === 'image/gif') return file
+      try {
+        return await compressImage(file, { maxWidth: 1200, quality: 0.7 })
+      } catch (err) {
+        console.error("Compression failed, using original file:", err)
+        return file
       }
+    }))
 
+    // 한도는 줄인 뒤 크기로, 첨부가 있을 때만 목록을 읽음
+    if (files.length > 0) {
+      const full = await storageFullError(userId, files.reduce((sum, f) => sum + f.size, 0))
+      if (full) {
+        toast.error(full)
+        return null
+      }
+    }
+
+    const results = await Promise.allSettled(files.map(async (finalFile): Promise<Upload> => {
       const upload: Upload = {
-        bucket: isVideo ? 'post-videos' : 'post-images',
+        bucket: finalFile.type.startsWith('video/') ? 'post-videos' : 'post-images',
         path: `${userId}/${crypto.randomUUID()}.${extensionOf(finalFile.type)}`,
       }
 

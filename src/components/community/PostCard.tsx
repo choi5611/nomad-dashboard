@@ -77,6 +77,7 @@ const PostCard = memo(function PostCard({
   } = usePostDelete({
     postId: post.id,
     authorId: post.author_id,
+    imageUrls: images,
     onDelete
   })
 

@@ -53,6 +53,8 @@ export default {
     photoTooBig: (name: string) => `${name}: 사진은 20MB까지 올릴 수 있어요.`,
     unsupported: (name: string) => `${name}: 지원하지 않는 형식이에요 (사진 JPG·PNG·WebP·GIF, 동영상 MP4·WebM·MOV).`,
     videoTooLong: (name: string) => `${name}: 동영상은 1분까지 올릴 수 있어요.`,
+    // 사용자별 저장 공간 (hooks/myFiles STORAGE_LIMIT_MB)
+    storageFull: (mb: number) => `저장 공간(${mb}MB)이 가득 찼어요. 예전 글을 지우면 그 사진·영상만큼 다시 올릴 수 있어요.`,
   },
   // XP 등급 이름 (화면 라벨만, 저장하지 않음)
   ranks: {

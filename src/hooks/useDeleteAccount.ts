@@ -4,24 +4,14 @@ import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
 import { getT } from "@/store/useLocale"
 import { userErrorMessage } from "@/utils/errorMessage"
-
-// 내 파일은 모두 '<내 id>/파일' 한 단계 (usePostMedia·useAvatarCrop). Storage 정책도 첫 폴더가 내 id여야 지울 수 있음
-const BUCKETS = ["avatars", "post-images", "post-videos"] as const
-const PAGE = 100
+import { listMyFiles, MY_BUCKETS, PAGE } from "./myFiles"
 
 // 계정을 지우기 전에 내 사진·영상을 지운다 (DB 함수는 Storage 파일을 못 지움).
 // 하나라도 못 지우면 멈춤: 계정이 남아 있어야 다시 시도해 마저 지울 수 있음
 export async function removeMyFiles(userId: string): Promise<void> {
-  for (const bucket of BUCKETS) {
+  for (const bucket of MY_BUCKETS) {
     const storage = supabase.storage.from(bucket)
-    const paths: string[] = []
-    for (let offset = 0; ; offset += PAGE) {
-      const { data, error } = await storage.list(userId, { limit: PAGE, offset })
-      if (error) throw error
-      // id가 없는 항목은 폴더 (올리는 곳이 폴더를 만들지 않아 보통 없음)
-      paths.push(...data.filter((f) => f.id).map((f) => `${userId}/${f.name}`))
-      if (data.length < PAGE) break
-    }
+    const paths = (await listMyFiles(bucket, userId)).map((f) => `${userId}/${f.name}`)
     for (let i = 0; i < paths.length; i += PAGE) {
       const chunk = paths.slice(i, i + PAGE)
       const { data, error } = await storage.remove(chunk)

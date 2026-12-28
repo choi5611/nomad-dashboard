@@ -50,6 +50,7 @@ const system: Dict['system'] = {
     photoTooBig: (name: string) => `${name}: Photos can be up to 20 MB.`,
     unsupported: (name: string) => `${name}: Unsupported format (photos: JPG, PNG, WebP, GIF; videos: MP4, WebM, MOV).`,
     videoTooLong: (name: string) => `${name}: Videos can be up to 1 minute long.`,
+    storageFull: (mb: number) => `Your storage (${mb} MB) is full. Delete older posts with photos or videos to free up space.`,
   },
   ranks: {
     newcomer: 'Newcomer',

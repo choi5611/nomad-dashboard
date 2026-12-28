@@ -6,14 +6,17 @@ import { toast } from "sonner"
 import { updateCachedPost } from "./useInfinitePosts"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { getT } from "@/store/useLocale"
+import { myStorageFile } from "@/utils/media"
+import { removeUploads } from "./usePostMedia"
 
 interface UsePostDeleteProps {
   postId: string
   authorId: string
+  imageUrls: string[] // 글의 사진·동영상 주소 (지운 뒤 Storage 파일도 지움)
   onDelete?: () => void
 }
 
-export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps) {
+export function usePostDelete({ postId, authorId, imageUrls, onDelete }: UsePostDeleteProps) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const user = useAuth((state) => state.user)
   const queryClient = useQueryClient()
@@ -45,6 +48,8 @@ export function usePostDelete({ postId, authorId, onDelete }: UsePostDeleteProps
         return
       }
 
+      // 글이 지워진 뒤에만 그 글의 파일을 지운다 (이 프로젝트 Storage의 내 폴더 파일만). 실패해도 글은 이미 지워졌으니 기록만
+      await removeUploads(imageUrls.flatMap((url) => myStorageFile(url, user.id, ["post-images", "post-videos"]) ?? []))
 
       // 2. XP 환수(-10)는 posts DELETE 트리거(reclaim_xp_on_post_delete)가 서버에서 처리.
       // UI 갱신 실패는 게시글 삭제를 되돌리지 않음 (다음 로드 시 반영)

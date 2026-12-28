@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { toast } from 'sonner'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import WritePostForm from './WritePostForm'
@@ -14,6 +14,9 @@ const h = vi.hoisted(() => ({
   // 이 버킷으로의 업로드는 실패 (사진은 압축을 기다려서 업로드 순서가 고른 순서와 다름)
   failBucket: null as null | string,
   insertError: null as null | { message: string; code?: string },
+  // 버킷 → 내 폴더의 파일 (저장 공간 한도 계산용)
+  listed: {} as Record<string, { id: string; name: string; metadata: { size: number } }[]>,
+  listCalls: 0,
   // 지구본에서 새로 찾은(아직 등록 안 된) 도시와 등록 결과
   discoveredCity: null as null | { name: string },
   registerCity: vi.fn(async (): Promise<'ok' | 'daily_limit' | 'failed'> => 'ok'),
@@ -26,6 +29,10 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     storage: {
       from: (bucket: string) => ({
+        list: async () => {
+          h.listCalls++
+          return { data: h.listed[bucket] ?? [], error: null }
+        },
         upload: async (path: string, file: File, opts?: { contentType?: string }) => {
           h.uploads.push({ bucket, path, type: file.type, contentType: opts?.contentType })
           return bucket === h.failBucket ? { data: null, error: { message: '업로드 실패' } } : { data: { path }, error: null }
@@ -264,6 +271,72 @@ describe('WritePostForm 첨부', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview-0')
     expect(screen.getByText('사진/동영상 (1/12)')).toBeInTheDocument()
+  })
+})
+
+describe('WritePostForm 사용자별 저장 공간 한도 (D-30)', () => {
+  const used = (bytes: number) => {
+    h.listed = { 'post-images': [{ id: 'a', name: 'a.webp', metadata: { size: bytes } }] }
+  }
+
+  beforeEach(() => {
+    h.uploads = []
+    h.removed = []
+    h.inserts = []
+    h.failBucket = null
+    h.insertError = null
+    h.discoveredCity = null
+    h.listed = {}
+    h.listCalls = 0
+    h.compress.mockClear()
+    h.videoLength.mockReset().mockResolvedValue(null)
+    vi.mocked(toast.error).mockClear()
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+  })
+  afterEach(() => {
+    h.listed = {} // 다른 describe는 한도를 모름
+  })
+
+  it('막혀야 함: 지금 쓴 양 + 새 첨부가 300MB를 넘으면 아무것도 올리지 않고 안내, 쓴 글은 창에 그대로', async () => {
+    used(260 * MB)
+    const { input, user, onClose } = setup()
+    await user.upload(input, file('clip.mp4', 'video/mp4', 41 * MB))
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/저장 공간\(300MB\)이 가득 찼어요/)))
+    expect(h.uploads).toEqual([])
+    expect(h.inserts).toEqual([])
+    expect(h.removed).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox')).toHaveValue('서울 좋아요')
+    expect(screen.getByRole('button', { name: /게시물 올리기/ })).toBeEnabled()
+  })
+
+  it('되어야 함: 넘지 않으면 그대로 올림', async () => {
+    used(260 * MB)
+    const { input, user, onPostCreate } = setup()
+    await user.upload(input, file('clip.mp4', 'video/mp4', 40 * MB))
+    await writeAndSubmit(user)
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.uploads).toHaveLength(1)
+  })
+
+  it('엣지: 사진은 줄인 뒤 크기로 셈 (20MB 원본이어도 줄인 것이 들어가면 올림)', async () => {
+    used(300 * MB - 10) // 줄인 사진(5바이트)은 들어감
+    const { input, user, onPostCreate } = setup()
+    await user.upload(input, file('big.jpg', 'image/jpeg', 20 * MB))
+    await writeAndSubmit(user)
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.uploads).toHaveLength(1)
+  })
+
+  it('엣지: 첨부가 없으면 목록을 읽지 않음 (글자를 칠 때도 읽지 않음)', async () => {
+    used(300 * MB)
+    const { user, onPostCreate } = setup()
+    await writeAndSubmit(user)
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.listCalls).toBe(0)
   })
 })
 

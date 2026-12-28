@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { getCroppedImg } from "@/utils/cropImage"
-import { extensionOf } from "@/utils/media"
+import { extensionOf, myStorageFile } from "@/utils/media"
 import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 import type { Area } from "react-easy-crop"
 import { getT } from "@/store/useLocale"
+import { useAuth } from "@/store/useAuth"
+import { storageFullError } from "./myFiles"
+import { removeUploads } from "./usePostMedia"
 
 export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) => Promise<void>) {
   const [imageSrc, setImageSrc] = useState<string | null>(null)
@@ -47,6 +50,14 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
       const croppedImageBlob = await getCroppedImg(imageSrc, croppedAreaPixels, sourceType.current)
       if (!croppedImageBlob) throw new Error(getT().settings.cropFailed)
 
+      // shortcut: 바꾸면 지울 예전 사진 크기는 빼지 않음 (아바타는 2MB까지라 차이가 작음), 한도 근처에서 아바타를 못 바꾼다는 말이 나오면 빼기
+      const full = await storageFullError(user.id, croppedImageBlob.size)
+      if (full) {
+        toast.error(full)
+        return
+      }
+      const previous = myStorageFile(useAuth.getState().profile?.avatar_url, user.id, ["avatars"])
+
       // 확장자·형식은 실제 blob 기준 (webp를 못 만드는 브라우저는 PNG를 줌)
       const path = `${user.id}/${crypto.randomUUID()}.${extensionOf(croppedImageBlob.type)}`
 
@@ -74,6 +85,9 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
 
       if (updateError) throw updateError
       orphanPath = null
+
+      // 예전 사진은 프로필이 새 사진을 가리킨 뒤에만 지움 (이 프로젝트 avatars의 내 폴더 파일만, 실패해도 기록만)
+      if (previous && previous.path !== path) await removeUploads([previous])
 
       await fetchProfile(user.id)
 

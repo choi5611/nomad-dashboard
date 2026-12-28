@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLocale } from '@/store/useLocale'
-import { avatarSrc, compressImage, extensionOf, isAllowedAvatarUrl, mediaFileError, mp4Duration, postMediaKind, videoLengthError } from './media'
+import { avatarSrc, compressImage, extensionOf, isAllowedAvatarUrl, mediaFileError, mp4Duration, myStorageFile, postMediaKind, videoLengthError } from './media'
 // ffmpeg로 만든 실제 파일: 아이폰처럼 mdat 뒤에 moov가 있는 HEVC MOV 75초, moov가 앞에 있는 H.264 MP4 60초
 import hevc75sMov from '@/test/fixtures/hevc-75s.mov?inline'
 import h264_60sMp4 from '@/test/fixtures/h264-60s-faststart.mp4?inline'
@@ -95,6 +95,47 @@ describe('postMediaKind: 이 프로젝트 Storage의 글 첨부만 띄움', () =
   it('환경 변수가 없으면 아무것도 띄우지 않음', () => {
     vi.stubEnv('VITE_SUPABASE_URL', '')
     expect(postMediaKind(`${STORAGE}/post-images/u1/a.webp`)).toBeNull()
+  })
+})
+
+describe('myStorageFile: 지워도 되는 내 파일만 (D-30)', () => {
+  beforeEach(() => vi.stubEnv('VITE_SUPABASE_URL', PROJECT))
+  afterEach(() => vi.unstubAllEnvs())
+  const POST = ['post-images', 'post-videos']
+
+  it('내 폴더의 글 사진·동영상, 아바타 → 버킷과 경로', () => {
+    expect(myStorageFile(`${STORAGE}/post-images/me/a1_B-2.webp`, 'me', POST)).toEqual({ bucket: 'post-images', path: 'me/a1_B-2.webp' })
+    expect(myStorageFile(`${STORAGE}/post-videos/me/clip.MOV`, 'me', POST)).toEqual({ bucket: 'post-videos', path: 'me/clip.MOV' })
+    expect(myStorageFile(`${STORAGE}/avatars/me/a.png`, 'me', ['avatars'])).toEqual({ bucket: 'avatars', path: 'me/a.png' })
+  })
+
+  it('엣지: 주소 뒤 ?쿼리·#은 떼고 파일 경로만', () => {
+    expect(myStorageFile(`${STORAGE}/post-images/me/a.webp?t=1#x`, 'me', POST)).toEqual({ bucket: 'post-images', path: 'me/a.webp' })
+  })
+
+  it.each([
+    ['다른 사람 파일', `${STORAGE}/post-images/other/a.webp`],
+    ['내 id로 시작하는 다른 사람 폴더', `${STORAGE}/post-images/me2/a.webp`],
+    ['폴더 벗어나기', `${STORAGE}/post-images/me/../other/a.webp`],
+    ['인코딩한 폴더 벗어나기', `${STORAGE}/post-images/me/%2e%2e/other/a.webp`],
+    ['인코딩한 / 가 든 이름', `${STORAGE}/post-images/me/a%2F..%2Fb.webp`],
+    ['한 단계 더 깊은 폴더', `${STORAGE}/post-images/me/sub/a.webp`],
+    ['폴더 자체', `${STORAGE}/post-images/me/`],
+    ['확장자 없음', `${STORAGE}/post-images/me/a`],
+    ['목록에 없는 버킷', `${STORAGE}/avatars/me/a.webp`],
+    ['외부 서버', 'https://tracker.example/storage/v1/object/public/post-images/me/a.webp'],
+    ['다른 Supabase 프로젝트', 'https://other.supabase.co/storage/v1/object/public/post-images/me/a.webp'],
+    ['공개 주소가 아닌 경로', `${PROJECT}/storage/v1/object/sign/post-images/me/a.webp`],
+    ['주소가 아님', 'not a url'],
+    ['빈 값', ''],
+    ['null', null],
+    ['숫자', 1],
+  ])('%s → null', (_, url) => {
+    expect(myStorageFile(url, 'me', POST)).toBeNull()
+  })
+
+  it('엣지: 사용자 id가 비면 아무것도 지우지 않음', () => {
+    expect(myStorageFile(`${STORAGE}/post-images//a.webp`, '', POST)).toBeNull()
   })
 })
 

@@ -159,6 +159,12 @@ function ownStoragePath(url: unknown): string | null {
   }
 }
 
+/** 지워도 되는 내 파일: 이 프로젝트 Storage의 buckets 중 하나, 첫 폴더가 내 id, 올릴 때 만드는 이름 모양(DB 제약과 같음). 아니면 null */
+export function myStorageFile(url: unknown, userId: string, buckets: readonly string[]): { bucket: string; path: string } | null {
+  const m = /^([^/]+)\/([^/]+)\/([A-Za-z0-9_-]+\.[A-Za-z0-9]+)$/.exec(ownStoragePath(url) ?? '');
+  return m && buckets.includes(m[1]) && m[2] === userId ? { bucket: m[1], path: `${m[2]}/${m[3]}` } : null;
+}
+
 /** 글 사진·동영상 주소 종류. 이 프로젝트 Storage의 post-images·post-videos가 아니면 null (띄우지 않음) */
 export function postMediaKind(url: unknown): 'image' | 'video' | null {
   const path = ownStoragePath(url);
