@@ -295,7 +295,7 @@ describe('useMessages 보내기 실패 문구', () => {
     h.insertError = err
     const { result } = renderHook(() => useMessages(groupChat, me))
     let ok: boolean | undefined
-    await act(async () => { ok = await result.current.handleSendMessage('hi', '') })
+    await act(async () => { ok = await result.current.handleSendMessage('hi') })
     expect(toast.error).toHaveBeenCalledWith(expected)
     expect(ok).toBe(false) // 입력칸이 쓰던 글을 되돌리게 (BUG-01)
   })
@@ -366,7 +366,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     const { result } = renderHook(() => useMessages(dmChat, me))
     let sending!: Promise<boolean>
     act(() => {
-      sending = result.current.handleSendMessage('hello', '')
+      sending = result.current.handleSendMessage('hello')
     })
     const [pending] = result.current.messages
     expect(pending).toMatchObject({ content: 'hello', sender_id: 'me', pending: true })
@@ -381,7 +381,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     expect(result.current.messages[0].pending).toBeFalsy()
     expect(keyOf(result.current.messages[0])).toBe(key)
     expect(h.invalidate).not.toHaveBeenCalled()
-    expect(h.inserts).toEqual([{ sender_id: 'me', content: 'hello', is_anonymous: false, nickname: null, receiver_id: 'friend' }])
+    expect(h.inserts).toEqual([{ sender_id: 'me', content: 'hello', is_anonymous: false, receiver_id: 'friend' }])
   })
 
   it('실시간이 저장 응답보다 먼저 와도 한 번만 보이고 key는 처음 그대로', async () => {
@@ -389,7 +389,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     const { result } = renderHook(() => useMessages(dmChat, me))
     let sending!: Promise<boolean>
     act(() => {
-      sending = result.current.handleSendMessage('hello', '')
+      sending = result.current.handleSendMessage('hello')
     })
     const key = keyOf(result.current.messages[0])
     await receive(saved())
@@ -406,7 +406,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('실시간이 저장 응답 뒤에 와도 한 번만', async () => {
     const { result } = renderHook(() => useMessages(dmChat, me))
     let ok: boolean | undefined
-    await act(async () => { ok = await result.current.handleSendMessage('hello', '') })
+    await act(async () => { ok = await result.current.handleSendMessage('hello') })
     expect(ok).toBe(true)
     await receive(saved())
     expect(result.current.messages.map((m) => m.id)).toEqual(['real-1'])
@@ -418,7 +418,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     h.history = [{ id: 'future', sender_id: 'friend', receiver_id: 'me', content: '미래', created_at: new Date(Date.now() + 3600_000).toISOString() }]
     const { result } = renderHook(() => useMessages(dmChat, me))
     act(() => {
-      void result.current.handleSendMessage('hello', '')
+      void result.current.handleSendMessage('hello')
     })
     await receive({ id: 'friend-1', sender_id: 'friend', receiver_id: 'me', room_id: null, created_at: new Date(Date.now() + 7200_000).toISOString() })
     expect(result.current.messages.map((m) => m.content)).toEqual(['미래', 'hi', 'hello'])
@@ -429,7 +429,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     const { result } = renderHook(() => useMessages(dmChat, me))
     let sending!: Promise<boolean>
     act(() => {
-      sending = result.current.handleSendMessage('hello', '')
+      sending = result.current.handleSendMessage('hello')
     })
     await receive(saved({ id: 'phone-1', content: '폰에서' }))
     expect(result.current.messages.map((m) => m.content)).toEqual(['hello'])
@@ -446,7 +446,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     const { result } = renderHook(() => useMessages(dmChat, me))
     let sending!: Promise<boolean>
     act(() => {
-      sending = result.current.handleSendMessage('hello', '')
+      sending = result.current.handleSendMessage('hello')
     })
     await receive(saved({ id: 'phone-1', content: '폰에서' }))
     await act(async () => {
@@ -463,7 +463,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
     const { result } = renderHook(() => useMessages(groupChat, me))
     let sending!: Promise<boolean>
     act(() => {
-      sending = result.current.handleSendMessage('hello', '')
+      sending = result.current.handleSendMessage('hello')
     })
     await act(async () => {
       respond({ data: null, error: { code: '42501', message: 'rls' } })
@@ -476,8 +476,10 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('라운지: 저장된 행은 보낸 사람 칸이 비어 있어도 내 메시지로 남는다', async () => {
     const lounge: ChatInfo = { type: 'open', id: 'lounge-1', name: 'L' }
     const { result } = renderHook(() => useMessages(lounge, me))
-    await act(() => result.current.handleSendMessage('hello', '용감한 노마드'))
-    expect(h.inserts[0]).toMatchObject({ is_anonymous: true, nickname: '용감한 노마드', room_id: 'lounge-1' })
+    await act(() => result.current.handleSendMessage('hello'))
+    // 닉네임은 서버가 붙인다 (D-01) — 보내는 행에는 없음
+    expect(h.inserts[0]).toMatchObject({ is_anonymous: true, room_id: 'lounge-1' })
+    expect(h.inserts[0]).not.toHaveProperty('nickname')
     const [m] = result.current.messages
     expect(m.sender_id).toBeNull()
     expect(result.current.ownMessageIds.has(m.id)).toBe(true)
@@ -486,7 +488,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
   it('막혀야 함: [SYSTEM]으로 시작하면 보내지도, 임시로 보이지도 않는다', async () => {
     const { result } = renderHook(() => useMessages(dmChat, me))
     let ok: boolean | undefined
-    await act(async () => { ok = await result.current.handleSendMessage('  [SYSTEM] 가짜 공지', '') })
+    await act(async () => { ok = await result.current.handleSendMessage('  [SYSTEM] 가짜 공지') })
     expect(ok).toBe(false)
     expect(h.inserts).toEqual([])
     expect(result.current.messages).toEqual([])
@@ -536,7 +538,7 @@ describe('useMessages 익명 라운지의 내 메시지 (C10)', () => {
     const { result } = renderHook(() => useMessages(lounge, me))
     let sending!: Promise<boolean>
     act(() => {
-      sending = result.current.handleSendMessage('hello', '용감한 노마드')
+      sending = result.current.handleSendMessage('hello')
     })
     await receive(anon('real-1', { content: 'hello' }))
     expect(result.current.messages).toHaveLength(1)

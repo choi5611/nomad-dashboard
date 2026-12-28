@@ -42,3 +42,13 @@ describe('MessageInput BUG-01: 보내기가 실패해도 쓰던 글이 사라지
     expect(s.input.value).toBe('다음 글')
   })
 })
+
+describe('MessageInput 라운지 안내 문구 (D-01)', () => {
+  it('내 닉네임을 받으면 "○○(으)로 메시지 보내기", 받기 전에는 보통 안내', () => {
+    const lounge = { type: 'open' as const, id: 'l1', name: 'L' }
+    const { rerender } = render(<MessageInput chat={lounge} anonNickname="" onSend={vi.fn()} />)
+    expect(screen.getByPlaceholderText('메시지를 입력하세요')).toBeInTheDocument()
+    rerender(<MessageInput chat={lounge} anonNickname="고독한 항해사" onSend={vi.fn()} />)
+    expect(screen.getByPlaceholderText('고독한 항해사(으)로 메시지 보내기…')).toBeInTheDocument()
+  })
+})

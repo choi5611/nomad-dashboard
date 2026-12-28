@@ -124,7 +124,7 @@ select tests.login(tests.id('carol'));
 select tests.expect_rows(pg_temp.report('direct_message', pg_temp.anon(), 'sexual'), 1);
 select tests.expect_error($$select target_user_id from reports$$, '42501');
 select tests.logout();
-select tests.ok((select target_user_id = tests.id('bob') and snapshot -> 'message' ->> 'sender_id' = tests.id('bob')::text and snapshot -> 'message' ->> 'nickname' = '익명123'
+select tests.ok((select target_user_id = tests.id('bob') and snapshot -> 'message' ->> 'sender_id' = tests.id('bob')::text and snapshot -> 'message' ->> 'nickname' = (select nickname from direct_messages where id = pg_temp.anon())
   from pg_temp.row('carol', 'direct_message', pg_temp.anon())), '익명: 실제 작성자는 신고에만');
 -- 막혀야 함: 내 익명 메시지를 내가 신고
 select tests.login(tests.id('bob'));

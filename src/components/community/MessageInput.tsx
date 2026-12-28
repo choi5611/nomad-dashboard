@@ -35,7 +35,7 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           maxLength={1000}
-          placeholder={chat.type === 'open' ? t.chat.anonPlaceholder(anonNickname) : t.chat.placeholder}
+          placeholder={chat.type === 'open' && anonNickname ? t.chat.anonPlaceholder(anonNickname) : t.chat.placeholder}
           autoFocus
           className={`w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 transition-all font-mono text-xs ${
             isThemeAmber ? 'focus:border-amber-500/50 focus-visible:ring-amber-500/40' : 'focus:border-indigo-500/50 focus-visible:ring-indigo-500/40'

@@ -168,7 +168,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         <MessageInput
           chat={chat}
           anonNickname={anonNickname}
-          onSend={(content) => handleSendMessage(content, anonNickname)}
+          onSend={handleSendMessage}
         />
       )}
 

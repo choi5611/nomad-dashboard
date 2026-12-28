@@ -6,6 +6,7 @@ import { isAllowedAvatarUrl } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import { ReportButton } from "./ReportDialog"
 import { getLocale, useT } from "@/store/useLocale"
+import { loungeNickname } from "@/utils/nicknameUtils"
 
 interface MessageItemProps {
   message: DMMessage
@@ -57,7 +58,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
                 {countryCode}
               </span>
             )}
-            {message.is_anonymous ? message.nickname : username}
+            {message.is_anonymous ? loungeNickname(message.nickname_code, message.nickname, t) : username}
           </span>
           {/* 남의 메시지 신고 (익명 라운지 포함 — 보낸 사람은 서버만 앎). 마우스가 있는 기기에서만 올렸을 때 보임 (UX-04) */}
           {!message.deleted_at && (

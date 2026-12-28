@@ -1,68 +1,77 @@
-import { renderHook } from '@testing-library/react'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { createElement, type ReactNode } from 'react'
+import { renderHook, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useAnonymousNickname } from './useAnonymousNickname'
+import { useLocale } from '@/store/useLocale'
+import ko from '@/i18n/ko'
+import en from '@/i18n/en'
 
-describe('useAnonymousNickname', () => {
-  beforeEach(() => localStorage.clear())
-  afterEach(() => vi.restoreAllMocks())
-  // 새로 만든 닉네임이 우연히(64분의 1) '용감한 노마드'와 같아 '다르다' 검사가 가끔 깨지지 않게 → '빛나는 아티스트'
-  const notBrave = () => vi.spyOn(Math, 'random').mockReturnValue(0.99)
+const h = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  response: { data: '3.5' as string | null, error: null as unknown },
+}))
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    rpc: (fn: string, args: unknown) => {
+      h.rpc(fn, args)
+      return Promise.resolve(h.response)
+    },
+  },
+}))
 
-  it('라운지 닉네임을 만들어 계정·방마다 저장하고, 나라를 넣지 않는다', () => {
-    const { result } = renderHook(() => useAnonymousNickname('l1', 'open', 'A'))
-    expect(result.current).toMatch(/^\S+ \S+$/)
-    expect(result.current).not.toContain('의 ')
-    expect(localStorage.getItem('anon_nick_A_l1')).toBe(result.current)
+let client: QueryClient
+const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+const render = (chatId: string, type: string, user: string | undefined) =>
+  renderHook(({ u }) => useAnonymousNickname(chatId, type, u), { wrapper, initialProps: { u: user } })
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  h.rpc.mockClear()
+  h.response = { data: '3.5', error: null }
+  useLocale.setState({ locale: 'ko', dict: ko })
+})
+
+describe('useAnonymousNickname (서버가 정한 라운지 닉네임, D-01)', () => {
+  it('서버가 준 번호를 화면 언어 닉네임으로 (기기에 저장하지 않음)', async () => {
+    const { result } = render('l1', 'open', 'A')
+    await waitFor(() => expect(result.current).toBe('고독한 항해사'))
+    expect(h.rpc).toHaveBeenCalledWith('my_lounge_nickname', { p_room_id: 'l1' })
+    expect(localStorage.length).toBe(0)
   })
 
-  it('BUG-27: 같은 기기라도 다른 계정은 같은 방에서 자기 닉네임을 쓴다 (예전엔 방 id만 키라 같은 닉네임)', () => {
-    localStorage.setItem('anon_nick_A_l1', '용감한 노마드')
-    notBrave()
-    const { result } = renderHook(() => useAnonymousNickname('l1', 'open', 'B'))
-    expect(result.current).not.toBe('용감한 노마드')
-    expect(localStorage.getItem('anon_nick_A_l1')).toBe('용감한 노마드')
+  it('영어 화면이면 같은 번호가 영어 닉네임', async () => {
+    useLocale.setState({ locale: 'en', dict: en })
+    const { result } = render('l1', 'open', 'A')
+    await waitFor(() => expect(result.current).toBe('Solitary Navigator'))
   })
 
-  it('계정을 바꾸면(같은 화면) 닉네임도 바뀌고, 다시 돌아오면 원래 닉네임', () => {
-    localStorage.setItem('anon_nick_A_l1', '용감한 노마드')
-    localStorage.setItem('anon_nick_B_l1', '창의적인 탐험가')
-    const { result, rerender } = renderHook(({ u }) => useAnonymousNickname('l1', 'open', u), { initialProps: { u: 'A' as string | undefined } })
-    expect(result.current).toBe('용감한 노마드')
+  it('막혀야 함: 그룹·1:1·로그아웃이면 서버에 묻지 않고 빈 글자', async () => {
+    expect(render('g1', 'group', 'A').result.current).toBe('')
+    expect(render('d1', 'dm', 'A').result.current).toBe('')
+    expect(render('l1', 'open', undefined).result.current).toBe('')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(h.rpc).not.toHaveBeenCalled()
+  })
+
+  it('계정을 바꾸면 그 계정의 닉네임을 다시 받고, 로그아웃하면 바로 비움', async () => {
+    const { result, rerender } = render('l1', 'open', 'A')
+    await waitFor(() => expect(result.current).toBe('고독한 항해사'))
+    h.response = { data: '0.0.1', error: null }
     rerender({ u: 'B' })
-    expect(result.current).toBe('창의적인 탐험가')
+    await waitFor(() => expect(result.current).toBe('용감한 노마드 2'))
     rerender({ u: undefined })
     expect(result.current).toBe('')
-    rerender({ u: 'A' })
-    expect(result.current).toBe('용감한 노마드')
   })
 
-  it('업데이트 전 닉네임(방 id만 키)은 처음 연 계정이 한 번만 이어받고, 다음 계정은 새 닉네임', () => {
-    localStorage.setItem('anon_nick_l1', '용감한 노마드')
-    const a = renderHook(() => useAnonymousNickname('l1', 'open', 'A'))
-    expect(a.result.current).toBe('용감한 노마드')
-    expect(localStorage.getItem('anon_nick_l1')).toBeNull()
-    notBrave()
-    const b = renderHook(() => useAnonymousNickname('l1', 'open', 'B'))
-    expect(b.result.current).not.toBe('용감한 노마드')
-  })
-
-  it('예전에 저장된 "US의 용감한 노마드"는 나라를 떼고 이어 쓴다 (다음 메시지부터 나라 없음)', () => {
-    localStorage.setItem('anon_nick_l1', 'US의 용감한 노마드')
-    const { result } = renderHook(() => useAnonymousNickname('l1', 'open', 'A'))
-    expect(result.current).toBe('용감한 노마드')
-    expect(localStorage.getItem('anon_nick_A_l1')).toBe('용감한 노마드')
-  })
-
-  it('엣지: 새 형식으로 저장된 닉네임은 그대로, 예전 키가 남아 있어도 내 키가 우선', () => {
-    localStorage.setItem('anon_nick_A_l1', '창의적인 탐험가')
-    localStorage.setItem('anon_nick_l1', '용감한 노마드')
-    const { result } = renderHook(() => useAnonymousNickname('l1', 'open', 'A'))
-    expect(result.current).toBe('창의적인 탐험가')
-  })
-
-  it('막혀야 함: 라운지가 아니거나 로그아웃 상태면 닉네임을 만들지 않는다', () => {
-    expect(renderHook(() => useAnonymousNickname('g1', 'group', 'A')).result.current).toBe('')
-    expect(renderHook(() => useAnonymousNickname('l1', 'open', undefined)).result.current).toBe('')
-    expect(localStorage.length).toBe(0)
+  it('엣지: 멤버가 아니면(null)·오류면 빈 글자', async () => {
+    h.response = { data: null, error: null }
+    const a = render('l1', 'open', 'A')
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(1))
+    expect(a.result.current).toBe('')
+    h.response = { data: null, error: { message: 'boom' } }
+    const b = render('l2', 'open', 'A')
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(2))
+    expect(b.result.current).toBe('')
   })
 })

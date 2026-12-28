@@ -84,6 +84,7 @@ select tests.ok(exists (select 1 from posts where id = tests.id('apost')), '막�
 -- 2. alice 탈퇴
 -------------------------------------------------------------------------------
 create temp table xp_before as select id, xp from profiles where id in (tests.id('bob'), tests.id('carol'));
+create temp table nick_before as select nickname from direct_messages where id = pg_temp.m('alice 익명');
 grant select on xp_before to authenticated;
 select tests.login(tests.id('alice'));
 select public.delete_my_account('alice');
@@ -105,7 +106,7 @@ select tests.ok((select count(*) from room_members where room_id = tests.id('G')
 select tests.ok((select count(*) from direct_messages
                  where id in (pg_temp.m('alice G'), pg_temp.m('alice B'), pg_temp.m('alice 익명'))
                    and sender_id is null and content = '삭제된 메시지입니다' and deleted_at is not null) = 3, '그룹·라운지 메시지는 삭제된 메시지로 남음');
-select tests.ok((select nickname from direct_messages where id = pg_temp.m('alice 익명')) = '가면', '라운지 익명 닉네임은 그대로');
+select tests.ok((select nickname from direct_messages where id = pg_temp.m('alice 익명')) = (select nickname from nick_before), '라운지 익명 닉네임은 그대로');
 select tests.ok(not exists (select 1 from anonymous_message_senders where sender_id = tests.id('alice')), '익명 작성자 기록 지워짐');
 select tests.ok((select author_id is null and content = '삭제된 메시지입니다' and deleted_at is not null from messages where id = pg_temp.m('alice 도시 채팅')), '도시 채팅 메시지는 삭제된 메시지로 남음');
 select tests.ok((select content from direct_messages where id = pg_temp.m('bob G')) = 'bob G', 'bob의 그룹 메시지 그대로');

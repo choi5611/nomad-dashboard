@@ -211,6 +211,7 @@ export type Database = {
           id: string
           is_anonymous: boolean | null
           nickname: string | null
+          nickname_code: string | null
           receiver_id: string | null
           room_id: string | null
           sender_id: string | null
@@ -223,6 +224,7 @@ export type Database = {
           id?: string
           is_anonymous?: boolean | null
           nickname?: string | null
+          nickname_code?: string | null
           receiver_id?: string | null
           room_id?: string | null
           sender_id?: string | null
@@ -234,6 +236,7 @@ export type Database = {
           id?: string
           is_anonymous?: boolean | null
           nickname?: string | null
+          nickname_code?: string | null
           receiver_id?: string | null
           room_id?: string | null
           sender_id?: string | null
@@ -811,6 +814,7 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: undefined
       }
+      my_lounge_nickname: { Args: { p_room_id: string }; Returns: string }
       my_room_custom_names: {
         Args: Record<PropertyKey, never>
         Returns: {

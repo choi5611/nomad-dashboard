@@ -44,6 +44,9 @@ export default {
   anonSession: '익명 대화',
   privateChat: '비공개 대화',
   asNickname: (nick: string) => `닉네임 ${nick}`,
+  // 라운지 익명 닉네임 낱말 (순서가 서버 번호. 바꾸지 말고 뒤에만 추가 — 20261228100000_lounge_server_nicknames.sql과 같게)
+  anonAdjectives: ['용감한', '우아한', '즐거운', '고독한', '창의적인', '열정적인', '평화로운', '빛나는', '느긋한', '씩씩한', '다정한', '대담한', '차분한', '명랑한', '자유로운', '부지런한'],
+  anonNouns: ['노마드', '여행자', '방랑자', '탐험가', '가이드', '항해사', '서퍼', '아티스트', '등산가', '사진가', '작가', '개발자', '디자이너', '요리사', '몽상가', '순례자'],
   inviteFriends: '친구 초대',
   roomSettings: '방 설정',
   transferOwner: '방장 넘기기',

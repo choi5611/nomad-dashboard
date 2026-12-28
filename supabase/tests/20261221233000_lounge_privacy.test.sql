@@ -75,8 +75,9 @@ select tests.expect_rows($$insert into direct_messages (sender_id, content, is_a
 select tests.expect_rows($$insert into direct_messages (sender_id, content, is_anonymous, nickname, room_id) values (tests.id('alice'), '라운지 m3', false, null, tests.room('라운지'))$$, 1);
 select tests.logout();
 select tests.ok((select bool_and(is_anonymous and sender_id is null) and count(*) = 3 from direct_messages where content like '라운지 m%'), '라운지 메시지는 모두 익명, sender_id 없음');
-select tests.ok((select nickname from direct_messages where content = '라운지 m1') = '익명', '빈 닉네임 → 익명');
-select tests.ok((select nickname from direct_messages where content = '라운지 m2') = '여행자', '닉네임은 그대로');
+-- 닉네임은 보낸 값(빈 값·'여행자'·없음)과 상관없이 서버가 carol에게 정한 하나 (20261228100000)
+select tests.ok((select count(distinct nickname) = 1 and bool_and(nickname_code is not null) and bool_and(nickname not in ('익명', '여행자'))
+  from direct_messages where content like '라운지 m%'), '라운지 닉네임은 서버가 정한 carol 것 하나');
 select tests.ok((select bool_and(s.sender_id = tests.id('carol')) and count(*) = 3 from anonymous_message_senders s join direct_messages m on m.id = s.message_id where m.content like '라운지 m%'),
   '실제 작성자는 본인만 보는 테이블에 carol로 기록');
 

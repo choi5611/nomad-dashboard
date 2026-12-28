@@ -9,7 +9,7 @@ async function openChatTab(page: Page, tab: RegExp) {
 
 test.beforeEach(async ({ context }) => setup(context))
 
-test('도시 채팅과 라운지 메시지가 다른 사람에게 실시간으로 보인다', async ({ browser }) => {
+test('도시 채팅과 라운지 메시지가 다른 사람에게 실시간으로 보이고, 라운지 닉네임은 양쪽에서 같다', async ({ browser }) => {
   const ctxA = await browser.newContext()
   const ctxB = await browser.newContext()
   await mockExternal(ctxA)
@@ -46,6 +46,10 @@ test('도시 채팅과 라운지 메시지가 다른 사람에게 실시간으�
   await b.getByRole('button', { name: '메시지 전송' }).click()
   await expect(b.getByText(loungeMsg, { exact: true })).toBeVisible()
   await expect(a.getByText(loungeMsg, { exact: true })).toBeVisible()
+  // 익명 닉네임은 서버가 정함: B 머리에 보인 내 닉네임이 A 화면의 B 메시지 위에 그대로 (D-01)
+  const header = await b.getByText(/^닉네임 \S+ \S+$/).textContent()
+  const nick = header!.replace(/^닉네임 /, '')
+  await expect(a.getByText(nick, { exact: true })).toBeVisible()
 
   expect(errors).toEqual([])
   await ctxA.close()

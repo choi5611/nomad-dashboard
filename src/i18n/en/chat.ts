@@ -43,6 +43,9 @@ const chat: Dict['chat'] = {
   anonSession: 'Anonymous chat',
   privateChat: 'Private chat',
   asNickname: (nick) => `as ${nick}`,
+  // Lounge nickname words (index = server code, same order as ko)
+  anonAdjectives: ['Brave', 'Graceful', 'Cheerful', 'Solitary', 'Creative', 'Passionate', 'Peaceful', 'Shining', 'Easygoing', 'Plucky', 'Kind', 'Bold', 'Calm', 'Merry', 'Free', 'Diligent'],
+  anonNouns: ['Nomad', 'Traveler', 'Wanderer', 'Explorer', 'Guide', 'Navigator', 'Surfer', 'Artist', 'Hiker', 'Photographer', 'Writer', 'Developer', 'Designer', 'Chef', 'Dreamer', 'Pilgrim'],
   inviteFriends: 'Invite friends',
   roomSettings: 'Room settings',
   transferOwner: 'Transfer ownership',

@@ -120,7 +120,7 @@ select tests.expect_rows($$insert into room_members (room_id, user_id) values (t
 select tests.expect_error($$insert into room_members (room_id, user_id) values (tests.id('hidden'), tests.id('dave'))$$, 'row-level security');
 select tests.logout();
 
--- 8. 라운지 닉네임의 나라 접두어는 서버가 뗌 (예전 앱·로컬 저장소의 "US의 용감한 노마드"), 그 밖의 닉네임은 그대로
+-- 8. 라운지 닉네임은 서버가 정함 (20261228100000부터): 예전 앱·로컬 저장소가 보낸 "US의 용감한 노마드"·남의 닉네임은 무시
 select tests.login(tests.id('carol'));
 insert into direct_messages (sender_id, content, is_anonymous, nickname, room_id) values
   (tests.id('carol'), 'n1', true, 'US의 용감한 노마드', tests.id('lounge')),
@@ -128,10 +128,8 @@ insert into direct_messages (sender_id, content, is_anonymous, nickname, room_id
   (tests.id('carol'), 'n3', true, '창의적인 탐험가', tests.id('lounge')),
   (tests.id('carol'), 'n4', true, '여행자', tests.id('lounge'));
 select tests.logout();
-select tests.ok((select nickname from direct_messages where content = 'n1') = '용감한 노마드', 'US의 용감한 노마드 → 용감한 노마드');
-select tests.ok((select nickname from direct_messages where content = 'n2') = '빛나는 서퍼', '예전 앱(is_anonymous=false)도 뗌');
-select tests.ok((select nickname from direct_messages where content = 'n3') = '창의적인 탐험가', '"의"가 들어간 새 닉네임은 그대로');
-select tests.ok((select nickname from direct_messages where content = 'n4') = '여행자', '한 단어 닉네임은 그대로');
+select tests.ok((select count(distinct nickname) = 1 and bool_and(nickname !~ '의 ' or nickname ~ '^창의적인 ') and bool_and(is_anonymous)
+  from direct_messages where content in ('n1', 'n2', 'n3', 'n4')), '보낸 닉네임과 상관없이 carol의 서버 닉네임 하나, 나라 없음');
 
 -- 9. 닉네임 백업 테이블은 API에 노출되지 않음
 -- 운영 스키마 덤프는 public만 담으므로, 이 마이그레이션이 이미 운영에 들어간 뒤(다시 적용되지 않는 실행)에는 백업 테이블이 없다

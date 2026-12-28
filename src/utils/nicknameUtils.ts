@@ -1,16 +1,13 @@
-const ADJECTIVES = ["용감한", "우아한", "즐거운", "고독한", "창의적인", "열정적인", "평화로운", "빛나는"]
-const ANIMALS = ["노마드", "여행자", "방랑자", "탐험가", "가이드", "항해사", "서퍼", "아티스트"]
+import type { Dict } from "@/i18n/types"
 
-// 라운지 익명 닉네임: 나라를 넣지 않는다 (프로필 국가로 작성자가 좁혀지지 않게)
-export function generateRandomNickname() {
-  const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)]
-  const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)]
-  return `${adj} ${animal}`
-}
-
-// 예전 형식 "US의 용감한 노마드" → "용감한 노마드" (서버 hide_anonymous_sender와 같은 규칙)
-export function stripCountryPrefix(nickname: string) {
-  return nickname.replace(/^[A-Za-z]{2}의 (\S+ \S+)$/, "$1")
+// 라운지 익명 닉네임은 서버가 (방, 사람)마다 정해 낱말 번호로 준다: '형용사.명사' 또는 겹칠 때 '형용사.명사.번호' (todo2 D-01)
+// 번호가 있으면 이름 뒤에 번호+1 (서버 private.lounge_nickname_text와 같은 규칙). 코드가 없는 옛 메시지는 저장된 글자 그대로
+export function loungeNickname(code: string | null | undefined, fallback: string | null | undefined, t: Dict) {
+  const m = code?.match(/^(\d+)\.(\d+)(?:\.(\d+))?$/)
+  const adj = m && t.chat.anonAdjectives[Number(m[1])]
+  const noun = m && t.chat.anonNouns[Number(m[2])]
+  if (!adj || !noun) return fallback ?? ""
+  return m[3] ? `${adj} ${noun} ${Number(m[3]) + 1}` : `${adj} ${noun}`
 }
 
 // 프로필 닉네임 규칙: 서버 CHECK profiles_username_format(20261222120000_db_hardening.sql)과 같은 식

@@ -5,6 +5,8 @@ import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
 import { dayBreakLabel } from "@/utils/chatDate"
 import { useT } from "@/store/useLocale"
+import type { Dict } from "@/i18n/types"
+import { loungeNickname } from "@/utils/nicknameUtils"
 import type { DMMessage } from "@/types/message"
 import type { RefObject } from "react"
 
@@ -24,7 +26,7 @@ interface MessageListProps {
   blockedIds?: ReadonlySet<string> // 그룹방에서만: 내가 차단한 사람의 메시지는 접는다 (익명 라운지는 숨기지 않음)
 }
 
-const senderName = (m: DMMessage) => (m.is_anonymous ? m.nickname : m.sender?.username || m.nickname)
+const senderName = (m: DMMessage, t: Dict) => (m.is_anonymous ? loungeNickname(m.nickname_code, m.nickname, t) : m.sender?.username || m.nickname)
 
 export default function MessageList({
   messages,
@@ -50,7 +52,7 @@ export default function MessageList({
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
     ? lastIncoming.content.startsWith('[SYSTEM]')
       ? lastIncoming.content.replace('[SYSTEM]', '').trim()
-      : `${senderName(lastIncoming) || t.chat.unknownUser}: ${lastIncoming.content}`
+      : `${senderName(lastIncoming, t) || t.chat.unknownUser}: ${lastIncoming.content}`
     : ""
 
   return (

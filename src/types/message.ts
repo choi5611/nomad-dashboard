@@ -7,6 +7,7 @@ export interface DMMessage {
   content: string
   is_anonymous?: boolean
   nickname?: string | null
+  nickname_code?: string | null // 익명 라운지: 서버가 정한 닉네임 낱말 번호 (화면 언어로 그림, loungeNickname)
   created_at: string
   deleted_at?: string | null // 보낸 사람이 5분 안에 지운 메시지 (content는 표시 문구로 바뀜)
   // 낙관적 메시지의 임시 id — 실제 id로 바뀌어도 React key를 유지해 다시 마운트되지 않게

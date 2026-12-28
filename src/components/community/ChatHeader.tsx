@@ -63,7 +63,7 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
             </h3>
             <p className={`text-[11px] font-mono tracking-tighter uppercase flex items-center gap-1 ${isThemeAmber ? 'text-amber-500/70' : 'text-green-400'}`}>
               <Sparkles className="w-2 h-2" /> {chat.type === 'open' ? t.chat.anonSession : t.chat.privateChat}
-              {chat.type === 'open' && <span className="ml-2 text-white/60">{t.chat.asNickname(anonNickname)}</span>}
+              {chat.type === 'open' && anonNickname && <span className="ml-2 text-white/60">{t.chat.asNickname(anonNickname)}</span>}
             </p>
           </div>
         </div>

@@ -167,7 +167,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
   }, [chat.id])
 
   // 메시지 전송 로직. 저장됐는지 돌려줌 (실패하면 입력칸이 쓰던 글을 되돌림, BUG-01)
-  const handleSendMessage = async (content: string, anonNickname: string): Promise<boolean> => {
+  const handleSendMessage = async (content: string): Promise<boolean> => {
     if (!user || !content.trim()) return false
 
     // MessageItem이 '[SYSTEM]' 접두 메시지를 시스템 공지로 렌더링하므로 위장 입력 차단
@@ -181,11 +181,11 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       sender_id: user.id,
       content,
       is_anonymous: isLounge,
-      nickname: isLounge ? anonNickname : null,
       ...(chat.type === 'dm' ? { receiver_id: chat.id } : { room_id: chat.id }),
     }
     // 저장을 기다리지 않고 바로 보이고, 저장 결과(실제 id·서버 시각)로 바뀐다 — 보낼 때마다 대화 전체를 다시 받지 않음 (PERF-09)
     const tempId = `pending-${++pendingSeq}`
+    // 익명 닉네임은 서버가 붙인다 (내 메시지는 이름을 그리지 않아 저장 전 임시 행에는 없음)
     setRealtimeBuffer(prev => [...prev, { ...row, id: tempId, clientKey: tempId, pending: true, created_at: new Date().toISOString() }])
     pendingSendsRef.current++
 

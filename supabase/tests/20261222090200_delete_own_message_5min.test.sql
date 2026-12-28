@@ -85,7 +85,7 @@ select tests.login(tests.id('bob'));
 select tests.ok((select deleted_at is not null and content = '삭제된 메시지입니다' from direct_messages where id = tests.mid('dm-a')), 'bob: 받은 DM이 삭제 상태');
 select tests.ok((select deleted_at is not null and content = '삭제된 메시지입니다' from direct_messages where id = tests.mid('grp-a')), 'bob: 그룹 메시지가 삭제 상태');
 select tests.login(tests.id('carol'));
-select tests.ok((select deleted_at is not null and content = '삭제된 메시지입니다' and sender_id is null and nickname = '여행자' from direct_messages where id = tests.mid('lng-a')),
+select tests.ok((select deleted_at is not null and content = '삭제된 메시지입니다' and sender_id is null and nickname_code is not null and nickname ~ '^\S+ \S+$' from direct_messages where id = tests.mid('lng-a')),
   'carol: 라운지 메시지가 삭제 상태, 익명은 그대로');
 select tests.login_anon();
 select tests.ok((select deleted_at is not null and content = '삭제된 메시지입니다' from messages where id = tests.mid('city-a')), '로그인 안 한 사람: 도시 메시지가 삭제 상태');
