@@ -19,6 +19,14 @@ describe('authErrorMessage', () => {
       .toContain('비밀번호 찾기를 다시')
   })
 
+  // 회귀: CAPTCHA를 켠 뒤 토큰이 없거나 만료되면 서버가 400 captcha_failed를 주는데 '잘못된 요청이에요(400)'만 떴음
+  it('CAPTCHA 실패는 보안 확인을 다시 하라고 한다 (코드·옛 문구 둘 다, 일반 400과 구분)', () => {
+    expect(authErrorMessage({ code: 'captcha_failed', status: 400, message: 'captcha protection: request disallowed (no captcha response)' }))
+      .toContain('보안 확인')
+    expect(authErrorMessage({ status: 400, message: 'captcha protection: request disallowed (timeout-or-duplicate)' })).toContain('보안 확인')
+    expect(authErrorMessage({ status: 400, message: 'something else' })).toContain('(400)')
+  })
+
   it('네트워크 실패는 연결 확인 안내', () => {
     expect(authErrorMessage(new TypeError('Failed to fetch'))).toBe('인터넷 연결을 확인해 주세요.')
   })

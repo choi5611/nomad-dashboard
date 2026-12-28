@@ -150,6 +150,8 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
     await user.type(screen.getByLabelText('비밀번호 확인'), 'secret12')
     await user.click(screen.getByRole('button', { name: '가입하기' }))
     expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined } })
+    // 구글·깃허브로 이미 가입한 이메일이면 서버가 메일을 안 보내고 성공만 줌 → 가입 여부는 숨기고 다른 길을 알림 (todo2 D-18)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('확인 메일을 보냈어요!', expect.objectContaining({ description: expect.stringContaining('메일이 안 오면 구글·깃허브 로그인이나 비밀번호 찾기') })))
   })
 
   it('막혀야 함: 두 비밀번호가 다르면 가입 요청을 보내지 않고 알린다', async () => {

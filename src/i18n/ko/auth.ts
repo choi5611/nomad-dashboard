@@ -29,7 +29,7 @@ export default {
   resetSent: '재설정 메일을 보냈어요.',
   resetSentDetail: '가입한 이메일이면 곧 링크가 도착해요. 스팸함도 확인해 주세요.',
   signupSent: '확인 메일을 보냈어요!',
-  signupSentDetail: '메일함에서 링크를 눌러 계정을 활성화해 주세요.',
+  signupSentDetail: '메일함에서 링크를 눌러 계정을 활성화해 주세요. 메일이 안 오면 구글·깃허브 로그인이나 비밀번호 찾기를 써 주세요.',
   signedIn: '로그인했어요.',
   // 새 비밀번호 창 (재설정 메일의 링크로 들어옴)
   newPasswordTitle: '새 비밀번호 설정',
@@ -54,6 +54,7 @@ export default {
     emailRateLimit: '메일을 너무 자주 요청했어요. 잠시 후 다시 시도해 주세요.',
     requestRateLimit: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
     sessionMissing: '재설정 링크가 만료됐어요. 비밀번호 찾기를 다시 해 주세요.',
+    captchaFailed: '보안 확인(로봇 확인)이 끝나지 않았어요. 확인 표시가 뜬 뒤 다시 눌러 주세요.',
     passwordTooShort: '비밀번호는 6자 이상이어야 해요.',
     network: '인터넷 연결을 확인해 주세요.',
     badRequest: '잘못된 요청이에요. 입력값을 확인해 주세요. (400)',

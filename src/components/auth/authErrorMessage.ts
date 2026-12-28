@@ -20,6 +20,7 @@ export function authErrorMessage(error: unknown): string {
     same_password: e.samePassword,
     over_email_send_rate_limit: e.emailRateLimit,
     over_request_rate_limit: e.requestRateLimit,
+    captcha_failed: e.captchaFailed,
   }
 
   if (typeof code === "string" && BY_CODE[code]) return BY_CODE[code]
@@ -30,6 +31,7 @@ export function authErrorMessage(error: unknown): string {
   if (msg.includes("User already registered") || msg.includes("Email already in use")) return e.userAlreadyExists
   if (msg.includes("Password should be at least 6 characters")) return e.passwordTooShort
   if (msg.includes("Too many requests")) return e.requestRateLimit
+  if (msg.startsWith("captcha protection")) return e.captchaFailed
   // 브라우저별 fetch 실패 문구 (Chrome · Firefox · Safari)
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return e.network
 
