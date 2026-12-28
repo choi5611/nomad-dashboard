@@ -51,6 +51,41 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  e2e-local:
+    # 로그인·쓰기 e2e (TEST-02): 이 job 안의 로컬 Supabase(Docker)에 저장소 스키마(baseline.sql + 마이그레이션)를 올리고
+    # 테스트 계정 둘로 글·댓글·친구·1:1·도시 채팅·라운지를 확인. 운영 DB는 읽지도 쓰지도 않음 (키는 CLI 공개 데모 값)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+      - run: supabase start --workdir e2e
+      - run: bash e2e/local/db.sh
+      - id: pw
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm run test:e2e:local
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-local-results
+          path: test-results/
+          retention-days: 7
+
   db-test:
     # DB 규칙(RLS·컬럼 grant·트리거) 테스트: 운영 public·private 스키마 구조(권한 포함, 데이터 없음) + 아직 운영에 없는 마이그레이션 위에서
     # supabase/tests/*.test.sql 실행. 운영 DB는 덤프·조회로 읽기만 하고, 테스트는 이 job의 빈 postgres:17에서만 돈다

@@ -1,0 +1,47 @@
+import { expect, type BrowserContext, type Page } from '@playwright/test'
+import { PASSWORD } from './env'
+import { resetLocalDb } from './seed'
+
+// 각 테스트 파일의 beforeEach: DB를 출발점으로 되돌리고 외부 API를 고정
+export async function setup(context: BrowserContext) {
+  await resetLocalDb()
+  await mockExternal(context)
+}
+
+// Supabase 말고 외부 API는 고정 응답으로 (smoke.e2e.ts와 같은 이유)
+export async function mockExternal(context: BrowserContext) {
+  await context.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({ json: { current_weather: { temperature: 21.5, weathercode: 1 } } }),
+  )
+  await context.route('https://api.frankfurter.dev/**', (route) => {
+    const to = new URL(route.request().url()).searchParams.get('to') ?? 'KRW'
+    return route.fulfill({ json: { rates: { [to]: 1234.5 } } })
+  })
+  await context.route('https://photon.komoot.io/**', (route) => route.fulfill({ json: { features: [] } }))
+  await context.route('https://api.dicebear.com/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
+  )
+}
+
+export async function login(page: Page, email: string) {
+  await page.goto('/')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('이메일 주소').fill(email)
+  await dialog.getByLabel('비밀번호', { exact: true }).fill(PASSWORD)
+  await dialog.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(page.getByText('로그인했어요.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+export async function selectCity(page: Page, query: string, label: string) {
+  await page.getByPlaceholder(/어디로 떠날까요/).fill(query)
+  await page.getByRole('button', { name: new RegExp(`^${label} .*등록된 도시`) }).click()
+  await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible()
+}
+
+export function collectPageErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  return errors
+}

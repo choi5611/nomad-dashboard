@@ -10,6 +10,8 @@ const PORT = 4173
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
+  // e2e/local은 로컬 Supabase용 (playwright.local.config.ts)
+  testIgnore: 'local/**',
   timeout: isCI ? 60_000 : 30_000,
   workers: isCI ? 1 : undefined,
   retries: isCI ? 1 : 0,

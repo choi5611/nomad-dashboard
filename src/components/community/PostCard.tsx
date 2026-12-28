@@ -54,7 +54,7 @@ const PostCard = memo(function PostCard({
   const [showComments, setShowComments] = useState(navigationTarget?.postId === post.id)
   const [commentCount, setCommentCount] = useState(post.comments_count || 0)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
-  const cardRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLElement>(null)
 
   const authorName = post.profiles?.username || t.feed.anonymous
   // 허용된 주소만 띄우고(N22), 사진이 없으면 다른 화면처럼 작성자 id로 만든 기본 그림 (예전엔 글 id라 글마다 얼굴이 바뀜, BUG-34)
@@ -113,7 +113,7 @@ const PostCard = memo(function PostCard({
   }, [navigationTarget, post.id, waitsForComment, finishNavigation])
 
   return (
-    <div 
+    <article
       ref={cardRef}
       className={`bg-white/5 rounded-xl p-4 border transition-colors group relative ${
         navigationTarget?.postId === post.id ? 'border-cyan-500 bg-cyan-500/5' : 'border-white/10 hover:border-cyan-500/30'
@@ -183,7 +183,7 @@ const PostCard = memo(function PostCard({
           onClose={() => setIsProfileOpen(false)}
         />
       )}
-    </div>
+    </article>
   )
 })
 

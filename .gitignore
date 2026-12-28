@@ -37,3 +37,7 @@ coverage/
 test-results/
 playwright-report/
 CLAUDE.md
+
+# Supabase CLI 로컬 상태 (e2e/supabase: 로그인 e2e용 로컬 스택)
+.temp/
+.branches/

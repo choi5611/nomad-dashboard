@@ -1,0 +1,53 @@
+import { test, expect, type Page } from '@playwright/test'
+import { USERS } from './env'
+import { collectPageErrors, login, mockExternal, selectCity, setup } from './helpers'
+
+async function openChatTab(page: Page, tab: RegExp) {
+  await page.getByTitle('실시간 채팅').click()
+  await page.getByRole('button', { name: tab }).first().click()
+}
+
+test.beforeEach(async ({ context }) => setup(context))
+
+test('도시 채팅과 라운지 메시지가 다른 사람에게 실시간으로 보인다', async ({ browser }) => {
+  const ctxA = await browser.newContext()
+  const ctxB = await browser.newContext()
+  await mockExternal(ctxA)
+  await mockExternal(ctxB)
+  const a = await ctxA.newPage()
+  const b = await ctxB.newPage()
+  const errors = [...collectPageErrors(a), ...collectPageErrors(b)]
+  for (const [page, user] of [[a, USERS.a], [b, USERS.b]] as const) {
+    await login(page, user.email)
+    await selectCity(page, 'Seoul', '서울')
+    await openChatTab(page, /^도시/)
+  }
+
+  // 도시 채팅: 둘 다 서울 채팅을 보고 있을 때 A가 보낸 것이 B에게 바로
+  const cityMsg = `서울 채팅 ${Date.now()}`
+  await a.getByPlaceholder('메시지를 입력하세요').fill(cityMsg)
+  await a.getByRole('button', { name: '메시지 전송' }).click()
+  await expect(a.getByText(cityMsg, { exact: true })).toBeVisible()
+  await expect(b.getByText(cityMsg, { exact: true })).toBeVisible()
+
+  // 라운지: A가 만들고, B가 목록에서 찾아 들어와 보낸 익명 메시지가 A에게 바로
+  const lounge = `e2e${Date.now() % 100000}`
+  await a.getByRole('button', { name: /^라운지/ }).first().click()
+  await a.getByRole('button', { name: '라운지 만들기' }).click()
+  await a.getByPlaceholder('예: 서울노마드 (최대 10자)').fill(lounge)
+  await a.getByRole('button', { name: '만들기', exact: true }).click()
+  await expect(a.getByText('채팅방을 만들었어요')).toBeVisible()
+
+  await b.getByRole('button', { name: /^라운지/ }).first().click()
+  await b.getByRole('button', { name: new RegExp(lounge) }).click()
+  await b.getByRole('button', { name: '참여하기' }).click()
+  const loungeMsg = `라운지 ${Date.now()}`
+  await b.getByPlaceholder(/\(으\)로 메시지 보내기/).fill(loungeMsg)
+  await b.getByRole('button', { name: '메시지 전송' }).click()
+  await expect(b.getByText(loungeMsg, { exact: true })).toBeVisible()
+  await expect(a.getByText(loungeMsg, { exact: true })).toBeVisible()
+
+  expect(errors).toEqual([])
+  await ctxA.close()
+  await ctxB.close()
+})

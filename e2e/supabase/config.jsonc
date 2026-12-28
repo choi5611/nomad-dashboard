@@ -1,0 +1,30 @@
+{
+  // 로그인 e2e(TEST-02)용 로컬 Supabase: `supabase start --workdir e2e`. 운영과 상관없는 빈 스택이고,
+  // 스키마는 e2e/local/db.sh가 저장소의 baseline.sql + 마이그레이션으로 만든다 (CLI의 자동 마이그레이션·시드는 끔)
+  "project_id": "nomad-e2e",
+  "api": {
+    "port": 54321,
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000,
+    // 운영 권한은 baseline.sql의 GRANT가 정함 (새 표에 기본 권한을 주면 운영보다 느슨해짐)
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "port": 54322,
+    "major_version": 17,
+    "migrations": { "enabled": false },
+    "seed": { "enabled": false }
+  },
+  "realtime": { "enabled": true },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "auth": {
+    "site_url": "http://localhost:4173",
+    "enable_signup": true,
+    "email": { "enable_confirmations": false }
+  }
+}
