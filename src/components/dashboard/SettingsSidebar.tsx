@@ -18,7 +18,7 @@ import { useLocaleSetting } from "@/hooks/useLocaleSetting"
 import { useDeleteAccount } from "@/hooks/useDeleteAccount"
 import { useExportMyData } from "@/hooks/useExportMyData"
 import ConfirmModal from "@/components/ui/ConfirmModal"
-import { isLocale, LOCALE_NAMES, LOCALES, useT } from "@/store/useLocale"
+import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "@/store/useLocale"
 
 export default function SettingsSidebar() {
   const isSettingsOpen = useStore((s) => s.isSettingsOpen)
@@ -28,6 +28,7 @@ export default function SettingsSidebar() {
   )
   const isMobile = useMediaQuery("(max-width: 767px)")
   const t = useT()
+  const legalHash = useLocale((state) => state.locale) === 'en' ? '#en' : ''
   const { deleteAccount } = useDeleteAccount()
   const { exportMyData, exporting } = useExportMyData()
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
@@ -259,6 +260,11 @@ export default function SettingsSidebar() {
             <div className="p-6 border-t border-white/5 text-center">
               <p className="text-xs text-white/50">
                 {t.settings.nicknameNote}
+              </p>
+              <p className="mt-3 text-xs text-white/50">
+                <a href={`/terms.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.termsOfService}</a>
+                {" · "}
+                <a href={`/privacy.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.privacyPolicy}</a>
               </p>
             </div>
           </motion.div>

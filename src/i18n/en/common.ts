@@ -18,5 +18,7 @@ const common: Dict['common'] = {
   more: 'More',
   less: 'Show less',
   back: 'Back',
+  termsOfService: 'Terms',
+  privacyPolicy: 'Privacy Policy',
 }
 export default common

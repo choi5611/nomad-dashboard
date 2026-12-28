@@ -17,4 +17,7 @@ export default {
   more: '더 보기',
   less: '접기',
   back: '뒤로',
+  // 이용약관·개인정보 처리방침 (public/terms.html·privacy.html, D-58)
+  termsOfService: '이용약관',
+  privacyPolicy: '개인정보 처리방침',
 }

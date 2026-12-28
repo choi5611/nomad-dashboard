@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import AuthDialog from "./AuthDialog"
 import { authErrorMessage } from "./authErrorMessage"
 import { keepSharedPostForLogin } from "@/hooks/useSharedPostLink"
-import { getT, useT } from "@/store/useLocale"
+import { getT, useLocale, useT } from "@/store/useLocale"
 
 interface LoginModalProps {
   isOpen: boolean
@@ -18,6 +18,7 @@ type View = 'signin' | 'signup' | 'forgot'
 
 export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const t = useT()
+  const legalHash = useLocale((state) => state.locale) === 'en' ? '#en' : ''
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [passwordConfirm, setPasswordConfirm] = useState("")
@@ -221,6 +222,17 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             {view === 'signin' ? t.auth.goSignup : t.auth.goSignin}
           </button>
         </p>
+
+        {/* 구글·깃허브 버튼으로도 가입되므로 로그인·가입 화면 모두에 고지. 새 탭으로 열어 입력한 내용을 잃지 않게 (D-58) */}
+        {view !== 'forgot' && (
+          <p className="text-center text-[11px] text-white/50 mt-4">
+            {t.auth.legalPrefix}
+            <a href={`/terms.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.termsOfService}</a>
+            {t.auth.legalJoin}
+            <a href={`/privacy.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.privacyPolicy}</a>
+            {t.auth.legalSuffix}
+          </p>
+        )}
       </div>
     </AuthDialog>
   )

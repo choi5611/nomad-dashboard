@@ -530,6 +530,8 @@ export type Database = {
           is_stealth_mode: boolean | null
           locale: string | null
           signup_country: string | null
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string | null
           username: string
           username_updated_at: string | null
@@ -549,6 +551,8 @@ export type Database = {
           is_stealth_mode?: boolean | null
           locale?: string | null
           signup_country?: string | null
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string | null
           username: string
           username_updated_at?: string | null
@@ -567,6 +571,8 @@ export type Database = {
           is_stealth_mode?: boolean | null
           locale?: string | null
           signup_country?: string | null
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           updated_at?: string | null
           username?: string
           username_updated_at?: string | null
@@ -790,6 +796,8 @@ export type Database = {
           is_stealth_mode: boolean | null
           locale: string | null
           signup_country: string | null
+          terms_accepted_at: string | null
+          terms_version: string | null
           updated_at: string | null
           username: string
           username_updated_at: string | null

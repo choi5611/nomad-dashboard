@@ -14,6 +14,10 @@ export default {
   passwordConfirm: '비밀번호 확인',
   processing: '처리 중…',
   signupNotice: '가입하면 다른 사용자에게 접속 국가(나라 단위)가 국기로, 가입 국가와 나라가 바뀐 횟수가 프로필에 보여요.',
+  // 로그인 창 아래 고지: 앞 + 이용약관 + 사이 + 개인정보 처리방침 + 뒤 (D-58)
+  legalPrefix: '계속하면 ',
+  legalJoin: '과 ',
+  legalSuffix: '에 동의하는 것으로 봐요.',
   forgotPassword: '비밀번호를 잊으셨나요?',
   noAccount: '아직 계정이 없으신가요?',
   haveAccount: '이미 계정이 있으신가요?',

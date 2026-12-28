@@ -154,3 +154,23 @@ describe('SettingsSidebar 화면 언어 (D-56)', () => {
     expect(screen.getByRole('switch', { name: 'Hide travel log' })).toBeInTheDocument()
   })
 })
+
+describe('SettingsSidebar 이용약관·개인정보 처리방침 링크 (D-58)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('되어야 함: 로그인 안 해도 두 문서 링크가 새 탭으로 열린다', () => {
+    act(() => useAuth.setState({ user: null, profile: null, loading: false }))
+    render(<SettingsSidebar />)
+    expect(screen.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms.html')
+    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('target', '_blank')
+  })
+
+  it('엣지: 영어 화면은 영어 부분(#en)으로', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    signInWith({})
+    render(<SettingsSidebar />)
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html#en')
+  })
+})

@@ -98,7 +98,8 @@ describe('LoginModal 닫기·포커스 (UX-17)', () => {
   it('Tab은 창 안에서 돈다 (마지막 → 첫 번째, Shift+Tab 첫 번째 → 마지막)', async () => {
     const { user } = renderOpen()
     const close = screen.getByRole('button', { name: '닫기' })
-    const last = screen.getByRole('button', { name: '회원가입하기' })
+    // 맨 끝은 창 아래 고지의 개인정보 처리방침 링크 (D-58)
+    const last = screen.getByRole('link', { name: '개인정보 처리방침' })
     last.focus()
     await user.tab()
     expect(close).toHaveFocus()
@@ -350,5 +351,34 @@ describe('LoginModal 봇 방지 CAPTCHA (D-88)', () => {
     expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: '로그인' }))
     expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined } })
+  })
+})
+
+describe('LoginModal 이용약관·개인정보 처리방침 고지 (D-58)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+
+  it('로그인·가입 화면에 두 문서 링크가 새 탭으로, 비밀번호 찾기에는 없음', async () => {
+    const { user } = renderOpen()
+    const terms = screen.getByRole('link', { name: '이용약관' })
+    expect(terms).toHaveAttribute('href', '/terms.html')
+    expect(terms).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', '/privacy.html')
+    expect(terms.closest('p')).toHaveTextContent('계속하면 이용약관과 개인정보 처리방침에 동의하는 것으로 봐요.')
+
+    await user.click(screen.getByRole('button', { name: '회원가입하기' }))
+    expect(screen.getByRole('link', { name: '이용약관' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '로그인하기' }))
+    await user.click(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }))
+    expect(screen.queryByRole('link', { name: '이용약관' })).toBeNull()
+  })
+
+  it('영어 화면은 문서의 영어 부분(#en)으로', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    renderOpen()
+    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms.html#en')
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html#en')
   })
 })
