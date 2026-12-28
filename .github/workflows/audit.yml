@@ -1,0 +1,29 @@
+name: Audit
+
+# 실제 서비스에 들어가는 패키지의 알려진 취약점(높음 이상) 검사 (todo2 D-37)
+# ci.yml과 따로 둠: 새 취약점 공지 하나로(고칠 버전이 아직 없어도) 급한 배포·운영 DB 적용이 막히거나 모든 push가 빨개지지 않게.
+# 패키지가 바뀔 때와 매주 한 번 돌고, 실패하면 알림만 감
+on:
+  pull_request:
+    branches: [dev, main]
+    paths: [package.json, package-lock.json]
+  push:
+    branches: [dev, main]
+    paths: [package.json, package-lock.json]
+  schedule:
+    - cron: "0 0 * * 1" # 매주 월요일 (UTC 자정)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # 개발 도구(devDependencies)는 빼고, 높음·치명만 실패 (중간 이하는 로그에만)
+      - run: npm audit --omit=dev --audit-level=high
