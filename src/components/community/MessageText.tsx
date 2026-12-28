@@ -1,5 +1,7 @@
 import { useState } from "react"
 import { useT } from "@/store/useLocale"
+import { useTranslation } from "@/hooks/useTranslation"
+import TranslateToggle from "./TranslateToggle"
 
 const FOLD_LINES = 10
 const FOLD_CHARS = 600
@@ -8,10 +10,12 @@ const FOLD_CHARS = 600
 export default function MessageText({ text }: { text: string }) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const long = text.length > FOLD_CHARS || text.split("\n").length > FOLD_LINES
+  const translation = useTranslation(text)
+  const shown = translation.translated ?? text
+  const long = shown.length > FOLD_CHARS || shown.split("\n").length > FOLD_LINES
   return (
     <>
-      <span className={`whitespace-pre-wrap ${long && !open ? "line-clamp-[10]" : ""}`}>{text}</span>
+      <span className={`whitespace-pre-wrap ${long && !open ? "line-clamp-[10]" : ""}`}>{shown}</span>
       {long && (
         <button
           type="button"
@@ -22,6 +26,7 @@ export default function MessageText({ text }: { text: string }) {
           {open ? t.common.less : t.common.more}
         </button>
       )}
+      <TranslateToggle {...translation} />
     </>
   )
 }

@@ -7,6 +7,8 @@ import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
 import { isMentionStart, MENTION_NAME, splitMention } from "@/utils/mention"
 import HashtagText from "@/components/ui/HashtagText"
+import { useTranslation } from "@/hooks/useTranslation"
+import TranslateToggle from "./TranslateToggle"
 
 // @멘션과 #해시태그를 모두 캡처하는 정규식 (split의 캡처 조각)
 const MENTION_OR_TAG = new RegExp(`(@${MENTION_NAME}|#[^\\s#@]+)`, "u")
@@ -31,6 +33,7 @@ export default function CommentItem({
   onTagClick
 }: CommentItemProps) {
   const t = useT()
+  const translation = useTranslation(comment.content)
   const itemRef = useRef<HTMLDivElement>(null)
   
   useEffect(() => {
@@ -95,8 +98,9 @@ export default function CommentItem({
           <span className="text-xs text-white/60">{formatDate(comment.created_at)}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">
-          {formatContent(comment.content)}
+          {translation.translated ?? formatContent(comment.content)}
         </div>
+        <TranslateToggle {...translation} />
 
         {/* 답글·삭제: 마우스가 있는 기기에서만 이 댓글에 올렸을 때 보임 (터치 기기·키보드 포커스 때는 늘 보임, UX-04)
             group/comment: 글 카드도 group이라, 이름 없이 쓰면 글 아무 데나 올려도 모든 댓글의 버튼이 보였음 */}

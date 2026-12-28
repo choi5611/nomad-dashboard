@@ -17,6 +17,11 @@ export default {
   more: '더 보기',
   less: '접기',
   back: '뒤로',
+  // 글·댓글·채팅 번역 (Chrome 내장 번역, useTranslation)
+  translate: '번역 보기',
+  showOriginal: '원문 보기',
+  translating: '번역 중…',
+  translateFailed: '번역하지 못했어요',
   // 이용약관·개인정보 처리방침 (public/terms.html·privacy.html, D-58)
   termsOfService: '이용약관',
   privacyPolicy: '개인정보 처리방침',
