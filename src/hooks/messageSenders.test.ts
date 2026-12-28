@@ -5,12 +5,13 @@ import { fetchSenderProfile } from './messageSenders'
 // profiles 조회 횟수와 결과를 테스트가 정한다
 const h = vi.hoisted(() => ({
   calls: [] as string[],
+  selects: [] as string[],
   result: { data: { username: 'kim', avatar_url: null, country_code: 'KR' }, error: null } as { data: unknown; error: unknown },
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => ({
-      select: () => ({
+      select: (cols: string) => (h.selects.push(cols), {
         eq: (_col: string, id: string) => ({
           maybeSingle: async () => {
             h.calls.push(id)
@@ -27,7 +28,13 @@ const client = () => new QueryClient({ defaultOptions: { queries: { retryDelay: 
 describe('fetchSenderProfile 실시간 메시지 보낸 사람 (RT-03)', () => {
   beforeEach(() => {
     h.calls = []
+    h.selects = []
     h.result = { data: { username: 'kim', avatar_url: null, country_code: 'KR' }, error: null }
+  })
+
+  it('C28: 국기 옆 안내용 country_uncertain도 받는다 (실시간으로 온 도시 채팅 메시지)', async () => {
+    await fetchSenderProfile(client(), 'u1')
+    expect(h.selects).toEqual(['username, avatar_url, country_code, country_uncertain'])
   })
 
   it('같은 사람 메시지가 여러 번(동시에도) 와도 프로필은 한 번만 받는다', async () => {

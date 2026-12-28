@@ -33,7 +33,8 @@ export function useInitialLocation(user: { id: string } | null, hold = false) {
   useEffect(() => {
     if (!userId) return
     let stale = false
-    supabase.rpc("refresh_my_country").then(({ data, error }) => {
+    // 기기 시간대도 넘김: 신고된 계정이면 서버가 시간대의 나라와 IP의 나라를 비교 (시간대는 저장하지 않음)
+    supabase.rpc("refresh_my_country", { p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).then(({ data, error }) => {
       if (stale) return
       // 실패·모름이면 첫 도시만 언어로 추측 (국기·방문 인증은 서버 값 그대로)
       if (error || !isCountryCode(data)) {

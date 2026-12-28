@@ -5,6 +5,7 @@ export interface SenderProfile {
   username: string
   avatar_url: string | null
   country_code: string | null
+  country_uncertain?: boolean
 }
 
 // 실시간 메시지의 보낸 사람 프로필: 메시지마다 조회하지 않고 사람마다 5분 캐시 (RT-03). 같은 사람 메시지가 동시에 와도 요청은 하나
@@ -13,7 +14,7 @@ export function fetchSenderProfile(queryClient: QueryClient, userId: string): Pr
     .fetchQuery({
       queryKey: ["senderProfile", userId],
       queryFn: async () => {
-        const { data, error } = await supabase.from("profiles").select("username, avatar_url, country_code").eq("id", userId).maybeSingle()
+        const { data, error } = await supabase.from("profiles").select("username, avatar_url, country_code, country_uncertain").eq("id", userId).maybeSingle()
         if (error) throw error
         return data as SenderProfile | null
       },

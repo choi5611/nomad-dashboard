@@ -15,6 +15,7 @@ export interface CityMessage {
     username: string
     avatar_url: string | null
     country_code: string | null
+    country_uncertain?: boolean
   } | null
 }
 
@@ -35,8 +36,13 @@ const countryName = (countryCode: string) => {
   const locale = getLocale()
   return (regionNames[locale] ??= new Intl.DisplayNames([locale], { type: "region" })).of(countryCode.toUpperCase()) ?? countryCode
 }
-/** 국기 설명 "접속 국가: 태국" — 국기는 서버가 요청 IP로 정한 나라 (두 글자가 아니면 코드 그대로). 화면 언어로 */
-export const countryLabel = (countryCode: string) => getT().chat.countryLabel(countryName(countryCode))
+/** 국기 설명 "접속 국가: 태국" — 국기는 서버가 요청 IP로 정한 나라 (두 글자가 아니면 코드 그대로). 화면 언어로
+ *  uncertain(profiles.country_uncertain)이면 "접속 국가: 태국 · 정확하지 않을 수 있어요" */
+export const countryLabel = (countryCode: string, uncertain = false) => {
+  const t = getT().chat
+  const label = t.countryLabel(countryName(countryCode))
+  return uncertain ? `${label} · ${t.countryUncertain}` : label
+}
 
 // 가입 국가를 기록하기 시작한 날 (마이그레이션 20261224100000): 그 전 가입자는 이날 뒤 처음 판정된 나라
 const SIGNUP_COUNTRY_RECORDED_FROM = '2026-12-24'

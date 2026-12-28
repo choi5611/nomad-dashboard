@@ -7,8 +7,8 @@ import type { Profile } from "@/types/profile"
 import { useT } from "@/store/useLocale"
 
 // 남의 프로필 창이 읽는 공개 칸 (설정 칸은 본인만, D-27)
-export const PROFILE_DETAIL_COLUMNS = 'id, username, avatar_url, xp, badges, created_at, country_code, country_since, signup_country, country_changes'
-export type ProfileDetail = Pick<Profile, 'id' | 'username' | 'avatar_url' | 'xp' | 'country_code' | 'country_since' | 'signup_country' | 'country_changes'> & {
+export const PROFILE_DETAIL_COLUMNS = 'id, username, avatar_url, xp, badges, created_at, country_code, country_since, signup_country, country_changes, country_uncertain'
+export type ProfileDetail = Pick<Profile, 'id' | 'username' | 'avatar_url' | 'xp' | 'country_code' | 'country_since' | 'signup_country' | 'country_changes' | 'country_uncertain'> & {
   created_at: string
   badges?: string[] | null
 }

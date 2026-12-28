@@ -22,6 +22,12 @@ describe('countryLabel', () => {
   it.each(['HANS', '419', ''])('엣지: 두 글자가 아닌 %j 도 오류 없이 코드 그대로', (code) => {
     expect(countryLabel(code)).toBe(`접속 국가: ${code}`)
   })
+
+  it('C28: uncertain이면 뒤에 "정확하지 않을 수 있어요", false·생략은 예전 그대로', () => {
+    expect(countryLabel('CN', true)).toBe('접속 국가: 중국 · 정확하지 않을 수 있어요')
+    expect(countryLabel('CN', false)).toBe('접속 국가: 중국')
+    expect(countryLabel('CN')).toBe('접속 국가: 중국')
+  })
 })
 
 describe('countryHistory', () => {
@@ -61,6 +67,7 @@ describe('countryLabel·countryHistory 화면 언어 (D-56)', () => {
   it('되어야 함: 영어 화면이면 문구와 나라 이름이 영어로 (같은 함수 이름·인자)', async () => {
     await useLocale.getState().setLocale('en')
     expect(countryLabel('TH')).toBe('Connected from: Thailand')
+    expect(countryLabel('TH', true)).toBe('Connected from: Thailand · may be inaccurate')
     expect(countryHistory({ country_code: 'KR', signup_country: 'CN', country_changes: 1, created_at: '2026-12-23T00:00:00+00:00' }))
       .toBe('Signed up in: China (recorded since 2026-12-24) · Country changed once')
   })

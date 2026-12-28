@@ -9,6 +9,7 @@ import { useInitialLocation } from './useInitialLocation'
 type RpcResult = { data: unknown; error: unknown }
 const h = vi.hoisted(() => ({
   rpcCalls: [] as string[],
+  rpcArgs: [] as unknown[],
   // refresh_my_country 응답 (테스트가 늦추거나 실패시킬 수 있게)
   rpcResult: (): Promise<RpcResult> => Promise.resolve({ data: 'JP', error: null }),
   from: vi.fn(),
@@ -16,8 +17,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    rpc: (fn: string) => {
+    rpc: (fn: string, args?: unknown) => {
       h.rpcCalls.push(fn)
+      h.rpcArgs.push(args)
       return h.rpcResult()
     },
     // 프로필을 직접 쓰면 안 됨 (나라는 서버만 정함)
@@ -54,6 +56,7 @@ const fetchMock = vi.fn()
 beforeEach(() => {
   sessionStorage.clear()
   h.rpcCalls = []
+  h.rpcArgs = []
   h.rpcResult = () => Promise.resolve({ data: 'JP', error: null })
   h.from.mockClear()
   fetchProfile.mockClear()
@@ -154,6 +157,19 @@ describe('useInitialLocation', () => {
       rerender({ user: { id: 'u1' } })
       await flush()
       expect(h.rpcCalls).toHaveLength(1)
+    })
+
+    it('C28: 기기 시간대(IANA 이름)를 p_time_zone으로 넘긴다 (신고된 계정의 시간대 나라 비교용)', async () => {
+      const real = Intl.DateTimeFormat.prototype.resolvedOptions
+      const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+        return { ...real.call(this), timeZone: 'Asia/Seoul' }
+      })
+      signIn()
+      renderHook(() => useInitialLocation(U1))
+      await flush()
+      spy.mockRestore()
+      expect(h.rpcCalls).toEqual(['refresh_my_country'])
+      expect(h.rpcArgs).toEqual([{ p_time_zone: 'Asia/Seoul' }])
     })
 
     it('새로고침: 세션의 나라로 바로 옮기고, 서버는 그래도 불러 나라를 갱신한다', async () => {

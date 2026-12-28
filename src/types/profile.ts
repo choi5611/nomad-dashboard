@@ -10,6 +10,7 @@ export interface Profile {
   country_since: string | null // 이 나라에서 접속하기 시작한 때
   signup_country?: string | null // 가입 국가: 서버가 처음 판정한 접속 국가, 바뀌지 않음
   country_changes?: number // 접속 국가가 바뀐 횟수
+  country_uncertain?: boolean // 접속 국가가 정확하지 않을 수 있음 (신고된 계정을 서버가 확인한 결과, 서버만 씀)
   xp: number | null
   username_updated_at: string | null
   is_stealth_mode: boolean | null

@@ -824,7 +824,7 @@ describe('useCityChat 채널 (붐비는 도시, todo C29 3단계)', () => {
     vi.mocked(supabase.from).mockReturnValueOnce(q as never)
     await (h.queryOptions.queryFn as (o: { pageParam: number }) => Promise<unknown>)({ pageParam: 1 })
     expect(calls).toEqual([
-      ['select', '*, profiles(username, avatar_url, country_code)'],
+      ['select', '*, profiles(username, avatar_url, country_code, country_uncertain)'],
       ['eq', 'city_id', 'new york'],
       ['eq', 'channel', 2],
       ['order', 'created_at', { ascending: false }],

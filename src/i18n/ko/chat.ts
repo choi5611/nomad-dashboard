@@ -34,6 +34,7 @@ export default {
   signalTag: 'Signal', // 장식용 꼬리표 (국기 옆)
   countryTooltip: '접속 국가 (IP 기준, 정확하지 않을 수 있음)',
   countryLabel: (country: string) => `접속 국가: ${country}`,
+  countryUncertain: '정확하지 않을 수 있어요', // 신고된 계정의 접속이 VPN·프록시 등이거나 기기 시간대 나라와 다를 때 국기 설명 뒤에
   signupCountry: (country: string) => `가입 국가: ${country}`,
   recordedFrom: (date: string) => ` (${date}부터 기록)`,
   countryChanges: (n: number) => `나라 바뀐 횟수 ${n}회`,

@@ -33,6 +33,7 @@ const chat: Dict['chat'] = {
   signalTag: 'Signal',
   countryTooltip: 'Connection country (by IP, may be inaccurate)',
   countryLabel: (country) => `Connected from: ${country}`,
+  countryUncertain: 'may be inaccurate',
   signupCountry: (country) => `Signed up in: ${country}`,
   recordedFrom: (date) => ` (recorded since ${date})`,
   countryChanges: (n) => (n === 1 ? 'Country changed once' : `Country changed ${n} times`),

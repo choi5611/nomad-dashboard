@@ -23,6 +23,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
   // 국가를 모르면 국기를 그리지 않는다 (예전엔 한국 국기, BUG-33)
   const countryCode = message.profiles?.country_code ?? ""
   const hasFlag = !!getFlagEmoji(countryCode)
+  const flagLabel = countryLabel(countryCode, message.profiles?.country_uncertain)
   const authorId = message.author_id
   // 탈퇴한 사람은 열 프로필이 없음
   const openProfile = () => { if (authorId) onProfileClick(authorId) }
@@ -45,7 +46,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
         <div className="flex items-center gap-1.5 mb-1">
           <div className="flex items-center gap-1 px-1.5 py-0.5 bg-cyan-500/10 border border-cyan-500/20 rounded text-[11px] group relative">
             {hasFlag && (
-              <span className="drop-shadow-sm" role="img" title={countryLabel(countryCode)} aria-label={countryLabel(countryCode)}>
+              <span className="drop-shadow-sm" role="img" title={flagLabel} aria-label={flagLabel}>
                 <CountryFlag code={countryCode} />
               </span>
             )}

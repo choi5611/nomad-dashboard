@@ -54,7 +54,7 @@ async function fetchCityMessages(cityId: string, channel: number, page: number) 
 
   const { data, error } = await supabase
     .from("messages")
-    .select("*, profiles(username, avatar_url, country_code)")
+    .select("*, profiles(username, avatar_url, country_code, country_uncertain)")
     .eq("city_id", cityId)
     .eq("channel", channel)
     .order("created_at", { ascending: false })
@@ -291,7 +291,8 @@ export function useCityChat(
     const senderProfile = {
       username: profile?.username || user.email?.split('@')[0] || getT().chat.unknownUser, // 화면용 (저장하지 않음)
       avatar_url: profile?.avatar_url || null,
-      country_code: profile?.country_code || null // 없으면 국기를 그리지 않는다 (예전엔 'KR')
+      country_code: profile?.country_code || null, // 없으면 국기를 그리지 않는다 (예전엔 'KR')
+      country_uncertain: profile?.country_uncertain
     }
     const optimisticMessage: CityMessage = {
       id: tempId,

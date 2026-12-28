@@ -307,6 +307,22 @@ describe('UserProfileModal', () => {
     expect(screen.getByText(/접속 국가: 태국/)).toHaveTextContent(`🇹🇭 접속 국가: 태국 · ${formatDate('2026-12-20T03:00:00Z')}부터`)
   })
 
+  it('C28 접속 국가: 서버가 확신하지 못하면(country_uncertain) 나라 뒤에 "정확하지 않을 수 있어요"', async () => {
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), country_code: 'CN', country_since: null, country_uncertain: true }, error: null }) : defaultRespond(table, calls)
+    const first = renderModal('a')
+    await screen.findByText('name-a')
+    expect(screen.getByText(/접속 국가/)).toHaveTextContent(/^🇨🇳 접속 국가: 중국 · 정확하지 않을 수 있어요$/)
+    first.unmount()
+
+    // 회귀: false면 예전 그대로
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('b'), country_code: 'CN', country_since: null, country_uncertain: false }, error: null }) : defaultRespond(table, calls)
+    renderModal('b')
+    await screen.findByText('name-b')
+    expect(screen.getByText(/접속 국가/)).toHaveTextContent(/^🇨🇳 접속 국가: 중국$/)
+  })
+
   it('접속 국가 엣지: 시작 시각이 없으면 날짜 없이, 나라를 모르면 줄 자체가 없음', async () => {
     h.respond = (table, calls) =>
       table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), country_code: 'JP', country_since: null }, error: null }) : defaultRespond(table, calls)
@@ -349,7 +365,7 @@ describe('UserProfileModal', () => {
       await screen.findByText('name-a')
       const cols = String(fetchesOf('profiles')[0].calls.find(([m]) => m === 'select')![1][0])
       expect(cols).not.toMatch(/\*|is_stealth_mode|is_private_log|username_updated_at|updated_at/)
-      for (const c of ['username', 'avatar_url', 'xp', 'badges', 'created_at', 'country_code', 'country_since', 'signup_country', 'country_changes']) {
+      for (const c of ['username', 'avatar_url', 'xp', 'badges', 'created_at', 'country_code', 'country_since', 'signup_country', 'country_changes', 'country_uncertain']) {
         expect(cols.split(/,\s*/)).toContain(c)
       }
     })

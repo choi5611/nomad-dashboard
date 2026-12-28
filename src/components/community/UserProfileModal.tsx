@@ -110,7 +110,7 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
                 {/* 국기는 서버가 요청 IP로 정한 접속 국가 (refresh_my_country) */}
                 {profile?.country_code && (
                   <p className="mt-1 text-[11px] text-white/60">
-                    <span aria-hidden="true"><CountryFlag code={profile.country_code} /></span> {countryLabel(profile.country_code)}
+                    <span aria-hidden="true"><CountryFlag code={profile.country_code} /></span> {countryLabel(profile.country_code, profile.country_uncertain)}
                     {profile.country_since && ` · ${t.social.countrySince(formatDate(profile.country_since))}`}
                   </p>
                 )}

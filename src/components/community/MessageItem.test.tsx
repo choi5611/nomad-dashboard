@@ -198,6 +198,15 @@ describe('말풍선 표시', () => {
     expect(screen.getAllByRole('img', { name: /접속 국가/ })).toHaveLength(2)
   })
 
+  it('C28 도시 채팅 국기: 서버가 접속 국가를 확신하지 못하면(country_uncertain) 설명 뒤에 "정확하지 않을 수 있어요", false면 예전 그대로', () => {
+    render(<CityMessageItem message={city({ author_id: 'u2', profiles: { username: 'kim', avatar_url: null, country_code: 'TH', country_uncertain: true } })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(screen.getByRole('img', { name: '접속 국가: 태국 · 정확하지 않을 수 있어요' })).toHaveAttribute('title', '접속 국가: 태국 · 정확하지 않을 수 있어요')
+    render(<CityMessageItem message={city({ id: 'c3', author_id: 'u3', profiles: { username: 'lee', avatar_url: null, country_code: 'JP', country_uncertain: false } })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
+    expect(screen.getByRole('img', { name: '접속 국가: 일본' })).toHaveAttribute('title', '접속 국가: 일본')
+    // 어디에도 "VPN" 같은 말은 없음
+    expect(document.body.textContent + Array.from(document.querySelectorAll('[title]'), (e) => e.getAttribute('title')).join()).not.toMatch(/vpn|proxy|프록시/i)
+  })
+
   it('도시 채팅: 이름·사진을 누르면 보낸 사람 프로필, 삭제는 메시지 id로', () => {
     const onProfileClick = vi.fn()
     const onDelete = vi.fn()
