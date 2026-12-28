@@ -16,6 +16,7 @@ const common: Dict['common'] = {
   block: 'Block',
   unblock: 'Unblock',
   more: 'More',
+  less: 'Show less',
   back: 'Back',
 }
 export default common

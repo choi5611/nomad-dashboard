@@ -8,6 +8,8 @@ import { dayBreakLabel } from "@/utils/chatDate"
 import CityMessageItem from "./CityMessageItem"
 import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
+import ChatTextarea from "./ChatTextarea"
+import { tidyMessage } from "@/utils/sanitize"
 import type { CityMessage } from "@/types/city-chat"
 
 interface CityChatProps {
@@ -70,7 +72,7 @@ export default function CityChat({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const content = inputValue.trim()
+    const content = tidyMessage(inputValue)
     // 오프라인이면 보내지 않고 쓰던 글을 그대로 둔다 (보내면 실패하고 입력칸만 비워짐)
     if (!content || !isOnline) return
     setInputValue("")
@@ -163,21 +165,20 @@ export default function CityChat({
           </button>
         ) : (
           <form onSubmit={handleSubmit} className="relative">
-            <input
-              type="text"
+            <ChatTextarea
               aria-label={t.chat.messageInput}
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
+              onChange={setInputValue}
               maxLength={1000}
               placeholder={t.chat.placeholder}
-              className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all font-mono text-sm leading-none"
+              className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all font-mono text-sm leading-snug"
             />
             <button
               aria-label={t.chat.sendMessage}
               type="submit"
               disabled={!inputValue.trim() || !isOnline}
               title={isOnline ? undefined : t.chat.offlineCantSend}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
+              className="absolute right-2 bottom-1.5 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
             >
               <Send className="w-5 h-5" />
             </button>

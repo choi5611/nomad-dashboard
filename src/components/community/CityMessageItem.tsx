@@ -3,6 +3,7 @@ import { Flag } from "lucide-react"
 import type { CityMessage } from "@/types/city-chat"
 import { getFlagEmoji, countryLabel } from "@/types/city-chat"
 import DeletableBubble from "./DeletableBubble"
+import MessageText from "./MessageText"
 import CountryFlag from "@/components/common/CountryFlag"
 import { avatarSrc } from "@/utils/media"
 import { ReportButton } from "./ReportDialog"
@@ -86,7 +87,7 @@ export default memo(function CityMessageItem({ message, isOwn, onProfileClick, o
               ? 'bg-cyan-500/20 text-cyan-50 border border-cyan-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border border-white/10 rounded-tl-none'
           }`}>
-            {message.deleted_at ? <span className="italic text-white/60">{t.chat.deleted}</span> : message.content}
+            {message.deleted_at ? <span className="italic text-white/60">{t.chat.deleted}</span> : <MessageText text={message.content} />}
           </div>
         </DeletableBubble>
       </div>

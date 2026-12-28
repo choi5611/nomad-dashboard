@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sanitizeSearchQuery, sanitizeHashtag, escapeLikePattern } from './sanitize'
+import { sanitizeSearchQuery, sanitizeHashtag, escapeLikePattern, tidyMessage } from './sanitize'
 
 describe('sanitize utilities', () => {
   describe('sanitizeSearchQuery', () => {
@@ -50,5 +50,22 @@ describe('sanitize utilities', () => {
       expect(escapeLikePattern('a*b')).toBe('a_b')
       expect(escapeLikePattern('')).toBe('')
     })
+  })
+})
+
+describe('tidyMessage (보낼 채팅 메시지, D-05)', () => {
+  it('앞뒤 공백을 빼고, 줄바꿈과 빈 줄 하나는 그대로', () => {
+    expect(tidyMessage('  안녕\n반가워 \n')).toBe('안녕\n반가워')
+    expect(tidyMessage('a\n\nb')).toBe('a\n\nb')
+  })
+
+  it('막혀야 함: 빈 줄이 여러 개면(공백만 있는 줄 포함) 하나로', () => {
+    expect(tidyMessage('a\n\n\nb')).toBe('a\n\nb')
+    expect(tidyMessage('a' + '\n'.repeat(300) + 'b')).toBe('a\n\nb')
+    expect(tidyMessage('a\n  \n \t\n\nb\n\n\n\nc')).toBe('a\n\nb\n\nc')
+  })
+
+  it('엣지: 줄바꿈·공백만 있으면 빈 글자 (보내지 않음)', () => {
+    expect(tidyMessage('\n \n\n ')).toBe('')
   })
 })

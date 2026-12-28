@@ -15,5 +15,6 @@ export default {
   block: '차단',
   unblock: '차단 해제',
   more: '더 보기',
+  less: '접기',
   back: '뒤로',
 }

@@ -14,6 +14,13 @@ export function sanitizeSearchQuery(query: string): string {
 }
 
 /**
+ * 보낼 채팅 메시지: 앞뒤 공백을 빼고 빈 줄은 한 줄까지만 (줄바꿈만 잔뜩 넣어 화면을 밀어내지 않게, todo2 D-05)
+ */
+export function tidyMessage(text: string): string {
+  return text.trim().replace(/\n\s*\n(\s*\n)+/g, '\n\n')
+}
+
+/**
  * 해시태그를 안전하게 처리
  */
 export function sanitizeHashtag(hashtag: string): string {

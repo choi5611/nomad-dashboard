@@ -164,8 +164,8 @@ describe('말풍선 표시', () => {
     const long = 'https://example.com/' + 'a'.repeat(300)
     render(<MessageItem message={dm({ content: long })} isOwn={false} isThemeAmber={false} onDelete={vi.fn()} />)
     render(<CityMessageItem message={city({ content: long + '-city' })} isOwn={false} onProfileClick={vi.fn()} onDelete={vi.fn()} />)
-    expect(screen.getByText(long)).toHaveClass('[overflow-wrap:anywhere]')
-    expect(screen.getByText(long + '-city')).toHaveClass('[overflow-wrap:anywhere]')
+    expect(screen.getByText(long).closest('div')).toHaveClass('[overflow-wrap:anywhere]')
+    expect(screen.getByText(long + '-city').closest('div')).toHaveClass('[overflow-wrap:anywhere]')
   })
 
   it('막혀야 함: 보내는 중인 내 메시지는 지울 수 없고(아직 서버 id 없음) "보내는 중…"', () => {

@@ -52,3 +52,16 @@ describe('MessageInput 라운지 안내 문구 (D-01)', () => {
     expect(screen.getByPlaceholderText('고독한 항해사(으)로 메시지 보내기…')).toBeInTheDocument()
   })
 })
+
+describe('MessageInput 여러 줄 (D-05)', () => {
+  it('Shift+Enter로 줄을 바꾸고 Enter로 보냄, 빈 줄 여러 개는 하나로', () => {
+    const onSend = vi.fn(async () => true)
+    render(<MessageInput chat={chat} anonNickname="" onSend={onSend} />)
+    const box = screen.getByRole('textbox', { name: '메시지' })
+    fireEvent.change(box, { target: { value: '첫 줄\n\n\n\n둘째 줄' } })
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+    expect(onSend).not.toHaveBeenCalled()
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(onSend).toHaveBeenCalledWith('첫 줄\n\n둘째 줄')
+  })
+})

@@ -2,6 +2,8 @@ import { useState } from "react"
 import { Send } from "lucide-react"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { useT } from "@/store/useLocale"
+import { tidyMessage } from "@/utils/sanitize"
+import ChatTextarea from "./ChatTextarea"
 import type { ChatInfo } from "@/types/message"
 
 interface MessageInputProps {
@@ -19,7 +21,7 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const content = inputValue.trim()
+    const content = tidyMessage(inputValue)
     // 오프라인이면 보내지 않고 쓰던 글을 그대로 둔다 (보내면 실패하고 입력칸만 비워짐)
     if (!content || !isOnline) return
     setInputValue("")
@@ -30,10 +32,10 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
   return (
     <div className="p-4 border-t border-white/10 bg-black/40 relative z-20">
       <form onSubmit={handleSubmit} className="relative">
-        <input
-          type="text"
+        <ChatTextarea
+          aria-label={t.chat.messageInput}
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={setInputValue}
           maxLength={1000}
           placeholder={chat.type === 'open' && anonNickname ? t.chat.anonPlaceholder(anonNickname) : t.chat.placeholder}
           autoFocus
@@ -46,7 +48,7 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
           type="submit"
           disabled={!inputValue.trim() || !isOnline}
           title={isOnline ? undefined : t.chat.offlineCantSend}
-          className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 disabled:opacity-20 transition-all ${
+          className={`absolute right-2 bottom-1.5 p-2 disabled:opacity-20 transition-all ${
             isThemeAmber ? 'text-amber-500 hover:text-amber-400' : 'text-indigo-400 hover:text-indigo-300'
           }`}
         >

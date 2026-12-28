@@ -24,11 +24,16 @@ test('도시 채팅과 라운지 메시지가 다른 사람에게 실시간으�
   }
 
   // 도시 채팅: 둘 다 서울 채팅을 보고 있을 때 A가 보낸 것이 B에게 바로
+  // 두 줄: Shift+Enter로 줄을 바꾸고 Enter로 보냄 (데스크톱, D-05)
   const cityMsg = `서울 채팅 ${Date.now()}`
-  await a.getByPlaceholder('메시지를 입력하세요').fill(cityMsg)
-  await a.getByRole('button', { name: '메시지 전송' }).click()
-  await expect(a.getByText(cityMsg, { exact: true })).toBeVisible()
-  await expect(b.getByText(cityMsg, { exact: true })).toBeVisible()
+  const cityInput = a.getByPlaceholder('메시지를 입력하세요')
+  await cityInput.fill(cityMsg)
+  await cityInput.press('Shift+Enter')
+  await cityInput.pressSequentially('둘째 줄')
+  await cityInput.press('Enter')
+  await expect(cityInput).toHaveValue('')
+  await expect(a.getByText(`${cityMsg}\n둘째 줄`, { exact: true })).toBeVisible()
+  await expect(b.getByText(`${cityMsg}\n둘째 줄`, { exact: true })).toBeVisible()
 
   // 라운지: A가 만들고, B가 목록에서 찾아 들어와 보낸 익명 메시지가 A에게 바로
   const lounge = `e2e${Date.now() % 100000}`

@@ -2,6 +2,7 @@ import { memo } from "react"
 import { Flag, LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
 import DeletableBubble from "./DeletableBubble"
+import MessageText from "./MessageText"
 import { isAllowedAvatarUrl } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
 import { ReportButton } from "./ReportDialog"
@@ -83,7 +84,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
                 : 'bg-gradient-to-br from-indigo-500/20 to-blue-600/20 text-indigo-50 border-indigo-500/30 rounded-tr-none'
               : 'bg-white/5 text-white/90 border-white/10 rounded-tl-none'
           }`}>
-            {message.deleted_at ? <span className="italic text-white/60">{t.chat.deleted}</span> : message.content}
+            {message.deleted_at ? <span className="italic text-white/60">{t.chat.deleted}</span> : <MessageText text={message.content} />}
           </div>
         </DeletableBubble>
         <span className="text-[11px] text-white/50 font-mono mt-1 px-1">
