@@ -18,6 +18,17 @@ export default {
   legalPrefix: '계속하면 ',
   legalJoin: '과 ',
   legalSuffix: '에 동의하는 것으로 봐요.',
+  // 가입 뒤 온보딩 창 (OnboardingDialog, D-47·D-59). terms의 {terms}·{privacy} 자리에 새 탭 링크가 들어감
+  onboarding: {
+    title: '환영해요, 여행자님!',
+    description: '시작하기 전에 닉네임을 정하고 두 가지만 확인해 주세요.',
+    nicknameNote: '닉네임을 바꾸면 30일 동안 다시 바꿀 수 없어요.',
+    photoOptional: '(선택)',
+    photoLater: '나중에 설정에서도 바꿀 수 있어요.',
+    terms: '{terms}과 {privacy}에 동의합니다 (필수)',
+    age: '만 14세 이상입니다 (필수)',
+    start: '시작하기',
+  },
   forgotPassword: '비밀번호를 잊으셨나요?',
   noAccount: '아직 계정이 없으신가요?',
   haveAccount: '이미 계정이 있으신가요?',

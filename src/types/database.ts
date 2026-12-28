@@ -521,6 +521,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          age_confirmed_at: string | null
           avatar_url: string | null
           badges: Json | null
           bio: string | null
@@ -533,6 +534,7 @@ export type Database = {
           is_stealth_mode: boolean | null
           is_test: boolean
           locale: string | null
+          onboarded_at: string | null
           signup_country: string | null
           terms_accepted_at: string | null
           terms_version: string | null
@@ -543,6 +545,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          age_confirmed_at?: string | null
           avatar_url?: string | null
           badges?: Json | null
           bio?: string | null
@@ -555,6 +558,7 @@ export type Database = {
           is_stealth_mode?: boolean | null
           is_test?: boolean
           locale?: string | null
+          onboarded_at?: string | null
           signup_country?: string | null
           terms_accepted_at?: string | null
           terms_version?: string | null
@@ -564,6 +568,7 @@ export type Database = {
           xp?: number | null
         }
         Update: {
+          age_confirmed_at?: string | null
           avatar_url?: string | null
           badges?: Json | null
           bio?: string | null
@@ -576,6 +581,7 @@ export type Database = {
           is_stealth_mode?: boolean | null
           is_test?: boolean
           locale?: string | null
+          onboarded_at?: string | null
           signup_country?: string | null
           terms_accepted_at?: string | null
           terms_version?: string | null
@@ -793,6 +799,7 @@ export type Database = {
           score: number
         }[]
       }
+      complete_onboarding: { Args: { p_username: string }; Returns: undefined }
       create_chat_room: {
         Args: {
           p_description: string
@@ -813,6 +820,7 @@ export type Database = {
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {
+          age_confirmed_at: string | null
           avatar_url: string | null
           badges: Json | null
           bio: string | null
@@ -825,6 +833,7 @@ export type Database = {
           is_stealth_mode: boolean | null
           is_test: boolean
           locale: string | null
+          onboarded_at: string | null
           signup_country: string | null
           terms_accepted_at: string | null
           terms_version: string | null

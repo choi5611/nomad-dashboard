@@ -14,9 +14,11 @@ export async function resetLocalDb() {
     if (e) throw e
   }
   for (const u of Object.values(USERS)) {
-    const { data: created, error: e } = await admin.auth.admin.createUser({ email: u.email, password: PASSWORD, email_confirm: true })
+    // 닉네임은 가입 때 넘긴다: 가입 뒤 update로 바꾸면 '30일에 한 번' 기록이 남아 onboarding.e2e.ts의 닉네임 변경이 막힘
+    const { data: created, error: e } = await admin.auth.admin.createUser({ email: u.email, password: PASSWORD, email_confirm: true, user_metadata: { username: u.username } })
     if (e) throw e
-    const { error: pe } = await admin.from('profiles').update({ username: u.username }).eq('id', created.user.id)
+    // 온보딩(가입 뒤 닉네임·동의 창)을 마친 계정으로: 다른 흐름이 그 창에 막히지 않게. 온보딩 자체는 onboarding.e2e.ts가 다시 비움
+    const { error: pe } = await admin.from('profiles').update({ onboarded_at: new Date().toISOString() }).eq('id', created.user.id)
     if (pe) throw pe
   }
 

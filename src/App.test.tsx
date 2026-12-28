@@ -384,3 +384,20 @@ describe('App 다시 그리기 (PERF-11)', () => {
     expect(h.appRenders - before).toBeGreaterThan(0)
   })
 })
+
+describe('App 가입 뒤 온보딩 (D-47·D-59)', () => {
+  it('로그인했고 온보딩 전이면 닫을 수 없는 온보딩 창, 마친 프로필을 다시 읽으면 사라진다 (앱 전체는 다시 그리지 않음)', () => {
+    act(() => h.onAuth!('SIGNED_IN', session('A')))
+    const before = h.appRenders
+    act(() => useAuth.setState({ profile: { id: 'A', username: 'a_user', avatar_url: null, onboarded_at: null } as never, loading: false }))
+    expect(screen.getByRole('dialog', { name: '환영해요, 여행자님!' })).toBeInTheDocument()
+    act(() => useAuth.setState({ profile: { id: 'A', username: 'a_user', avatar_url: null, onboarded_at: '2026-12-28T00:00:00Z' } as never }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.appRenders - before).toBe(0)
+  })
+
+  it('막혀야 함: 로그아웃 상태에선 띄우지 않는다', () => {
+    act(() => useAuth.setState({ profile: { id: 'A', username: 'a_user', onboarded_at: null } as never }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})

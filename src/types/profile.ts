@@ -15,6 +15,7 @@ export interface Profile {
   is_stealth_mode: boolean | null
   is_private_log: boolean | null
   locale?: string | null // 화면 언어 (D-56): ko·en, null이면 브라우저·기기 언어. 본인 프로필(get_my_profile)에만 있음
+  onboarded_at?: string | null // 가입 뒤 온보딩(닉네임·약관 동의·만 14세 확인)을 마친 때, null이면 아직. 본인 프로필에만 있음
   created_at?: string
   updated_at?: string | null
 }

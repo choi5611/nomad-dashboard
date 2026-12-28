@@ -5,6 +5,7 @@ import CommunitySidebar from "@/components/community/CommunitySidebar"
 import ChatSidebar from "@/components/community/ChatSidebar"
 import LoginModal from "@/components/auth/LoginModal"
 import NewPasswordModal from "@/components/auth/NewPasswordModal"
+import OnboardingDialog from "@/components/auth/OnboardingDialog"
 import SettingsSidebar from "@/components/dashboard/SettingsSidebar"
 import { supabase } from "@/lib/supabase"
 import { isAuthImplicitGrantRedirectError } from "@supabase/supabase-js"
@@ -168,6 +169,8 @@ function App() {
       <ChatSidebar />
       <LoginModal isOpen={isLoginModalOpen} onClose={closeLoginModal} />
       {isRecovering && <NewPasswordModal onClose={() => setRecovering(false)} />}
+      {/* 로그인했는데 온보딩(닉네임·약관 동의·만 14세 확인) 전이면 닫을 수 없는 창 (스스로 판단) */}
+      <OnboardingDialog />
       <SettingsSidebar />
       {isMobile && <MobileNav />}
       {/* 알림 영역은 늘 두고 글만 바꿔야 스크린리더가 읽음 */}

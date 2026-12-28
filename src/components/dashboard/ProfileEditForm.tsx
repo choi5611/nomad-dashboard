@@ -20,11 +20,8 @@ export default function ProfileEditForm({
   onSignOut
 }: ProfileEditFormProps) {
   const t = useT()
-  // maxLength로 자르면 붙여 넣은 긴 닉네임이 안내 없이 잘려서, 자르지 않고 글자 수와 이유를 보여 준다
   const name = normalizeUsername(username)
   const valid = isValidUsername(name)
-  const length = [...name].length // 서버처럼 코드 포인트로 셈 (한자 확장 𠀀은 UTF-16 두 칸이어도 한 글자)
-  const over = length - USERNAME_MAX
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -33,27 +30,7 @@ export default function ProfileEditForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-2">
-        <label htmlFor="profile-username" className="text-sm font-medium text-white/60 ml-1">{t.settings.nickname}</label>
-        <input
-          id="profile-username"
-          type="text"
-          value={username}
-          onChange={(e) => onUsernameChange(e.target.value)}
-          placeholder={t.settings.nicknamePlaceholder}
-          aria-invalid={!!name && !valid}
-          aria-describedby="profile-username-hint"
-          className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
-        />
-        <div className="flex justify-between gap-3 px-1 text-xs">
-          <p id="profile-username-hint" aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/60"}>
-            {over > 0 ? t.settings.nicknameTooLong(USERNAME_MAX, over) : t.settings.nicknameRule}
-          </p>
-          <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/60"}`}>
-            {length}/{USERNAME_MAX}
-          </span>
-        </div>
-      </div>
+      <NicknameField id="profile-username" value={username} onChange={onUsernameChange} />
 
       <div className="pt-2 space-y-3">
         <button
@@ -81,5 +58,39 @@ export default function ProfileEditForm({
         </button>
       </div>
     </form>
+  )
+}
+
+// 닉네임 입력칸·규칙 안내·글자 수 (설정과 가입 뒤 온보딩 창이 같이 씀)
+export function NicknameField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  const t = useT()
+  // maxLength로 자르면 붙여 넣은 긴 닉네임이 안내 없이 잘려서, 자르지 않고 글자 수와 이유를 보여 준다
+  const name = normalizeUsername(value)
+  const valid = isValidUsername(name)
+  const length = [...name].length // 서버처럼 코드 포인트로 셈 (한자 확장 𠀀은 UTF-16 두 칸이어도 한 글자)
+  const over = length - USERNAME_MAX
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor={id} className="text-sm font-medium text-white/60 ml-1">{t.settings.nickname}</label>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t.settings.nicknamePlaceholder}
+        aria-invalid={!!name && !valid}
+        aria-describedby={`${id}-hint`}
+        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 aria-[invalid=true]:border-red-500/50 transition-all font-medium"
+      />
+      <div className="flex justify-between gap-3 px-1 text-xs">
+        <p id={`${id}-hint`} aria-live="polite" className={name && !valid ? "text-red-400" : "text-white/60"}>
+          {over > 0 ? t.settings.nicknameTooLong(USERNAME_MAX, over) : t.settings.nicknameRule}
+        </p>
+        <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/60"}`}>
+          {length}/{USERNAME_MAX}
+        </span>
+      </div>
+    </div>
   )
 }
