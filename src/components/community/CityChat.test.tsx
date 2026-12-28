@@ -16,7 +16,7 @@ const msg = (id: string, author: string, created_at: string): CityMessage => ({
 
 function renderChat(patch: Partial<Parameters<typeof CityChat>[0]> = {}) {
   const props = {
-    cityName: 'Seoul', messages: [] as CityMessage[], onlineCount: 1, isReconnecting: false, userId: 'me', onSendMessage: vi.fn(async () => true),
+    cityName: 'Seoul', messages: [] as CityMessage[], onlineCount: 1, channel: 1, channels: [{ n: 1, count: 1, full: false }], onSwitchChannel: vi.fn(), isReconnecting: false, userId: 'me', onSendMessage: vi.fn(async () => true),
     onProfileClick: vi.fn(), disabled: false, loading: false, hasNextPage: false, isFetchingNextPage: false, onFetchNextPage: vi.fn(),
     onDeleteMessage: vi.fn(), ...patch,
   }
@@ -39,6 +39,34 @@ describe('CityChat', () => {
     renderChat({ onlineCount: null })
     expect(screen.getByText('Seoul')).toBeInTheDocument()
     expect(screen.queryByText(/접속 중/)).toBeNull()
+  })
+
+  it('채널이 하나(평소)면 채널 고르기를 보이지 않는다', () => {
+    renderChat()
+    expect(screen.queryByRole('combobox', { name: '채널' })).toBeNull()
+  })
+
+  it('붐벼서 채널이 둘 이상이면 고르기를 보이고, 정원이 찬 채널은 못 고르고, 고르면 그 채널로 옮긴다', async () => {
+    const { props } = renderChat({
+      channel: 2,
+      onlineCount: 12,
+      channels: [{ n: 1, count: 200, full: true }, { n: 2, count: 12, full: false }, { n: 3, count: 4, full: false }],
+    })
+    const select = screen.getByRole('combobox', { name: '채널' })
+    expect(select).toHaveValue('2')
+    expect(screen.getByText('Seoul • 12명 접속 중')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '채널 1 · 200명 (가득 참)' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: '채널 3 · 4명' })).toBeEnabled()
+    await userEvent.selectOptions(select, '3')
+    expect(props.onSwitchChannel).toHaveBeenCalledWith(3)
+  })
+
+  it('영어 화면에서도 채널 이름이 영어로', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    renderChat({ channels: [{ n: 1, count: 3, full: false }, { n: 2, count: 200, full: true }] })
+    expect(screen.getByRole('combobox', { name: 'Channel' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Channel 2 · 200 (full)' })).toBeDisabled()
+    await act(() => useLocale.getState().setLocale('ko'))
   })
 
   it('로그인 전에는 꺼진 입력창 대신 로그인 버튼 → 누르면 로그인 창 (UX-12)', () => {

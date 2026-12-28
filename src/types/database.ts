@@ -381,6 +381,7 @@ export type Database = {
       messages: {
         Row: {
           author_id: string | null
+          channel: number
           city_id: string
           content: string
           created_at: string
@@ -390,6 +391,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           author_id?: string | null
+          channel?: number
           city_id: string
           content: string
           created_at?: string
@@ -398,6 +400,7 @@ export type Database = {
         }
         Update: {
           author_id?: string | null
+          channel?: number
           city_id?: string
           content?: string
           created_at?: string

@@ -87,7 +87,7 @@ const cases: Case[] = [
       const onSendMessage = vi.fn()
       return {
         el: (
-          <CityChat cityName="Seoul" messages={[]} onlineCount={1} isReconnecting={false} userId="me" onSendMessage={onSendMessage}
+          <CityChat cityName="Seoul" messages={[]} onlineCount={1} channel={1} channels={[{ n: 1, count: 1, full: false }]} onSwitchChannel={vi.fn()} isReconnecting={false} userId="me" onSendMessage={onSendMessage}
             onProfileClick={vi.fn()} disabled={false} loading={false} hasNextPage={false} isFetchingNextPage={false}
             onFetchNextPage={vi.fn()} onDeleteMessage={vi.fn()} />
         ),

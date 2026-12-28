@@ -10,6 +10,9 @@ export default {
 
   // 메시지 목록·입력
   cityOnline: (city: string, n: number) => `${city} • ${n}명 접속 중`,
+  // 붐비는 도시만 채널이 둘 이상 (useCityChat CHANNEL_CAP)
+  channel: '채널',
+  channelOption: (n: number, count: number, full: boolean) => `채널 ${n} · ${count}명${full ? ' (가득 참)' : ''}`,
   reconnecting: '연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요',
   loadingMessages: '메시지를 불러오는 중…',
   loadingOlder: '이전 메시지를 불러오는 중…',

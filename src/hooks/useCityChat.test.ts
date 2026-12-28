@@ -2,6 +2,7 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import type { CityMessage } from '@/types/city-chat'
+import type { Profile } from '@/types/profile'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { useCityChat } from './useCityChat'
@@ -27,8 +28,8 @@ const h = vi.hoisted(() => ({
   profile: null as null | Promise<{ data: unknown; error: null }>,
   profileCalls: 0,
   hasNextPage: false,
-  // 떠날 때 캐시 페이지 정리 (queryKey, updater)
-  setQueryData: vi.fn(),
+  // 떠날 때 캐시 페이지 정리 ({ queryKey }, updater) — 그 도시의 모든 채널
+  setQueriesData: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -73,7 +74,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@tanstack/react-query', () => ({
   // fetchQuery는 캐시 없이 바로 queryFn (캐시 동작은 messageSenders.test.ts)
   useQueryClient: () =>
-    Object.assign(h.client, { invalidateQueries: h.invalidate, setQueryData: h.setQueryData, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
+    Object.assign(h.client, { invalidateQueries: h.invalidate, setQueriesData: h.setQueriesData, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
   useInfiniteQuery: (options: Record<string, unknown>) => (h.queryOptions = options, {
     data: h.history,
     fetchNextPage: vi.fn(),
@@ -451,7 +452,7 @@ describe('useCityChat 오래 켜 둔 채팅 (PERF-10)', () => {
     vi.useFakeTimers()
     h.handlers = {}
     h.hasNextPage = true
-    h.setQueryData.mockClear()
+    h.setQueriesData.mockClear()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -506,8 +507,8 @@ describe('useCityChat 오래 켜 둔 채팅 (PERF-10)', () => {
     h.history = { pages: [[]] }
     const { rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
     rerender({ city: 'Busan' })
-    expect(h.setQueryData).toHaveBeenCalledWith(['cityMessages', 'seoul'], expect.any(Function))
-    const trim = h.setQueryData.mock.calls[0][1]
+    expect(h.setQueriesData).toHaveBeenCalledWith({ queryKey: ['cityMessages', 'seoul'] }, expect.any(Function))
+    const trim = h.setQueriesData.mock.calls[0][1]
     expect(trim({ pages: [['a'], ['b'], ['c']], pageParams: [0, 1, 2] })).toEqual({ pages: [['a']], pageParams: [0] })
     const one = { pages: [['a']], pageParams: [0] }
     expect(trim(one)).toBe(one)
@@ -543,5 +544,201 @@ describe('useCityChat 접속자 수', () => {
     rerender({ city: 'Busan' })
     expect(result.current.onlineCount).toBeNull()
     ch.presenceState = original
+  })
+})
+
+describe('useCityChat 채널 (붐비는 도시, todo C29 3단계)', () => {
+  type Ch = { presenceState: () => object; track: ReturnType<typeof vi.fn> }
+  const ch = () => h.channel as unknown as Ch
+  let original: () => object
+  // n명이 그 채널에 있는 프레즌스 (channel 없는 앱·옛 웹은 1번)
+  const people = (n: number, channel?: unknown, tag = `c${String(channel)}`) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [`${tag}-${i}`, channel === undefined ? [{}] : [{ channel }]]))
+  const sync = (state: object) => {
+    ch().presenceState = () => state
+    act(() => (h.handlers.sync as unknown as () => void)())
+  }
+  const status = async (s: string) => {
+    await act(async () => {
+      await h.subscribeCbs.at(-1)!(s)
+    })
+  }
+  const trackedChannels = () => ch().track.mock.calls.map((c) => (c[0] as { channel: number }).channel)
+
+  beforeEach(() => {
+    h.history = { pages: [] }
+    h.handlers = {}
+    h.subscribeCbs = []
+    h.insertResult = null
+    original = ch().presenceState
+    ch().track.mockClear()
+  })
+  afterEach(() => {
+    ch().presenceState = original
+    vi.useRealTimers()
+  })
+
+  it('평소(정원 미만)에는 1번 채널 하나: 채널을 보이지 않고, 1번 기록을 받고, 1번으로 접속을 알린다', async () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    expect(result.current.channel).toBe(1)
+    await status('SUBSCRIBED')
+    expect(ch().track).not.toHaveBeenCalled() // 첫 sync에서 채널을 정한 뒤에 알린다
+    sync({ ...people(150, 1), ...people(49) })
+    expect(result.current.channel).toBe(1)
+    expect(result.current.channels).toEqual([{ n: 1, count: 199, full: false }])
+    expect(result.current.onlineCount).toBe(199)
+    expect(trackedChannels()).toEqual([1])
+    expect(h.queryOptions.queryKey).toEqual(['cityMessages', 'seoul', 1])
+  })
+
+  it('1번이 정원(200명)이면 2번, 1·2번이 차면 3번으로 들어가고 그 채널 기록을 받는다 (앱처럼 채널 없는 접속자도 1번으로 셈)', () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync({ ...people(120, 1), ...people(80) })
+    expect(result.current.channel).toBe(2)
+    expect(trackedChannels()).toEqual([2])
+    expect(h.queryOptions.queryKey).toEqual(['cityMessages', 'seoul', 2])
+    expect(result.current.channels).toEqual([
+      { n: 1, count: 200, full: true },
+      { n: 2, count: 0, full: false },
+    ])
+    expect(result.current.onlineCount).toBe(0)
+
+    const { result: next } = renderHook(() => useCityChat('Busan', me, null))
+    sync({ ...people(200, 1), ...people(200, 2), ...people(3, 4) })
+    expect(next.current.channel).toBe(3)
+    expect(next.current.channels.map((c) => c.n)).toEqual([1, 2, 3, 4])
+  })
+
+  it('엣지: 정원보다 한 명 적으면 그 채널로 (경계 199)', () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync(people(199, 1))
+    expect(result.current.channel).toBe(1)
+  })
+
+  it('막혀야 함: 프레즌스의 이상한 채널 값(문자·범위 밖·소수)은 1번으로 센다', () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync({ ...people(1, 'x'), ...people(1, 999), ...people(1, 2.5), ...people(1, 0), ...people(1, 3) })
+    expect(result.current.channels).toEqual([
+      { n: 1, count: 4, full: false },
+      { n: 3, count: 1, full: false },
+    ])
+  })
+
+  it('들어온 뒤의 sync는 채널을 다시 정하지 않고, 다시 붙으면 정한 채널로 다시 알린다', async () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync(people(3, 1))
+    sync(people(250, 1)) // 내가 들어온 뒤 1번이 붐벼도 그대로
+    expect(result.current.channel).toBe(1)
+    ch().track.mockClear()
+    await status('SUBSCRIBED') // 끊겼다 다시 붙음
+    expect(trackedChannels()).toEqual([1])
+  })
+
+  it('스텔스면 채널은 정하지만 접속을 알리지 않는다', () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, { is_stealth_mode: true } as Profile))
+    sync(people(200, 1))
+    expect(result.current.channel).toBe(2)
+    expect(ch().track).not.toHaveBeenCalled()
+  })
+
+  it('실시간은 내 채널 것만 (채널 없는 메시지는 1번), 보내는 메시지는 내 채널로', async () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync(people(200, 1))
+    const row = (id: string, channel?: number) => ({ id, author_id: 'other', city_id: 'seoul', content: id, created_at: '2026-12-28T00:00:00.000Z', ...(channel ? { channel } : {}) })
+    await act(async () => {
+      await h.handlers.INSERT({ new: row('one', 1) })
+      await h.handlers.INSERT({ new: row('app') })
+      await h.handlers.INSERT({ new: row('two', 2) })
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(result.current.messages.map((m) => m.id)).toEqual(['two'])
+
+    await act(async () => {
+      await result.current.handleSendMessage('안녕')
+    })
+    expect(result.current.messages.at(-1)).toMatchObject({ content: '안녕', channel: 2 })
+  })
+
+  it('막혀야 함: 보낸 사람 프로필을 기다리는 사이 채널을 옮기면 옛 채널 메시지가 섞이지 않는다', async () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync({ ...people(200, 1), ...people(1, 2) })
+    let respond!: (v: { data: unknown; error: null }) => void
+    h.profile = new Promise((r) => { respond = r })
+    let pending!: Promise<void>
+    act(() => {
+      pending = h.handlers.INSERT({ new: { id: 'late', author_id: 'other', city_id: 'seoul', content: 'x', created_at: '2026-12-28T00:00:00.000Z', channel: 2 } }) as Promise<void>
+    })
+    act(() => result.current.switchChannel(1))
+    await act(async () => {
+      respond({ data: { username: 'someone' }, error: null })
+      await pending
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    h.profile = null
+    expect(result.current.messages).toEqual([])
+  })
+
+  it('다른 채널로 옮기면 그 채널 기록을 받고, 그 채널로 다시 알리고, 옛 채널 실시간 메시지를 비운다', async () => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    await status('SUBSCRIBED')
+    sync({ ...people(200, 1), ...people(5, 3) })
+    expect(result.current.channel).toBe(2)
+    await act(async () => {
+      await h.handlers.INSERT({ new: { id: 'in-2', author_id: 'other', city_id: 'seoul', content: 'x', created_at: '2026-12-28T00:00:00.000Z', channel: 2 } })
+    })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(result.current.messages).toHaveLength(1)
+
+    act(() => result.current.switchChannel(3))
+    expect(result.current.channel).toBe(3)
+    expect(h.queryOptions.queryKey).toEqual(['cityMessages', 'seoul', 3])
+    expect(trackedChannels()).toEqual([2, 3])
+    expect(result.current.messages).toEqual([])
+  })
+
+  it('기록은 이 도시·내 채널 것만 최신순으로 받는다', async () => {
+    const calls: unknown[][] = []
+    const q: Record<string, (...a: unknown[]) => unknown> = {}
+    for (const m of ['select', 'eq', 'order']) q[m] = (...a: unknown[]) => (calls.push([m, ...a]), q)
+    q.range = async (...a: unknown[]) => (calls.push(['range', ...a]), { data: [], error: null })
+    renderHook(() => useCityChat('New York', me, null))
+    sync(people(200, 1))
+    vi.mocked(supabase.from).mockReturnValueOnce(q as never)
+    await (h.queryOptions.queryFn as (o: { pageParam: number }) => Promise<unknown>)({ pageParam: 1 })
+    expect(calls).toEqual([
+      ['select', '*, profiles(username, avatar_url, country_code)'],
+      ['eq', 'city_id', 'new york'],
+      ['eq', 'channel', 2],
+      ['order', 'created_at', { ascending: false }],
+      ['range', 30, 59],
+    ])
+  })
+
+  it('엣지: 같은 채널·범위 밖으로는 옮기지 않는다', () => {
+    const { result } = renderHook(() => useCityChat('Seoul', me, null))
+    sync(people(1, 1))
+    for (const n of [1, 0, 51]) act(() => result.current.switchChannel(n))
+    expect(result.current.channel).toBe(1)
+    expect(trackedChannels()).toEqual([1])
+  })
+
+  it('도시를 옮기면 그 도시에서 다시 정한다 (정하기 전에는 1번)', () => {
+    const { result, rerender } = renderHook(({ city }) => useCityChat(city, me, null), { initialProps: { city: 'Seoul' } })
+    sync(people(200, 1))
+    expect(result.current.channel).toBe(2)
+    rerender({ city: 'Busan' })
+    expect(result.current.channel).toBe(1)
+    expect(h.queryOptions.queryKey).toEqual(['cityMessages', 'busan', 1])
+    sync(people(2, 1))
+    expect(result.current.channel).toBe(1)
   })
 })

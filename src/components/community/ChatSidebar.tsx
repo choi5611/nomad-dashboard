@@ -47,6 +47,9 @@ export default function ChatSidebar() {
   const { 
     messages, 
     onlineCount, 
+    channel,
+    channels,
+    switchChannel,
     isReconnecting,
     handleSendMessage, 
     handleDeleteMessage,
@@ -141,10 +144,14 @@ export default function ChatSidebar() {
               />
             ) : activeTab === 'city' ? (
               <CityChat
-                key={selectedCity?.name}
+                // 도시·채널을 바꾸면 스크롤·새 메시지 표시를 새로
+                key={`${selectedCity?.name}:${channel}`}
                 cityName={selectedCity ? cityLabel(selectedCity) : ''}
                 messages={messages}
                 onlineCount={onlineCount}
+                channel={channel}
+                channels={channels}
+                onSwitchChannel={switchChannel}
                 isReconnecting={isReconnecting}
                 userId={user?.id}
                 onSendMessage={handleSendMessage}

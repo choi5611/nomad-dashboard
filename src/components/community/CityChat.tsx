@@ -18,6 +18,10 @@ interface CityChatProps {
   cityName: string
   messages: CityMessage[]
   onlineCount: number | null // 아직 모르면 null (도시 이름만)
+  // 붐비는 도시만 채널이 둘 이상 → 그때만 고르기를 보인다 (정원이 찬 채널은 못 고름)
+  channel: number
+  channels: { n: number; count: number; full: boolean }[]
+  onSwitchChannel: (n: number) => void
   isReconnecting: boolean
   userId: string | undefined
   // 저장됐는지 돌려줌
@@ -36,6 +40,9 @@ export default function CityChat({
   cityName,
   messages,
   onlineCount,
+  channel,
+  channels,
+  onSwitchChannel,
   isReconnecting,
   userId,
   onSendMessage,
@@ -84,10 +91,24 @@ export default function CityChat({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <div className="px-4 py-2 border-b border-white/5 bg-white/5 shrink-0">
+      <div className="px-4 py-2 border-b border-white/5 bg-white/5 shrink-0 flex items-center justify-between gap-2">
         <p className="text-[11px] text-cyan-400 font-mono tracking-tighter uppercase">
           {onlineCount === null ? cityName : t.chat.cityOnline(cityName, onlineCount)}
         </p>
+        {channels.length > 1 && (
+          <select
+            aria-label={t.chat.channel}
+            value={channel}
+            onChange={(e) => onSwitchChannel(Number(e.target.value))}
+            className="shrink-0 bg-slate-900 border border-cyan-500/30 rounded-md px-1.5 py-0.5 text-[11px] font-mono text-cyan-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
+          >
+            {channels.map((c) => (
+              <option key={c.n} value={c.n} disabled={c.full}>
+                {t.chat.channelOption(c.n, c.count, c.full)}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       
       {isReconnecting && (

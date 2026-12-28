@@ -11,6 +11,8 @@ const chat: Dict['chat'] = {
   tabLounges: 'Lounges',
 
   cityOnline: (city, n) => `${city} • ${n} online`,
+  channel: 'Channel',
+  channelOption: (n, count, full) => `Channel ${n} · ${count}${full ? ' (full)' : ''}`,
   reconnecting: 'Reconnecting… Messages sent meanwhile will show up once connected',
   loadingMessages: 'Loading messages…',
   loadingOlder: 'Loading earlier messages…',

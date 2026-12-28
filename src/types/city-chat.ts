@@ -5,6 +5,7 @@ export interface CityMessage {
   content: string
   author_id: string | null // 탈퇴한 사람의 메시지는 비어 있음 (D-57)
   city_id: string
+  channel?: number // 없으면 1 (채널을 모르는 앱·옛 메시지와 같게, DB 기본값)
   created_at: string
   deleted_at?: string | null // 보낸 사람이 5분 안에 지운 메시지 (content는 표시 문구로 바뀜)
   // 낙관적 메시지의 임시 id — 실제 id로 바뀌어도 React key를 유지해 다시 마운트(애니메이션 반복)되지 않게

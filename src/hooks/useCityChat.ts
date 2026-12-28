@@ -13,11 +13,28 @@ import { capRealtime, keptAfterCut, firstPageOnly, type RealtimeList } from "./c
 
 const PAGE_SIZE = 30
 
+// 한 채널 정원: 넘으면 다음에 들어오는 사람부터 다음 채널 (todo C29 3단계 — 사람이 적을 때 나누면 방이 비어 보여서 붐빌 때만)
+// shortcut: 둘이 같은 순간에 들어오면 둘 다 같은 채널을 골라 정원을 조금 넘을 수 있음, 정원이 엄격해야 하면 서버에서 배정
+export const CHANNEL_CAP = 200
+const MAX_CHANNEL = 50 // DB 검사 messages_channel_range와 같게
+
+// 프레즌스로 채널마다 몇 명인지. 채널을 안 싣는 클라이언트(앱·옛 웹)와 이상한 값은 1번 채널로 (프레즌스는 남이 보낸 값)
+type PresenceMeta = { channel?: unknown }
+function channelCounts(state: Record<string, PresenceMeta[]>): Map<number, number> {
+  const counts = new Map<number, number>()
+  for (const metas of Object.values(state)) {
+    const c = metas[metas.length - 1]?.channel
+    const n = typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= MAX_CHANNEL ? c : 1
+    counts.set(n, (counts.get(n) ?? 0) + 1)
+  }
+  return counts
+}
+
 // 나가는 중인 도시 채널 (이름 → 나가기 완료). 프레즌스 때문에 같은 도시는 모두 같은 이름을 써야 하는데,
 // 같은 이름 채널을 나가기 전에 다시 만들면 supabase-js가 나가는 채널을 돌려줘 구독이 죽는다 (도시 A→B→A 빠른 전환, RT-04)
 const leavingChannels = new Map<string, Promise<unknown>>()
 
-async function fetchCityMessages(cityId: string, page: number) {
+async function fetchCityMessages(cityId: string, channel: number, page: number) {
   const from = page * PAGE_SIZE
   const to = from + PAGE_SIZE - 1
 
@@ -25,6 +42,7 @@ async function fetchCityMessages(cityId: string, page: number) {
     .from("messages")
     .select("*, profiles(username, avatar_url, country_code)")
     .eq("city_id", cityId)
+    .eq("channel", channel)
     .order("created_at", { ascending: false })
     .range(from, to)
 
@@ -45,7 +63,13 @@ export function useCityChat(
   const queryClient = useQueryClient()
 
   // 어느 도시의 접속자 수인지 같이 둠: 첫 sync 전·도시를 옮긴 직후에는 모름(null) — 가짜 1명이나 옛 도시 수를 보이지 않게 (RT-05)
-  const [online, setOnline] = useState<{ cityId: string | undefined; count: number } | null>(null)
+  const [online, setOnline] = useState<{ cityId: string | undefined; counts: Map<number, number> } | null>(null)
+  // 이 도시에서 들어간 채널. 첫 sync에서 정원이 남은 가장 낮은 채널로 정하기 전에는 1번
+  const [choice, setChoice] = useState<{ cityId: string; channel: number } | null>(null)
+  const channel = cityId && choice?.cityId === cityId ? choice.channel : 1
+  // 실시간 콜백(구독은 도시마다 하나)이 지금 채널을 읽는다
+  const channelNoRef = useRef(channel)
+  channelNoRef.current = channel
   // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리, 최근 MAX_REALTIME개만)
   const [realtime, setRealtime] = useState<RealtimeList<CityMessage>>({ list: [], cutMs: null })
   const setRealtimeMessages = useCallback(
@@ -63,8 +87,8 @@ export function useCityChat(
     isFetchingNextPage,
     isLoading,
   } = useInfiniteQuery({
-    queryKey: ["cityMessages", cityId],
-    queryFn: ({ pageParam }) => fetchCityMessages(cityId!, pageParam as number),
+    queryKey: ["cityMessages", cityId, channel],
+    queryFn: ({ pageParam }) => fetchCityMessages(cityId!, channel, pageParam as number),
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length === PAGE_SIZE ? allPages.length : undefined,
     initialPageParam: 0,
@@ -92,11 +116,11 @@ export function useCityChat(
     )
   }, [data, realtime, withDeleted])
 
-  // 도시 변경 시 이전 도시의 실시간 메시지/버퍼 초기화
+  // 도시·채널을 바꾸면 이전 방의 실시간 메시지/버퍼 초기화
   useEffect(() => {
     bufferRef.current = []
     setRealtime({ list: [], cutMs: null })
-  }, [cityId])
+  }, [cityId, channel])
 
   // 로그인 상태가 바뀌어도 채널을 다시 만들지 않도록 user id는 ref로 읽는다
   // (같은 이름 채널을 바로 다시 만들면 supabase-js가 닫히는 중인 채널을 돌려줘 구독이 조용히 죽음)
@@ -122,6 +146,9 @@ export function useCityChat(
     const topic = `chat:${cityId}`
     let channel: RealtimeChannel | null = null
     let closed = false
+    // 이번 구독에서 채널을 정했는지 (다시 붙을 때는 정한 채널 그대로 다시 알림)
+    let settled = false
+    const track = (ch: RealtimeChannel) => ch.track({ online_at: new Date().toISOString(), channel: channelNoRef.current })
 
     const join = () => {
       if (closed) return
@@ -140,13 +167,14 @@ export function useCityChat(
             // 실시간 수신이 조용히 끊긴다. 전체 수신 후 아래에서 city_id 매칭.
           },
           async (payload) => {
-            if (payload.new.city_id !== cityId) return
+            const inThisRoom = () => payload.new.city_id === cityId && (payload.new.channel ?? 1) === channelNoRef.current
+            if (!inThisRoom()) return
 
             // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
             const profiles = await fetchSenderProfile(queryClient, payload.new.author_id)
 
-            // 기다리는 사이 다른 도시로 옮겼으면 버린다 (버퍼는 도시와 상관없이 하나)
-            if (closed) return
+            // 기다리는 사이 다른 도시·채널로 옮겼으면 버린다 (버퍼는 도시와 상관없이 하나)
+            if (closed || !inThisRoom()) return
             const newMessage = { ...payload.new, profiles } as CityMessage
             bufferRef.current.push(newMessage)
           }
@@ -157,9 +185,16 @@ export function useCityChat(
         })
         .on('presence', { event: 'sync' }, () => {
           if (closed) return // 나가는 중인 옛 도시 채널이 새 도시 접속자 수를 덮지 않게
-          const newState = ch.presenceState()
-          const count = Object.keys(newState).length
-          setOnline({ cityId, count })
+          const counts = channelCounts(ch.presenceState<PresenceMeta>())
+          setOnline({ cityId, counts })
+          if (settled) return
+          // 처음 sync(들어오기 전의 접속자)에서 정원이 남은 가장 낮은 채널로 정하고 그 채널로 알린다
+          settled = true
+          let n = 1
+          while (n < MAX_CHANNEL && (counts.get(n) ?? 0) >= CHANNEL_CAP) n++
+          channelNoRef.current = n
+          setChoice({ cityId, channel: n })
+          if (!isStealthRef.current) void track(ch)
         })
         .subscribe(async (status) => {
           if (closed) return
@@ -171,7 +206,8 @@ export function useCityChat(
           // 처음 붙을 때(닫혀 있던 동안)와 다시 붙을 때(끊긴 동안) 놓친 메시지를 다시 받는다 (RT-01)
           queryClient.invalidateQueries({ queryKey: ["cityMessages", cityId] })
           joinedRef.current = true
-          if (!isStealthRef.current) await ch.track({ online_at: new Date().toISOString() })
+          // 처음 붙을 때는 첫 sync에서 채널을 정한 뒤 알린다
+          if (settled && !isStealthRef.current) await track(ch)
         })
     }
 
@@ -202,7 +238,7 @@ export function useCityChat(
       channelRef.current = null
       joinedRef.current = false
       clearInterval(timer)
-      queryClient.setQueryData<InfiniteData<CityMessage[]>>(["cityMessages", cityId], firstPageOnly)
+      queryClient.setQueriesData<InfiniteData<CityMessage[]>>({ queryKey: ["cityMessages", cityId] }, firstPageOnly)
       if (!channel) return
       const done = Promise.resolve(supabase.removeChannel(channel)).catch(() => {})
       leavingChannels.set(topic, done)
@@ -218,8 +254,17 @@ export function useCityChat(
     const channel = channelRef.current
     if (!channel || !joinedRef.current) return
     if (isStealth) channel.untrack()
-    else channel.track({ online_at: new Date().toISOString() })
+    else channel.track({ online_at: new Date().toISOString(), channel: channelNoRef.current })
   }, [isStealth])
+
+  // 다른 채널로 옮기기 (정원이 찬 채널은 화면에서 못 고름). 접속자 수에 바로 반영되게 새 채널로 다시 알림
+  const switchChannel = useCallback((n: number) => {
+    if (!cityId || n === channelNoRef.current || n < 1 || n > MAX_CHANNEL) return
+    channelNoRef.current = n
+    setChoice({ cityId, channel: n })
+    const ch = channelRef.current
+    if (ch && joinedRef.current && !isStealthRef.current) ch.track({ online_at: new Date().toISOString(), channel: n })
+  }, [cityId])
 
   // 저장됐는지 돌려줌 (실패하면 입력칸이 쓰던 글을 되돌림, BUG-01)
   const handleSendMessage = async (content: string): Promise<boolean> => {
@@ -236,6 +281,7 @@ export function useCityChat(
       content,
       author_id: user.id,
       city_id: cityId,
+      channel,
       created_at: new Date().toISOString(),
       pending: true,
       profiles: senderProfile
@@ -251,6 +297,7 @@ export function useCityChat(
           content,
           author_id: user.id,
           city_id: cityId,
+          channel,
         })
         .select()
         .single()
@@ -275,9 +322,19 @@ export function useCityChat(
     await fetchNextPage()
   }
 
+  const counts = online && online.cityId === cityId ? online.counts : null
+  // 사람이 있는 채널 + 내 채널. 하나뿐이면 화면에 채널을 보이지 않는다
+  const channels = [...new Set([...(counts?.keys() ?? []), channel])]
+    .sort((a, b) => a - b)
+    .map((n) => ({ n, count: counts?.get(n) ?? 0, full: n !== channel && (counts?.get(n) ?? 0) >= CHANNEL_CAP }))
+
   return {
     messages,
-    onlineCount: online && online.cityId === cityId ? online.count : null,
+    // 내 채널의 접속자 수 (채널이 하나면 도시 전체)
+    onlineCount: counts ? counts.get(channel) ?? 0 : null,
+    channel,
+    channels,
+    switchChannel,
     isReconnecting: !!cityId && lostCityId === cityId,
     loading: isLoading,
     // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)
