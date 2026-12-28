@@ -4,15 +4,18 @@ import { useStore, type City } from "@/store/useStore"
 import { useId, useMemo, useState, type KeyboardEvent } from "react"
 import { useGeocoding } from "@/hooks/useGeocoding"
 import { useDebounce } from "@/hooks/useDebounce"
-import { cityLabel, cityMatches } from "@/utils/cityNames"
+import { cityLabel, cityMatches, norm } from "@/utils/cityNames"
 import { loadPlaces, suggestPlaces, type Place } from "@/utils/places"
 import { cn } from "@/lib/utils"
 import { useNameLocale, useT } from "@/store/useLocale"
 
 // 등록된 도시는 어느 언어 이름·다른 표기·나라 이름으로도 찾는다 (D-19). 한글·한자는 한 글자 이름(빈 등)이 있어 1자부터
 const longEnough = (q: string) => q.length >= (/^[\x20-\x7E]*$/.test(q) ? 2 : 1)
-// 등록 도시와 같은 자리 (selectFoundCity와 같은 약 15km)
-const near = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 0.15 && Math.abs(a.lng - b.lng) < 0.15
+// 등록 도시와 같은 곳: selectFoundCity와 같은 약 15km, 이름·나라가 같으면 약 100km까지 (사전 발리는 섬 가운데, 등록 발리는 우붓 근처라 약 20km)
+const sameSpot = (c: City, p: Place) => {
+  const d = Math.max(Math.abs(c.lat - p.lat), Math.abs(c.lng - p.lng))
+  return d < 0.15 || (d < 1 && c.countryCode === p.countryCode && norm(c.name) === norm(p.name))
+}
 
 // 위쪽 가운데 도시 검색: 이미 있는 도시는 바로, 입력하는 동안 도시 사전(GeoNames) 후보, 없으면 전 세계 지명 검색(Geocoding)으로 탐사 핀을 꽂는다
 export default function CitySearch() {
@@ -44,7 +47,7 @@ export default function CitySearch() {
   const typedSuggestions = useMemo(() => {
     if (!places || !longEnough(typed) || geoShown) return []
     const shown = (dbCities ?? []).filter((c) => cityMatches(c, typed))
-    return suggestPlaces(places, typed, (p) => shown.some((c) => near(c, p)))
+    return suggestPlaces(places, typed, (p) => shown.some((c) => sameSpot(c, p)))
   }, [places, typed, dbCities, geoShown])
   const suggestions = longEnough(query) ? typedSuggestions : []
   const showList = isSearchOpen && (longEnough(query) || geoShown)

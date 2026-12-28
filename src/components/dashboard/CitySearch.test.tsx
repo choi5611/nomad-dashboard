@@ -196,6 +196,29 @@ describe('CitySearch 도시 사전 자동완성', () => {
     expect(screen.getAllByText('도쿄')).toHaveLength(1)
   })
 
+  it('되어야 함: 이름·나라가 같은 등록 도시가 약 20km 떨어져 있어도(운영 발리) 사전 후보는 숨김 — 같은 이름이라도 먼 곳은 보임', async () => {
+    // 운영 등록 발리(-8.4095, 115.1889)와 사전 발리(-8.3, 115.0, 섬 가운데): 15km 규칙만으론 두 번 보였음
+    const BALI_DB = { ...city('Bali', 'ID', { ko: '발리' }), lat: -8.4095, lng: 115.1889, id: 'db-bali' }
+    useStore.setState({ cities: [SEOUL, BALI_DB] })
+    vi.mocked(loadPlaces).mockImplementation(async () =>
+      parsePlaces({
+        regions: [['ID', ''], ['ID', 'Aceh']],
+        id: [1650534, 9999001],
+        name: ['Bali', 'Bali'],
+        region: [0, 1],
+        lat: [-83, 50],
+        lng: [1150, 955],
+        terms: [['발리'], ['발리']],
+      }),
+    )
+    render(<CitySearch />)
+    type('발리')
+    await screen.findByRole('option', { name: /Bali · ID/ })
+    await new Promise((r) => setTimeout(r, 300)) // 자동완성(0.15초 뒤)이 돈 다음에 확인
+    expect(optionNames().filter((n) => /발리/.test(n ?? ''))).toHaveLength(2) // 등록 발리 + 먼 곳(아체) 발리
+    expect(optionNames().some((n) => /Aceh/.test(n ?? ''))).toBe(true)
+  })
+
   it('되어야 함: 같은 이름은 인구 많은 순, 같은 나라 같은 이름이 아니면 행정구역 없이', async () => {
     render(<CitySearch />)
     type('pa')
