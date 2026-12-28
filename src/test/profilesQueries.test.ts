@@ -17,7 +17,7 @@ const selectsPrivate = (cols: string) => /\*/.test(cols) || PRIVATE.some((c) => 
 
 describe('profiles는 공개 칸만 이름을 적어 읽는다', () => {
   it('앱의 profiles 쿼리와 다른 표에 붙인 profiles를 찾았다', () => {
-    expect(chains.length).toBeGreaterThanOrEqual(5) // 프로필 창·검색·순위·보낸 사람·방장 넘기기 + 수정 3곳
+    expect(chains.length).toBeGreaterThanOrEqual(5) // 프로필 창·보낸 사람·방장 넘기기 + 수정 4곳 (검색·순위는 공개 칸만 있는 listed_profiles 뷰)
     expect(embeds.length).toBeGreaterThanOrEqual(6)
   })
 

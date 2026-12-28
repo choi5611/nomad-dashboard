@@ -365,6 +365,15 @@ describe('UserProfileModal', () => {
     })
   })
 
+  it('D-68: 서버가 준 뱃지(profiles.badges)는 색으로, 못 받은 뱃지는 흐리게, 숨긴 인플루언서는 값이 있어도 안 보임', async () => {
+    h.respond = (table, calls) =>
+      table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), badges: ['first_step', 'influencer'] }, error: null }) : defaultRespond(table, calls)
+    renderModal('a')
+    expect((await screen.findByText('첫 걸음')).closest('[title]')).not.toHaveClass('grayscale')
+    for (const name of ['개척자', '커넥터', '지구여행자']) expect(screen.getByText(name).closest('[title]')).toHaveClass('grayscale')
+    expect(screen.queryByText('인플루언서')).toBeNull()
+  })
+
   describe('BUG-23 활동 탭', () => {
     it('막혀야 함: 불러오는 중에는 "글 없음" 대신 로딩', async () => {
       h.posts = { status: 'pending' }

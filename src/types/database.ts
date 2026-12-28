@@ -531,6 +531,7 @@ export type Database = {
           id: string
           is_private_log: boolean | null
           is_stealth_mode: boolean | null
+          is_test: boolean
           locale: string | null
           signup_country: string | null
           terms_accepted_at: string | null
@@ -552,6 +553,7 @@ export type Database = {
           id: string
           is_private_log?: boolean | null
           is_stealth_mode?: boolean | null
+          is_test?: boolean
           locale?: string | null
           signup_country?: string | null
           terms_accepted_at?: string | null
@@ -572,6 +574,7 @@ export type Database = {
           id?: string
           is_private_log?: boolean | null
           is_stealth_mode?: boolean | null
+          is_test?: boolean
           locale?: string | null
           signup_country?: string | null
           terms_accepted_at?: string | null
@@ -725,6 +728,31 @@ export type Database = {
       }
     }
     Views: {
+      listed_profiles: {
+        Row: {
+          avatar_url: string | null
+          country_code: string | null
+          id: string | null
+          username: string | null
+          xp: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          country_code?: string | null
+          id?: string | null
+          username?: string | null
+          xp?: number | null
+        }
+        Update: {
+          avatar_url?: string | null
+          country_code?: string | null
+          id?: string | null
+          username?: string | null
+          xp?: number | null
+        }
+        Relationships: []
+      }
       searchable_posts: {
         Row: {
           author_avatar_url: string | null
@@ -795,6 +823,7 @@ export type Database = {
           id: string
           is_private_log: boolean | null
           is_stealth_mode: boolean | null
+          is_test: boolean
           locale: string | null
           signup_country: string | null
           terms_accepted_at: string | null
