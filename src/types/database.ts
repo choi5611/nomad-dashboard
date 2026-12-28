@@ -147,6 +147,7 @@ export type Database = {
           id: string
           parent_id: string | null
           post_id: string
+          xp_awarded: number
         }
         ComputedFields: never
         Insert: {

@@ -33,7 +33,7 @@ export function useCommentSubmit(postId: string) {
 
       if (error) throw error
 
-      // XP 보상(+5)과 답글·멘션·댓글 알림은 comments INSERT 트리거(award_xp_on_comment, notify_on_comment)가 서버에서 처리
+      // XP 보상(남의 글 댓글 +5, 24시간 100까지)과 답글·멘션·댓글 알림은 comments INSERT 트리거(award_xp_on_comment, notify_on_comment)가 서버에서 처리
       useAuth.getState().fetchProfile(user.id)
 
       setContent("")

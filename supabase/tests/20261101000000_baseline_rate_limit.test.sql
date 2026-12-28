@@ -102,7 +102,9 @@ select tests.expect_rows($$insert into comments (post_id, author_id, content) va
 select tests.expect_error($$insert into comments (post_id, author_id, content) values (tests.id('target'), tests.id('carol'), 'carol 31번째')$$, 'rate_limited:comments');
 select tests.logout();
 select tests.ok(pg_temp.count_of('comments', 'author_id', 'bob') = 30, '댓글 30개만 남음');
-select tests.ok((select xp from profiles where id = tests.id('bob')) = 10 + 30 * 5, '거부된 댓글은 XP 없음');
+-- 댓글 XP는 남은 댓글이 받은 만큼만 (20261228110000부터 24시간 100까지라 30개 중 20개분)
+select tests.ok((select xp from profiles where id = tests.id('bob')) = 10 + 100
+  and (select sum(xp_awarded) from comments where author_id = tests.id('bob')) = 100, '거부된 댓글은 XP 없음');
 
 -------------------------------------------------------------------------------
 -- 도시 채팅 1분 20개

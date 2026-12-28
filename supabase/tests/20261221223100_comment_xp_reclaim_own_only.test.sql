@@ -23,7 +23,8 @@ insert into comments (id, post_id, author_id, content, parent_id) values
   (tests.id('p2-carol-reply'), tests.id('post2'), tests.id('carol'), 'carol 답글2', tests.id('p2-bob-parent')),
   (tests.id('p2-bob-floor'), tests.id('post2'), tests.id('bob'), 'bob 바닥', null),
   (tests.id('p2-carol-service'), tests.id('post2'), tests.id('carol'), 'carol 서비스 삭제', null);
-select tests.ok(pg_temp.xp('alice') = 10 + 10 + 5 and pg_temp.xp('bob') = 5 * 4 and pg_temp.xp('carol') = 5 * 3, '작성 XP 지급 (글 +10, 댓글 +5)');
+-- 자기 글에 단 댓글은 0 (20261228110000): alice 본인 댓글은 XP 없음
+select tests.ok(pg_temp.xp('alice') = 10 + 10 and pg_temp.xp('bob') = 5 * 4 and pg_temp.xp('carol') = 5 * 3, '작성 XP 지급 (글 +10, 남의 글 댓글 +5)');
 update profiles set xp = 100 where id in (tests.id('alice'), tests.id('bob'), tests.id('carol'));
 
 -- 남의 댓글 삭제 시도: RLS로 0행, 댓글·XP 그대로
@@ -55,14 +56,14 @@ select tests.ok(not exists (select 1 from comments where id = tests.id('p2-carol
 select tests.ok(pg_temp.xp('bob') = 90, '부모 댓글 작성자 -5');
 select tests.ok(pg_temp.xp('carol') = 100, '딸려 지워진 남의 답글 작성자 XP 그대로');
 
--- 글 작성자가 글 삭제: 글 -10 + 본인 댓글 -5만, 다른 사람 댓글·답글 작성자 XP 그대로
+-- 글 작성자가 글 삭제: 글 -10만 (자기 글 댓글은 받은 XP가 0), 다른 사람 댓글·답글 작성자 XP 그대로
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$delete from posts where id = tests.id('post1')$$, 1);
 select tests.logout();
 select tests.ok(not exists (select 1 from comments where post_id = tests.id('post1')), '글 삭제로 댓글 모두 지워짐');
 select tests.ok(pg_temp.xp('bob') = 90, '글 삭제로 지워진 남의 댓글 작성자 XP 그대로');
 select tests.ok(pg_temp.xp('carol') = 100, '글 삭제로 지워진 남의 답글 작성자 XP 그대로');
-select tests.ok(pg_temp.xp('alice') = 100 - 10 - 5, '글 작성자는 글 -10, 본인 댓글 -5');
+select tests.ok(pg_temp.xp('alice') = 100 - 10, '글 작성자는 글 -10, 자기 글에 단 본인 댓글은 받은 XP가 없어 회수도 없음');
 
 -- 0 아래로 안 내려감
 update profiles set xp = 2 where id = tests.id('bob');
