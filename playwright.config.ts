@@ -7,6 +7,9 @@ import { defineConfig, devices } from '@playwright/test'
 const isCI = !!process.env.CI
 const PORT = 4173
 
+// Cloudflare가 공개한 테스트용 Turnstile site key(항상 통과). 실제 키는 운영 주소에서만 통해 localhost 빌드에선 로그인이 막힘 (CI는 ci.yml checks env)
+export const TURNSTILE_TEST_KEY = '1x00000000000000000000AA'
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
@@ -30,6 +33,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
+    env: { VITE_TURNSTILE_SITE_KEY: TURNSTILE_TEST_KEY },
     // CI는 앞 단계에서 이미 빌드함. 포트를 다른 서버가 쓰고 있으면 그 서버로 돌지 않고 실패한다
     command: `${isCI ? '' : 'npm run build && '}npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,

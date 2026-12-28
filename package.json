@@ -16,6 +16,7 @@
     "test:e2e:local": "playwright test -c playwright.local.config.ts"
   },
   "dependencies": {
+    "@marsidev/react-turnstile": "^1.7.0",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
     "@sentry/browser": "^11.29.0",

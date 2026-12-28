@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import base from './playwright.config'
+import base, { TURNSTILE_TEST_KEY } from './playwright.config'
 import { LOCAL } from './e2e/local/env'
 
 // 로그인·쓰기 e2e (TEST-02): 로컬 Supabase에 붙인 빌드로 e2e/local/*.e2e.ts를 돌린다. 운영 DB는 건드리지 않음
@@ -18,7 +18,7 @@ export default defineConfig({
     ...base.webServer,
     // 타입 검사는 checks job이 함. 운영 .env 대신 로컬 주소로 빌드 (이미 있는 환경 변수가 .env보다 우선)
     command: 'npx vite build && npm run preview -- --port 4173 --strictPort',
-    env: { VITE_SUPABASE_URL: LOCAL.url, VITE_SUPABASE_ANON_KEY: LOCAL.anonKey },
+    env: { VITE_SUPABASE_URL: LOCAL.url, VITE_SUPABASE_ANON_KEY: LOCAL.anonKey, VITE_TURNSTILE_SITE_KEY: TURNSTILE_TEST_KEY },
     timeout: 180_000,
   },
 })

@@ -21,6 +21,7 @@ const auth: Dict['auth'] = {
   goSignup: 'Sign up',
   goSignin: 'Log in',
   passwordMismatch: "Passwords don't match. Please check again.",
+  captchaFailed: "Couldn't load the security check. Please refresh the page.",
   resetSent: 'Reset email sent.',
   resetSentDetail: "If this email is registered, a link is on its way. Check your spam folder too.",
   signupSent: 'Confirmation email sent!',

@@ -19,6 +19,8 @@ jobs:
       # ping-supabase.yml과 같은 Secrets 재사용 (anon key는 원래 클라이언트에 공개되는 값)
       VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      # e2e용 빌드는 Cloudflare 테스트 키(항상 통과)로. 실제 키는 운영 주소에서만 통함 (playwright.config.ts)
+      VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

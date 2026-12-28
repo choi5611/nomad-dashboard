@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile"
 import { Github, Mail } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
@@ -22,9 +23,14 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const [passwordConfirm, setPasswordConfirm] = useState("")
   const [loading, setLoading] = useState(false)
   const [view, setView] = useState<View>('signin')
+  const captchaRef = useRef<TurnstileInstance>(null)
+  const [captchaToken, setCaptchaToken] = useState<string>()
+  const [captchaFailed, setCaptchaFailed] = useState(false)
 
   if (!isOpen) return null
   const isSignUp = view === 'signup'
+  // 가입·로그인·비밀번호 찾기의 봇 방지(Cloudflare Turnstile, D-88). 키가 없는 빌드(개발·단위 테스트)에선 띄우지 않음
+  const captchaSiteKey: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -38,17 +44,17 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     try {
       if (view === 'forgot') {
         // 링크를 누르면 이 주소로 돌아와 App이 PASSWORD_RECOVERY 이벤트로 새 비밀번호 창을 띄움
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin, captchaToken })
         if (error) throw error
         // 없는 이메일에도 서버는 성공을 줘서(가입 여부 숨김) 문구도 "가입한 이메일이면"
         toast.success(getT().auth.resetSent, { description: getT().auth.resetSentDetail })
         setView('signin')
       } else if (isSignUp) {
-        const { error } = await supabase.auth.signUp({ email, password })
+        const { error } = await supabase.auth.signUp({ email, password, options: { captchaToken } })
         if (error) throw error
         toast.success(getT().auth.signupSent, { description: getT().auth.signupSentDetail })
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
         if (error) throw error
         toast.success(getT().auth.signedIn)
         onClose()
@@ -57,6 +63,11 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
       toast.error(authErrorMessage(error))
     } finally {
       setLoading(false)
+      // 토큰은 한 번만 쓸 수 있어 시도마다 새로 받음
+      if (captchaSiteKey) {
+        setCaptchaToken(undefined)
+        captchaRef.current?.reset()
+      }
     }
   }
 
@@ -160,9 +171,28 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
               />
             )}
           </div>
+          {captchaSiteKey && (
+            <>
+              <Turnstile
+                ref={captchaRef}
+                siteKey={captchaSiteKey}
+                options={{ theme: 'dark', size: 'flexible' }}
+                onSuccess={(token) => {
+                  setCaptchaToken(token)
+                  setCaptchaFailed(false)
+                }}
+                onExpire={() => setCaptchaToken(undefined)}
+                onError={() => {
+                  setCaptchaToken(undefined)
+                  setCaptchaFailed(true)
+                }}
+              />
+              {captchaFailed && <p role="alert" className="text-center text-xs text-red-400">{t.auth.captchaFailed}</p>}
+            </>
+          )}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (!!captchaSiteKey && !captchaToken)}
             className="w-full py-3.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-cyan-900/20 text-sm"
           >
             {loading ? t.auth.processing : t.auth.views[view].submit}

@@ -18,6 +18,23 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+// Cloudflare 위젯 대신: 누르면 통과/실패를 흉내 내는 버튼 두 개
+const { captchaReset } = vi.hoisted(() => ({ captchaReset: vi.fn() }))
+vi.mock('@marsidev/react-turnstile', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react')
+  type Props = { onSuccess: (token: string) => void; onError: () => void }
+  return {
+    Turnstile: forwardRef<unknown, Props>(function Turnstile({ onSuccess, onError }, ref) {
+      useImperativeHandle(ref, () => ({ reset: captchaReset }))
+      return (
+        <>
+          <button type="button" onClick={() => onSuccess('captcha-token')}>captcha-pass</button>
+          <button type="button" onClick={() => onError()}>captcha-fail</button>
+        </>
+      )
+    }),
+  }
+})
 
 const auth = vi.mocked(supabase.auth)
 
@@ -127,7 +144,7 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
     await user.type(screen.getByLabelText('비밀번호'), 'secret12')
     await user.type(screen.getByLabelText('비밀번호 확인'), 'secret12')
     await user.click(screen.getByRole('button', { name: '가입하기' }))
-    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12' })
+    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined } })
   })
 
   it('막혀야 함: 두 비밀번호가 다르면 가입 요청을 보내지 않고 알린다', async () => {
@@ -179,7 +196,7 @@ describe('LoginModal 비밀번호 찾기 (UX-02)', () => {
     const { user, onClose } = await openForgot()
     await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
     await user.click(screen.getByRole('button', { name: '재설정 링크 보내기' }))
-    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', { redirectTo: window.location.origin })
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', { redirectTo: window.location.origin, captchaToken: undefined })
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('재설정 메일을 보냈어요.', expect.objectContaining({ description: expect.stringContaining('가입한 이메일이면') })))
     expect(screen.getByRole('dialog', { name: '반가워요, 여행자님!' })).toBeInTheDocument()
     expect(screen.getByLabelText('이메일 주소')).toHaveValue('a@b.co') // 입력한 이메일은 그대로
@@ -247,5 +264,87 @@ describe('LoginModal 화면 언어 (D-56)', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Wrong email or password.'))
     await user.click(screen.getByRole('button', { name: 'Sign up' }))
     expect(screen.getByRole('dialog', { name: 'Create account' })).toBeInTheDocument()
+  })
+})
+
+describe('LoginModal 봇 방지 CAPTCHA (D-88)', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  async function fillSignin(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
+    await user.type(screen.getByLabelText('비밀번호'), 'secret12')
+  }
+
+  it('키가 없는 빌드(개발·로컬)에선 위젯 없이 바로 보낸다', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '')
+    const { user } = renderOpen()
+    expect(screen.queryByRole('button', { name: 'captcha-pass' })).toBeNull()
+    await fillSignin(user)
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined } })
+  })
+
+  it('키가 있으면 확인 전에는 보낼 수 없고, 확인하면 토큰을 같이 보낸다', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key')
+    const { user } = renderOpen()
+    await fillSignin(user)
+    expect(screen.getByRole('button', { name: '로그인' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'captcha-pass' }))
+    expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: 'captcha-token' } })
+  })
+
+  it('토큰은 한 번만 쓰여서, 실패한 시도 뒤 위젯을 새로 받고 버튼이 다시 잠긴다', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key')
+    auth.signInWithPassword.mockResolvedValueOnce({ data: { user: null, session: null }, error: { code: 'invalid_credentials', message: 'Invalid login credentials', status: 400 } } as never)
+    const { user } = renderOpen()
+    await fillSignin(user)
+    await user.click(screen.getByRole('button', { name: 'captcha-pass' }))
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(captchaReset).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '로그인' })).toBeDisabled()
+  })
+
+  it('막혀야 함: 비밀번호 확인이 달라 요청을 안 보냈으면 토큰을 버리지 않는다', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key')
+    const { user } = renderOpen()
+    await user.click(screen.getByRole('button', { name: '회원가입하기' }))
+    await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
+    await user.type(screen.getByLabelText('비밀번호'), 'secret12')
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'secret13')
+    await user.click(screen.getByRole('button', { name: 'captcha-pass' }))
+    await user.click(screen.getByRole('button', { name: '가입하기' }))
+    expect(auth.signUp).not.toHaveBeenCalled()
+    expect(captchaReset).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '가입하기' })).toBeEnabled()
+  })
+
+  it('가입과 비밀번호 찾기에도 토큰을 보낸다', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key')
+    const { user } = renderOpen()
+    await user.click(screen.getByRole('button', { name: '회원가입하기' }))
+    await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
+    await user.type(screen.getByLabelText('비밀번호'), 'secret12')
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'secret12')
+    await user.click(screen.getByRole('button', { name: 'captcha-pass' }))
+    await user.click(screen.getByRole('button', { name: '가입하기' }))
+    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: 'captcha-token' } })
+
+    await user.click(screen.getByRole('button', { name: '로그인하기' }))
+    await user.click(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }))
+    await user.click(screen.getByRole('button', { name: 'captcha-pass' }))
+    await user.click(screen.getByRole('button', { name: '재설정 링크 보내기' }))
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', { redirectTo: window.location.origin, captchaToken: 'captcha-token' })
+  })
+
+  it('위젯을 못 불러오면 이유를 보여 주고 보낼 수 없다', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key')
+    const { user } = renderOpen()
+    await fillSignin(user)
+    await user.click(screen.getByRole('button', { name: 'captcha-fail' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('보안 확인을 불러오지 못했어요')
+    expect(screen.getByRole('button', { name: '로그인' })).toBeDisabled()
   })
 })

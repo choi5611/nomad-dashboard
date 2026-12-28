@@ -21,6 +21,7 @@ export default {
   goSignup: '회원가입하기',
   goSignin: '로그인하기',
   passwordMismatch: '비밀번호가 서로 달라요. 다시 확인해 주세요.',
+  captchaFailed: '보안 확인을 불러오지 못했어요. 새로고침해 주세요.',
   resetSent: '재설정 메일을 보냈어요.',
   resetSentDetail: '가입한 이메일이면 곧 링크가 도착해요. 스팸함도 확인해 주세요.',
   signupSent: '확인 메일을 보냈어요!',
