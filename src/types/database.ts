@@ -729,9 +729,7 @@ export type Database = {
         Row: {
           author_avatar_url: string | null
           author_id: string | null
-          author_rank: string | null
           author_username: string | null
-          author_xp: number | null
           category: string | null
           city_id: string | null
           comments_count: number | null
