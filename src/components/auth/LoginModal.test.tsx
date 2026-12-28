@@ -40,7 +40,11 @@ const auth = vi.mocked(supabase.auth)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // 기본은 위젯 없는 빌드. 환경 변수(CI 등)에 기대지 않게 (D-88 묶음에서만 키를 넣음)
+  vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '')
 })
+
+afterEach(() => vi.unstubAllEnvs())
 
 function renderOpen() {
   const onClose = vi.fn()
@@ -268,8 +272,6 @@ describe('LoginModal 화면 언어 (D-56)', () => {
 })
 
 describe('LoginModal 봇 방지 CAPTCHA (D-88)', () => {
-  afterEach(() => vi.unstubAllEnvs())
-
   async function fillSignin(user: ReturnType<typeof userEvent.setup>) {
     await user.type(screen.getByLabelText('이메일 주소'), 'a@b.co')
     await user.type(screen.getByLabelText('비밀번호'), 'secret12')
@@ -339,12 +341,14 @@ describe('LoginModal 봇 방지 CAPTCHA (D-88)', () => {
     expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.co', { redirectTo: window.location.origin, captchaToken: 'captcha-token' })
   })
 
-  it('위젯을 못 불러오면 이유를 보여 주고 보낼 수 없다', async () => {
+  it('위젯을 못 불러오면 이유를 보여 주고, 버튼은 잠그지 않고 서버에 맡긴다 (도메인 설정이 어긋나도 이메일 로그인이 막히지 않게)', async () => {
     vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key')
     const { user } = renderOpen()
     await fillSignin(user)
     await user.click(screen.getByRole('button', { name: 'captcha-fail' }))
     expect(screen.getByRole('alert')).toHaveTextContent('보안 확인을 불러오지 못했어요')
-    expect(screen.getByRole('button', { name: '로그인' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined } })
   })
 })

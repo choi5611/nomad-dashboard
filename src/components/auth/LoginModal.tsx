@@ -192,7 +192,8 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           )}
           <button
             type="submit"
-            disabled={loading || (!!captchaSiteKey && !captchaToken)}
+            // 위젯을 못 불러오면 잠그지 않고 서버에 맡김 (서버가 CAPTCHA를 요구하기 전이면 그대로 로그인, 요구하면 서버가 막음)
+            disabled={loading || (!!captchaSiteKey && !captchaToken && !captchaFailed)}
             className="w-full py-3.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold rounded-xl transition-all shadow-lg shadow-cyan-900/20 text-sm"
           >
             {loading ? t.auth.processing : t.auth.views[view].submit}
