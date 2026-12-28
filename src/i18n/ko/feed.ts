@@ -45,7 +45,7 @@ export default {
   linkCopyFailed: '링크를 복사하지 못했어요',
   deletePost: '게시글 삭제',
   reportPost: '게시글 신고',
-  deletePostConfirm: '이 게시글을 삭제할까요? 삭제한 글은 되돌릴 수 없어요.',
+  deletePostConfirm: '이 게시글을 삭제할까요? 삭제한 글은 되돌릴 수 없고, 이 글로 받은 XP(글 10, 받은 좋아요마다 2)도 함께 사라져요.',
   postDeleted: '게시글을 삭제했어요.',
   postAlreadyDeleted: '이미 삭제됐거나 삭제할 수 없는 게시글이에요.',
   noDeletePermission: '삭제 권한이 없어요.',

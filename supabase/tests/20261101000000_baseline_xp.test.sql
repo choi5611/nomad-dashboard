@@ -1,5 +1,5 @@
 -- 기존 규칙(마이그레이션 이전부터 운영에 있던 것 포함): XP는 DB 트리거만 준다
---   글 +10 / 글 삭제 -10(작성자) / 받은 좋아요 +2, 취소 -2(자기 글 좋아요는 0) / 방문 인증 +50(도시마다 한 번) / 도시 발견 +100
+--   글 +10 / 글 삭제 -10과 그 글이 받은 좋아요 XP(작성자, D-85) / 받은 좋아요 +2, 취소 -2(자기 글 좋아요는 0) / 방문 인증 +50(도시마다 한 번) / 도시 발견 +100
 --   빼는 것은 0 아래로 안 내려감. 사용자는 xp·badges를 직접 못 바꿈. 댓글 +5/-5는 20261221223100 테스트에 있음
 begin;
 
@@ -132,13 +132,14 @@ select tests.ok((select badges from profiles where id = tests.id('bob')) = '[]',
 -------------------------------------------------------------------------------
 -- 엣지: 글 삭제
 -------------------------------------------------------------------------------
--- 작성자가 지우면 -10, 글에 달린 좋아요는 함께 지워짐
--- 현재 동작(제품 결정): 받은 좋아요 XP(+4)는 회수 안 함 (cascade로 지워질 때 글이 이미 없어 reclaim_xp_on_unlike가 작성자를 못 찾음)
+-- 작성자가 지우면 -10과 받은 좋아요 XP(남이 누른 2개 × 2)도 회수, 글에 달린 좋아요는 함께 지워짐 (D-85, 20261228140000)
+-- 자기 좋아요는 받은 XP가 없어 빼지 않음, 함께 지워지는 좋아요가 한 번 더 빼지 않음 (정확히 -14)
 select tests.login(tests.id('alice'));
+select tests.expect_rows($$insert into likes (post_id, user_id) values (pg_temp.post('alice 글1'), tests.id('alice'))$$, 1);
 select tests.expect_rows($$delete from posts where id = pg_temp.post('alice 글1')$$, 1);
 select tests.logout();
 select tests.ok(not exists (select 1 from likes), '글 삭제로 좋아요도 지워짐');
-select tests.ok(pg_temp.xp('alice') = 154, '글 삭제 -10, 받은 좋아요 XP는 남음');
+select tests.ok(pg_temp.xp('alice') = 150, '글 삭제 -10, 받은 좋아요 XP -4 (자기 좋아요 0, 두 번 안 깎음): ' || pg_temp.xp('alice'));
 select tests.ok(pg_temp.xp('bob') = 0 and pg_temp.xp('carol') = 0, '좋아요 누른 사람 XP 그대로');
 
 -- 0 아래로 안 내려감: 좋아요 취소, 글 삭제
@@ -159,11 +160,27 @@ select tests.login(tests.id('alice'));
 select tests.expect_rows($$delete from posts where id = pg_temp.post('alice 글2')$$, 1);
 select tests.logout();
 select tests.ok(pg_temp.xp('alice') = 0, 'XP 5에서 글 삭제 → 0');
+-- 엣지: 좋아요가 많아 회수할 양이 XP보다 커도 0에서 멈춤
+select tests.login(tests.id('alice'));
+select tests.expect_rows($$insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', 'alice 글3')$$, 1);
+select tests.login(tests.id('bob'));
+select tests.expect_rows($$insert into likes (post_id, user_id) values (pg_temp.post('alice 글3'), tests.id('bob'))$$, 1);
+select tests.login(tests.id('carol'));
+select tests.expect_rows($$insert into likes (post_id, user_id) values (pg_temp.post('alice 글3'), tests.id('carol'))$$, 1);
+select tests.logout();
+update profiles set xp = 12 where id = tests.id('alice');
+select tests.login(tests.id('alice'));
+select tests.expect_rows($$delete from posts where id = pg_temp.post('alice 글3')$$, 1);
+select tests.logout();
+select tests.ok(pg_temp.xp('alice') = 0, 'XP 12에서 좋아요 2개 받은 글 삭제(-14) → 0');
 
 -- 서비스 키·대시보드(auth.uid() 없음)로 넣고 지운 글도 작성자에게 +10/-10 (현재 동작)
 insert into posts (id, author_id, city_id, category, content) values (tests.id('svc'), tests.id('carol'), 'seoul', 'tip', '서비스 키 글');
 select tests.ok(pg_temp.xp('carol') = 10, '서비스 키 글 +10');
+insert into likes (post_id, user_id) values (tests.id('svc'), tests.id('bob'));
+select tests.ok(pg_temp.xp('carol') = 12, '서비스 키 글에 받은 좋아요 +2');
 delete from posts where id = tests.id('svc');
-select tests.ok(pg_temp.xp('carol') = 0, '서비스 키 글 삭제 -10');
+select tests.ok(pg_temp.xp('carol') = 0, '운영자(서비스 키) 삭제도 글 -10, 받은 좋아요 -2: ' || pg_temp.xp('carol'));
+select tests.ok(pg_temp.xp('bob') = 0, '좋아요 누른 사람 XP 그대로');
 
 rollback;

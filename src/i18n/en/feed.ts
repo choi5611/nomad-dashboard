@@ -41,7 +41,7 @@ const feed: Dict['feed'] = {
   linkCopyFailed: "Couldn't copy the link",
   deletePost: 'Delete post',
   reportPost: 'Report post',
-  deletePostConfirm: "Delete this post? This can't be undone.",
+  deletePostConfirm: "Delete this post? This can't be undone, and the XP it earned (10 for the post, 2 per like) goes with it.",
   postDeleted: 'Post deleted.',
   postAlreadyDeleted: "This post was already deleted or can't be deleted.",
   noDeletePermission: "You can't delete this post.",
