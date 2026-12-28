@@ -1,5 +1,5 @@
 import { Save, Loader2, LogOut } from "lucide-react"
-import { normalizeUsername, USERNAME_MAX, USERNAME_PATTERN } from "@/utils/nicknameUtils"
+import { isValidUsername, normalizeUsername, USERNAME_MAX } from "@/utils/nicknameUtils"
 import { useT } from "@/store/useLocale"
 
 interface ProfileEditFormProps {
@@ -22,8 +22,9 @@ export default function ProfileEditForm({
   const t = useT()
   // maxLength로 자르면 붙여 넣은 긴 닉네임이 안내 없이 잘려서, 자르지 않고 글자 수와 이유를 보여 준다
   const name = normalizeUsername(username)
-  const valid = USERNAME_PATTERN.test(name)
-  const over = name.length - USERNAME_MAX
+  const valid = isValidUsername(name)
+  const length = [...name].length // 서버처럼 코드 포인트로 셈 (한자 확장 𠀀은 UTF-16 두 칸이어도 한 글자)
+  const over = length - USERNAME_MAX
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -49,7 +50,7 @@ export default function ProfileEditForm({
             {over > 0 ? t.settings.nicknameTooLong(USERNAME_MAX, over) : t.settings.nicknameRule}
           </p>
           <span aria-hidden="true" className={`shrink-0 tabular-nums ${over > 0 ? "text-red-400" : "text-white/60"}`}>
-            {name.length}/{USERNAME_MAX}
+            {length}/{USERNAME_MAX}
           </span>
         </div>
       </div>

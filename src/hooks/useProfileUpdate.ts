@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
 import { userErrorMessage } from "@/utils/errorMessage"
-import { normalizeUsername, USERNAME_PATTERN } from "@/utils/nicknameUtils"
+import { isValidUsername, normalizeUsername } from "@/utils/nicknameUtils"
 import { getT } from "@/store/useLocale"
 
 const DAY_MS = 1000 * 60 * 60 * 24
@@ -32,8 +32,8 @@ export function useProfileUpdate(user: User | null, profile: Profile | null, fet
       return false
     }
 
-    // 닉네임 규칙: 2~15자, 한글/영문/숫자/밑줄(_)만 허용
-    if (!USERNAME_PATTERN.test(name)) {
+    // 닉네임 규칙: 2~15자, 모든 나라 글자/숫자/밑줄(_)만 허용
+    if (!isValidUsername(name)) {
       toast.error(t.nicknameInvalid)
       return false
     }

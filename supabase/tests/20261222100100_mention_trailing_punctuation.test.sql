@@ -47,9 +47,9 @@ select tests.ok((select count(*) from notifications n join comments c on c.id = 
 select tests.ok(pg_temp.mentioned('@minho, @김민호!') = 'minho,김민호', '여러 명 (쉼표·느낌표)');
 select tests.ok(pg_temp.mentioned('@minho.kim 이라고 써도') = 'minho', '"@minho.kim" → minho (닉네임에 점이 없음)');
 
--- 기존 동작 그대로: 공백 뒤 멘션, 한글 바로 뒤 멘션
+-- 기존 동작 그대로: 공백 뒤 멘션. 한글 바로 뒤 @는 20261228200000부터 이메일처럼 멘션 아님 (@ 앞이 어느 나라든 글자면)
 select tests.ok(pg_temp.mentioned('@minho 안녕') = 'minho', '공백으로 끝나는 멘션');
-select tests.ok(pg_temp.mentioned('안녕@minho') = 'minho', '한글 바로 뒤 @도 멘션');
+select tests.ok(pg_temp.mentioned('안녕@minho') = '', '한글 바로 뒤 @는 멘션 아님');
 
 -- 막혀야 함: 없는 이름, 이메일 주소, 더 긴 이름의 앞부분, 본인
 select tests.ok(pg_temp.mentioned('@nobody.') = '', '없는 닉네임 → 알림 없음');

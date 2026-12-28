@@ -31,7 +31,7 @@ const CHECKS = new Map<string, ErrorKey>([
   ['comments_len', 'commentTooLong'],
   ['rooms_len', 'roomTooLong'],
   ['chat_rooms_listed_only_anonymous', 'listedOnlyAnonymous'],
-  ['profiles_username_format', 'usernameFormat'], // 20261222120000_db_hardening.sql
+  ['profiles_username_format', 'usernameFormat'], // 20261228200000_unicode_usernames.sql
 ])
 
 // raise exception 문구 그대로

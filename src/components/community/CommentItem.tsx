@@ -5,8 +5,11 @@ import { avatarSrc } from "@/utils/media"
 import { formatDate } from "@/utils/formatDate"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
-import { splitMention } from "@/utils/mention"
+import { isMentionStart, MENTION_NAME, splitMention } from "@/utils/mention"
 import HashtagText from "@/components/ui/HashtagText"
+
+// @멘션과 #해시태그를 모두 캡처하는 정규식 (split의 캡처 조각)
+const MENTION_OR_TAG = new RegExp(`(@${MENTION_NAME}|#[^\\s#@]+)`, "u")
 
 interface CommentItemProps {
   comment: Comment
@@ -45,17 +48,18 @@ export default function CommentItem({
 
   // @username 및 #hashtag 패턴을 모두 찾아 하이라이트 적용
   const formatContent = (content: string) => {
-    // @멘션과 #해시태그를 모두 캡처하는 정규식. 멘션은 알림 트리거(notify_on_comment)와 같게 닉네임 글자(영문·숫자·_·한글)까지
-    // 해시태그는 @ 앞에서 끝난다: 트리거는 "#태그@minho"의 @minho에 멘션 알림을 보내므로 화면도 멘션으로 보여 준다
-    const parts = content.split(/(@[\w가-힣]+|#[^\s#@]+)/)
+    // 멘션은 알림 트리거(notify_on_comment)와 같게 닉네임 글자(모든 나라 글자·숫자·_)까지
+    // 해시태그는 @ 앞에서 끝난다: "#태그@minho"는 태그 끝 글자가 @ 앞에 붙어 있어 트리거도 멘션으로 안 본다
+    const parts = content.split(MENTION_OR_TAG)
     let offset = 0
     return parts.map((part, i) => {
-      const before = content[offset - 1] ?? ""
+      // @ 앞 한 글자 (한자 확장처럼 UTF-16 두 칸인 글자도 한 글자로)
+      const before = Array.from(content.slice(Math.max(0, offset - 2), offset)).pop() ?? ""
       offset += part.length
       // split의 캡처(정규식에 맞은 조각)는 홀수 번째뿐 — 짝수 번째는 "# 제목"·"@ 안녕"처럼 #·@로 시작해도 일반 글자
       const matched = i % 2 === 1
-      // 앞이 영문·숫자·_ 면 이메일(a@b.com)이라 멘션 아님 (트리거의 lookbehind와 같음, JS lookbehind는 구형 Safari에서 문법 오류라 직접 검사)
-      if (matched && part.startsWith("@") && !/\w/.test(before)) {
+      // 앞이 글자·숫자·_ 면 이메일(a@b.com)·x@名前라 멘션 아님 (트리거의 lookbehind와 같음, JS lookbehind는 구형 Safari에서 문법 오류라 직접 검사)
+      if (matched && part.startsWith("@") && isMentionStart(before)) {
         // "@minho님"은 "@minho"만 강조 (알림도 minho에게, D-81)
         const [name, rest] = splitMention(part.slice(1))
         return <span key={i}><span className="text-cyan-400 font-medium">@{name}</span>{rest}</span>

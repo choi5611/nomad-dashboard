@@ -29,7 +29,7 @@ describe('userErrorMessage', () => {
     ['comments', 'comments_len', '댓글은 1000자까지 쓸 수 있어요'],
     ['chat_rooms', 'rooms_len', '방 이름은 50자, 설명은 300자까지 쓸 수 있어요'],
     ['chat_rooms', 'chat_rooms_listed_only_anonymous', '실명 그룹은 라운지 목록에 올릴 수 없어요'],
-    ['profiles', 'profiles_username_format', '닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요'],
+    ['profiles', 'profiles_username_format', '닉네임은 2~15자의 글자(어느 나라 글자든), 숫자, _ 만 쓸 수 있어요'],
   ])('길이 등 CHECK 제약: %s.%s', (table, check, expected) => {
     expect(userErrorMessage(pg('23514', `new row for relation "${table}" violates check constraint "${check}"`))).toBe(expected)
   })

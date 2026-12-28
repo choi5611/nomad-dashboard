@@ -79,7 +79,7 @@ describe('useProfileUpdate 닉네임 변경', () => {
 
   it.each([
     [{ code: 'P0001', message: 'username can be changed once every 30 days' }, '저장하지 못했어요: 닉네임은 30일에 한 번만 바꿀 수 있어요'],
-    [{ code: '23514', message: 'new row for relation "profiles" violates check constraint "profiles_username_format"' }, '저장하지 못했어요: 닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요'],
+    [{ code: '23514', message: 'new row for relation "profiles" violates check constraint "profiles_username_format"' }, '저장하지 못했어요: 닉네임은 2~15자의 글자(어느 나라 글자든), 숫자, _ 만 쓸 수 있어요'],
     [{ code: '23505', message: 'duplicate key' }, '이미 쓰고 있는 닉네임이에요.'],
   ])('막혀야 함: 서버가 거절하면 원문 대신 이유 (%o)', async (error, expected) => {
     h.error = error
@@ -94,6 +94,18 @@ describe('useProfileUpdate 닉네임 변경', () => {
     expect(await save(r, '노마드'.normalize('NFD'))).toBe(true)
     expect(h.updates).toEqual([expect.objectContaining({ username: '노마드' })])
     expect((h.updates[0] as { username: string }).username).toHaveLength(3)
+  })
+
+  it.each([['やまだ', 'やまだ'], ['  Иван ', 'Иван'], ['ｔａｒｏ１２', 'taro12']])('되어야 함: 모든 나라 글자 닉네임 저장 (전각은 보통 글자로) %s', async (typed, saved) => {
+    const r = mount(profileOf())
+    expect(await save(r, typed)).toBe(true)
+    expect(h.updates).toEqual([expect.objectContaining({ username: saved })])
+  })
+
+  it.each(['\u0430dmin', 'a\u200Bb', 'ㅋㅋ'])('막혀야 함: 키릴·라틴 섞기·안 보이는 글자·자모만은 보내지 않는다 (%j)', async (name) => {
+    const r = mount(profileOf())
+    expect(await save(r, name)).toBe(false)
+    expect(h.updates).toEqual([])
   })
 
   it('막혀야 함: 16자는 보내지 않는다 (서버 CHECK 2~15자와 같은 범위)', async () => {

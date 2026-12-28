@@ -24,12 +24,12 @@ export default {
 
   // 닉네임 (ProfileEditForm·useProfileUpdate)
   nickname: '닉네임',
-  nicknamePlaceholder: '새 닉네임 (2~15자, 한글/영문/숫자/_)',
+  nicknamePlaceholder: '새 닉네임 (2~15자, 글자/숫자/_)',
   nicknameTooLong: (max: number, over: number) => `${max}자까지 쓸 수 있어요. ${over}자를 지워 주세요`,
-  nicknameRule: '2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요',
+  nicknameRule: '2~15자의 글자(어느 나라 글자든), 숫자, _ 만 쓸 수 있어요',
   saveSettings: '설정 저장하기',
   nicknameEmpty: '닉네임을 입력해 주세요.',
-  nicknameInvalid: '닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요.',
+  nicknameInvalid: '닉네임은 2~15자의 글자(어느 나라 글자든), 숫자, _ 만 쓸 수 있어요.',
   nicknameCooldown: (days: number) => `닉네임은 30일에 한 번만 바꿀 수 있어요. (${days}일 남음)`,
   nicknameTaken: '이미 쓰고 있는 닉네임이에요.',
   profileSaved: '프로필을 저장했어요.',

@@ -54,7 +54,7 @@ select tests.expect_error(pg_temp.rename('bad', 'ab '), 'profiles_username_forma
 select tests.expect_error(pg_temp.rename('bad', E'ab\ncd'), 'profiles_username_format');         -- 줄바꿈
 select tests.expect_error(pg_temp.rename('bad', E'abc\n'), 'profiles_username_format');          -- 끝 줄바꿈
 select tests.expect_error(pg_temp.rename('bad', 'ㄱㄴㄷ'), 'profiles_username_format');           -- 자모
-select tests.expect_error(pg_temp.rename('bad', 'émile'), 'profiles_username_format');           -- 악센트
+select tests.expect_error(pg_temp.rename('bad', E'e\u0301mile'), 'profiles_username_format');   -- 조합 악센트 (NFC가 아님. é 한 글자는 20261228200000부터 됨)
 select tests.expect_error(pg_temp.rename('bad', 'kim-minsu'), 'profiles_username_format');       -- 하이픈
 select tests.expect_error(pg_temp.rename('bad', '@kim'), 'profiles_username_format');            -- 멘션 기호
 select tests.expect_error(pg_temp.rename('bad', 'kim😀'), 'profiles_username_format');            -- 이모지

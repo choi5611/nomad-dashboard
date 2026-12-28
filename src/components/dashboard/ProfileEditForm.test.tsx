@@ -56,7 +56,7 @@ describe('ProfileEditForm 닉네임 입력', () => {
     render(<Harness />)
     await replaceWith(text)
 
-    expect(hint()).toHaveTextContent('2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요')
+    expect(hint()).toHaveTextContent('2~15자의 글자(어느 나라 글자든), 숫자, _ 만 쓸 수 있어요')
     expect(hint()).toHaveClass('text-red-400')
     expect(save()).toBeDisabled()
   })
@@ -67,6 +67,17 @@ describe('ProfileEditForm 닉네임 입력', () => {
     await replaceWith('  노마드 '.normalize('NFD'))
 
     expect(screen.getByText('3/15')).toBeInTheDocument()
+    await userEvent.click(save())
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([['やまだ', '3/15'], ['น\u0E49\u0E33', '3/15'], ['\u{20000}\u{20001}', '2/15']])('되어야 함: 모든 나라 글자 "%s"는 저장할 수 있고 서버처럼 코드 포인트로 센다', async (text, count) => {
+    const onSubmit = vi.fn()
+    render(<Harness onSubmit={onSubmit} />)
+    await replaceWith(text)
+
+    expect(screen.getByText(count)).toBeInTheDocument()
+    expect(input()).toHaveAttribute('aria-invalid', 'false')
     await userEvent.click(save())
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })

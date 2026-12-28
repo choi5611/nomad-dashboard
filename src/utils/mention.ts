@@ -1,3 +1,11 @@
+import { NAME_CHAR, NOT_NAME_CHAR } from "@/utils/nicknameUtils"
+
+/** 멘션 이름: 닉네임 글자가 이어진 곳까지, 닉네임에 못 쓰는 글자에서 끊음 ("@민호ㅋㅋ" → 민호). 서버 notify_on_comment와 같은 식 */
+export const MENTION_NAME = `(?:(?!${NOT_NAME_CHAR})${NAME_CHAR})+`
+const NAME_CHAR_RE = new RegExp(NAME_CHAR, "u")
+/** @ 바로 앞 글자가 닉네임 글자(모든 나라 글자·0-9·_)면 멘션 아님: me@example.com, x@名前 (서버의 lookbehind와 같음) */
+export const isMentionStart = (before: string) => !NAME_CHAR_RE.test(before)
+
 // 멘션 뒤에 붙은 한글 호칭·조사 (DB private.mention_target과 같은 목록, todo2 D-81)
 export const MENTION_SUFFIX = /^(님|씨)?(은|는|이|가|을|를|의|도|에|에게|한테|께|께서|아|야|이랑|랑|하고|과|와)?$/
 

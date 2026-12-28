@@ -6,7 +6,7 @@ import { useAuth } from '@/store/useAuth'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import CommentItem from './CommentItem'
 
-// 멘션 강조는 알림 트리거(notify_on_comment)와 같은 규칙: 닉네임 글자(영문·숫자·_·한글)까지, 앞이 영문·숫자·_ 면(이메일) 멘션 아님
+// 멘션 강조는 알림 트리거(notify_on_comment)와 같은 규칙: 닉네임 글자(모든 나라 글자·숫자·_)까지, 앞이 글자·숫자·_ 면(이메일) 멘션 아님
 const renderContent = (content: string) => {
   const { container } = render(
     <CommentItem
@@ -43,11 +43,37 @@ describe('CommentItem 멘션 강조', () => {
     expect(r.text).toBe(content) // 글자는 빠짐없이 그대로
   })
 
-  it('기존 동작: 공백 뒤·줄 끝·한글 바로 뒤 멘션, 같은 이름 두 번', () => {
+  it('기존 동작: 공백 뒤·줄 끝 멘션, 같은 이름 두 번', () => {
     expect(renderContent('@minho 안녕').mentions).toEqual(['@minho'])
     expect(renderContent('줄 끝 @minho').mentions).toEqual(['@minho'])
-    expect(renderContent('안녕@minho').mentions).toEqual(['@minho'])
     expect(renderContent('@minho @minho').mentions).toEqual(['@minho', '@minho'])
+  })
+
+  it.each([
+    ['@やまだ こんにちは', ['@やまだ']],
+    ['(@น\u0E49\u0E33)', ['@น\u0E49\u0E33']],
+    ['@Иван, привет', ['@Иван']],
+    ['@José!', ['@José']],
+    ['@राहुल जी', ['@राहुल']],
+    ['@やまだ@สมชาย', ['@やまだ']],
+  ])('되어야 함: 모든 나라 글자 닉네임 멘션 강조 (%s)', (content, expected) => {
+    const r = renderContent(content)
+    expect(r.mentions).toEqual(expected)
+    expect(r.text).toBe(content)
+  })
+
+  it('막혀야 함: @ 바로 앞이 어느 나라든 글자·숫자·결합 부호면 멘션 아님 (한글 바로 뒤도, 트리거가 알림을 안 보냄)', () => {
+    for (const content of ['x@やまだ', 'メール@やまだ', '1@สมชาย', 'น\u0E49@สมชาย', '\u{20000}@やまだ', '안녕@minho']) {
+      const r = renderContent(content)
+      expect(r.mentions).toEqual([])
+      expect(r.text).toBe(content)
+    }
+  })
+
+  it('회귀: 닉네임에 못 쓰는 자모에서 이름이 끊김 ("@민호ㅋㅋ" → @민호)', () => {
+    const r = renderContent('@민호ㅋㅋ 웃겨')
+    expect(r.mentions).toEqual(['@민호'])
+    expect(r.text).toBe('@민호ㅋㅋ 웃겨')
   })
 
   it('막혀야 함: 이메일 주소는 멘션으로 강조하지 않는다', () => {
@@ -84,10 +110,10 @@ describe('CommentItem 한글 호칭·조사가 붙은 멘션 (D-81, 트리거와
 })
 
 describe('CommentItem 해시태그와 멘션이 붙은 경우 (트리거 규칙과 같게)', () => {
-  it('#태그@이름: 해시태그는 @ 앞에서 끝나고 @이름은 멘션 (트리거가 알림을 보냄)', () => {
+  it('#태그@이름: 해시태그는 @ 앞에서 끝나고, @ 앞이 태그 글자라 멘션도 아님 (트리거도 알림을 안 보냄)', () => {
     const r = renderContent('#서울@minho 여기 좋아요')
     expect(r.tags).toEqual(['#서울'])
-    expect(r.mentions).toEqual(['@minho'])
+    expect(r.mentions).toEqual([])
     expect(r.text).toBe('#서울@minho 여기 좋아요')
   })
 
@@ -108,7 +134,7 @@ describe('CommentItem 해시태그와 멘션이 붙은 경우 (트리거 규칙�
     expect(renderContent('#@minho')).toMatchObject({ tags: [], mentions: ['@minho'], text: '#@minho' })
     const r = renderContent('#맛집@minho@gmail.com')
     expect(r.tags).toEqual(['#맛집'])
-    expect(r.mentions).toEqual(['@minho'])
+    expect(r.mentions).toEqual([])
     expect(r.text).toBe('#맛집@minho@gmail.com')
   })
 })

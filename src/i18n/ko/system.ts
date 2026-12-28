@@ -22,7 +22,7 @@ export default {
     commentTooLong: '댓글은 1000자까지 쓸 수 있어요',
     roomTooLong: '방 이름은 50자, 설명은 300자까지 쓸 수 있어요',
     listedOnlyAnonymous: '실명 그룹은 라운지 목록에 올릴 수 없어요',
-    usernameFormat: '닉네임은 2~15자의 한글, 영문, 숫자, _ 만 쓸 수 있어요',
+    usernameFormat: '닉네임은 2~15자의 글자(어느 나라 글자든), 숫자, _ 만 쓸 수 있어요',
     invalidInput: '입력한 내용이 너무 길거나 형식에 맞지 않아요',
     deleteWindowExpired: '보낸 지 5분이 지난 메시지는 삭제할 수 없어요',
     alreadyDeleted: '이미 삭제된 메시지예요',

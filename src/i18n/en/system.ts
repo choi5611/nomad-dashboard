@@ -20,7 +20,7 @@ const system: Dict['system'] = {
     commentTooLong: 'Comments can be up to 1,000 characters',
     roomTooLong: 'Room names can be up to 50 characters and descriptions up to 300',
     listedOnlyAnonymous: "Groups with real names can't be listed with lounges",
-    usernameFormat: 'Nicknames must be 2–15 characters: letters (Korean or English), numbers, or _',
+    usernameFormat: 'Nicknames must be 2–15 characters: letters (any language), numbers, or _',
     invalidInput: "What you entered is too long or isn't in the right format",
     deleteWindowExpired: "Messages can't be deleted more than 5 minutes after sending",
     alreadyDeleted: 'This message was already deleted',

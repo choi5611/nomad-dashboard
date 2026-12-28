@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MENTION_SUFFIX, splitMention } from './mention'
+import { isMentionStart, MENTION_SUFFIX, splitMention } from './mention'
 import migration from '../../supabase/migrations/20261228120000_korean_suffix_mentions.sql?raw'
 
 describe('splitMention (멘션 뒤 한글 호칭·조사, D-81)', () => {
@@ -32,5 +32,15 @@ describe('splitMention (멘션 뒤 한글 호칭·조사, D-81)', () => {
   it('회귀: 호칭·조사 목록이 서버(마이그레이션)와 같음', () => {
     const server = migration.match(/substr\(tok, k \+ 1\) ~ '([^']+)'/)?.[1]
     expect(server).toBe(MENTION_SUFFIX.source)
+  })
+})
+
+describe('isMentionStart (@ 바로 앞 글자, 서버 notify_on_comment의 lookbehind와 같음)', () => {
+  it('되어야 함: 글 처음·띄어쓰기·문장부호·괄호 뒤의 @는 멘션', () => {
+    for (const before of ['', ' ', '\n', '(', '.', '「', '#']) expect(isMentionStart(before)).toBe(true)
+  })
+
+  it('막혀야 함: 어느 나라든 글자·0-9·_·결합 부호 바로 뒤의 @는 멘션 아님 (me@example.com, x@名前)', () => {
+    for (const before of ['x', 'É', 'ア', '名', 'ㅋ', '가', 'я', 'ก', '\u0E49', '\u094D', '1', '_', '\u{20000}']) expect(isMentionStart(before)).toBe(false)
   })
 })
