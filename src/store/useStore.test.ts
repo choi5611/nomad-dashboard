@@ -56,6 +56,40 @@ describe('selectFoundCity (검색·지도에서 새로 찾은 장소)', () => {
   })
 })
 
+describe('registerCity (새 도시 등록)', () => {
+  const NEW: City = { ...city('Gyeongju (South Korea)'), lat: 35.84, lng: 129.21, countryCode: 'KR' }
+  const insertWith = (error: unknown) => {
+    const inserted: unknown[] = []
+    Object.assign(supabase, {
+      from: (table: string) => ({
+        insert: async (row: unknown) => (inserted.push([table, row]), { error }),
+        select: () => ({ order: async () => ({ data: [], error: null }) }), // fetchCities
+      }),
+    })
+    return inserted
+  }
+
+  it('등록되면 ok, 탐사 핀을 지우고 URL에 맞는 이름으로 넣는다', async () => {
+    useStore.setState({ discoveredCity: NEW })
+    const inserted = insertWith(null)
+    expect(await useStore.getState().registerCity(NEW)).toBe('ok')
+    expect(inserted).toEqual([['cities', expect.objectContaining({ name: 'gyeongju-(south-korea)', display_name: 'Gyeongju (South Korea)', priority: 3 })]])
+    expect(useStore.getState().discoveredCity).toBeNull()
+  })
+
+  it('24시간 3곳 한도(서버 guard_city_discovery)는 daily_limit, 그 밖의 실패는 failed (탐사 핀은 그대로)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useStore.setState({ discoveredCity: NEW })
+    insertWith({ code: 'P0001', message: 'daily city discovery limit reached' })
+    expect(await useStore.getState().registerCity(NEW)).toBe('daily_limit')
+    insertWith({ code: '23505', message: 'duplicate key value violates unique constraint "cities_pkey"' })
+    expect(await useStore.getState().registerCity(NEW)).toBe('failed')
+    insertWith({ code: 'P0001', message: 'rate_limited:cities' }) // 다른 서버 오류는 한도 문구로 보이지 않음
+    expect(await useStore.getState().registerCity(NEW)).toBe('failed')
+    expect(useStore.getState().discoveredCity).toBe(NEW)
+  })
+})
+
 describe('fetchJoinedRooms 방장', () => {
   // room_members → 내 방(room_id만), chat_rooms → 방 정보(created_by는 못 읽음), rpc('my_room_owners') → 방장, rpc('my_room_custom_names') → 내 방 이름
   const selects: [string, unknown][] = []

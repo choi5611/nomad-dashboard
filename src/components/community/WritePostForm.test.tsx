@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   insertError: null as null | { message: string; code?: string },
   // 지구본에서 새로 찾은(아직 등록 안 된) 도시와 등록 결과
   discoveredCity: null as null | { name: string },
-  registerCity: vi.fn(async () => true),
+  registerCity: vi.fn(async (): Promise<'ok' | 'daily_limit' | 'failed'> => 'ok'),
   compress: vi.fn(async (file: File) => new File(['small'], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' })),
   // jsdom은 동영상 길이를 못 읽음 → 길이 검사 결과를 테스트마다 정함 (기본: 1분 안)
   videoLength: vi.fn(async (_file: File): Promise<string | null> => null),
@@ -101,7 +101,7 @@ describe('WritePostForm 첨부', () => {
     h.failBucket = null
     h.insertError = null
     h.discoveredCity = null
-    h.registerCity.mockReset().mockResolvedValue(true)
+    h.registerCity.mockReset().mockResolvedValue('ok')
     h.compress.mockClear()
     h.videoLength.mockReset().mockResolvedValue(null)
     vi.mocked(toast.error).mockClear()
@@ -275,7 +275,7 @@ describe('WritePostForm 새 도시 등록 (N21)', () => {
     h.failBucket = null
     h.insertError = null
     h.discoveredCity = { name: 'Seoul' }
-    h.registerCity.mockReset().mockResolvedValue(true)
+    h.registerCity.mockReset().mockResolvedValue('ok')
     vi.mocked(toast.error).mockClear()
     vi.mocked(toast.success).mockClear()
     URL.createObjectURL = vi.fn(() => 'blob:preview')
@@ -293,7 +293,7 @@ describe('WritePostForm 새 도시 등록 (N21)', () => {
   })
 
   it('막혀야 함: 도시 등록이 실패하면 글을 저장하지 않고, 올린 파일을 지우고, 창은 열어 둔다', async () => {
-    h.registerCity.mockResolvedValue(false)
+    h.registerCity.mockResolvedValue('failed')
     const { input, user, onClose, onPostCreate } = setup()
     await user.upload(input, file('a.jpg', 'image/jpeg'))
     await writeAndSubmit(user)
@@ -306,6 +306,18 @@ describe('WritePostForm 새 도시 등록 (N21)', () => {
     expect(onPostCreate).not.toHaveBeenCalled()
     // 다시 누를 수 있게 로딩이 풀린다
     expect(screen.getByRole('button', { name: /게시물 올리기/ })).toBeEnabled()
+  })
+
+  it('막혀야 함: 24시간 새 도시 한도(3곳)면 \'잠시 후 다시\' 대신 한도를 알리고, 글·파일은 같은 방식으로 되돌린다', async () => {
+    h.registerCity.mockResolvedValue('daily_limit')
+    const { input, user, onClose } = setup()
+    await user.upload(input, file('a.jpg', 'image/jpeg'))
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('새 도시는 24시간에 3곳까지 등록할 수 있어 글을 올리지 않았어요. 이미 있는 도시에는 계속 쓸 수 있어요.'))
+    expect(h.inserts).toEqual([])
+    expect(h.removed).toEqual([{ bucket: 'post-images', paths: [h.uploads[0].path] }])
+    expect(onClose).not.toHaveBeenCalled() // 쓴 글은 창에 그대로
   })
 
   it('엣지: 이미 있는 도시(새로 찾은 도시가 아님)면 등록하지 않고 그 도시로 저장', async () => {

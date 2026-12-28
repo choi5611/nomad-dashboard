@@ -69,6 +69,7 @@ const feed: Dict['feed'] = {
   published: 'Posted!',
   publishFailed: (reason: string) => `Couldn't post. ${reason}`,
   cityRegisterFailed: "Couldn't add the new city, so your post wasn't published. Please try again in a moment.",
+  cityDailyLimit: "You can add up to 3 new cities in 24 hours, so your post wasn't published. You can still post in cities already on the map.",
   firstDiscoverer: (city: string) => `Congrats! You're the first to discover ${city}! 🏆`,
 
   commentsLoadFailed: "Couldn't load comments.",

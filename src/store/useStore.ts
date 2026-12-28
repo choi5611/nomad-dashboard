@@ -73,7 +73,8 @@ interface AppState {
   setDiscoveredCity: (city: City | null) => void
   // 검색·지도에서 새로 찾은 장소: 약 15km 안에 등록된 도시가 있으면 그 도시를, 없으면 탐사 도시로 고른다
   selectFoundCity: (city: City) => void
-  registerCity: (city: City) => Promise<boolean>
+  // daily_limit: 24시간에 3곳까지(서버 guard_city_discovery, 20261101090005_xp_farming_guards.sql). 다시 시도해도 안 되므로 따로 알림
+  registerCity: (city: City) => Promise<'ok' | 'daily_limit' | 'failed'>
   // 참여 중인 채팅방 정보
   joinedRooms: ChatRoom[]
   fetchJoinedRooms: (userId: string) => Promise<void>
@@ -354,10 +355,10 @@ export const useStore = create<AppState>((set, get) => ({
       // 상태 갱신
       await useStore.getState().fetchCities()
       set({ discoveredCity: null })
-      return true
+      return 'ok'
     } catch (e) {
       console.error("Failed to register city:", e)
-      return false
+      return (e as { message?: unknown })?.message === 'daily city discovery limit reached' ? 'daily_limit' : 'failed'
     }
   },
   joinedRooms: [],

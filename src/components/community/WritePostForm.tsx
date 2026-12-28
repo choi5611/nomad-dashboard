@@ -54,9 +54,10 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
       
       if (discoveredCity && selectedCity?.name === discoveredCity.name) {
         // 등록이 안 됐는데 그 이름으로 저장하면 지구본에 없는 도시의 글이 된다 (N21) → 올린 파일을 지우고 멈춤
-        if (!(await registerCity(discoveredCity))) {
+        const registered = await registerCity(discoveredCity)
+        if (registered !== 'ok') {
           await removeUploads(uploads)
-          toast.error(t.feed.cityRegisterFailed)
+          toast.error(registered === 'daily_limit' ? t.feed.cityDailyLimit : t.feed.cityRegisterFailed)
           return
         }
         toast.success(t.feed.firstDiscoverer(cityLabel(discoveredCity)))
