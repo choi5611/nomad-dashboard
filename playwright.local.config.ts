@@ -8,8 +8,8 @@ export default defineConfig({
   ...base,
   testDir: './e2e/local',
   testIgnore: [],
-  // 두 계정이 차례로 로그인하는 흐름이라 테스트 하나가 길다
-  timeout: 90_000,
+  // 두 계정이 차례로 로그인하는 흐름이라 테스트 하나가 길다. CI(GPU 없음)에선 친구·1:1이 72초 걸려서 두 배 넘게 여유
+  timeout: 180_000,
   // 테스트마다 같은 DB를 비우고 새로 채우므로(seed.ts) 파일 사이에도 한 번에 하나씩
   workers: 1,
   fullyParallel: false,
