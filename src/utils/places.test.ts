@@ -1,0 +1,154 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { parsePlaces, suggestPlaces, type Place } from './places'
+
+// scripts/build-places.mjs가 만드는 모양 (칸마다 배열, 인구 많은 순)
+const DATA = {
+  regions: [['KR', ''], ['BR', ''], ['FR', ''], ['US', 'Texas'], ['PL', ''], ['ID', '']],
+  id: [1835848, 3448439, 2988507, 4717560, 3093133, 7302529, 1838524],
+  name: ['Seoul', 'São Paulo', 'Paris', 'Paris', 'Łódź', 'Canggu', 'Busan'],
+  region: [0, 1, 2, 3, 4, 5, 0],
+  lat: [376, -235, 489, 337, 518, -86, 351],
+  lng: [1270, -466, 23, -956, 195, 1151, 1290],
+  terms: [['경성', '서울', '한양', '서울시', '서울특별시'], ['상파울루'], ['파리'], [], ['Lodz', '우치'], ['창구', '짱구'], ['부산']],
+}
+const places = () => parsePlaces(DATA)
+const ids = (s: { place: Place }[]) => s.map((x) => x.place.id)
+
+describe('suggestPlaces (도시 사전 자동완성)', () => {
+  it('한글 이름으로 찾고, 목록에는 맞은 이름(가장 짧은 것)을 보여 준다', () => {
+    const [seoul] = suggestPlaces(places(), '서울')
+    expect(seoul.place).toMatchObject({ id: 1835848, name: 'Seoul', countryCode: 'KR', lat: 37.6, lng: 127 })
+    expect(seoul.label).toBe('서울')
+    expect(suggestPlaces(places(), '한양')[0].label).toBe('한양') // 옛 이름도
+  })
+
+  it('영어는 대소문자 무시, 악센트·띄어쓰기 무시 (sao paulo → São Paulo), ASCII 이름(lodz → Łódź)', () => {
+    expect(ids(suggestPlaces(places(), 'SEO'))).toEqual([1835848])
+    const [sp] = suggestPlaces(places(), 'sao paulo')
+    expect(sp).toMatchObject({ label: 'São Paulo', place: { id: 3448439 } })
+    expect(ids(suggestPlaces(places(), 'saopau'))).toEqual([3448439])
+    expect(suggestPlaces(places(), 'lodz')[0]).toMatchObject({ label: 'Lodz', place: { name: 'Łódź' } })
+  })
+
+  it('한글은 조합 중인 글자(서ㅇ)부터 맞는다', () => {
+    expect(ids(suggestPlaces(places(), '서ㅇ'))).toEqual([1835848])
+  })
+
+  it('인구 많은 순(사전 순서) — 같은 이름이면 큰 도시가 먼저, 행정구역은 있는 것만', () => {
+    const paris = suggestPlaces(places(), 'pa')
+    expect(ids(paris)).toEqual([2988507, 4717560])
+    expect(paris.map((s) => s.place.admin1)).toEqual(['', 'Texas'])
+  })
+
+  it('별명(창구·짱구)으로도 찾는다', () => {
+    expect(suggestPlaces(places(), '짱구')[0]).toMatchObject({ label: '짱구', place: { id: 7302529, name: 'Canggu' } })
+  })
+
+  it('최대 8개', () => {
+    const many = parsePlaces({ ...DATA, regions: [['KR', '']], id: [...Array(20).keys()], name: Array(20).fill('Seoul'), region: Array(20).fill(0), lat: Array(20).fill(0), lng: Array(20).fill(0), terms: Array(20).fill([]) })
+    expect(suggestPlaces(many, 'seo')).toHaveLength(8)
+  })
+
+  it('skip이 true인 장소는 빼고 다음 것으로 8개를 채운다 (등록 도시와 겹치는 것)', () => {
+    expect(ids(suggestPlaces(places(), 'pa', (p) => p.id === 2988507))).toEqual([4717560])
+  })
+
+  it('막혀야 함: 중간 글자(aulo)·빈 검색어·기호만은 찾지 않는다', () => {
+    expect(suggestPlaces(places(), 'aulo')).toEqual([])
+    expect(suggestPlaces(places(), '')).toEqual([])
+    expect(suggestPlaces(places(), ' -. ')).toEqual([])
+  })
+})
+
+describe('parsePlaces (외부 파일이라 모양 확인)', () => {
+  it('막혀야 함: 칸이 없거나 길이가 다르면 던진다 (자동완성 없이 Enter 검색으로)', () => {
+    expect(() => parsePlaces(null)).toThrow()
+    expect(() => parsePlaces({ ...DATA, lat: undefined })).toThrow()
+    expect(() => parsePlaces({ ...DATA, name: DATA.name.slice(1) })).toThrow()
+  })
+
+  it('엣지: 값이 이상한 행(id가 글자, 없는 행정구역 번호)만 빼고 나머지는 쓴다', () => {
+    const odd = parsePlaces({ ...DATA, id: ['x', ...DATA.id.slice(1)], region: [0, 99, ...DATA.region.slice(2)] })
+    expect(odd.map((p) => p.id)).toEqual(DATA.id.slice(2))
+  })
+})
+
+describe('loadPlaces (처음 검색창을 쓸 때 한 번만 받기)', () => {
+  const ok = { ok: true, json: async () => DATA } as Response
+  const fetchMock = vi.fn()
+  const fresh = async () => {
+    vi.resetModules() // 받아 둔 약속(모듈 변수)을 테스트마다 비움
+    return (await import('./places')).loadPlaces
+  }
+  beforeEach(() => {
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('여러 번 불러도(동시·나중) 같은 주소 /places.json을 한 번만 받는다', async () => {
+    fetchMock.mockResolvedValue(ok)
+    const loadPlaces = await fresh()
+    const [a, b] = await Promise.all([loadPlaces(), loadPlaces()])
+    const c = await loadPlaces()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith('/places.json')
+    expect(a).toBe(b)
+    expect(c).toBe(a)
+    expect(a).toHaveLength(DATA.id.length)
+  })
+
+  it('실패(연결·404·모양)는 던지고, 다음에 부르면 다시 받는다', async () => {
+    const loadPlaces = await fresh()
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(loadPlaces()).rejects.toThrow('Failed to fetch')
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) } as Response)
+    await expect(loadPlaces()).rejects.toThrow('404')
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'broken' }) } as Response)
+    await expect(loadPlaces()).rejects.toThrow()
+    fetchMock.mockResolvedValueOnce(ok)
+    await expect(loadPlaces()).resolves.toHaveLength(DATA.id.length)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+})
+
+// 커밋된 실제 사전 파일 (scripts/build-places.mjs 출력)
+const raw = import.meta.glob<string>('/public/places.json', { query: '?raw', import: 'default', eager: true })['/public/places.json']
+
+describe('public/places.json (실제 사전)', () => {
+  const real = parsePlaces(JSON.parse(raw))
+  const top = (q: string) => suggestPlaces(real, q)[0]?.place.id
+
+  it('모든 행을 읽었고 id가 겹치지 않는다', () => {
+    expect(real.length).toBeGreaterThan(34000)
+    expect(new Set(real.map((p) => p.id)).size).toBe(real.length)
+  })
+
+  it('한글·영어·악센트 없는 검색어로 큰 도시가 맨 위', () => {
+    expect(top('서울')).toBe(1835848)
+    expect(top('도쿄')).toBe(1850147)
+    expect(top('tokyo')).toBe(1850147)
+    expect(top('sao paulo')).toBe(3448439)
+    expect(top('상파울루')).toBe(3448439)
+    expect(top('치앙마이')).toBe(1153671) // GeoNames에 한글 이름이 이미 있음
+  })
+
+  it('별명: cities15000에 없는 곳(발리·창구·코팡안)과 다른 이름(사이공·페낭)', () => {
+    expect(top('발리')).toBe(1650534)
+    expect(top('창구')).toBe(7302529)
+    expect(top('canggu')).toBe(7302529)
+    expect(top('우붓')).toBe(1622846)
+    expect(top('코팡안')).toBe(1607830)
+    expect(top('koh phangan')).toBe(1607830)
+    expect(top('사이공')).toBe(1566083)
+    expect(top('saigon')).toBe(1566083)
+    expect(top('페낭')).toBe(1735106)
+    expect(top('푸꾸옥')).toBe(12253704)
+  })
+
+  it('같은 나라 같은 이름(Portland)은 행정구역으로 구분된다', () => {
+    const portland = suggestPlaces(real, 'portland').filter((s) => s.place.countryCode === 'US')
+    expect(portland.length).toBeGreaterThan(1)
+    expect(portland.every((s) => s.place.admin1 !== '')).toBe(true)
+  })
+})

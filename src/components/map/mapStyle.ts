@@ -5,7 +5,8 @@ export const BASE_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
 // 멀리서 보이는 위성 사진(NASA Blue Marble, 공공 저작물, z8까지)과 확대했을 때 고도 색·산 그림자용 고도 타일(AWS 공개 데이터)
 const NASA_TILES = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg'
 const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
-export const OPEN_METEO_ATTRIBUTION = '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (weather, places)'
+// 한 줄: 도시 검색 자동완성 사전(public/places.json)이 GeoNames 자료(CC BY 4.0)
+export const OPEN_METEO_ATTRIBUTION = '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (weather, places) · <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)'
 
 // 지도 자체 지명 중 언어를 바꾸는 층 / 누르면 그 도시 커뮤니티를 여는 층
 export const LABEL_LAYER = /^(place_|water_name)/

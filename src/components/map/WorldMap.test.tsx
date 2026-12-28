@@ -227,6 +227,7 @@ describe('WorldMap 지도 만들기', () => {
     expect(map.opts.style.projection).toEqual({ type: 'globe' })
     expect(map.opts.style.layers.map((l) => l.id)).toContain('photo')
     expect(map.opts.attributionControl).toEqual({ compact: true, customAttribution: OPEN_METEO_ATTRIBUTION })
+    expect(OPEN_METEO_ATTRIBUTION).toMatch(/Open-Meteo.*GeoNames.*CC BY 4\.0/) // 도시 사전 출처도 같은 줄에
     expect(map.opts.zoom).toBeCloseTo(fitZoom(window.innerWidth, window.innerHeight)) // jsdom은 요소 크기가 0이라 창 크기로
   })
 

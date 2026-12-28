@@ -118,6 +118,24 @@ export function useGeocoding() {
     }
   }
 
+  // 도시 사전(utils/places)에서 고른 장소: 한글 검색처럼 /get(영어)과 toCity로 만들어 Enter 검색과 이름이 같게(= 같은 채팅방).
+  // GeoNames 원래 이름은 Open-Meteo 영어 이름과 다를 수 있어(Köln → Cologne) 사전 값으로 이름을 만들지 않는다. 실패·닫힘은 null
+  const placeById = async (geonameId: number): Promise<City | null> => {
+    const id = ++latest.current
+    setLoading(true)
+    try {
+      const city = toCity(await inEnglish({ id: geonameId }))
+      if (!city) throw new Error(`geocoding get ${geonameId}: not a place`)
+      return id === latest.current ? city : null
+    } catch (error) {
+      console.error("Place lookup failed:", error)
+      if (id === latest.current) toast.error(getT().dashboard.searchFailed)
+      return null
+    } finally {
+      if (id === latest.current) setLoading(false)
+    }
+  }
+
   // 검색창을 닫거나 도시를 고른 뒤 늦게 온 검색 결과가 다시 채워지지 않게 진행 중 검색을 무효로 한다
   const clearResults = (next: City[]) => {
     latest.current++
@@ -125,5 +143,5 @@ export function useGeocoding() {
     setResults(next)
   }
 
-  return { searchCity, loading, results, setResults: clearResults }
+  return { searchCity, placeById, loading, results, setResults: clearResults }
 }

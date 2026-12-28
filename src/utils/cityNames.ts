@@ -35,7 +35,7 @@ export function cityLabel(city: Pick<City, 'name' | 'names'>, langs: readonly st
 }
 
 // 대소문자·악센트·띄어쓰기·하이픈 무시 (São Paulo = sao paulo, New York = newyork)
-const norm = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s\-'’.·]/g, '')
+export const norm = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s\-'’.·]/g, '')
 
 const regionNames = new Map<string, Intl.DisplayNames | null>()
 function countryName(code: string, lang: string): string | undefined {

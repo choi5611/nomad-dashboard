@@ -1,0 +1,102 @@
+// 도시 검색 자동완성용 사전(public/places.json)을 GeoNames 자료로 만든다. 받은 원본은 커밋하지 않음
+//   curl -O https://download.geonames.org/export/dump/cities15000.zip && unzip cities15000.zip
+//   curl -O https://download.geonames.org/export/dump/admin1CodesASCII.txt
+//   node scripts/build-places.mjs cities15000.txt admin1CodesASCII.txt
+// GeoNames(https://www.geonames.org/) CC BY 4.0 — 지도 ⓘ에 출처 표시
+//
+// 모양: 칸마다 배열 하나(같은 칸끼리 모아야 gzip이 잘 줄어듦), i번째 장소 = 각 배열의 i번째, 인구 많은 순
+//   { regions: [[나라 코드, 행정구역]…], id: [geonameid…], name: [이름…], region: [regions 번호…], lat: [위도×10…], lng: [경도×10…], terms: [[다른 검색어…]…] }
+// 행정구역은 같은 나라에 같은 이름이 있을 때만(목록에서 구분용). 좌표는 소수 한 자리(약 10km, 등록 도시와 겹침 판정용)
+// 시간대·통화·저장 이름은 고를 때 Open-Meteo /get?id=로 받으므로(Enter 검색과 같은 이름 = 같은 채팅방) 넣지 않는다
+import { readFileSync, writeFileSync } from 'node:fs'
+
+// 한국 노마드가 부르는 이름. cities15000에 있으면 id와 검색어만, 없으면(인구 1.5만 미만·섬) GeoNames 행 값을 옮겨 적음.
+// 2026-12-28 GeoNames 나라별 덤프(ID·TH·PH·MY·PT·ES·IN·EG.txt)와 Open-Meteo /v1/get?id=의 좌표가 같음을 확인했고,
+// 같은 이름이 여럿이면 Open-Meteo Enter 검색이 먼저 보여 주는 것(같은 채팅방)을 골랐다
+const NICKNAMES = [
+  { id: 1650534, name: 'Bali', cc: 'ID', lat: -8.33333, lng: 115, pop: 4225384, terms: ['발리'] }, // 섬(ISL)
+  { id: 7302529, name: 'Canggu', cc: 'ID', lat: -8.64009, lng: 115.14011, pop: 0, terms: ['창구', '짱구'] }, // 발리의 창구 (같은 이름 6곳)
+  { id: 6693818, name: 'Seminyak', cc: 'ID', lat: -8.69206, lng: 115.16041, pop: 0, terms: ['스미냑', '세미냑'] },
+  { id: 7838713, name: 'Gili Trawangan', cc: 'ID', lat: -8.34897, lng: 116.037, pop: 1500, terms: ['길리 트라왕안'] },
+  { id: 7869837, name: 'Lombok Island', cc: 'ID', lat: -8.67697, lng: 116.33286, pop: 3311044, terms: ['롬복'] },
+  { id: 1607830, name: 'Koh Phangan', cc: 'TH', lat: 9.74512, lng: 100.02489, pop: 10094, terms: ['코팡안', '꼬팡안', '팡안', 'Ko Phangan', 'Phangan'] }, // 섬
+  { id: 6698659, name: 'Koh Tao', cc: 'TH', lat: 10.09808, lng: 99.83809, pop: 1382, terms: ['코따오', '꼬따오', '코타오', 'Ko Tao'] },
+  { id: 1152670, name: 'Ko Lanta', cc: 'TH', lat: 7.53362, lng: 99.08647, pop: 6090, terms: ['코란타', '꼬란따', '란타', 'Koh Lanta'] },
+  { id: 1151601, name: 'Pai', cc: 'TH', lat: 19.36168, lng: 98.43973, pop: 2284, terms: ['빠이'] },
+  { id: 1120400, name: 'Ao Nang', cc: 'TH', lat: 8.0509, lng: 98.81567, pop: 0, terms: ['아오낭'] },
+  { id: 7302402, name: 'Boracay Island', cc: 'PH', lat: 11.98013, lng: 121.91932, pop: 2300, terms: ['보라카이'] },
+  { id: 1686882, name: 'Siargao Island', cc: 'PH', lat: 9.87083, lng: 126.05111, pop: 0, terms: ['시아르가오', '시아가오'] },
+  { id: 1222461, name: 'Langkawi Islands', cc: 'MY', lat: 6.34567, lng: 99.86349, pop: 0, terms: ['랑카위'] },
+  { id: 2266877, name: 'Madeira Islands', cc: 'PT', lat: 32.65871, lng: -16.92183, pop: 289000, terms: ['마데이라'] },
+  { id: 2510529, name: 'Tenerife', cc: 'ES', lat: 28.32977, lng: -16.5097, pop: 906854, terms: ['테네리페'] },
+  { id: 1271157, name: 'Goa', cc: 'IN', lat: 15.33333, lng: 74.08333, pop: 1458545, terms: ['고아'] }, // 주(ADM1)
+  { id: 358245, name: 'Dahab', cc: 'EG', lat: 28.48208, lng: 34.49505, pop: 8000, terms: ['다합'] },
+  { id: 1566083, terms: ['사이공', 'Saigon'] },
+  { id: 1622846, terms: ['우붓'] },
+  { id: 1639002, terms: ['꾸따', '쿠타'] },
+  { id: 1152633, terms: ['크라비'] },
+  { id: 1154689, terms: ['코사무이', '꼬사무이', '사무이', 'Koh Samui', 'Samui'] },
+  { id: 1584071, terms: ['달랏'] },
+  { id: 12253704, terms: ['푸꾸옥'] }, // 8531735(이름 Phu Quoc)는 Open-Meteo가 Koh Trol로 줌
+  { id: 1572151, terms: ['나짱'] },
+  { id: 1655087, terms: ['방비엥'] },
+  { id: 1735106, terms: ['페낭', 'Penang'] },
+  { id: 1734759, terms: ['말라카', 'Melaka'] },
+  { id: 1621177, terms: ['족자카르타', '족자', 'Jogja', 'Jogjakarta'] },
+  { id: 2515270, terms: ['라스팔마스'] },
+  { id: 2735943, terms: ['포르투'] },
+  { id: 3674962, terms: ['메데진'] },
+  { id: 3515040, terms: ['툴룸'] },
+  { id: 3201047, terms: ['두브로브니크'] },
+]
+
+const [citiesPath, admin1Path] = process.argv.slice(2)
+if (!citiesPath || !admin1Path) {
+  console.error('사용법: node scripts/build-places.mjs <cities15000.txt> <admin1CodesASCII.txt>')
+  process.exit(1)
+}
+
+const admin1 = new Map(readFileSync(admin1Path, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').slice(0, 2)))
+// 앱(utils/cityNames norm)과 같은 비교 모양: 악센트·대소문자·띄어쓰기 무시
+const norm = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s\-'’.·]/g, '')
+// Enter 검색(useGeocoding isPlace)이 받는 장소만 — 다른 종류는 골라도 도시가 안 만들어짐
+const isPlace = (code) => /^(PPL|ISL|ADM|PCL)/.test(code)
+
+const places = []
+for (const line of readFileSync(citiesPath, 'utf8').split('\n')) {
+  const f = line.split('\t')
+  if (f.length < 19 || !isPlace(f[7])) continue
+  const [id, name, ascii, alternates, lat, lng] = f
+  // 한글 이름 전부(서울·서울특별시·한양 …), 짧은 것부터 — 첫 번째로 맞는 이름을 목록에 보여 줌. '초안:멘타갑' 같은 편집 흔적은 뺌
+  const ko = [...new Set(alternates.split(',').filter((a) => /[가-힣]/.test(a) && !a.includes(':')))].sort((a, b) => a.length - b.length)
+  places.push({
+    id: Number(id), name, cc: f[8], admin1: admin1.get(`${f[8]}.${f[10]}`) ?? '', lat: Number(lat), lng: Number(lng), pop: Number(f[14]),
+    // Łódź처럼 악센트를 빼도 ASCII가 안 되는 이름은 ASCII 이름(Lodz)으로도 찾게
+    terms: [...(norm(ascii) !== norm(name) ? [ascii] : []), ...ko],
+  })
+}
+for (const n of NICKNAMES) {
+  const found = places.find((p) => p.id === n.id)
+  if (found) found.terms.push(...n.terms.filter((t) => !found.terms.includes(t)))
+  else if (n.name) places.push({ admin1: '', ...n })
+  else throw new Error(`별명 대상 ${n.id}가 cities15000에 없음 — 행 값을 적어 넣을 것`)
+}
+places.sort((a, b) => b.pop - a.pop || a.id - b.id)
+
+const sameName = new Map()
+for (const p of places) sameName.set(`${p.cc}\t${p.name}`, (sameName.get(`${p.cc}\t${p.name}`) ?? 0) + 1)
+const regions = []
+const regionIndex = new Map()
+const region = (p) => {
+  const key = `${p.cc}\t${sameName.get(`${p.cc}\t${p.name}`) > 1 ? p.admin1 : ''}`
+  if (!regionIndex.has(key)) regionIndex.set(key, regions.push(key.split('\t')) - 1)
+  return regionIndex.get(key)
+}
+const column = (f) => places.map(f)
+const data = {
+  id: column((p) => p.id), name: column((p) => p.name), region: column(region),
+  lat: column((p) => Math.round(p.lat * 10)), lng: column((p) => Math.round(p.lng * 10)), terms: column((p) => p.terms),
+}
+const out = new URL('../public/places.json', import.meta.url)
+writeFileSync(out, JSON.stringify({ regions, ...data }))
+console.error(`${places.length} places (${places.filter((p) => p.terms.some((t) => /[가-힣]/.test(t))).length} with Korean) → ${out.pathname}`)

@@ -37,7 +37,7 @@ export async function login(page: Page, email: string) {
 
 export async function selectCity(page: Page, query: string, label: string) {
   await page.getByPlaceholder(/어디로 떠날까요/).fill(query)
-  await page.getByRole('button', { name: new RegExp(`^${label} .*등록된 도시`) }).click()
+  await page.getByRole('option', { name: new RegExp(`^${label} .*등록된 도시`) }).click()
   await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible()
 }
 

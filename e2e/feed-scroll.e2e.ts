@@ -43,7 +43,7 @@ test('피드: 스크롤 영역이 화면 안에서 끝나고, 끝까지 내리�
     await page.locator('nav').getByRole('button', { name: 'Feed', exact: true }).click()
   } else {
     await page.getByPlaceholder(/Where to\?/).fill('Tokyo')
-    await page.getByRole('button', { name: /^Tokyo .*Active/ }).click()
+    await page.getByRole('option', { name: /^Tokyo .*Active/ }).click()
   }
 
   const sidebar = page.locator('div.fixed.z-50', { has: page.getByRole('heading', { level: 2 }) })

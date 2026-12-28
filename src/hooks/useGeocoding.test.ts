@@ -290,3 +290,55 @@ describe('findPlace (지도에서 누른 지명 → 그 장소)', () => {
     await expect(findPlace('Paris', 48.85, 2.35)).rejects.toThrow('Failed to fetch')
   })
 })
+
+describe('placeById (도시 사전에서 고른 장소 → 도시)', () => {
+  it('/get?id=…&language=en 한 번으로, Enter 검색 결과와 똑같은 도시 (이름·시간대·같은 나라에서 빌린 통화)', async () => {
+    const { result } = renderHook(() => useGeocoding())
+    const viaSearch = await search(result, 'Paris', found([PARIS]))
+    fetchMock.mockClear()
+    let city: City | null = null
+    await act(async () => {
+      const p = result.current.placeById(2988507)
+      pending['id:2988507'](ok(PARIS))
+      city = await p
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect([urlOf(0).pathname, urlOf(0).searchParams.get('id'), urlOf(0).searchParams.get('language')]).toEqual(['/v1/get', '2988507', 'en'])
+    expect(city).toEqual(viaSearch![0])
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('막혀야 함: 받기 실패는 null과 실패 알림, 장소가 아닌 결과(공항)도 null', async () => {
+    const { result } = renderHook(() => useGeocoding())
+    let out: City | null = PARIS as unknown as City
+    await act(async () => {
+      const p = result.current.placeById(1)
+      pending['id:1']({ ok: false, status: 404, json: async () => ({}) } as Response)
+      out = await p
+    })
+    expect(out).toBeNull()
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      const p = result.current.placeById(2)
+      pending['id:2'](ok(place({ id: 2, feature_code: 'AIRP' })))
+      out = await p
+    })
+    expect(out).toBeNull()
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('고르는 중에 검색창을 닫으면(setResults) 늦게 온 결과는 버리고 알림도 없음', async () => {
+    const { result } = renderHook(() => useGeocoding())
+    let out: City | null = PARIS as unknown as City
+    await act(async () => {
+      const p = result.current.placeById(2988507)
+      result.current.setResults([])
+      pending['id:2988507'](ok(PARIS))
+      out = await p
+    })
+    expect(out).toBeNull()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(result.current.loading).toBe(false)
+  })
+})
