@@ -37,7 +37,6 @@ select tests.logout();
 insert into user_blocks (blocker_id, blocked_id) values (tests.id('alice'), tests.id('carol')), (tests.id('carol'), tests.id('alice'));
 insert into reports (reporter_id, target_type, target_id, target_user_id, reason, snapshot)
   values (tests.id('alice'), 'user', tests.id('carol'), tests.id('carol'), 'spam', '{"messages": ["carol 사본"]}');
-insert into fcm_tokens (user_id, token, device_type) values (tests.id('alice'), 'alice-token', 'web');
 -- dave가 라운지에 익명으로 쓰고 alice가 신고 (서버가 신고에 실제 보낸 사람을 적음)
 select tests.login(tests.id('dave'));
 insert into direct_messages (room_id, content, is_anonymous, nickname) values (tests.room('L'), 'dave 익명', true, '익명 노마드');
@@ -72,7 +71,6 @@ select tests.ok((select not pg_temp.has(j -> 'direct_messages', 'content', c) fr
   from unnest(array['bob 그룹', 'bob → carol']) c;
 select tests.ok((select jsonb_array_length(j -> 'direct_messages') = 4 from e), '메시지 4개');
 -- 푸시 토큰은 어디에도 없음
-select tests.ok((select position('alice-token' in j::text) = 0 from e), '푸시 토큰 없음');
 
 -------------------------------------------------------------------------------
 -- 2. 남의 데이터는 안 나옴 (carol은 받은 1:1·차단·신고당한 것만 있음)

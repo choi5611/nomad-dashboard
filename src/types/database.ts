@@ -259,31 +259,6 @@ export type Database = {
           },
         ]
       }
-      fcm_tokens: {
-        Row: {
-          created_at: string | null
-          device_type: string | null
-          token: string
-          updated_at: string | null
-          user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string | null
-          device_type?: string | null
-          token: string
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          device_type?: string | null
-          token?: string
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Relationships: []
-      }
       friendships: {
         Row: {
           created_at: string | null

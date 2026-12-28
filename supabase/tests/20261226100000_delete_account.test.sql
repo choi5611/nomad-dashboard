@@ -28,7 +28,6 @@ insert into likes (post_id, user_id) values
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code, discoverer_id)
   values ('alicetown', 'Alicetown', 10, 10, 'UTC', 'KR', 'KRW', tests.id('alice'));
 insert into visits (user_id, city_id) values (tests.id('alice'), 'alicetown');
-insert into fcm_tokens (user_id, token) values (tests.id('alice'), 'alice-token');
 insert into user_blocks (blocker_id, blocked_id) values (tests.id('alice'), tests.id('dave')), (tests.id('dave'), tests.id('alice'));
 insert into notifications (receiver_id, sender_id, type) values (tests.id('bob'), tests.id('alice'), 'friend_request'), (tests.id('alice'), tests.id('bob'), 'friend_request');
 
@@ -125,7 +124,6 @@ select tests.ok(not exists (select 1 from friendships where tests.id('alice') in
 select tests.ok((select count(*) from friendships) = 1, 'bob·carol 친구는 그대로');
 select tests.ok(not exists (select 1 from notifications where tests.id('alice') in (receiver_id, sender_id)), '알림 지워짐');
 select tests.ok(not exists (select 1 from user_blocks where tests.id('alice') in (blocker_id, blocked_id)), '차단 지워짐');
-select tests.ok(not exists (select 1 from fcm_tokens where user_id = tests.id('alice')), '푸시 토큰 지워짐');
 
 -- XP: 내 좋아요·내 댓글이 지워져도 남의 XP는 그대로 (회귀: 전에는 bob·carol이 좋아요마다 2씩 잃었음)
 select tests.ok((select xp from profiles where id = tests.id('bob')) = (select xp from xp_before where id = tests.id('bob')), 'bob XP 그대로');
