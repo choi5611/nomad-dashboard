@@ -14,7 +14,7 @@ const VIENNA = city('Vienna', 'AT', { ko: '빈', de: 'Wien' }, ['비엔나'])
 const SEOUL = city('Seoul', 'KR', { ko: '서울' })
 
 const fetchMock = vi.fn()
-const photon = (features: unknown[]) => ({ ok: true, json: async () => ({ features }) }) as Response
+const geo = (results: unknown[]) => ({ ok: true, json: async () => ({ results }) }) as Response
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -62,7 +62,7 @@ describe('CitySearch 여러 언어 (D-19)', () => {
   })
 
   it('막혀야 함: 한글 조합 중 Enter로는 전 세계 검색을 보내지 않음, 조합이 끝난 Enter는 보냄', async () => {
-    fetchMock.mockResolvedValue(photon([]))
+    fetchMock.mockResolvedValue(geo([]))
     render(<CitySearch />)
     type('오사카')
     fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
@@ -71,11 +71,11 @@ describe('CitySearch 여러 언어 (D-19)', () => {
       fireEvent.keyDown(input(), { key: 'Enter' })
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('q')).toBe('오사카')
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('name')).toBe('오사카')
   })
 
   it('되어야 함: 전 세계 검색이 아무것도 못 찾으면 영어·현지 이름 안내, 검색어를 고치면 사라짐', async () => {
-    fetchMock.mockResolvedValue(photon([]))
+    fetchMock.mockResolvedValue(geo([]))
     render(<CitySearch />)
     type('오사카')
     await act(async () => {

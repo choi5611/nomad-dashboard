@@ -11,7 +11,7 @@ test.beforeEach(async ({ context }) => {
     const to = new URL(route.request().url()).searchParams.get('to') ?? 'KRW'
     return route.fulfill({ json: { rates: { [to]: 1234.5 } } })
   })
-  await context.route('https://photon.komoot.io/**', (route) => route.fulfill({ json: { features: [] } }))
+  await context.route('https://geocoding-api.open-meteo.com/**', (route) => route.fulfill({ json: { results: [] } }))
   await context.route('https://api.dicebear.com/**', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
   )

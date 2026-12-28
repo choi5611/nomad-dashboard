@@ -3,41 +3,72 @@ import { toast } from "sonner"
 import { useStore, type City } from "@/store/useStore"
 import { getT } from "@/store/useLocale"
 
-// Photon 응답(GeoJSON)에서 쓰는 부분만. 외부 데이터라 값마다 확인한다
-interface PhotonFeature {
-  geometry?: { coordinates?: unknown[] }
-  properties?: Record<string, unknown>
+// Open-Meteo 도시 검색(GeoNames 기반) 결과에서 쓰는 부분만. 외부 데이터라 값마다 확인한다
+// (Photon 공개 API가 2026-12-28부터 연결을 거부해 교체. 날씨도 같은 업체)
+const API = "https://geocoding-api.open-meteo.com/v1"
+
+interface GeoResult {
+  id?: unknown
+  name?: unknown
+  latitude?: unknown
+  longitude?: unknown
+  feature_code?: unknown
+  country_code?: unknown
+  country?: unknown
+  admin1?: unknown
+  timezone?: unknown
 }
 
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined)
+const HANGUL = /[\u3131-\u318E\uAC00-\uD7A3]/
+// 마을·도시(PPL*), 섬(ISL*: 발리·코팡안), 행정구역(ADM*), 나라(PCL*)만. 공항(AIRP)·산(MT) 등은 뺀다
+const isPlace = (r: GeoResult) => /^(PPL|ISL|ADM|PCL)/.test(text(r.feature_code) ?? "")
 
-function toCity(f: PhotonFeature): City | null {
-  const p = f.properties ?? {}
-  const [lng, lat] = f.geometry?.coordinates ?? []
-  const name = text(p.name)
-  const code = text(p.countrycode)
-  // 국가 코드가 없는 결과(바다·대륙 등)는 뺀다. 국가명 앞 두 글자로 추정하면 Germany → GE(조지아)처럼 틀린 나라로 저장된다
-  if (!name || !code || !/^[a-z]{2}$/i.test(code) || typeof lat !== "number" || typeof lng !== "number") return null
+// 시계가 Intl에 그대로 넘기므로 브라우저가 모르는 시간대면 쓰지 않는다(RangeError로 화면이 깨짐)
+function validTimezone(v: unknown) {
+  const tz = text(v)
+  if (!tz) return undefined
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz })
+    return tz
+  } catch {
+    return undefined
+  }
+}
+
+function toCity(r: GeoResult): City | null {
+  const name = text(r.name)
+  const code = text(r.country_code)
+  const lat = r.latitude
+  const lng = r.longitude
+  // 국가 코드가 없는 결과는 뺀다. 국가명 앞 두 글자로 추정하면 Germany → GE(조지아)처럼 틀린 나라로 저장된다
+  if (!name || !code || !/^[a-z]{2}$/i.test(code) || typeof lat !== "number" || typeof lng !== "number" || !isPlace(r)) return null
   const countryCode = code.toUpperCase()
 
-  // 이름 구성: "장소명 (국가, 행정구역, 도시 등 가능한 모든 힌트)"
-  const hints = [p.city, p.district, p.state, p.country].map(text).filter((h): h is string => !!h && h !== name)
-  const uniqueHints = Array.from(new Set(hints)).slice(0, 2).join(', ')
+  // 이름 구성: "장소명 (행정구역, 국가)"
+  const hints = [r.admin1, r.country].map(text).filter((h): h is string => !!h && h !== name)
+  const uniqueHints = Array.from(new Set(hints)).join(', ')
   const displayName = uniqueHints ? `${name} (${uniqueHints})` : name
 
-  // 검색 API는 시간대·통화를 주지 않으므로 같은 나라의 기존 도시 값을 빌려 쓴다
-  // shortcut: 시간대가 여러 개인 나라(미국 등)는 그 나라 첫 도시의 시간대를 씀, 정확도가 필요하면 좌표→시간대 API로 교체
+  // 검색 API는 통화를 주지 않으므로 같은 나라의 기존 도시 값을 빌려 쓴다 (시간대도 없을 때만 빌림)
   const sameCountry = useStore.getState().cities.find(c => c.countryCode === countryCode)
 
   return {
     name: displayName,
     lat,
     lng,
-    timezone: sameCountry?.timezone ?? "UTC",
+    timezone: validTimezone(r.timezone) ?? sameCountry?.timezone ?? "UTC",
     countryCode,
     currencyCode: sameCountry?.currencyCode ?? "USD",
     priority: 3
   }
+}
+
+// 한글로 찾으면 이름이 한글로 온다. 도시 채팅방은 이름으로 나뉘므로(useCityChat) 영어 사용자와 같은 방이 되게 영어 이름으로 다시 받는다
+async function inEnglish(r: GeoResult): Promise<GeoResult> {
+  const res = await fetch(`${API}/get?id=${r.id}&language=en`)
+  if (!res.ok) throw new Error(`geocoding get ${res.status}`)
+  return res.json()
 }
 
 export function useGeocoding() {
@@ -46,7 +77,7 @@ export function useGeocoding() {
   // 검색을 빨리 두 번 하면 늦게 온 앞 검색 결과가 뒤 검색 결과를 덮지 않게 마지막 검색 번호만 반영한다
   const latest = useRef(0)
 
-  // 같은 검색어 반복은 Photon 응답의 Cache-Control(max-age=3600)로 브라우저가 1시간 캐시한다
+  // 같은 검색어 반복은 응답의 Cache-Control(max-age=86400)로 브라우저가 하루 캐시한다
   // 검색을 안 했거나(두 글자 미만) 실패하면 null — 못 찾음([])과 구분해, 정말 못 찾았을 때만 다른 이름으로 찾아 보라고 안내
   const searchCity = async (query: string): Promise<City[] | null> => {
     if (!query || query.length < 2) return null
@@ -54,12 +85,16 @@ export function useGeocoding() {
     const id = ++latest.current
     setLoading(true)
     try {
-      // 영어 검색 결과가 가장 정확하므로 en으로 고정, 가게·역 대신 지명(place=*)만
-      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10&lang=en&osm_tag=place`)
-      if (!res.ok) throw new Error(`photon ${res.status}`)
+      const korean = HANGUL.test(query)
+      const res = await fetch(`${API}/search?name=${encodeURIComponent(query)}&count=10&language=${korean ? "ko" : "en"}&format=json`)
+      if (!res.ok) throw new Error(`geocoding ${res.status}`)
       const data = await res.json()
-      const features: PhotonFeature[] = Array.isArray(data?.features) ? data.features : []
-      const mappedResults = features.map(toCity).filter((c): c is City => c !== null)
+      // 못 찾으면 results 칸 자체가 없다
+      const found: GeoResult[] = Array.isArray(data?.results) ? data.results : []
+      const places = korean ? await Promise.all(found.filter((r) => isPlace(r) && typeof r.id === "number").map(inEnglish)) : found
+      const cities = places.map(toCity).filter((c): c is City => c !== null)
+      // 같은 이름의 마을이 여럿이면(Canggu 6곳 등) 화면에서 구분이 안 되므로 첫 번째만
+      const mappedResults = cities.filter((c, i) => cities.findIndex((d) => d.name === c.name) === i)
 
       if (id === latest.current) setResults(mappedResults)
       return mappedResults
