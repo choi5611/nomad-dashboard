@@ -23,7 +23,7 @@ describe('useExportMyData', () => {
   let clicked: HTMLAnchorElement[]
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
     vi.setSystemTime(new Date('2026-12-27T10:00:00Z'))
     h.calls = []
     blobs = []
