@@ -12,6 +12,7 @@ import { useCompleteOnboarding } from "@/hooks/useCompleteOnboarding"
 import { isValidUsername, normalizeUsername } from "@/utils/nicknameUtils"
 import { avatarSrc } from "@/utils/media"
 import type { Profile } from "@/types/profile"
+import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
 
 // 닫을 수 없는 창: Esc·배경 누르기는 아무것도 안 함 (나가려면 로그아웃)
 const stayOpen = () => {}
@@ -114,6 +115,7 @@ function OnboardingForm({ user, profile }: { user: User; profile: Profile }) {
             <input type="checkbox" required checked={over14} onChange={(e) => setOver14(e.target.checked)} className={box} />
             <span className="text-sm text-white/80 leading-snug">{o.age}</span>
           </label>
+          <PolicyChangeNotice className="px-1" />
         </div>
 
         <div className="space-y-3">

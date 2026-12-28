@@ -19,6 +19,7 @@ import { useDeleteAccount } from "@/hooks/useDeleteAccount"
 import { useExportMyData } from "@/hooks/useExportMyData"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "@/store/useLocale"
+import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
 
 export default function SettingsSidebar() {
   const isSettingsOpen = useStore((s) => s.isSettingsOpen)
@@ -266,6 +267,7 @@ export default function SettingsSidebar() {
                 {" · "}
                 <a href={`/privacy.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.privacyPolicy}</a>
               </p>
+              <PolicyChangeNotice className="mt-2" />
             </div>
           </motion.div>
         </>

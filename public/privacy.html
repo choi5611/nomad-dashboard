@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>개인정보 처리방침 · Nomad Dashboard</title>
   <meta name="description" content="Nomad Dashboard 개인정보 처리방침 / Privacy Policy">
+  <!-- 개정 예고 중(2027-01-05 시행, 웹 PolicyChangeNotice·DB private.vpn_check_starts_at()과 같은 시각): 시행일에 .notice 내용을 본문에 합치고 terms_version을 새 마이그레이션으로 올린다 -->
   <!-- 문서를 고치면 시행일·버전(profiles.terms_version 기본값, 지금은 마이그레이션 20261228170000의 2026-12-28.2)도 새 마이그레이션으로 같이 바꾼다 (todo2 D-58) -->
   <style>
     body { margin: 0; background: #020617; color: #cbd5e1; font: 15px/1.75 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
@@ -18,6 +19,7 @@
     th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid #1e293b; }
     th { color: #e2e8f0; font-weight: 600; }
     hr { border: 0; border-top: 1px solid #1e293b; margin: 64px 0; }
+    .notice { border: 1px solid #92400e; background: #1c1205; border-radius: 10px; padding: 4px 18px; margin: 20px 0; }
   </style>
 </head>
 <body>
@@ -27,6 +29,16 @@
   <section id="ko" lang="ko">
     <h1>개인정보 처리방침</h1>
     <p class="meta">시행일: 2026년 12월 28일 (같은 날 지도 서비스 추가, 버전 2026-12-28.2)</p>
+    <div class="notice">
+      <p><strong>개정 예고: 2027년 1월 5일 시행</strong> (2026년 12월 29일 알림). 그때까지는 아래 지금 내용이 적용됩니다. 바뀌거나 더 자세히 적는 내용은 다음과 같습니다.</p>
+      <ul>
+        <li><strong>신고된 계정의 접속 확인</strong>: 다른 이용자에게 신고된 계정에 한해, 그 계정이 다음에 접속할 때 접속 IP 주소를 IPLocate(IPLocate Pty Ltd, 호주)에 보내 VPN·프록시·호스팅·Tor 사용 여부를 확인하고, 기기 시간대의 나라와 IP의 나라가 다른지 비교합니다. IP 주소와 시간대는 저장하지 않고 확인 결과(예/아니오)만 계정을 삭제할 때까지 보관합니다. 결과에 따라 접속 국가 옆에 "정확하지 않을 수 있어요"가 표시될 수 있습니다. 목적은 부정 이용 방지(신고 처리)입니다.</li>
+        <li><strong>기기 시간대</strong>: 로그인할 때 기기의 시간대(예: Asia/Seoul)를 서버에 보냅니다. 위 확인에만 쓰고 저장하지 않습니다.</li>
+        <li><strong>5번 처리 위탁과 국외 이전에 추가</strong>: IPLocate Pty Ltd(호주, 인프라 Amazon Web Services·Cloudflare) / 신고된 계정의 VPN·프록시 사용 확인 / 접속 IP 주소. 신고된 계정이 접속할 때 HTTPS로 보내며, IPLocate는 요청 기록을 남기지 않습니다(기술 점검 때만 잠시 보관 후 삭제).</li>
+        <li><strong>가입 후 첫 화면</strong>: 이용약관·개인정보 처리방침에 동의한 시각(동의한 문서 버전 포함)과 만 14세 이상임을 확인한 시각을 저장합니다.</li>
+        <li><strong>사진·영상 삭제</strong>: 글을 지우면 그 글의 사진·영상을, 프로필 사진을 바꾸면 예전 사진을 바로 지웁니다(백업에는 최대 30일 남을 수 있음).</li>
+      </ul>
+    </div>
     <p>Nomad Dashboard(이하 "서비스")는 개인이 운영하는 디지털 노마드 커뮤니티입니다. 서비스는 「개인정보 보호법」에 따라 이용자의 개인정보를 아래와 같이 처리합니다.</p>
 
     <h2>1. 처리하는 개인정보</h2>
@@ -119,6 +131,16 @@
   <section id="en" lang="en">
     <h1>Privacy Policy</h1>
     <p class="meta">Effective: December 28, 2026 (map services added the same day, version 2026-12-28.2)</p>
+    <div class="notice">
+      <p><strong>Upcoming change: effective January 5, 2027</strong> (announced December 29, 2026). Until then, the current text below applies. What changes or is described in more detail:</p>
+      <ul>
+        <li><strong>Checks on reported accounts</strong>: only for accounts reported by other users, the next time the account connects we send its connection IP address to IPLocate (IPLocate Pty Ltd, Australia) to check for VPN, proxy, hosting or Tor use, and we compare the country of the device's time zone with the IP's country. We do not store the IP address or the time zone; we keep only the yes/no results until the account is deleted. The results may show "may be inaccurate" next to the connection country. The purpose is preventing abuse (handling reports).</li>
+        <li><strong>Device time zone</strong>: when you sign in, we send your device's time zone (for example Asia/Seoul) to our server. It is used only for the check above and is not stored.</li>
+        <li><strong>Added to section 5 (processors and transfers abroad)</strong>: IPLocate Pty Ltd (Australia; infrastructure on Amazon Web Services and Cloudflare) — checking reported accounts for VPN or proxy use — connection IP address, sent over HTTPS when a reported account connects. IPLocate does not keep request logs (only briefly for technical debugging, then deleted).</li>
+        <li><strong>First-run screen</strong>: we record when you agreed to the Terms and Privacy Policy (and which version) and when you confirmed you are 14 or older.</li>
+        <li><strong>Photo and video deletion</strong>: when you delete a post we delete its photos and videos, and when you change your profile picture we delete the old one (backups may keep them for up to 30 days).</li>
+      </ul>
+    </div>
     <p>Nomad Dashboard (the "Service") is a digital nomad community run by an individual. This policy explains how the Service handles your personal information under the Korean Personal Information Protection Act.</p>
 
     <h2>1. Information we process</h2>

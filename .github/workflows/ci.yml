@@ -226,3 +226,20 @@ jobs:
           fi
           # 적용할 게 없어도 매번 접속·기록 테이블을 건드리므로 secret이 틀리면 지금 실패함
           bash supabase/migrate.sh "$DATABASE_URL"
+      - name: Sync IPLocate key to Vault
+        # 신고된 계정 VPN 확인(20261229000000)이 Vault의 iplocate_api_key를 읽음. 없으면 만들고 값이 다르면 고침
+        # 키는 psql 변수로만 넘겨 SQL 문에 넣음: set -x·echo 없음, 결과 출력 끔, 오류도 terse(문장·위치 줄 없이)라 로그에 안 나옴
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          IPLOCATE_API_KEY: ${{ secrets.IPLOCATE_API_KEY }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$IPLOCATE_API_KEY" ]; then
+            echo "::notice::SUPABASE_DB_URL 또는 IPLOCATE_API_KEY secret이 없어 Vault 키 동기화를 건너뜀"
+            exit 0
+          fi
+          psql "$DATABASE_URL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v VERBOSITY=terse -v key="$IPLOCATE_API_KEY" <<'SQL'
+          select vault.create_secret(:'key', 'iplocate_api_key')
+            where not exists (select 1 from vault.decrypted_secrets where name = 'iplocate_api_key');
+          select vault.update_secret(id, :'key') from vault.decrypted_secrets
+            where name = 'iplocate_api_key' and decrypted_secret is distinct from :'key';
+          SQL

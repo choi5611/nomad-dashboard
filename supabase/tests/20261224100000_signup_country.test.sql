@@ -14,9 +14,9 @@ select tests.ok(not has_table_privilege('authenticated', 'public.profiles', 'upd
   'profiles 테이블 단위 INSERT·UPDATE 권한 없음');
 select tests.ok(not has_column_privilege(r, 'public.profiles', c, p), r || ' ' || c || ' ' || p || ' 권한 없음')
   from unnest(array['anon', 'authenticated']) r, unnest(array['signup_country', 'country_changes']) c, unnest(array['update', 'insert']) p;
-select tests.ok(not has_function_privilege('anon', 'public.refresh_my_country()', 'execute')
-  and has_function_privilege('authenticated', 'public.refresh_my_country()', 'execute'), 'refresh_my_country: 로그인 사용자만 실행 (교체 뒤에도)');
-select tests.ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.refresh_my_country()'::regprocedure),
+select tests.ok(not has_function_privilege('anon', 'public.refresh_my_country(text)', 'execute')
+  and has_function_privilege('authenticated', 'public.refresh_my_country(text)', 'execute'), 'refresh_my_country: 로그인 사용자만 실행 (교체 뒤에도)');
+select tests.ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.refresh_my_country(text)'::regprocedure),
   'refresh_my_country: security definer · search_path '''' (교체 뒤에도)');
 
 -- 막혀야 함: 두 글자 대문자가 아닌 가입 국가, 빈 횟수 (서비스 키·대시보드로 넣어도)

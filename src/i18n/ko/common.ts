@@ -20,4 +20,5 @@ export default {
   // 이용약관·개인정보 처리방침 (public/terms.html·privacy.html, D-58)
   termsOfService: '이용약관',
   privacyPolicy: '개인정보 처리방침',
+  policyChangeNotice: '개인정보 처리방침 개정 예고: 2027년 1월 5일부터 신고된 계정은 접속 IP로 VPN 사용 여부를 확인해요',
 }

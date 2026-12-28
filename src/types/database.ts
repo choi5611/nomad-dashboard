@@ -528,6 +528,7 @@ export type Database = {
           country_changes: number
           country_code: string | null
           country_since: string | null
+          country_uncertain: boolean
           created_at: string
           id: string
           is_private_log: boolean | null
@@ -552,6 +553,7 @@ export type Database = {
           country_changes?: number
           country_code?: string | null
           country_since?: string | null
+          country_uncertain?: boolean
           created_at?: string
           id: string
           is_private_log?: boolean | null
@@ -575,6 +577,7 @@ export type Database = {
           country_changes?: number
           country_code?: string | null
           country_since?: string | null
+          country_uncertain?: boolean
           created_at?: string
           id?: string
           is_private_log?: boolean | null
@@ -827,6 +830,7 @@ export type Database = {
           country_changes: number
           country_code: string | null
           country_since: string | null
+          country_uncertain: boolean
           created_at: string
           id: string
           is_private_log: boolean | null
@@ -898,7 +902,7 @@ export type Database = {
         Args: { author: string; urls: string[] }
         Returns: boolean
       }
-      refresh_my_country: { Args: Record<PropertyKey, never>; Returns: string }
+      refresh_my_country: { Args: { p_time_zone?: string }; Returns: string }
       room_member_count: { Args: { rid: string }; Returns: number }
       search_open_rooms: {
         Args: { p_limit?: number; p_term?: string }

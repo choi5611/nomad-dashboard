@@ -7,6 +7,7 @@ import AuthDialog from "./AuthDialog"
 import { authErrorMessage } from "./authErrorMessage"
 import { keepSharedPostForLogin } from "@/hooks/useSharedPostLink"
 import { getT, useLocale, useT } from "@/store/useLocale"
+import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
 
 interface LoginModalProps {
   isOpen: boolean
@@ -233,6 +234,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
             {t.auth.legalSuffix}
           </p>
         )}
+        {view !== 'forgot' && <PolicyChangeNotice className="text-center mt-1" />}
       </div>
     </AuthDialog>
   )

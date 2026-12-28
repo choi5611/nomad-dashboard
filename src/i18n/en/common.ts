@@ -20,5 +20,6 @@ const common: Dict['common'] = {
   back: 'Back',
   termsOfService: 'Terms',
   privacyPolicy: 'Privacy Policy',
+  policyChangeNotice: 'Privacy Policy update from January 5, 2027: we will check whether reported accounts connect through a VPN',
 }
 export default common

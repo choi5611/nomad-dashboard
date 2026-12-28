@@ -12,9 +12,9 @@ insert into cities (name, display_name, lat, lng, timezone, country_code, curren
 -- 구조: 새 가입자는 나라 없음, 함수·표 권한
 -------------------------------------------------------------------------------
 select tests.ok((select bool_and(country_code is null and country_since is null) from profiles), '새 가입자는 나라·시작 시각 없음 (예전 기본값 KR 아님)');
-select tests.ok(not has_function_privilege('anon', 'public.refresh_my_country()', 'execute')
-  and has_function_privilege('authenticated', 'public.refresh_my_country()', 'execute'), 'refresh_my_country: 로그인 사용자만 실행');
-select tests.ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.refresh_my_country()'::regprocedure),
+select tests.ok(not has_function_privilege('anon', 'public.refresh_my_country(text)', 'execute')
+  and has_function_privilege('authenticated', 'public.refresh_my_country(text)', 'execute'), 'refresh_my_country: 로그인 사용자만 실행');
+select tests.ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.refresh_my_country(text)'::regprocedure),
   'refresh_my_country: security definer · search_path ''''');
 select tests.ok(not has_schema_privilege('anon', 'private', 'usage') and not has_schema_privilege('authenticated', 'private', 'usage')
   and not has_table_privilege('authenticated', 'private.country_lookups', 'select')
