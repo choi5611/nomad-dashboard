@@ -5,6 +5,7 @@ import { avatarSrc } from "@/utils/media"
 import { formatDate } from "@/utils/formatDate"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
+import { splitMention } from "@/utils/mention"
 
 interface CommentItemProps {
   comment: Comment
@@ -52,7 +53,9 @@ export default function CommentItem({
       const matched = i % 2 === 1
       // 앞이 영문·숫자·_ 면 이메일(a@b.com)이라 멘션 아님 (트리거의 lookbehind와 같음, JS lookbehind는 구형 Safari에서 문법 오류라 직접 검사)
       if (matched && part.startsWith("@") && !/\w/.test(before)) {
-        return <span key={i} className="text-cyan-400 font-medium">{part}</span>
+        // "@minho님"은 "@minho"만 강조 (알림도 minho에게, D-81)
+        const [name, rest] = splitMention(part.slice(1))
+        return <span key={i}><span className="text-cyan-400 font-medium">@{name}</span>{rest}</span>
       }
       if (matched && part.startsWith("#")) {
         return <span key={i} className="text-cyan-400">{part}</span> // 댓글 태그는 누를 곳이 없어 강조만 (눌리는 것처럼 보이던 밑줄·손가락 제거)

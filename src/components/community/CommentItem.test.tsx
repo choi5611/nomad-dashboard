@@ -71,6 +71,18 @@ describe('CommentItem 멘션 강조', () => {
   })
 })
 
+describe('CommentItem 한글 호칭·조사가 붙은 멘션 (D-81, 트리거와 같은 규칙)', () => {
+  it('"@minho님"·"@민호님이"는 이름 부분만 강조하고 호칭·조사는 보통 글자', () => {
+    const r = renderContent('@minho님 고마워요, @민호님이 말한 곳')
+    expect(r.mentions).toEqual(['@minho', '@민호'])
+    expect(r.text).toBe('@minho님 고마워요, @민호님이 말한 곳')
+  })
+
+  it('막혀야 함: 정해진 글자가 아니거나 조사만 붙으면 자르지 않음 ("@notion"·"@민호네집"·"@고양이")', () => {
+    expect(renderContent('@notion 써 봤어? @민호네집 @고양이').mentions).toEqual(['@notion', '@민호네집', '@고양이'])
+  })
+})
+
 describe('CommentItem 해시태그와 멘션이 붙은 경우 (트리거 규칙과 같게)', () => {
   it('#태그@이름: 해시태그는 @ 앞에서 끝나고 @이름은 멘션 (트리거가 알림을 보냄)', () => {
     const r = renderContent('#서울@minho 여기 좋아요')
