@@ -39,7 +39,7 @@
       ]
     },
     {
-      "source": "/icon-(.*)",
+      "source": "/(icon-.*|icon\\.svg|apple-touch-icon\\.png|og\\.png)",
       "headers": [
         {
           "key": "Cache-Control",

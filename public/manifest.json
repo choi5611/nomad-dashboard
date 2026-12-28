@@ -1,7 +1,7 @@
 {
   "name": "Nomad Dashboard - Digital Nomad Hub",
   "short_name": "Nomad OS",
-  "description": "전 세계를 누비는 디지털 노마드를 위한 글로벌 커뮤니티 & 대시보드",
+  "description": "Live map and community for digital nomads — city chat, feed, weather · 디지털 노마드 실시간 지도·커뮤니티",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
@@ -12,13 +12,25 @@
       "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "categories": ["social", "travel", "productivity"],
