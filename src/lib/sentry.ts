@@ -31,14 +31,13 @@ let sentry: Promise<Pick<typeof import('@sentry/browser'), 'captureException'>> 
 export function loadSentry() {
   if (!dsn || navigator.webdriver) return undefined
   // 쓰는 함수만 꺼내야 나머지 SDK가 빌드에서 빠짐
-  sentry ??= import('@sentry/browser').then(({ init, browserTracingIntegration, captureException }) => {
+  sentry ??= import('@sentry/browser').then(({ init, captureException }) => {
     init({
       dsn,
       // Vercel이 빌드 때 넣어 주는 값 (로컬 빌드엔 없음)
       environment: import.meta.env.VITE_VERCEL_ENV ?? import.meta.env.MODE,
       release: import.meta.env.VITE_VERCEL_GIT_COMMIT_SHA,
-      integrations: [browserTracingIntegration()],
-      tracesSampleRate: import.meta.env.DEV ? 1 : 0.1,
+      // 성능 기록(tracing)은 켜지 않음: beforeSend를 거치지 않아 주소를 가릴 수 없고, 무료 한도도 씀 (D-70은 오류만)
       // IP·헤더·쿠키·요청 본문·주소 쿼리는 보내지 않음
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
       beforeSend: scrubEvent,

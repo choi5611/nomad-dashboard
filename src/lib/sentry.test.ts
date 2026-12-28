@@ -8,7 +8,7 @@ const captureException = vi.fn()
 async function freshModule(dsn: string) {
   vi.resetModules()
   vi.stubEnv('VITE_SENTRY_DSN', dsn)
-  vi.doMock('@sentry/browser', () => ({ init, captureException, browserTracingIntegration: () => ({ name: 'BrowserTracing' }) }))
+  vi.doMock('@sentry/browser', () => ({ init, captureException }))
   return import('./sentry')
 }
 
@@ -91,6 +91,15 @@ describe('loadSentry', () => {
         beforeBreadcrumb: m.scrubBreadcrumb,
       }),
     )
+  })
+
+  it('성능 기록은 켜지 않는다 (beforeSend를 안 거쳐 주소의 # 토큰·검색어를 가릴 수 없음, D-70 ②)', async () => {
+    const m = await freshModule('https://k@o1.ingest.de.sentry.io/1')
+    await m.loadSentry()
+    const options = init.mock.calls[0][0]
+    expect(options).not.toHaveProperty('tracesSampleRate')
+    expect(options).not.toHaveProperty('tracesSampler')
+    expect(options).not.toHaveProperty('integrations')
   })
 
   it('captureError는 컴포넌트 위치를 같이 보낸다 (없으면 생략)', async () => {
