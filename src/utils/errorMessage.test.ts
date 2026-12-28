@@ -45,6 +45,7 @@ describe('userErrorMessage', () => {
     [pg('P0001', 'username can be changed once every 30 days'), '닉네임은 30일에 한 번만 바꿀 수 있어요'],
     [pg('P0001', 'visit_country_mismatch'), '지금 접속한 나라의 도시만 방문 인증할 수 있어요'],
     [pg('P0001', 'report_self'), '자기 자신이나 내 글은 신고할 수 없어요'],
+    [pg('P0001', 'slow_mode'), '지금 방이 붐벼서 10초에 한 번만 보낼 수 있어요'],
     [pg('42501', 'new row violates row-level security policy for table "room_members"'), '이 작업을 할 권한이 없어요'],
     [pg('42501', 'permission denied for table chat_rooms'), '이 작업을 할 권한이 없어요'],
     [pg('23505', 'duplicate key value violates unique constraint "room_members_room_id_user_id_key"'), '이미 처리된 요청이에요'],
@@ -106,6 +107,7 @@ describe('화면 언어 (D-56): 부르는 때의 언어로 안내', () => {
   it('되어야 함: 영어 화면이면 속도 제한·권한·모르는 오류·신고 안내가 영어', async () => {
     await useLocale.getState().setLocale('en')
     expect(userErrorMessage(pg('P0001', 'rate_limited:messages'))).toBe("You're sending messages too fast. Please wait a moment and try again")
+    expect(userErrorMessage(pg('P0001', 'slow_mode'))).toBe('This room is busy — you can send one message every 10 seconds')
     expect(userErrorMessage(pg('42501', 'permission denied'))).toBe("You don't have permission to do this")
     expect(userErrorMessage(pg('42703', 'column "foo" does not exist'))).toBe('Please try again in a moment')
     expect(userErrorMessage(pg('23514', 'violates check constraint "dm_len"'))).toBe('Messages can be up to 2,000 characters')

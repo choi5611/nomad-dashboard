@@ -49,6 +49,7 @@ const RAISED = new Map<string, ErrorKey>([
   ['visit_country_mismatch', 'visitCountryMismatch'], // 20261223100000_server_country.sql
   ['report_self', 'reportSelf'], // D-46 신고 마이그레이션
   ['username_mismatch', 'usernameMismatch'], // 20261226100000_delete_account.sql
+  ['slow_mode', 'slowMode'], // 붐비는 도시 채팅 느린 모드 (20261228230000_city_chat_broadcast.sql)
 ])
 
 export function userErrorMessage(err: unknown, byCode?: Map<unknown, string>): string {

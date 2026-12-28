@@ -14,8 +14,9 @@ import { capRealtime, keptAfterCut, firstPageOnly, type RealtimeList } from "./c
 const PAGE_SIZE = 30
 
 // 한 채널 정원: 넘으면 다음에 들어오는 사람부터 다음 채널 (todo C29 3단계 — 사람이 적을 때 나누면 방이 비어 보여서 붐빌 때만)
+// 50: 메시지 하나를 받는 사람 수(Broadcast 전달)를 줄이려고 (예전 200)
 // shortcut: 둘이 같은 순간에 들어오면 둘 다 같은 채널을 골라 정원을 조금 넘을 수 있음, 정원이 엄격해야 하면 서버에서 배정
-export const CHANNEL_CAP = 200
+export const CHANNEL_CAP = 50
 const MAX_CHANNEL = 50 // DB 검사 messages_channel_range와 같게
 
 // 프레즌스로 채널마다 몇 명인지. 채널을 안 싣는 클라이언트(앱·옛 웹)와 이상한 값은 1번 채널로 (프레즌스는 남이 보낸 값)
@@ -30,9 +31,22 @@ function channelCounts(state: Record<string, PresenceMeta[]>): Map<number, numbe
   return counts
 }
 
-// 나가는 중인 도시 채널 (이름 → 나가기 완료). 프레즌스 때문에 같은 도시는 모두 같은 이름을 써야 하는데,
-// 같은 이름 채널을 나가기 전에 다시 만들면 supabase-js가 나가는 채널을 돌려줘 구독이 죽는다 (도시 A→B→A 빠른 전환, RT-04)
+// 나가는 중인 채널 (이름 → 나가기 완료). 프레즌스·방 토픽은 같은 방이면 모두 같은 이름을 써야 하는데,
+// 같은 이름 채널을 나가기 전에 다시 만들면 supabase-js가 나가는 채널을 돌려줘 구독이 죽는다 (도시·채널 A→B→A 빠른 전환, RT-04)
 const leavingChannels = new Map<string, Promise<unknown>>()
+// 나가는 중인 같은 이름 채널이 있으면 나간 뒤에 만든다
+const afterLeaving = (topic: string, join: () => void) => {
+  const leaving = leavingChannels.get(topic)
+  if (leaving) leaving.then(join)
+  else join()
+}
+function leave(topic: string, channel: RealtimeChannel) {
+  const done = Promise.resolve(supabase.removeChannel(channel)).catch(() => {})
+  leavingChannels.set(topic, done)
+  done.finally(() => {
+    if (leavingChannels.get(topic) === done) leavingChannels.delete(topic)
+  })
+}
 
 async function fetchCityMessages(cityId: string, channel: number, page: number) {
   const from = page * PAGE_SIZE
@@ -67,7 +81,7 @@ export function useCityChat(
   // 이 도시에서 들어간 채널. 첫 sync에서 정원이 남은 가장 낮은 채널로 정하기 전에는 1번
   const [choice, setChoice] = useState<{ cityId: string; channel: number } | null>(null)
   const channel = cityId && choice?.cityId === cityId ? choice.channel : 1
-  // 실시간 콜백(구독은 도시마다 하나)이 지금 채널을 읽는다
+  // 프레즌스(도시마다 하나)가 지금 채널을 읽는다
   const channelNoRef = useRef(channel)
   channelNoRef.current = channel
   // 실시간/낙관적 메시지 (캐시된 히스토리와 별개로 관리, 최근 MAX_REALTIME개만)
@@ -139,7 +153,7 @@ export function useCityChat(
   // 실시간 연결이 끊긴 도시 (supabase-js가 알아서 다시 붙는다). 도시를 바꾸면 그 도시 기준으로 다시 판단
   const [lostCityId, setLostCityId] = useState<string | null>(null)
 
-  // 3. 실시간 구독 + 프레즌스
+  // 3. 프레즌스: 도시 전체 공개 토픽에서 채널마다 접속자 수를 세고, 첫 sync에서 들어갈 채널을 정한다
   useEffect(() => {
     if (!cityId) return
 
@@ -157,32 +171,6 @@ export function useCityChat(
       channelRef.current = ch
 
       ch
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "messages",
-            // 서버 필터 미사용: "new york"처럼 공백 포함 city_id는 필터 파싱이 실패해
-            // 실시간 수신이 조용히 끊긴다. 전체 수신 후 아래에서 city_id 매칭.
-          },
-          async (payload) => {
-            const inThisRoom = () => payload.new.city_id === cityId && (payload.new.channel ?? 1) === channelNoRef.current
-            if (!inThisRoom()) return
-
-            // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
-            const profiles = await fetchSenderProfile(queryClient, payload.new.author_id)
-
-            // 기다리는 사이 다른 도시·채널로 옮겼으면 버린다 (버퍼는 도시와 상관없이 하나)
-            if (closed || !inThisRoom()) return
-            const newMessage = { ...payload.new, profiles } as CityMessage
-            bufferRef.current.push(newMessage)
-          }
-        )
-        // 메시지 UPDATE는 삭제(delete_own_message)뿐
-        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
-          if (payload.new.city_id === cityId && payload.new.deleted_at) markDeleted(payload.new.id, payload.new.deleted_at)
-        })
         .on('presence', { event: 'sync' }, () => {
           if (closed) return // 나가는 중인 옛 도시 채널이 새 도시 접속자 수를 덮지 않게
           const counts = channelCounts(ch.presenceState<PresenceMeta>())
@@ -197,23 +185,13 @@ export function useCityChat(
           if (!isStealthRef.current) void track(ch)
         })
         .subscribe(async (status) => {
-          if (closed) return
-          if (status !== 'SUBSCRIBED') {
-            setLostCityId(cityId) // CHANNEL_ERROR · TIMED_OUT · CLOSED
-            return
-          }
-          setLostCityId(null)
-          // 처음 붙을 때(닫혀 있던 동안)와 다시 붙을 때(끊긴 동안) 놓친 메시지를 다시 받는다 (RT-01)
-          queryClient.invalidateQueries({ queryKey: ["cityMessages", cityId] })
+          if (closed || status !== 'SUBSCRIBED') return
           joinedRef.current = true
           // 처음 붙을 때는 첫 sync에서 채널을 정한 뒤 알린다
           if (settled && !isStealthRef.current) await track(ch)
         })
     }
-
-    const leaving = leavingChannels.get(topic)
-    if (leaving) leaving.then(join)
-    else join()
+    afterLeaving(topic, join)
 
     // 200ms 배치 flush (렌더 폭주 방지)
     const timer = setInterval(() => {
@@ -239,14 +217,53 @@ export function useCityChat(
       joinedRef.current = false
       clearInterval(timer)
       queryClient.setQueriesData<InfiniteData<CityMessage[]>>({ queryKey: ["cityMessages", cityId] }, firstPageOnly)
-      if (!channel) return
-      const done = Promise.resolve(supabase.removeChannel(channel)).catch(() => {})
-      leavingChannels.set(topic, done)
-      done.finally(() => {
-        if (leavingChannels.get(topic) === done) leavingChannels.delete(topic)
-      })
+      if (channel) leave(topic, channel)
     }
-  }, [cityId, markDeleted, queryClient, setRealtimeMessages])
+  }, [cityId, queryClient, setRealtimeMessages])
+
+  // 4. 새 메시지·삭제: 이 방(도시·채널)의 비공개 Broadcast 토픽만 받는다. DB 트리거가 메시지마다 한 번 보냄 (20261228230000)
+  //    — 예전처럼 모든 도시의 메시지를 받아 거르지 않음. 'city:' 토픽은 로그인 안 해도 읽기만 됨 (realtime.messages 정책)
+  useEffect(() => {
+    if (!cityId) return
+
+    const topic = `city:${cityId}:${channel}`
+    let room: RealtimeChannel | null = null
+    let closed = false
+
+    const join = () => {
+      if (closed) return
+      room = supabase.channel(topic, { config: { private: true } })
+        // payload는 messages 행 그대로 (to_jsonb)
+        .on('broadcast', { event: 'insert' }, async ({ payload }) => {
+          if (closed) return
+          // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
+          const profiles = await fetchSenderProfile(queryClient, payload.author_id)
+          // 기다리는 사이 다른 도시·채널로 옮겼으면 버린다 (버퍼는 도시와 상관없이 하나)
+          if (closed) return
+          bufferRef.current.push({ ...payload, profiles } as CityMessage)
+        })
+        // 메시지 UPDATE는 삭제(delete_own_message)뿐
+        .on('broadcast', { event: 'update' }, ({ payload }) => {
+          if (payload.deleted_at) markDeleted(payload.id, payload.deleted_at)
+        })
+        .subscribe((status) => {
+          if (closed) return
+          if (status !== 'SUBSCRIBED') {
+            setLostCityId(cityId) // CHANNEL_ERROR · TIMED_OUT · CLOSED
+            return
+          }
+          setLostCityId(null)
+          // 처음 붙을 때(닫혀 있던 동안)와 다시 붙을 때(끊긴 동안) 놓친 메시지를 다시 받는다 (RT-01)
+          queryClient.invalidateQueries({ queryKey: ["cityMessages", cityId] })
+        })
+    }
+    afterLeaving(topic, join)
+
+    return () => {
+      closed = true
+      if (room) leave(topic, room)
+    }
+  }, [cityId, channel, markDeleted, queryClient])
 
   // 스텔스 설정이 바뀌면 채널은 그대로 두고 트래킹만 켜고 끈다
   useEffect(() => {

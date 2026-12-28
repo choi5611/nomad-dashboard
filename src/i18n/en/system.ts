@@ -3,6 +3,7 @@ import type { Dict } from '../types'
 const system: Dict['system'] = {
   errors: {
     sendTooFast: "You're sending messages too fast. Please wait a moment and try again",
+    slowMode: 'This room is busy — you can send one message every 10 seconds',
     loungesPerDay: 'You can create up to 5 lounges a day. Please try again tomorrow',
     groupsPerDay: 'You can create up to 20 groups a day. Please try again tomorrow',
     newAccountPosts: 'For the first 3 days (7 days for email sign-ups), new accounts can write up to 5 posts a day',
