@@ -1,4 +1,6 @@
 import { Fragment, useState } from "react"
+import CharCount from "@/components/ui/CharCount"
+import { TEXT_LIMITS } from "@/constants/limits"
 import { Send, Loader2, ArrowDown, LogIn } from "lucide-react"
 import { useScrollBehavior } from "@/hooks/useScrollBehavior"
 import { useStore } from "@/store/useStore"
@@ -164,25 +166,28 @@ export default function CityChat({
             {t.chat.loginToChat}
           </button>
         ) : (
-          <form onSubmit={handleSubmit} className="relative">
-            <ChatTextarea
-              aria-label={t.chat.messageInput}
-              value={inputValue}
-              onChange={setInputValue}
-              maxLength={1000}
-              placeholder={t.chat.placeholder}
-              className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all font-mono text-sm leading-snug"
-            />
-            <button
-              aria-label={t.chat.sendMessage}
-              type="submit"
-              disabled={!inputValue.trim() || !isOnline}
-              title={isOnline ? undefined : t.chat.offlineCantSend}
-              className="absolute right-2 bottom-1.5 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
-            >
-              <Send className="w-5 h-5" />
-            </button>
-          </form>
+          <>
+            <form onSubmit={handleSubmit} className="relative">
+              <ChatTextarea
+                aria-label={t.chat.messageInput}
+                value={inputValue}
+                onChange={setInputValue}
+                maxLength={TEXT_LIMITS.cityChat}
+                placeholder={t.chat.placeholder}
+                className="w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all font-mono text-sm leading-snug"
+              />
+              <button
+                aria-label={t.chat.sendMessage}
+                type="submit"
+                disabled={!inputValue.trim() || !isOnline}
+                title={isOnline ? undefined : t.chat.offlineCantSend}
+                className="absolute right-2 bottom-1.5 p-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-20 transition-all"
+              >
+                <Send className="w-5 h-5" />
+              </button>
+            </form>
+            <CharCount value={inputValue} max={TEXT_LIMITS.cityChat} className="block text-right mt-1" />
+          </>
         )}
       </div>
     </div>

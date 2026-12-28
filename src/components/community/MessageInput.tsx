@@ -1,4 +1,6 @@
 import { useState } from "react"
+import CharCount from "@/components/ui/CharCount"
+import { TEXT_LIMITS } from "@/constants/limits"
 import { Send } from "lucide-react"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { useT } from "@/store/useLocale"
@@ -36,7 +38,7 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
           aria-label={t.chat.messageInput}
           value={inputValue}
           onChange={setInputValue}
-          maxLength={1000}
+          maxLength={TEXT_LIMITS.chat}
           placeholder={chat.type === 'open' && anonNickname ? t.chat.anonPlaceholder(anonNickname) : t.chat.placeholder}
           autoFocus
           className={`w-full bg-white/5 border border-white/10 rounded-xl pl-4 pr-12 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 transition-all font-mono text-xs ${
@@ -55,6 +57,7 @@ export default function MessageInput({ chat, anonNickname, onSend }: MessageInpu
           <Send className="w-5 h-5" />
         </button>
       </form>
+      <CharCount value={inputValue} max={TEXT_LIMITS.chat} className="block text-right mt-1" />
     </div>
   )
 }

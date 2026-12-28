@@ -373,3 +373,14 @@ describe('CreateChatModal 창이 열린 채 로그아웃 (다른 탭·세션 만
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CreateChatModal 글자 수 한도 (D-10)', () => {
+  it('방 이름은 20자(DB 50자, 목록에서 잘리지 않게), 설명은 DB와 같은 300자까지', () => {
+    renderModal()
+    expect(screen.getByPlaceholderText(/서울노마드/)).toHaveAttribute('maxLength', '20')
+    expect(screen.getByLabelText('설명')).toHaveAttribute('maxLength', '300')
+    // 안내 문구에 옛 한도(10자·100자)를 적지 않음 — 한도는 글자 수 표시가 보여 줌
+    expect(screen.getByPlaceholderText('예: 서울노마드')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('어떤 이야기를 나누는 곳인가요?')).toBeInTheDocument()
+  })
+})

@@ -39,7 +39,7 @@ test('도시 채팅과 라운지 메시지가 다른 사람에게 실시간으�
   const lounge = `e2e${Date.now() % 100000}`
   await a.getByRole('button', { name: /^라운지/ }).first().click()
   await a.getByRole('button', { name: '라운지 만들기' }).click()
-  await a.getByPlaceholder('예: 서울노마드 (최대 10자)').fill(lounge)
+  await a.getByPlaceholder('예: 서울노마드').fill(lounge)
   await a.getByRole('button', { name: '만들기', exact: true }).click()
   await expect(a.getByText('채팅방을 만들었어요')).toBeVisible()
 

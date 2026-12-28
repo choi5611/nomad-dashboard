@@ -1,4 +1,6 @@
 import { useState, useEffect, useId } from "react"
+import CharCount from "@/components/ui/CharCount"
+import { TEXT_LIMITS } from "@/constants/limits"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { X, Sparkles, Hash, Lock, Globe, Loader2, Save } from "lucide-react"
 import { supabase } from "@/lib/supabase"
@@ -155,13 +157,16 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Room Name */}
         <div className="space-y-1.5">
-          <label htmlFor={`${fieldId}-name`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">{t.chat.roomName}</label>
+          <div className="flex items-baseline justify-between">
+            <label htmlFor={`${fieldId}-name`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">{t.chat.roomName}</label>
+            <CharCount value={name} max={TEXT_LIMITS.roomName} />
+          </div>
           <div className="relative group">
             <div className="absolute inset-0 bg-amber-500/5 rounded-xl blur-sm group-focus-within:bg-amber-500/10 transition-all" />
             <input
               id={`${fieldId}-name`}
               type="text"
-              maxLength={10}
+              maxLength={TEXT_LIMITS.roomName}
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder={t.chat.roomNamePlaceholder}
@@ -173,10 +178,13 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
 
         {/* Description */}
         <div className="space-y-1.5">
-          <label htmlFor={`${fieldId}-description`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">{t.chat.description}</label>
+          <div className="flex items-baseline justify-between">
+            <label htmlFor={`${fieldId}-description`} className="text-[11px] font-bold text-white/60 uppercase tracking-widest ml-1">{t.chat.description}</label>
+            <CharCount value={description} max={TEXT_LIMITS.roomDescription} />
+          </div>
           <textarea
             id={`${fieldId}-description`}
-            maxLength={100}
+            maxLength={TEXT_LIMITS.roomDescription}
             value={description}
             onChange={e => setDescription(e.target.value)}
             placeholder={t.chat.descriptionPlaceholder}

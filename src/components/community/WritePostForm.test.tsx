@@ -362,3 +362,14 @@ describe('WritePostForm 카테고리 선택 상태 (A11Y-09)', () => {
   })
 })
 
+describe('WritePostForm 글자 수 한도 (D-10)', () => {
+  it('글은 DB 한도(5000)까지, 4000자부터 글자 수 — 한도에 닿으면 빨갛게', () => {
+    setup()
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveAttribute('maxLength', '5000')
+    fireEvent.change(input, { target: { value: 'a'.repeat(3999) } })
+    expect(screen.queryByText(/\/5000$/)).toBeNull()
+    fireEvent.change(input, { target: { value: 'a'.repeat(5000) } })
+    expect(screen.getByText('5000/5000')).toHaveClass('text-red-400')
+  })
+})

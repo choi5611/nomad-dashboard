@@ -169,3 +169,13 @@ describe('CityChat 화면 언어 (D-56)', () => {
     expect(screen.getByRole('button', { name: 'Log in to join the chat' })).toBeInTheDocument()
   })
 })
+
+describe('CityChat 글자 수 한도 (D-10)', () => {
+  it('도시 채팅은 1000자까지, 800자부터 글자 수', () => {
+    renderChat()
+    const input = screen.getByLabelText('메시지')
+    expect(input).toHaveAttribute('maxLength', '1000')
+    fireEvent.change(input, { target: { value: 'a'.repeat(800) } })
+    expect(screen.getByText('800/1000')).toBeInTheDocument()
+  })
+})

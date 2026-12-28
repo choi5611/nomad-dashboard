@@ -65,3 +65,15 @@ describe('MessageInput 여러 줄 (D-05)', () => {
     expect(onSend).toHaveBeenCalledWith('첫 줄\n\n둘째 줄')
   })
 })
+
+describe('MessageInput 글자 수 한도 (D-10)', () => {
+  it('1:1·그룹·라운지는 DB 한도(2000)까지 쓸 수 있고, 1600자부터 글자 수를 보인다', () => {
+    render(<MessageInput chat={chat} anonNickname="" onSend={vi.fn()} />)
+    const input = screen.getByRole('textbox')
+    expect(input).toHaveAttribute('maxLength', '2000')
+    fireEvent.change(input, { target: { value: 'a'.repeat(1599) } })
+    expect(screen.queryByText(/\/2000$/)).toBeNull()
+    fireEvent.change(input, { target: { value: 'a'.repeat(1600) } })
+    expect(screen.getByText('1600/2000')).toBeInTheDocument()
+  })
+})

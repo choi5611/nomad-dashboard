@@ -1,4 +1,6 @@
 import { useState } from "react"
+import CharCount from "@/components/ui/CharCount"
+import { TEXT_LIMITS } from "@/constants/limits"
 import { X, Send, Loader2, ImagePlus } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
@@ -128,9 +130,13 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
 
         {/* 내용 입력 */}
         <div className="flex-1 flex flex-col min-h-[150px]">
-          <label className="block text-sm font-medium text-white/50 mb-3">{t.feed.contentLabel}</label>
+          <div className="flex items-baseline justify-between mb-3">
+            <label className="block text-sm font-medium text-white/50">{t.feed.contentLabel}</label>
+            <CharCount value={content} max={TEXT_LIMITS.post} />
+          </div>
           <textarea 
             placeholder={t.feed.contentPlaceholder(selectedCity ? cityLabel(selectedCity) : "")}
+            maxLength={TEXT_LIMITS.post}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             disabled={loading}

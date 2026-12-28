@@ -3,6 +3,8 @@ import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import type { User } from "@supabase/supabase-js"
 import type { Comment } from "@/types/comment"
 import { useT } from "@/store/useLocale"
+import CharCount from "@/components/ui/CharCount"
+import { TEXT_LIMITS } from "@/constants/limits"
 
 interface CommentInputProps {
   content: string
@@ -42,6 +44,7 @@ export default function CommentInput({
           ref={inputRef}
           type="text"
           value={content}
+          maxLength={TEXT_LIMITS.comment}
           onChange={(e) => setContent(e.target.value)}
           placeholder={user ? t.feed.commentPlaceholder : t.feed.loginRequired}
           disabled={!user || submitting}
@@ -57,6 +60,7 @@ export default function CommentInput({
           {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
         </button>
       </div>
+      <CharCount value={content} max={TEXT_LIMITS.comment} className="block text-right mt-1" />
     </form>
   )
 }
