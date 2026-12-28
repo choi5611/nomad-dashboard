@@ -20,7 +20,8 @@ end $$;
 create function pg_temp.write_messages(n int, tag text) returns void language plpgsql as $$
 begin
   for i in 1..n loop
-    insert into public.messages (content, author_id, city_id) values (tag || i, auth.uid(), 'seoul');
+    -- 메시지마다 다른 채널: 한 방에 몰면 붐비는 방 느린 모드(20261228230000)가 먼저 막음
+    insert into public.messages (content, author_id, city_id, channel) values (tag || i, auth.uid(), 'seoul', i);
   end loop;
 end $$;
 create function pg_temp.count_of(tbl text, col text, name text) returns int language plpgsql as $$

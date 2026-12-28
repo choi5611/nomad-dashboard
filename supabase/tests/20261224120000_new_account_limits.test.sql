@@ -137,8 +137,8 @@ select tests.login(tests.id('g_new'));
 select tests.ok(pg_temp.dms(10) = 10, 'g_new DM 10개');
 select tests.expect_error($$insert into direct_messages (sender_id, receiver_id, content) values (tests.id('g_new'), tests.id('owner'), '11번째')$$, 'rate_limited:new_account_direct_messages');
 select tests.expect_error($$insert into direct_messages (room_id, content, is_anonymous, nickname) values (tests.room('L'), '익명 11번째', true, '익명 노마드')$$, 'rate_limited:new_account_direct_messages');
--- 도시 채팅은 그대로 (보통 1분 20개): 15개 됨
-select tests.ok(pg_temp.tries(15, $q$insert into messages (content, author_id, city_id) values ('채팅 #', auth.uid(), 'seoul')$q$) = 15, 'g_new 도시 채팅 15개');
+-- 도시 채팅은 그대로 (보통 1분 20개): 15개 됨. 메시지마다 다른 채널 (한 방에 몰면 느린 모드(20261228230000)가 먼저 막음)
+select tests.ok(pg_temp.tries(15, $q$insert into messages (content, author_id, city_id, channel) values ('채팅 #', auth.uid(), 'seoul', #)$q$) = 15, 'g_new 도시 채팅 15개');
 -- 익명 6 + 1:1 4 = 10 → 11번째 거부
 select tests.login(tests.id('gh_new'));
 select tests.ok(pg_temp.lounge_msgs(6) = 6 and pg_temp.dms(5) = 4, 'gh_new 익명 6 + DM 4');

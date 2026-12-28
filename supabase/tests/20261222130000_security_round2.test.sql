@@ -260,7 +260,8 @@ select tests.login(tests.id('u3'));
 do $$
 begin
   for i in 1..100 loop
-    insert into messages (author_id, city_id, content) values (tests.id('u3'), 'testville', 'm' || i);
+    -- 메시지마다 다른 채널: 한 방에 몰면 붐비는 방 느린 모드(20261228230000)가 먼저 막음
+    insert into messages (author_id, city_id, content, channel) values (tests.id('u3'), 'testville', 'm' || i, i % 50 + 1);
   end loop;
   raise exception 'FAIL 도시 채팅 속도 제한이 안 걸림';
 exception when others then

@@ -61,6 +61,50 @@ $$;
 -- Realtime: 덤프의 ALTER PUBLICATION supabase_realtime ADD TABLE이 붙을 대상 (wal_level 경고는 테스트와 무관)
 create publication supabase_realtime;
 
+-- realtime: DB에서 보내는 Broadcast(20261228230000 도시 채팅)가 쓰는 것만. 정의는 운영 DB 읽기 조회(2026-12-28) 기준
+-- 운영 realtime.messages는 날짜별 파티션이고 컬럼이 더 있음(updated_at·binary_payload 등), 정책은 마이그레이션이 만듦
+create schema realtime;
+grant usage on schema realtime to anon, authenticated, service_role;
+create table realtime.messages (
+  topic text not null,
+  extension text not null,
+  payload jsonb,
+  event text,
+  private boolean default false,
+  inserted_at timestamp without time zone default now() not null,
+  id uuid default gen_random_uuid() not null
+);
+alter table realtime.messages enable row level security;
+grant select on realtime.messages to anon, authenticated;
+grant insert on realtime.messages to authenticated;
+-- 운영 정의 그대로 (Realtime이 채널에 들어올 때 채널 이름을 realtime.topic에 둠)
+create function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic', true), '')::text;
+$$;
+-- 운영처럼 정의자 권한 아님, 실패하면 경고만 (부르는 쪽 INSERT는 계속)
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void
+language plpgsql as $$
+declare
+  generated_id uuid;
+  final_payload jsonb;
+begin
+  begin
+    generated_id := gen_random_uuid();
+    if payload ? 'id' then
+      final_payload := payload;
+    else
+      final_payload := jsonb_set(payload, '{id}', to_jsonb(generated_id));
+    end if;
+    execute format('SET LOCAL realtime.topic TO %L', topic);
+    insert into realtime.messages (id, payload, event, topic, private, extension)
+    values (generated_id, final_payload, event, topic, private, 'broadcast');
+  exception
+    when others then
+      raise warning 'ErrorSendingBroadcastMessage: %', SQLERRM;
+  end;
+end;
+$$;
+
 -- 마이그레이션 기록: supabase/migrate.sh가 읽고 쓰는 컬럼만 (운영은 statements 등 컬럼이 더 있음). 운영의 version은 CI가 복사해 넣음
 create schema supabase_migrations;
 create table supabase_migrations.schema_migrations (version text primary key, name text);
