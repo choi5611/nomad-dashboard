@@ -1,10 +1,11 @@
 import { useEffect } from "react"
 import { supabase } from "@/lib/supabase"
-import { useStore } from "@/store/useStore"
+import { useStore, previewOf } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
 import { getT } from "@/store/useLocale"
 import { toast } from "sonner"
 import type { User } from "@supabase/supabase-js"
+import type { DMMessage } from "@/types/message"
 import { isOwnAnonymousMessage } from "./messageSenders"
 
 // 같은 이름 채널을 정리 직후 다시 만들면 supabase-js가 나가는 중인 채널을 돌려줘 구독이 조용히 죽는다 (RT-04) → 이름 끝에 일련번호
@@ -42,9 +43,10 @@ export function useRealtimeSync(user: User | null) {
       return
     }
     
-    const { fetchJoinedRooms, fetchUnread } = useStore.getState()
+    const { fetchJoinedRooms, fetchUnread, fetchChatPreviews } = useStore.getState()
     fetchJoinedRooms(user.id)
     fetchUnread(user.id) // 새로고침·앱을 안 연 동안 온 1:1·방 메시지 (RT-06)
+    fetchChatPreviews(user.id) // 대화 목록의 마지막 메시지 (D-03)
     let subscribedOnce = false
 
     // 멤버십 또는 방 정보 변경 시 동기화
@@ -63,6 +65,7 @@ export function useRealtimeSync(user: User | null) {
         if (subscribedOnce) {
           fetchJoinedRooms(user.id)
           fetchUnread(user.id)
+          fetchChatPreviews(user.id)
         }
         subscribedOnce = true
       })
@@ -82,10 +85,15 @@ export function useRealtimeSync(user: User | null) {
     const dmChannel = supabase.channel(uniqueTopic('global-dm-tracker'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `receiver_id=eq.${currentUserId}` }, (payload) => {
         if (isStale(currentUserId) || payload.new.sender_id === currentUserId || payload.new.room_id) return
-        const { isChatOpen, activeChat } = useStore.getState()
+        const { isChatOpen, activeChat, setChatPreview } = useStore.getState()
+        setChatPreview('dm', payload.new.sender_id, previewOf(payload.new as DMMessage))
         // 보이는 중 = 채팅이 열려 있고 그 대화가 activeChat (프로필 DM은 어느 탭에서도 열림)
         const isVisible = isChatOpen && activeChat?.type === 'dm' && activeChat?.id === payload.new.sender_id
         if (!isVisible) incrementUnread('dm', payload.new.sender_id)
+      })
+      // 메시지 UPDATE는 삭제(delete_own_message)뿐 — 열어 두지 않은 대화도 목록 미리보기를 '삭제된 메시지'로 (D-03)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'direct_messages', filter: `receiver_id=eq.${currentUserId}` }, (payload) => {
+        if (!isStale(currentUserId) && payload.new.deleted_at) useStore.getState().markPreviewDeleted(payload.new.id)
       })
       .subscribe()
 
@@ -103,6 +111,9 @@ export function useRealtimeSync(user: User | null) {
 
     const channel = supabase.channel(uniqueTopic('my-rooms'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, async (payload) => {
+        if (isStale(user.id)) return
+        // 목록 미리보기는 내 메시지(다른 기기)도 (D-03)
+        useStore.getState().setChatPreview('room', payload.new.room_id, previewOf(payload.new as DMMessage))
         if (payload.new.sender_id === user.id) return
         // 세지 않을 메시지인지 (가입한 방이 아니거나 지금 보고 있음) — 서버에 묻기 전에 싼 검사부터
         const skip = () => {
@@ -115,6 +126,9 @@ export function useRealtimeSync(user: User | null) {
         // 익명 라운지는 보낸 사람 칸이 비어 있어, 다른 기기에서 보낸 내 메시지인지 서버에 묻는다 (C10)
         if (payload.new.is_anonymous && (await isOwnAnonymousMessage(payload.new.id))) return
         if (!skip()) incrementUnread('room', payload.new.room_id)
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, (payload) => {
+        if (!isStale(user.id) && payload.new.deleted_at) useStore.getState().markPreviewDeleted(payload.new.id)
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_rooms', filter: `id=${inMyRooms}` }, () => fetchJoinedRooms(user.id))
       .subscribe()

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-que
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
-import { useStore } from "@/store/useStore"
+import { useStore, previewOf } from "@/store/useStore"
 import { getT } from "@/store/useLocale"
 import { useInfiniteMessages } from "./useInfiniteMessages"
 import { useMessageDeletion } from "./useMessageDeletion"
@@ -91,6 +91,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
                        (newMessage.sender_id === chat.id && newMessage.receiver_id === user.id)
         if (!isMyDM) return
       }
+      // 목록 미리보기: 다른 기기에서 보낸 내 1:1은 전역 구독(나에게 온 것만)에 안 와서 여기서 (D-03)
+      useStore.getState().setChatPreview(isDm ? 'dm' : 'room', chat.id, previewOf(newMessage))
 
       // 익명(라운지) 메시지는 실명 프로필을 붙이지 않는다 — 아바타/국가코드로 익명성이 깨짐
       let mine = senderId === user.id
@@ -194,6 +196,7 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       if (error) throw error
       const saved = inserted as DMMessage
       if (saved.is_anonymous) addOwnAnon(saved.id)
+      useStore.getState().setChatPreview(chat.type === 'dm' ? 'dm' : 'room', chat.id, previewOf(saved))
       // 실시간으로 먼저 와 있던 같은 메시지는 빼고 임시 메시지 자리에 넣는다 (key는 임시 id 그대로)
       setRealtimeBuffer(prev => prev.filter(m => m.id !== saved.id).map(m => m.id === tempId ? { ...saved, clientKey: tempId } : m))
       return true

@@ -1,4 +1,4 @@
-import { render, screen, within, act } from '@testing-library/react'
+import { render, screen, within, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
@@ -17,7 +17,12 @@ const h = vi.hoisted(() => ({
   acceptedFriends: [] as unknown[],
   refetch: vi.fn(),
   deleteFriend: vi.fn(async () => {}),
+  blockedIds: new Set<string>(),
+  hideResult: { error: null } as { error: unknown },
+  rpcCalls: [] as [string, unknown][],
 }))
+
+vi.mock('@/hooks/useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.blockedIds }) }))
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -40,11 +45,16 @@ vi.mock('@/lib/supabase', () => ({
       return builder
     },
     // fetchJoinedRooms: 방장 조회는 이 테스트와 무관, 나에게만 보이는 이름은 my_room_custom_names
-    rpc: async (fn: string) => ({ data: fn === 'my_room_custom_names' ? h.members.filter((m) => m.custom_name) : [], error: null }),
+    rpc: async (fn: string, args?: unknown) => {
+      h.rpcCalls.push([fn, args])
+      if (fn === 'hide_chat') return { data: null, ...h.hideResult }
+      return { data: fn === 'my_room_custom_names' ? h.members.filter((m) => m.custom_name) : [], error: null }
+    },
   },
 }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
+import { toast } from 'sonner'
 
 vi.mock('@/hooks/useFriends', () => ({
   useFriends: () => ({
@@ -361,5 +371,116 @@ describe('FriendsList 친구 삭제는 확인 창을 거친다 (BUG-04)', () => 
 
     await act(async () => finish())
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('FriendsList 카카오톡식 대화 목록 (D-03)', () => {
+  const now = new Date()
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString()
+  const preview = (msgId: string, min: number, content: string | null, extra: Record<string, unknown> = {}) =>
+    ({ msgId, at: ago(min), content, deleted: false, senderId: 'other', ...extra })
+  const names = (section: HTMLElement) =>
+    within(section).getAllByText((_t, el) => !!el && el.tagName === 'P' && /uppercase tracking-tighter/.test(el.className)).map((el) => el.textContent)
+
+  beforeEach(() => {
+    h.queries = []
+    h.rpcCalls = []
+    h.blockedIds = new Set()
+    h.hideResult = { error: null }
+    vi.mocked(toast.error).mockClear()
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null, unreadState: { dms: {}, rooms: {} }, chatPreviews: { dms: {}, rooms: {} } })
+    h.acceptedFriends = [
+      { id: 'amy', friendship_id: 'f-amy', username: 'amy', avatar_url: null, status: 'accepted', isRequester: true },
+      { id: 'bob', friendship_id: 'f-bob', username: 'bob', avatar_url: null, status: 'accepted', isRequester: true },
+      { id: 'cat', friendship_id: 'f-cat', username: 'cat', avatar_url: null, status: 'accepted', isRequester: true },
+    ]
+  })
+  afterEach(() => {
+    h.acceptedFriends = []
+  })
+
+  it('방은 마지막 메시지가 최근인 순, 줄에 마지막 메시지가 보이고 메시지 없는 방은 뒤', async () => {
+    render(<FriendsList />)
+    await loadRooms([
+      { id: 'g1', name: 'Old', is_open: false, is_anonymous: false },
+      { id: 'g2', name: 'Quiet', is_open: false, is_anonymous: false },
+      { id: 'g3', name: 'New', is_open: false, is_anonymous: false },
+    ])
+    act(() => useStore.setState({ chatPreviews: { dms: {}, rooms: { g1: preview('m1', 30, '옛 소식'), g3: preview('m3', 1, '새 소식') } } }))
+    const section = sectionOf('내 그룹방')
+    expect(within(section).getAllByRole('button', { name: /Old|Quiet|New/ }).map((b) => b.textContent)).toEqual(['New', 'Old', 'Quiet'])
+    expect(within(section).getByText('새 소식')).toBeInTheDocument()
+    expect(within(section).getByText('비공개 그룹')).toBeInTheDocument() // 메시지 없는 방은 방 종류
+  })
+
+  it('지운 메시지는 "삭제된 메시지입니다", 차단한 사람의 그룹 메시지는 내용을 보이지 않음', async () => {
+    h.blockedIds = new Set(['troll'])
+    render(<FriendsList />)
+    await loadRooms([
+      { id: 'g1', name: 'A', is_open: false, is_anonymous: false },
+      { id: 'g2', name: 'B', is_open: false, is_anonymous: false },
+    ])
+    act(() => useStore.setState({ chatPreviews: { dms: {}, rooms: {
+      g1: preview('m1', 1, null, { deleted: true }),
+      g2: preview('m2', 2, '욕설', { senderId: 'troll' }),
+    } } }))
+    expect(screen.getByText('삭제된 메시지입니다')).toBeInTheDocument()
+    expect(screen.queryByText('욕설')).toBeNull()
+    expect(screen.getByText('차단한 사용자의 메시지')).toBeInTheDocument()
+  })
+
+  it('1:1은 대화가 최근인 상대부터, 그 뒤 대화 없는 친구. 친구를 끊은 상대도 남고 숨기기 버튼', async () => {
+    act(() => useStore.setState({ chatPreviews: { rooms: {}, dms: {
+      cat: preview('m1', 10, '고양이 사진'),
+      ex: preview('m2', 1, '잘 지내?', { username: 'exfriend', avatarUrl: null }),
+    } } }))
+    render(<FriendsList />)
+    const section = sectionOf('1:1 메시지')
+    expect(names(section)).toEqual(['exfriend', 'cat', 'amy', 'bob'])
+    expect(within(section).getByText('잘 지내?')).toBeInTheDocument()
+    // 친구가 아니게 된 상대: 친구 삭제 대신 숨기기. 친구는 그대로 친구 삭제
+    expect(within(section).getAllByRole('button', { name: '대화 숨기기' })).toHaveLength(1)
+    expect(within(section).getAllByRole('button', { name: '친구 삭제' })).toHaveLength(3)
+  })
+
+  it('이번에 실시간으로만 받은 대화의 상대가 친구가 아니게 되면(이름을 모름) 서버에서 이름까지 다시 받음', async () => {
+    act(() => useStore.setState({ chatPreviews: { rooms: {}, dms: { cat: preview('m1', 1, '안녕') } } }))
+    const { rerender } = render(<FriendsList />)
+    expect(h.rpcCalls.filter(([fn]) => fn === 'my_chat_previews')).toHaveLength(0) // 친구면 친구 목록의 이름을 씀
+    h.acceptedFriends = h.acceptedFriends.filter((f) => (f as { id: string }).id !== 'cat')
+    rerender(<FriendsList />)
+    await waitFor(() => expect(h.rpcCalls.filter(([fn]) => fn === 'my_chat_previews')).toHaveLength(1))
+  })
+
+  it('숨기기: 서버에 숨기고 목록에서 뺌 / 막혀야 함: 실패하면 알리고 그대로', async () => {
+    const user = userEvent.setup()
+    act(() => useStore.setState({ chatPreviews: { rooms: {}, dms: { ex: preview('m2', 1, '잘 지내?', { username: 'exfriend' }) } } }))
+    render(<FriendsList />)
+
+    h.hideResult = { error: { message: 'boom' } }
+    await user.click(screen.getByRole('button', { name: '대화 숨기기' }))
+    expect(toast.error).toHaveBeenCalledWith('대화를 숨기지 못했어요')
+    expect(screen.getByText('exfriend')).toBeInTheDocument()
+
+    h.hideResult = { error: null }
+    await user.click(screen.getByRole('button', { name: '대화 숨기기' }))
+    expect(h.rpcCalls.filter(([fn]) => fn === 'hide_chat')).toEqual([['hide_chat', { p_partner: 'ex' }], ['hide_chat', { p_partner: 'ex' }]])
+    await vi.waitFor(() => expect(screen.queryByText('exfriend')).toBeNull())
+  })
+
+  it('막혀야 함: 차단한 상대와의 대화는 목록에 없음 (차단 직후, 서버에서 다시 받기 전에도)', () => {
+    h.blockedIds = new Set(['ex'])
+    act(() => useStore.setState({ chatPreviews: { rooms: {}, dms: { ex: preview('m2', 1, '잘 지내?', { username: 'exfriend' }) } } }))
+    render(<FriendsList />)
+    expect(screen.queryByText('exfriend')).toBeNull()
+  })
+
+  it('친구가 아니게 된 상대의 대화를 누르면 그 1:1을 연다 (지난 대화 읽기)', async () => {
+    const user = userEvent.setup()
+    act(() => useStore.setState({ chatPreviews: { rooms: {}, dms: { ex: preview('m2', 1, '잘 지내?', { username: 'exfriend', avatarUrl: 'https://x/a.png' }) } } }))
+    render(<FriendsList />)
+    await user.click(screen.getAllByRole('button', { name: '메시지 보내기' })[0])
+    expect(useStore.getState().activeChat).toEqual({ type: 'dm', id: 'ex', name: 'exfriend', avatar_url: 'https://x/a.png' })
   })
 })

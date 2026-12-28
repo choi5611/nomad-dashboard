@@ -13,6 +13,8 @@ export default {
   sendMessage: '메시지 보내기',
   sendMessageUnread: (n: number) => `메시지 보내기 (안 읽음 ${n})`,
   removeFriend: '친구 삭제',
+  hideChat: '대화 숨기기',
+  hideChatFailed: '대화를 숨기지 못했어요',
   friendsCount: (n: number) => `친구 (${n})`,
   createGroup: '그룹 만들기',
   selectedCount: (n: number) => `${n}명 선택됨`,

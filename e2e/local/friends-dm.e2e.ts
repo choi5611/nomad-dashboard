@@ -42,8 +42,9 @@ test('친구 요청 → 수락 → 1:1 메시지가 실시간으로 오간다', 
   await b.getByRole('button', { name: '메시지 전송' }).click()
   await expect(b.getByText(hello, { exact: true })).toBeVisible()
 
-  // A: 안 읽음 1이 보이고, 대화를 열면 B의 메시지 → 답장이 B에게 실시간으로
+  // A: 목록 줄에 B의 마지막 메시지(D-03)와 안 읽음 1이 보이고, 대화를 열면 B의 메시지 → 답장이 B에게 실시간으로
   await openFriendsTab(a)
+  await expect(a.getByText(hello, { exact: true })).toBeVisible()
   await a.getByRole('button', { name: '메시지 보내기 (안 읽음 1)' }).click()
   await expect(a.getByText(hello, { exact: true })).toBeVisible()
   const reply = `반가워 ${Date.now()}`

@@ -53,6 +53,7 @@ function App() {
       if (userId) {
         useStore.getState().fetchJoinedRooms(userId)
         useStore.getState().fetchUnread(userId)
+        useStore.getState().fetchChatPreviews(userId)
       }
     }
     window.addEventListener('online', refetch)
@@ -99,6 +100,7 @@ function App() {
           activeChat: null,
           activeTab: 'city',
           unreadState: { dms: {}, rooms: {} },
+          chatPreviews: { dms: {}, rooms: {} },
           joinedRooms: [],
           navigationTarget: null,
         })

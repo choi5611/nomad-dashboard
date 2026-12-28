@@ -324,6 +324,25 @@ export type Database = {
           },
         ]
       }
+      hidden_chats: {
+        Row: {
+          hidden_at: string
+          partner_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          hidden_at?: string
+          partner_id: string
+          user_id: string
+        }
+        Update: {
+          hidden_at?: string
+          partner_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       keep_alive: {
         Row: {
           id: number
@@ -808,12 +827,27 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      hide_chat: { Args: { p_partner: string }; Returns: undefined }
       is_room_member: { Args: { rid: string }; Returns: boolean }
       is_room_owner: { Args: { rid: string }; Returns: boolean }
       is_room_owner_with_others: { Args: { rid: string }; Returns: boolean }
       mark_chat_read: {
         Args: { p_id: string; p_kind: string }
         Returns: undefined
+      }
+      my_chat_previews: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          content: string
+          deleted: boolean
+          id: string
+          kind: string
+          last_at: string
+          msg_id: string
+          sender_id: string
+          username: string
+        }[]
       }
       my_lounge_nickname: { Args: { p_room_id: string }; Returns: string }
       my_room_custom_names: {

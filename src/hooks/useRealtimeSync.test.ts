@@ -420,7 +420,8 @@ describe('useRealtimeSync 서버 필터', () => {
     emit('direct_messages', 'INSERT', { sender_id: 'a', room_id: 'r3' })
     emit('direct_messages', 'INSERT', { sender_id: 'a', room_id: 'r2' })
     expect(unread().rooms).toEqual({ r3: 1 })
-    expect(live().filter((b) => b.filter.filter?.startsWith('room_id=')).map((b) => b.filter.filter)).toEqual(['room_id=in.(r1,r3)'])
+    // 새 메시지(INSERT)·지운 메시지(UPDATE) 구독 모두 새 방 id로
+    expect(live().filter((b) => b.filter.filter?.startsWith('room_id=')).map((b) => `${b.filter.event} ${b.filter.filter}`)).toEqual(['INSERT room_id=in.(r1,r3)', 'UPDATE room_id=in.(r1,r3)'])
   })
 
   it('엣지: 방 목록이 내용만 바뀌면(이름 변경 등, 같은 id) 다시 구독하지 않는다', () => {
@@ -434,5 +435,39 @@ describe('useRealtimeSync 서버 필터', () => {
     useStore.setState({ joinedRooms: [] })
     renderHook(() => useRealtimeSync(me))
     expect(live().some((b) => b.filter.filter?.startsWith('room_id='))).toBe(false)
+  })
+})
+
+describe('useRealtimeSync 지운 메시지는 대화를 열어 두지 않아도 목록 미리보기에 (D-03)', () => {
+  const room = (id: string): ChatRoom => ({ id, name: id, created_by: 'x', is_open: false, is_anonymous: false })
+  const pv = (msgId: string) => ({ msgId, at: '2026-12-28T01:00:00Z', content: msgId, deleted: false, senderId: 'other' })
+  const previews = () => useStore.getState().chatPreviews
+
+  beforeEach(() => {
+    useStore.setState({
+      fetchJoinedRooms: vi.fn(), fetchChatPreviews: vi.fn(), joinedRooms: [room('r1')], isChatOpen: false, activeChat: null,
+      chatPreviews: { dms: { bob: pv('m1') }, rooms: { r1: pv('m2') } },
+    })
+    renderHook(() => useRealtimeSync(me))
+  })
+
+  it('나에게 온 DM·내 방 메시지의 UPDATE만 구독한다', () => {
+    const filters = live().filter((b) => b.filter.table === 'direct_messages' && b.filter.event === 'UPDATE').map((b) => b.filter.filter).sort()
+    expect(filters).toEqual(['receiver_id=eq.me', 'room_id=in.(r1)'])
+  })
+
+  it('1:1·방 메시지가 지워지면 미리보기가 "삭제됨"으로', () => {
+    emit('direct_messages', 'UPDATE', { id: 'm1', sender_id: 'bob', receiver_id: 'me', room_id: null, deleted_at: '2026-12-28T01:01:00Z' })
+    emit('direct_messages', 'UPDATE', { id: 'm2', sender_id: 'x', receiver_id: null, room_id: 'r1', deleted_at: '2026-12-28T01:01:00Z' })
+    expect(previews().dms.bob).toMatchObject({ content: null, deleted: true })
+    expect(previews().rooms.r1).toMatchObject({ content: null, deleted: true })
+  })
+
+  it('막혀야 함: 지운 게 아닌 UPDATE·로그아웃 뒤 늦게 온 UPDATE는 미리보기를 바꾸지 않는다', () => {
+    emit('direct_messages', 'UPDATE', { id: 'm1', sender_id: 'bob', receiver_id: 'me', room_id: null, deleted_at: null })
+    expect(previews().dms.bob.deleted).toBe(false)
+    useAuth.setState({ user: null })
+    emit('direct_messages', 'UPDATE', { id: 'm2', sender_id: 'x', receiver_id: null, room_id: 'r1', deleted_at: '2026-12-28T01:01:00Z' })
+    expect(previews().rooms.r1.deleted).toBe(false)
   })
 })

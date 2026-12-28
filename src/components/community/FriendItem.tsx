@@ -1,11 +1,12 @@
 import { motion } from "framer-motion"
-import { UserCheck, UserX, MessageSquare, Loader2, UserMinus } from "lucide-react"
+import { UserCheck, UserX, MessageSquare, Loader2, UserMinus, EyeOff } from "lucide-react"
 import type { Friend } from "@/types/friend"
 import { avatarSrc } from "@/utils/media"
 import { useT } from "@/store/useLocale"
 
 interface FriendItemProps {
-  friend: Friend
+  // 친구가 아니게 된 1:1 상대는 친구 관계 칸 없이 (D-03)
+  friend: Pick<Friend, 'id' | 'username' | 'avatar_url'> & Partial<Pick<Friend, 'status'>>
   onAccept?: () => void
   onReject?: () => void
   onChat?: () => void
@@ -16,6 +17,11 @@ interface FriendItemProps {
   onSelect?: () => void
   isProcessing?: boolean
   unreadCount?: number
+  // 대화 목록: 마지막 메시지(상태 글 자리)와 시각 (D-03)
+  preview?: string
+  time?: string
+  // 친구가 아닌 상대와의 대화를 목록에서 숨김
+  onHide?: () => void
 }
 
 export default function FriendItem({
@@ -29,7 +35,10 @@ export default function FriendItem({
   isSelectionMode,
   onSelect,
   isProcessing,
-  unreadCount = 0
+  unreadCount = 0,
+  preview,
+  time,
+  onHide
 }: FriendItemProps) {
   const t = useT()
   return (
@@ -44,7 +53,7 @@ export default function FriendItem({
           : 'bg-white/5 border-white/5 hover:bg-white/10'
       }`}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         {/* 고르기: 체크 상자가 버튼이고 ::after가 줄 전체를 덮어 어디를 눌러도 선택. 메시지 버튼은 z-10으로 그 위 (A11Y-02) */}
         {isSelectionMode && (
           <button
@@ -65,17 +74,24 @@ export default function FriendItem({
           src={avatarSrc(friend.avatar_url, friend.id)}
           className="w-10 h-10 rounded-xl bg-slate-800 border border-white/10 shadow-lg shadow-black/20"
         />
-        <div>
-          <p className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors uppercase tracking-tighter">
-            {friend.username}
-          </p>
-          <p className="text-[11px] text-white/50 uppercase font-mono">
-            {friend.status === 'accepted' ? t.social.friend : isSent ? t.social.waitingForReply : t.social.wantsToBeFriends}
-          </p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <p className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors uppercase tracking-tighter truncate">
+              {friend.username}
+            </p>
+            {time && <span className="shrink-0 text-[11px] text-white/50">{time}</span>}
+          </div>
+          {preview !== undefined ? (
+            <p className="text-xs text-white/60 truncate">{preview}</p>
+          ) : (
+            <p className="text-[11px] text-white/50 uppercase font-mono">
+              {friend.status === 'accepted' ? t.social.friend : isSent ? t.social.waitingForReply : t.social.wantsToBeFriends}
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="relative z-10 flex gap-2">
+      <div className="relative z-10 flex gap-2 shrink-0 ml-2">
         {onAccept && (
           <button
             onClick={(e) => { e.stopPropagation(); onAccept(); }}
@@ -108,6 +124,16 @@ export default function FriendItem({
                 {unreadCount}
               </span>
             )}
+          </button>
+        )}
+        {onHide && !isSelectionMode && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onHide(); }}
+            aria-label={t.social.hideChat}
+            title={t.social.hideChat}
+            className="p-2 bg-white/5 text-white/50 hover:bg-white/10 hover:text-white rounded-lg transition-all"
+          >
+            <EyeOff className="w-4 h-4" />
           </button>
         )}
         {onDelete && !isSelectionMode && (

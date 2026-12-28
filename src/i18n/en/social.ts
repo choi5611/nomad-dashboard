@@ -13,6 +13,8 @@ const social: Dict['social'] = {
   sendMessage: 'Send message',
   sendMessageUnread: (n: number) => `Send message (${n} unread)`,
   removeFriend: 'Remove friend',
+  hideChat: 'Hide chat',
+  hideChatFailed: "Couldn't hide the chat",
   friendsCount: (n: number) => `Friends (${n})`,
   createGroup: 'New group',
   selectedCount: (n: number) => `${n} selected`,

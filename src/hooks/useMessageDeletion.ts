@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { supabase } from "@/lib/supabase"
 import { getT } from "@/store/useLocale"
+import { useStore } from "@/store/useStore"
 
 // DB 함수(delete_own_message)가 원문 대신 넣는 문구와 같게 (저장된 값이라 번역하지 않음, 화면은 deleted_at을 보고 t.chat.deleted를 그림)
 const DELETED_CONTENT = '삭제된 메시지입니다'
@@ -14,6 +15,7 @@ export function useMessageDeletion() {
 
   const markDeleted = useCallback((id: string, at: string) => {
     setDeletedAt(prev => (prev[id] ? prev : { ...prev, [id]: at }))
+    useStore.getState().markPreviewDeleted(id) // 대화 목록 미리보기가 이 메시지면 '삭제된 메시지'로 (D-03)
   }, [])
 
   const withDeleted = useCallback(<T extends { id: string; content: string; deleted_at?: string | null }>(m: T): T =>

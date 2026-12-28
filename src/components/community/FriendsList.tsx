@@ -1,6 +1,6 @@
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
-import { useStore } from "@/store/useStore"
+import { useStore, type ChatPreview } from "@/store/useStore"
 import { Loader2, Heart, Users, MessageSquare, Sparkles } from "lucide-react"
 import { motion } from "framer-motion"
 import { useFriends } from "@/hooks/useFriends"
@@ -9,8 +9,11 @@ import FriendItem from "./FriendItem"
 import ChatRoomItem from "./ChatRoomItem"
 import ErrorState from "@/components/common/ErrorState"
 import ConfirmModal from "@/components/ui/ConfirmModal"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useT } from "@/store/useLocale"
+import { useBlocks } from "@/hooks/useBlocks"
+import { chatListTime } from "@/utils/chatDate"
+import { toast } from "sonner"
 
 export default function FriendsList() {
   const { user, profile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile })))
@@ -34,8 +37,10 @@ export default function FriendsList() {
     handleCreateGroup
   } = useFriends(user, profile)
 
-  const chatRooms = useStore((state) => state.joinedRooms)
+  const joinedRooms = useStore((state) => state.joinedRooms)
   const dmUnread = useStore((state) => state.unreadState.dms)
+  const previews = useStore((state) => state.chatPreviews)
+  const { blockedIds } = useBlocks()
   const {
     editingRoomId,
     setEditingRoomId,
@@ -46,6 +51,36 @@ export default function FriendsList() {
 
   // 친구 삭제는 확인 창을 거친다 — 메시지 버튼 옆이라 잘못 누르기 쉬움 (BUG-04)
   const [pendingDelete, setPendingDelete] = useState<{ friendshipId: string; username: string } | null>(null)
+
+  // 실시간·내가 보낸 것으로만 만든 1:1 미리보기에는 상대 이름이 없다 → 그 상대가 친구가 아니게 되면(목록에서 이름을 못 얻음) 서버에서 다시 받음
+  const nameMissing = !loading && !isError && Object.entries(previews.dms).some(([id, p]) => !p.username && !acceptedFriends.some((f) => f.id === id))
+  useEffect(() => {
+    if (nameMissing && user) useStore.getState().fetchChatPreviews(user.id)
+  }, [nameMissing, user])
+
+  // 카카오톡식 목록 (D-03): 탭(그룹·라운지·1:1)은 그대로, 각 안에서 마지막 메시지가 최근인 순 (메시지 없는 방은 뒤, 원래 순서)
+  const latest = (p?: ChatPreview) => (p ? Date.parse(p.at) : 0)
+  const chatRooms = [...joinedRooms].sort((a, b) => latest(previews.rooms[b.id]) - latest(previews.rooms[a.id]))
+  // 차단한 사람의 그룹 메시지는 대화 화면처럼 내용을 보이지 않음
+  const previewText = (p: ChatPreview) =>
+    p.deleted ? t.chat.deleted : p.senderId && blockedIds.has(p.senderId) ? t.feed.blockedMessage : p.content ?? ""
+  const roomPreview = (id: string) => {
+    const p = previews.rooms[id]
+    return p ? { preview: previewText(p), time: chatListTime(p.at) } : {}
+  }
+  // 1:1: 대화가 있는 상대(친구를 끊은 상대 포함, 차단한 사람 빼고)를 최근 순, 그 뒤 아직 대화 없는 친구
+  const friendById = new Map(acceptedFriends.map((f) => [f.id, f]))
+  const conversations = Object.entries(previews.dms)
+    .filter(([id]) => !blockedIds.has(id))
+    .sort(([, a], [, b]) => latest(b) - latest(a))
+  const quietFriends = acceptedFriends.filter((f) => !previews.dms[f.id])
+  const openDm = (id: string, name: string, avatarUrl: string | null | undefined) => {
+    useStore.getState().setActiveChat({ type: 'dm', id, name, avatar_url: avatarUrl || undefined })
+    useStore.getState().resetUnread('dm', id)
+  }
+  const hideChat = async (id: string) => {
+    if (!(await useStore.getState().hideChat(id))) toast.error(t.social.hideChatFailed)
+  }
 
   if (loading) return (
     <div className="flex-1 flex items-center justify-center">
@@ -106,6 +141,7 @@ export default function FriendsList() {
                   <ChatRoomItem
                     key={room.id}
                     room={room}
+                    {...roomPreview(room.id)}
                     editingRoomId={editingRoomId}
                     editingName={editingName}
                     setEditingName={setEditingName}
@@ -128,6 +164,7 @@ export default function FriendsList() {
                   <ChatRoomItem
                     key={room.id}
                     room={room}
+                    {...roomPreview(room.id)}
                     isLounge
                     editingRoomId={editingRoomId}
                     editingName={editingName}
@@ -170,27 +207,48 @@ export default function FriendsList() {
           </h3>
         )}
         <div className="space-y-2">
-          {acceptedFriends.map(friend => (
-            <FriendItem
-              key={friend.id}
-              friend={friend}
-              isSelected={selectedIds.includes(friend.id)}
-              isSelectionMode={isSelectionMode}
-              onSelect={() => toggleSelection(friend.id)}
-              onDelete={() => setPendingDelete({ friendshipId: friend.friendship_id, username: friend.username })}
-              isProcessing={processingId === friend.friendship_id}
-              onChat={() => {
-                useStore.getState().setActiveChat({
-                  type: 'dm',
-                  id: friend.id,
-                  name: friend.username,
-                  avatar_url: friend.avatar_url || undefined
-                })
-                useStore.getState().resetUnread('dm', friend.id)
-              }}
-              unreadCount={dmUnread[friend.id] || 0}
-            />
-          ))}
+          {/* 그룹 만들기(고르기)는 친구만 */}
+          {isSelectionMode
+            ? acceptedFriends.map(friend => (
+                <FriendItem
+                  key={friend.id}
+                  friend={friend}
+                  isSelected={selectedIds.includes(friend.id)}
+                  isSelectionMode
+                  onSelect={() => toggleSelection(friend.id)}
+                  onChat={() => openDm(friend.id, friend.username, friend.avatar_url)}
+                  unreadCount={dmUnread[friend.id] || 0}
+                />
+              ))
+            : <>
+                {conversations.map(([id, p]) => {
+                  const friend = friendById.get(id)
+                  return (
+                    <FriendItem
+                      key={id}
+                      friend={friend ?? { id, username: p.username ?? "", avatar_url: p.avatarUrl ?? null }}
+                      preview={previewText(p)}
+                      time={chatListTime(p.at)}
+                      onChat={() => openDm(id, friend?.username ?? p.username ?? "", friend?.avatar_url ?? p.avatarUrl)}
+                      // 친구면 친구 삭제, 친구가 아니게 된 상대면 대화 숨기기 (지난 대화는 읽기만 됨)
+                      onDelete={friend ? () => setPendingDelete({ friendshipId: friend.friendship_id, username: friend.username }) : undefined}
+                      onHide={friend ? undefined : () => hideChat(id)}
+                      isProcessing={!!friend && processingId === friend.friendship_id}
+                      unreadCount={dmUnread[id] || 0}
+                    />
+                  )
+                })}
+                {quietFriends.map(friend => (
+                  <FriendItem
+                    key={friend.id}
+                    friend={friend}
+                    onDelete={() => setPendingDelete({ friendshipId: friend.friendship_id, username: friend.username })}
+                    isProcessing={processingId === friend.friendship_id}
+                    onChat={() => openDm(friend.id, friend.username, friend.avatar_url)}
+                    unreadCount={dmUnread[friend.id] || 0}
+                  />
+                ))}
+              </>}
         </div>
       </section>
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { dayBreakLabel } from './chatDate'
+import { dayBreakLabel, chatListTime } from './chatDate'
 import { useLocale } from '@/store/useLocale'
 
 // 기기 시간대 기준 (테스트도 로컬 시각으로 만든다)
@@ -33,5 +33,19 @@ describe('dayBreakLabel 화면 언어 (D-56)', () => {
     expect(dayBreakLabel(at(2026, 12, 22, 0, 1), undefined, now)).toBe('Today')
     expect(dayBreakLabel(at(2026, 12, 21, 23, 59), undefined, now)).toBe('Yesterday')
     expect(dayBreakLabel(at(2026, 12, 20), undefined, now)).toBe('Sun, December 20')
+  })
+})
+
+describe('chatListTime 대화 목록의 마지막 메시지 시각 (D-03)', () => {
+  it('오늘은 시각, 어제는 어제, 올해는 월·일, 그 전은 연도까지', () => {
+    expect(chatListTime(at(2026, 12, 22, 8, 5), now)).toMatch(/08:05/)
+    expect(chatListTime(at(2026, 12, 21, 23, 59), now)).toBe('어제')
+    expect(chatListTime(at(2026, 12, 20), now)).toBe('12월 20일')
+    expect(chatListTime(at(2025, 12, 31), now)).toMatch(/^2025\. 12\. 31\.$/)
+  })
+
+  it('엣지: 자정 직후는 오늘, 기기 시계가 조금 늦어 미래 시각이어도 시각으로', () => {
+    expect(chatListTime(at(2026, 12, 22, 0, 0), now)).toMatch(/00:00|12:00/)
+    expect(chatListTime(at(2026, 12, 22, 9, 1), now)).toMatch(/09:01/)
   })
 })

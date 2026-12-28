@@ -12,6 +12,9 @@ interface ChatRoomItemProps {
   setEditingName: (name: string) => void
   setEditingRoomId: (id: string | null) => void
   handleUpdateRoomName: (id: string) => void
+  // 마지막 메시지와 시각 (D-03). 없으면 방 종류를 보여 줌
+  preview?: string
+  time?: string
 }
 
 export default function ChatRoomItem({
@@ -21,7 +24,9 @@ export default function ChatRoomItem({
   editingName,
   setEditingName,
   setEditingRoomId,
-  handleUpdateRoomName
+  handleUpdateRoomName,
+  preview,
+  time
 }: ChatRoomItemProps) {
   const t = useT()
   const isEditing = editingRoomId === room.id
@@ -40,8 +45,8 @@ export default function ChatRoomItem({
   return (
     // 방 이름이 버튼이고 ::after가 줄 전체를 덮어 어디를 눌러도 들어감. 연필 버튼은 z-10으로 그 위 (A11Y-02)
     <div className="relative flex items-center justify-between p-3 bg-white/5 border border-white/5 rounded-2xl hover:bg-white/10 transition-all group">
-      <div className="flex items-center gap-3">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border ${
           isLounge 
             ? "bg-amber-500/20 border-amber-500/30 text-amber-500" 
             : "bg-purple-500/20 border-purple-500/30 text-purple-400"
@@ -99,16 +104,23 @@ export default function ChatRoomItem({
               </button>
             </div>
           )}
-          <p className="text-[11px] text-white/50 uppercase font-mono">
-            <span>{isLounge ? t.chat.anonLounge : t.chat.privateGroup}</span>
-          </p>
+          {preview !== undefined ? (
+            <p className="text-xs text-white/60 truncate">{preview}</p>
+          ) : (
+            <p className="text-[11px] text-white/50 uppercase font-mono">
+              <span>{isLounge ? t.chat.anonLounge : t.chat.privateGroup}</span>
+            </p>
+          )}
         </div>
       </div>
-      {unreadCount > 0 && (
-        <span className="min-w-[20px] h-5 px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900 shadow-lg font-bold">
-          {unreadCount}
-        </span>
-      )}
+      <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+        {time && <span className="text-[11px] text-white/50">{time}</span>}
+        {unreadCount > 0 && (
+          <span className="min-w-[20px] h-5 px-1 bg-red-500 text-white text-[11px] leading-none flex items-center justify-center rounded-full border border-slate-900 shadow-lg font-bold">
+            {unreadCount}
+          </span>
+        )}
+      </div>
     </div>
   )
 }

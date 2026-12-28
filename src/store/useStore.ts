@@ -51,6 +51,13 @@ interface AppState {
   resetUnread: (type: 'dm' | 'room', id?: string) => void
   // 1:1·방 안 읽음을 서버 값으로 (로그인·다시 연결 때, RT-06)
   fetchUnread: (userId: string) => Promise<void>
+  // 대화 목록의 마지막 메시지 (1:1은 상대 id, 방은 방 id, D-03). 서버 값(로그인·다시 연결 때) + 실시간·내가 보낸 것
+  chatPreviews: { dms: Record<string, ChatPreview>, rooms: Record<string, ChatPreview> }
+  fetchChatPreviews: (userId: string) => Promise<void>
+  setChatPreview: (type: 'dm' | 'room', id: string, preview: ChatPreview) => void
+  markPreviewDeleted: (msgId: string) => void
+  // 친구가 아닌 상대와의 1:1을 목록에서 숨김 (그 뒤 새 메시지가 오면 다시 보임). 성공했는지 돌려줌
+  hideChat: (partnerId: string) => Promise<boolean>
   activeTab: 'city' | 'friends' | 'open'
   setActiveTab: (tab: 'city' | 'friends' | 'open') => void
   // 모바일 전용 뷰 관리
@@ -95,6 +102,26 @@ function markReadOnServer(kind: 'dm' | 'room', id: string) {
     if (state.trailing) void send()
   }, READ_THROTTLE_MS)
 }
+
+export interface ChatPreview {
+  msgId: string
+  at: string
+  content: string | null // 지운 메시지는 null
+  deleted: boolean
+  senderId: string | null // 익명 라운지는 null
+  // 1:1 상대 (친구가 아니게 된 상대는 친구 목록에 없어 여기서 그림)
+  username?: string
+  avatarUrl?: string | null
+}
+
+// 화면에 온 메시지 한 줄 → 미리보기 (실시간·보낸 결과)
+export const previewOf = (m: { id: string; created_at?: string | null; content: string; deleted_at?: string | null; sender_id?: string | null }): ChatPreview => ({
+  msgId: m.id,
+  at: m.created_at ?? new Date().toISOString(),
+  content: m.deleted_at ? null : m.content,
+  deleted: !!m.deleted_at,
+  senderId: m.sender_id ?? null,
+})
 
 interface CityRow {
   display_name: string
@@ -193,6 +220,65 @@ export const useStore = create<AppState>((set, get) => ({
     const { isChatOpen, activeChat } = get()
     if (isChatOpen && activeChat) delete (activeChat.type === 'dm' ? dms : rooms)[activeChat.id]
     set({ unreadState: { dms, rooms } })
+  },
+  chatPreviews: { dms: {}, rooms: {} },
+  fetchChatPreviews: async (userId) => {
+    // 실패하면 미리보기 없이 (다시 연결될 때 다시 받음) — 목록 자체는 방·친구 목록으로 그려짐
+    const startedAt = Date.now()
+    const res = await Promise.resolve().then(() => supabase.rpc('my_chat_previews')).catch(() => null)
+    const data = res && !res.error ? res.data : null
+    if (!data || useAuth.getState().user?.id !== userId) return
+    const dms: Record<string, ChatPreview> = {}
+    const rooms: Record<string, ChatPreview> = {}
+    for (const r of data) {
+      const p: ChatPreview = { msgId: r.msg_id, at: r.last_at, content: r.content, deleted: r.deleted, senderId: r.sender_id }
+      if (r.kind === 'dm') dms[r.id] = { ...p, username: r.username ?? undefined, avatarUrl: r.avatar_url }
+      else rooms[r.id] = p
+    }
+    // 서버가 고르는 사이 실시간·보낸 결과로 들어온 것은 남김: 더 새 메시지, 같은 메시지의 지운 표시, 받는 동안 처음 생긴 대화
+    // shortcut: '받는 동안'은 기기 시계로 5초 여유, 기기 시계가 크게 틀리면 다음에 다시 받을 때 맞춰짐
+    const keep = (server: Record<string, ChatPreview>, current: Record<string, ChatPreview>) => {
+      const out = { ...server }
+      for (const [id, cur] of Object.entries(current)) {
+        const srv = server[id]
+        if (srv ? Date.parse(cur.at) > Date.parse(srv.at) || (cur.msgId === srv.msgId && cur.deleted) : Date.parse(cur.at) >= startedAt - 5000) {
+          out[id] = { ...cur, username: cur.username ?? srv?.username, avatarUrl: cur.avatarUrl ?? srv?.avatarUrl }
+        }
+      }
+      return out
+    }
+    const current = get().chatPreviews
+    set({ chatPreviews: { dms: keep(dms, current.dms), rooms: keep(rooms, current.rooms) } })
+  },
+  setChatPreview: (type, id, preview) => set((state) => {
+    const key = type === 'dm' ? 'dms' : 'rooms'
+    const prev = state.chatPreviews[key][id]
+    // 늦게 온 옛 메시지로 덮지 않음 (같은 메시지면 보낸 결과로 바꿈)
+    if (prev && prev.msgId !== preview.msgId && Date.parse(prev.at) > Date.parse(preview.at)) return {}
+    const next = { ...prev, ...preview, username: prev?.username ?? preview.username, avatarUrl: prev?.avatarUrl ?? preview.avatarUrl }
+    return { chatPreviews: { ...state.chatPreviews, [key]: { ...state.chatPreviews[key], [id]: next } } }
+  }),
+  markPreviewDeleted: (msgId) => set((state) => {
+    const mark = (m: Record<string, ChatPreview>) => {
+      const hit = Object.keys(m).find((k) => m[k].msgId === msgId)
+      return hit ? { ...m, [hit]: { ...m[hit], content: null, deleted: true } } : m
+    }
+    const dms = mark(state.chatPreviews.dms)
+    const rooms = mark(state.chatPreviews.rooms)
+    return dms === state.chatPreviews.dms && rooms === state.chatPreviews.rooms ? {} : { chatPreviews: { dms, rooms } }
+  }),
+  hideChat: async (partnerId) => {
+    const { error } = await supabase.rpc('hide_chat', { p_partner: partnerId })
+    if (error) return false
+    set((state) => {
+      const dms = { ...state.chatPreviews.dms }
+      delete dms[partnerId]
+      // 안 읽음도 지움: 배지에 남으면 숨긴 대화라 열어서 지울 길이 없음 (서버는 친구가 보낸 것만 세서 다음에 받아도 0)
+      const unread = { ...state.unreadState.dms }
+      delete unread[partnerId]
+      return { chatPreviews: { ...state.chatPreviews, dms }, unreadState: { ...state.unreadState, dms: unread } }
+    })
+    return true
   },
   activeTab: 'city',
   setActiveTab: (tab) => set({ activeTab: tab }),
