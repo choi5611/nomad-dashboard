@@ -65,7 +65,8 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.8.0
-      - run: supabase start --workdir e2e
+      # 러너의 Docker가 가끔 포트를 못 잡아 시작이 실패함(테스트 전 단계, 12-28 main 한 번) → 정리하고 한 번 더 시도
+      - run: supabase start --workdir e2e || { supabase stop --workdir e2e --no-backup; sleep 5; supabase start --workdir e2e; }
       - run: bash e2e/local/db.sh
       - id: pw
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
