@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLocale } from '@/store/useLocale'
-import { avatarSrc, compressImage, extensionOf, isAllowedAvatarUrl, mediaFileError, mp4Duration, myStorageFile, postMediaKind, videoLengthError } from './media'
+import { avatarSrc, compressImage, defaultAvatar, extensionOf, isAllowedAvatarUrl, mediaFileError, mp4Duration, myStorageFile, postMediaKind, videoLengthError } from './media'
 // ffmpeg로 만든 실제 파일: 아이폰처럼 mdat 뒤에 moov가 있는 HEVC MOV 75초, moov가 앞에 있는 H.264 MP4 60초
 import hevc75sMov from '@/test/fixtures/hevc-75s.mov?inline'
 import h264_60sMp4 from '@/test/fixtures/h264-60s-faststart.mp4?inline'
@@ -145,7 +145,6 @@ describe('아바타 허용 목록 (DB 제약과 같은 범위)', () => {
 
   it.each([
     `${STORAGE}/avatars/u1/a.webp`,
-    'https://api.dicebear.com/7.x/avataaars/svg?seed=u1',
     'https://lh3.googleusercontent.com/a/x=s96-c',
     'https://lh5.googleusercontent.com/a/x',
     'https://avatars.githubusercontent.com/u/1?v=4',
@@ -161,16 +160,52 @@ describe('아바타 허용 목록 (DB 제약과 같은 범위)', () => {
     'https://lh3.googleusercontent.com.tracker.example/p.png',
     'https://tracker.example/https://lh3.googleusercontent.com/p.png',
     'http://api.dicebear.com/7.x/avataaars/svg?seed=u1',
+    // 예전 가입 기본값(DB에 남아 있음): 띄우면 보는 사람마다 그 사람 id가 DiceBear로 감 (SEC-09)
+    'https://api.dicebear.com/7.x/avataaars/svg?seed=u1',
     'javascript:alert(1)',
     '',
   ])('거부 → 기본 그림: %s', (url) => {
     expect(isAllowedAvatarUrl(url)).toBe(false)
-    expect(avatarSrc(url, 'u9')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u9')
+    expect(avatarSrc(url, 'u9')).toBe(defaultAvatar('u9'))
   })
 
-  it('없으면(null·undefined) 지금처럼 seed로 만든 기본 그림', () => {
-    expect(avatarSrc(null, 'u9')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u9')
-    expect(avatarSrc(undefined, 'u9')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u9')
+  it('없으면(null·undefined) seed로 만든 기본 그림', () => {
+    expect(avatarSrc(null, 'u9')).toBe(defaultAvatar('u9'))
+    expect(avatarSrc(undefined, 'u9')).toBe(defaultAvatar('u9'))
+    expect(avatarSrc(null, null)).toBe(defaultAvatar(''))
+  })
+})
+
+describe('defaultAvatar: 바깥 요청 없이 브라우저에서 만드는 기본 그림', () => {
+  const ids = Array.from({ length: 40 }, (_, i) => `${i.toString(16).padStart(8, '0')}-4b1f-4c2a-9d3e-7f6a5b4c3d2e`)
+  const svgOf = (seed: string) => decodeURIComponent(defaultAvatar(seed).replace('data:image/svg+xml,', ''))
+  // 5×5 칸마다 켜짐(1)·꺼짐(0)
+  const grid = (seed: string) => [...svgOf(seed).matchAll(/<circle [^>]*fill="([^"]+)"/g)].map((m) => (m[1] === '#fff' ? 0 : 1))
+
+  it('SVG data 주소 (네트워크 요청 없음), id가 그림 안에 남지 않음', () => {
+    const src = defaultAvatar(ids[0])
+    expect(src.startsWith('data:image/svg+xml,')).toBe(true)
+    expect(svgOf(ids[0])).not.toContain(ids[0])
+    expect(svgOf(ids[0])).not.toMatch(/https?:\/\/(?!www\.w3\.org\/2000\/svg")/) // xmlns 말고 주소 없음
+  })
+
+  it('같은 id는 늘 같은 그림, 다른 id는 대부분 다른 그림 (첫 글자만 달라도)', () => {
+    expect(defaultAvatar(ids[3])).toBe(defaultAvatar(ids[3]))
+    expect(new Set(ids.map(defaultAvatar)).size).toBeGreaterThan(35)
+  })
+
+  it('5×5 점이 좌우 대칭이고, 색은 여러 가지', () => {
+    for (const id of ids) {
+      const g = grid(id)
+      expect(g).toHaveLength(25)
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 2; x++) expect(g[y * 5 + x]).toBe(g[y * 5 + 4 - x])
+    }
+    const colors = new Set(ids.map((id) => svgOf(id).match(/fill="(#[0-9a-f]{6})"\/>/g)?.find((f) => !f.includes('#1e293b'))))
+    expect(colors.size).toBeGreaterThan(2)
+  })
+
+  it('빈 seed도 그림을 만듦', () => {
+    expect(defaultAvatar('').startsWith('data:image/svg+xml,')).toBe(true)
   })
 })
 

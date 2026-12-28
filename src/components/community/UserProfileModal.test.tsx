@@ -9,6 +9,7 @@ import { useAuth } from '@/store/useAuth'
 import { useStore } from '@/store/useStore'
 import UserProfileModal from './UserProfileModal'
 import { formatDate } from '@/utils/formatDate'
+import { defaultAvatar } from '@/utils/media'
 
 type Call = [string, unknown[]]
 type Res = { data: unknown; error: unknown }
@@ -257,7 +258,7 @@ describe('UserProfileModal', () => {
         table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), avatar_url }, error: null }) : defaultRespond(table, calls)
     }
     const avatar = () => screen.getByAltText('프로필').getAttribute('src')
-    const DEFAULT_A = 'https://api.dicebear.com/7.x/avataaars/svg?seed=a'
+    const DEFAULT_A = defaultAvatar('a')
 
     it('되어야 함: 허용된 주소(GitHub 프로필 사진)는 그대로', async () => {
       withAvatar('https://avatars.githubusercontent.com/u/1?v=4')

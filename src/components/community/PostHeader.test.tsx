@@ -13,7 +13,7 @@ function renderHeader(isAuthor: boolean, onProfileClick?: () => void) {
     <PostHeader
       postId="p1"
       authorName="alice"
-      avatarUrl="https://api.dicebear.com/7.x/avataaars/svg?seed=a"
+      avatarUrl="https://avatars.githubusercontent.com/u/1"
       formattedDate="2026. 12. 22."
       isAuthor={isAuthor}
       typeIcon={Building2}

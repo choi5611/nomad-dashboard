@@ -46,10 +46,10 @@ select tests.ok(pg_temp.username_of('longko') = '가나다라마바사아자차'
 select tests.create_user('case', 'JohnDoe@c.com');
 select tests.ok(pg_temp.username_of('case') = 'JohnDoe_' || left(tests.id('case')::text, 4), '대소문자만 달라도 접미사');
 
--- 아바타: 메타 값이 있으면 그대로, 없으면 dicebear 기본값
+-- 아바타: 메타 값이 있으면 그대로, 없으면 null (20261229010000부터, 전에는 dicebear 주소)
 select tests.create_user('avatar', 'x9@a.com', '{"avatar_url": "https://lh3.googleusercontent.com/a/x=s96-c"}');
 select tests.ok((select avatar_url from profiles where id = tests.id('avatar')) = 'https://lh3.googleusercontent.com/a/x=s96-c', '메타 아바타 사용');
-select tests.ok((select avatar_url from profiles where id = tests.id('john1')) = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' || tests.id('john1'), '기본 아바타');
+select tests.ok((select avatar_url from profiles where id = tests.id('john1')) is null, '기본 아바타는 null');
 
 -- 모든 가입이 프로필을 만들었고, 모든 이름이 앱 닉네임 규칙(2~15자 한글·영문·숫자·_)에 맞음
 select tests.ok((select count(*) from auth.users) = (select count(*) from profiles), '가입마다 프로필 하나');

@@ -385,7 +385,7 @@ Vitest 테스트는 대상 파일 옆의 `*.test.ts(x)`입니다:
 | `src/components/` | 화면 동작 (Testing Library + user-event) |
 | `src/store/`, `src/lib/`, `src/types/`, `src/test/`, `src/App.test.tsx` | 스토어, Supabase 클라이언트·새 버전 안내, 국기 이모지, 안 읽음 배지 일치, 채팅방 쿼리 규칙 |
 
-Playwright는 `e2e/*.e2e.ts` (Desktop Chrome·Pixel 7). 배포와 같은 빌드 결과(`vite preview`)로 돌리고, Supabase 말고 외부 API(ipapi·open-meteo·frankfurter·dicebear)는 고정 응답, 지도 타일 서버는 막음(막혀도 지도가 그려지는지 같이 확인):
+Playwright는 `e2e/*.e2e.ts` (Desktop Chrome·Pixel 7). 배포와 같은 빌드 결과(`vite preview`)로 돌리고, Supabase 말고 외부 API(ipapi·open-meteo·frankfurter)는 고정 응답, 지도 타일 서버는 막음(막혀도 지도가 그려지는지 같이 확인):
 
 - 데스크톱: 앱 로딩과 지도·헤더 표시, 도시 검색 → 피드 열림·문서 제목, 지도 핀 누르기 → 피드 열림, 로그인 모달, 로그인 전 채팅 입력 차단
 - 서비스 워커: 오프라인 안내 페이지 말고는 캐시에 저장되지 않는지, 오프라인에서 새로고침하거나 쿼리 붙은 주소로 열면 안내 페이지가 뜨는지

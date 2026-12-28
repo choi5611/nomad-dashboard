@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
 import { expectVisibleWithoutHover } from '@/test/hoverOnly'
 import CommentItem from './CommentItem'
+import { defaultAvatar } from '@/utils/media'
 
 // 멘션 강조는 알림 트리거(notify_on_comment)와 같은 규칙: 닉네임 글자(모든 나라 글자·숫자·_)까지, 앞이 글자·숫자·_ 면(이메일) 멘션 아님
 const renderContent = (content: string) => {
@@ -225,13 +226,14 @@ describe('CommentItem 아바타 (N22)', () => {
   })
 
   it('막혀야 함: 허용 목록 밖 주소(보는 사람 IP가 새는 외부 서버)는 띄우지 않고 작성자 id로 만든 기본 그림', () => {
-    for (const url of ['https://tracker.example/p.png', 'http://api.dicebear.com/x.svg', 'javascript:alert(1)']) {
-      expect(renderAvatar(url)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u-a')
+    // 예전 가입 기본값(DiceBear)도: 띄우면 보는 사람마다 작성자 id가 DiceBear로 감 (SEC-09)
+    for (const url of ['https://tracker.example/p.png', 'http://api.dicebear.com/x.svg', 'https://api.dicebear.com/7.x/avataaars/svg?seed=u-a', 'javascript:alert(1)']) {
+      expect(renderAvatar(url)).toBe(defaultAvatar('u-a'))
     }
   })
 
   it('엣지: 사진이 없으면 작성자 id로 만든 기본 그림', () => {
-    expect(renderAvatar(null)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u-a')
+    expect(renderAvatar(null)).toBe(defaultAvatar('u-a'))
   })
 })
 

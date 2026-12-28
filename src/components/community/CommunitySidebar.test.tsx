@@ -9,6 +9,7 @@ import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import CommunitySidebar from './CommunitySidebar'
 import { NAV_HIGHLIGHT_MS } from './CommentSection'
 import { useLocale } from '@/store/useLocale'
+import { defaultAvatar } from '@/utils/media'
 
 // 피드 조회: from('searchable_posts')...then → 그 도시 글(검색·태그 ilike, 커서 lt 반영) / 글 하나 조회: ...eq('id').maybeSingle()
 // failFeed: 첫 페이지 조회 실패, failNextPage: 다음 페이지(lt) 조회 실패. tables: 보낸 요청의 테이블, ilikes: 검색 패턴
@@ -452,7 +453,7 @@ describe('CommunitySidebar 글 작성자 아바타 (BUG-34·N22)', () => {
 
   it('막혀야 함: 사진 없는 같은 작성자의 기본 아바타가 글마다 바뀌지 않는다 (예전엔 글 id로 만듦)', async () => {
     await mount()
-    expect(avatar('s0')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=a')
+    expect(avatar('s0')).toBe(defaultAvatar('a'))
     expect(avatar('s1')).toBe(avatar('s0'))
   })
 
@@ -462,7 +463,7 @@ describe('CommunitySidebar 글 작성자 아바타 (BUG-34·N22)', () => {
       { ...post('s1', 'seoul', 19), author_avatar_url: 'https://avatars.githubusercontent.com/u/1' },
     ]
     await mount()
-    expect(avatar('s0')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=a')
+    expect(avatar('s0')).toBe(defaultAvatar('a'))
     expect(avatar('s1')).toBe('https://avatars.githubusercontent.com/u/1')
   })
 })

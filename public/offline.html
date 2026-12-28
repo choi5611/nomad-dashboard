@@ -56,6 +56,8 @@
     }
 
     .retry-btn {
+      display: inline-block;
+      text-decoration: none;
       background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
       color: white;
       border: none;
@@ -93,9 +95,10 @@
       인터넷 연결이 끊겼습니다.<br>
       네트워크 상태를 확인하고 다시 시도해주세요.
     </p>
-    <button class="retry-btn" onclick="location.reload()">
+    <!-- 인라인 onclick은 CSP(script-src)가 막아서 같은 주소로 다시 가는 링크 -->
+    <a class="retry-btn" href="">
       🔄 다시 연결
-    </button>
+    </a>
     <div class="status">OFFLINE MODE</div>
   </div>
 </body>

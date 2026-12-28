@@ -173,14 +173,15 @@ export function postMediaKind(url: unknown): 'image' | 'video' | null {
   return null;
 }
 
-/** 띄워도 되는 아바타: 이 프로젝트 Storage avatars, 가입 때 넣는 기본 그림(dicebear)·Google·GitHub 프로필 사진 (DB 제약과 같은 범위) */
+/** 띄워도 되는 아바타: 이 프로젝트 Storage avatars, Google·GitHub 프로필 사진. DB 제약은 예전 가입 기본값(DiceBear)도 받지만
+ *  띄우면 보는 사람마다 그 사람 id가 DiceBear로 가서 없는 것으로 봄 (SEC-09) */
 export function isAllowedAvatarUrl(url: unknown): url is string {
   if (ownStoragePath(url)?.startsWith('avatars/')) return true;
   if (typeof url !== 'string') return false;
   try {
     const { protocol, hostname } = new URL(url);
     return protocol === 'https:' &&
-      (hostname === 'api.dicebear.com' || hostname === 'avatars.githubusercontent.com' || /^lh\d+\.googleusercontent\.com$/.test(hostname));
+      (hostname === 'avatars.githubusercontent.com' || /^lh\d+\.googleusercontent\.com$/.test(hostname));
   } catch {
     return false;
   }
@@ -188,5 +189,26 @@ export function isAllowedAvatarUrl(url: unknown): url is string {
 
 /** 아바타 src: 허용된 주소가 아니면(없으면) seed로 만든 기본 그림 */
 export function avatarSrc(url: string | null | undefined, seed: string | null | undefined): string {
-  return isAllowedAvatarUrl(url) ? url : `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed ?? ''}`;
+  return isAllowedAvatarUrl(url) ? url : defaultAvatar(seed ?? '');
+}
+
+const AVATAR_COLORS = ['#22d3ee', '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#f472b6'];
+
+/** 기본 아바타: seed(사용자 id)마다 정해지는 5×5 좌우 대칭 점무늬 SVG. 브라우저에서 만들어 바깥 서비스에 id를 보내지 않음 */
+export function defaultAvatar(seed: string): string {
+  let h = 2166136261; // FNV-1a
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  // 마지막 섞기(murmur3): FNV는 아래 비트가 고르지 않음
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h = (h ^ (h >>> 16)) >>> 0;
+  const color = AVATAR_COLORS[(h >>> 15) % AVATAR_COLORS.length];
+  let dots = '';
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 5; x++) {
+      const on = (h >>> (y * 3 + Math.min(x, 4 - x))) & 1; // 왼쪽 3칸을 오른쪽에 비춤
+      dots += `<circle cx="${x * 2 + 3}" cy="${y * 2 + 3}" r=".8" ${on ? `fill="${color}"` : 'fill="#fff" fill-opacity=".1"'}/>`;
+    }
+  }
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><rect width="14" height="14" fill="#1e293b"/>${dots}</svg>`)}`;
 }

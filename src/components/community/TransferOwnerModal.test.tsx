@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
 import TransferOwnerModal from './TransferOwnerModal'
+import { defaultAvatar } from '@/utils/media'
 
 // profiles 조회(select().in())는 멤버 프로필, rpc는 기록
 const h = vi.hoisted(() => ({
@@ -68,7 +69,7 @@ describe('TransferOwnerModal (실명 그룹 방장 넘기기)', () => {
   it('BUG-34: 사진 없는 멤버의 기본 아바타는 다른 화면처럼 사용자 id로 (닉네임을 바꿔도 같은 얼굴)', async () => {
     renderModal()
     const img = (await screen.findByText('name-c')).previousElementSibling
-    expect(img).toHaveAttribute('src', 'https://api.dicebear.com/7.x/avataaars/svg?seed=c')
+    expect(img).toHaveAttribute('src', defaultAvatar('c'))
   })
 
   it('막혀야 함: 확인창에서 취소하면 요청하지 않는다', async () => {

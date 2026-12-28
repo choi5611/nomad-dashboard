@@ -27,7 +27,7 @@ select tests.ok((select count(*) from profiles) = 4, '가입한 4명 모두 프�
 select tests.ok((select bool_and(xp = 0 and badges = '[]' and not is_private_log and not is_stealth_mode and username_updated_at is null) from profiles),
   '새 프로필: XP 0, 뱃지 없음, 기록 공개, 닉네임 변경 기록 없음');
 select tests.ok((select avatar_url from profiles where id = tests.id('dave')) = 'https://avatars.githubusercontent.com/u/1?v=4', '소셜 로그인 아바타를 씀');
-select tests.ok((select avatar_url from profiles where id = tests.id('alice')) = 'https://api.dicebear.com/7.x/avataaars/svg?seed=' || tests.id('alice'), '아바타가 없으면 기본 아바타');
+select tests.ok((select avatar_url from profiles where id = tests.id('alice')) is null, '아바타가 없으면 null (기본 그림은 화면이 만듦, 20261229010000)');
 
 -------------------------------------------------------------------------------
 -- 프로필: 누구나 읽음, 본인만 수정 (useProfileUpdate.ts·useAvatarCrop.ts 모양, 나라는 서버만: 20261223100000 테스트)

@@ -1,5 +1,5 @@
 -- 20261222131000_storage_url_only
---   1. 가입: 기본 그림·Google·GitHub 사진은 그대로, 규칙 밖 아바타는 기본 그림으로 바꿔 가입은 성공
+--   1. 가입: Google·GitHub 사진은 그대로, 없거나 규칙 밖이면 null로 바꿔 가입은 성공 (20261229010000부터, 전에는 dicebear 기본 그림)
 --   2. 아바타: 이 프로젝트 Storage avatars/<본인 id>/<파일>, 본인 기본 그림, null만 (API로 직접 써도)
 --   3. 글 첨부: post-images·post-videos/<작성자 id>/<파일>만, 12개까지
 begin;
@@ -29,18 +29,18 @@ $$;
 -- 1. 가입 (handle_new_user)
 -------------------------------------------------------------------------------
 select tests.create_user('alice'), tests.create_user('bob');
-select tests.ok(pg_temp.avatar_of('alice') = pg_temp.dicebear('alice'), '메타 없으면 기본 그림');
+select tests.ok(pg_temp.avatar_of('alice') is null, '메타 없으면 null');
 select tests.create_user('google', null, '{"avatar_url": "https://lh3.googleusercontent.com/a/ACg8ocK-x_Y=s96-c"}');
 select tests.ok(pg_temp.avatar_of('google') = 'https://lh3.googleusercontent.com/a/ACg8ocK-x_Y=s96-c', 'Google 프로필 사진 그대로');
 select tests.create_user('github', null, '{"avatar_url": "https://avatars.githubusercontent.com/u/123?v=4"}');
 select tests.ok(pg_temp.avatar_of('github') = 'https://avatars.githubusercontent.com/u/123?v=4', 'GitHub 프로필 사진 그대로');
--- 규칙 밖 주소: 가입은 성공하고 기본 그림
+-- 규칙 밖 주소: 가입은 성공하고 null
 select tests.create_user('ext', null, '{"avatar_url": "https://tracker.example/p.png"}');
-select tests.ok(pg_temp.avatar_of('ext') = pg_temp.dicebear('ext'), '외부 주소 → 기본 그림');
+select tests.ok(pg_temp.avatar_of('ext') is null, '외부 주소 → null');
 select tests.create_user('other', null, jsonb_build_object('avatar_url', pg_temp.storage('avatars/' || tests.id('alice') || '/a.webp')));
-select tests.ok(pg_temp.avatar_of('other') = pg_temp.dicebear('other'), '남의 Storage 폴더 → 기본 그림');
+select tests.ok(pg_temp.avatar_of('other') is null, '남의 Storage 폴더 → null');
 select tests.create_user('lookalike', null, '{"avatar_url": "https://lh3.googleusercontent.com.tracker.example/p.png"}');
-select tests.ok(pg_temp.avatar_of('lookalike') = pg_temp.dicebear('lookalike'), 'Google 흉내 낸 호스트 → 기본 그림');
+select tests.ok(pg_temp.avatar_of('lookalike') is null, 'Google 흉내 낸 호스트 → null');
 
 -------------------------------------------------------------------------------
 -- 2. 아바타 바꾸기 (useAvatarCrop.ts: avatars/<본인 id>/<uuid>.webp, 사파리는 .png)

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useStore } from '@/store/useStore'
 import UserSearchList from './UserSearchList'
+import { defaultAvatar } from '@/utils/media'
 
 // 사용자 검색 결과를 테스트가 정한다. 누를 때 서버를 부르지 않는지 from을 본다
 const h = vi.hoisted(() => ({
@@ -57,7 +58,7 @@ describe('UserSearchList', () => {
 
   it('BUG-34: 사진 없는 사람의 기본 아바타는 다른 화면(글·댓글·친구)처럼 사용자 id로 — 닉네임을 바꿔도 같은 얼굴', () => {
     const { container } = render(<UserSearchList searchQuery="노마" />)
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
+    expect(container.querySelector('img')).toHaveAttribute('src', defaultAvatar('u1'))
   })
 
   it('A11Y-02: 결과 줄은 이름이 붙은 버튼 — 키보드(Enter·Space)로 프로필을 연다', async () => {

@@ -8,6 +8,7 @@ import { useAuth } from '@/store/useAuth'
 import type { Profile } from '@/types/profile'
 import DashboardOverlay from './DashboardOverlay'
 import { useLocale } from '@/store/useLocale'
+import { defaultAvatar } from '@/utils/media'
 
 type Pending<T> = { userId?: string; cityId?: string; resolve: (r: T) => void }
 const h = vi.hoisted(() => ({
@@ -242,11 +243,11 @@ describe('DashboardOverlay 내 아바타 (N22·BUG-34, 데스크톱 헤더)', ()
   })
 
   it('막혀야 함: 허용 목록 밖 주소는 띄우지 않고 내 id로 만든 기본 그림', () => {
-    expect(myAvatar('https://tracker.example/pixel.png')).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
+    expect(myAvatar('https://tracker.example/pixel.png')).toBe(defaultAvatar('u1'))
   })
 
   it('엣지: 사진이 없으면 내 id로 만든 기본 그림', () => {
-    expect(myAvatar(null)).toBe('https://api.dicebear.com/7.x/avataaars/svg?seed=u1')
+    expect(myAvatar(null)).toBe(defaultAvatar('u1'))
   })
 })
 
