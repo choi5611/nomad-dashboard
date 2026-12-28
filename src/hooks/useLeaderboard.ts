@@ -9,9 +9,9 @@ export function useLeaderboard(enabled: boolean) {
   return useQuery({
     queryKey: ["leaderboard"],
     queryFn: async () => {
-      // 화면에 쓰는 칸만 (설정 값 같은 다른 프로필 칸은 받지 않음)
+      // 화면에 쓰는 칸만 (설정 값 같은 다른 프로필 칸은 받지 않음). QA 테스트 계정은 서버가 뺀 목록 (D-82)
       const { data, error } = await supabase
-        .from("profiles")
+        .from("listed_profiles")
         .select("id, username, avatar_url, country_code, xp")
         .order("xp", { ascending: false })
         .limit(100)

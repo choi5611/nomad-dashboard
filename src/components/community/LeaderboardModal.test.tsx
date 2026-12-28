@@ -7,14 +7,16 @@ import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
 import LeaderboardModal from './LeaderboardModal'
 
-// profiles 조회를 기록하고, 응답은 테스트가 정한다
+// 프로필 목록 조회를 기록하고, 응답은 테스트가 정한다
 const h = vi.hoisted(() => ({
+  tables: [] as string[],
   selects: [] as string[],
   result: { data: [] as unknown[] | null, error: null as unknown },
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: () => {
+    from: (table: string) => {
+      h.tables.push(table)
       const q = {
         select: (cols: string) => {
           h.selects.push(cols)
@@ -35,6 +37,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider 
 const settle = () => act(() => new Promise((r) => setTimeout(r, 10)))
 
 beforeEach(() => {
+  h.tables = []
   h.selects = []
   h.result = { data: [row('a', 300), row('me', 120)], error: null }
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -56,6 +59,8 @@ describe('LeaderboardModal (PERF-12)', () => {
     expect(await screen.findByText('name-a')).toBeInTheDocument()
     expect(screen.getByText('나의 순위')).toBeInTheDocument()
     expect(h.selects).toEqual(['id, username, avatar_url, country_code, xp'])
+    // D-82: QA 테스트 계정은 서버가 뺀 목록(listed_profiles 뷰)에서 받는다 (profiles를 직접 읽으면 QA 계정이 순위에 보임)
+    expect(h.tables).toEqual(['listed_profiles'])
     // 나라 코드는 서버가 정한 접속 국가라고 밝힌다
     expect(screen.getAllByRole('img', { name: '접속 국가: 대한민국' })[0]).toHaveAttribute('title', '접속 국가: 대한민국')
   })

@@ -521,7 +521,9 @@ describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
     const input = screen.getByPlaceholderText('글·사용자·태그 검색')
     for (const value of ['노마', '노마드', '노마드킴']) fireEvent.change(input, { target: { value } })
     await screen.findByText('일치하는 노마드가 없어요.')
-    expect(h.tables.filter((t) => t === 'profiles')).toHaveLength(1)
+    // QA 테스트 계정을 서버가 뺀 목록(listed_profiles 뷰)에서 찾는다 (D-82)
+    expect(h.tables.filter((t) => t === 'listed_profiles')).toHaveLength(1)
+    expect(h.tables).not.toContain('profiles')
     expect(new Set(h.ilikes)).toEqual(new Set(['%노마드킴%'])) // 중간 입력('노마', '노마드')으로는 묻지 않음
   })
 })
