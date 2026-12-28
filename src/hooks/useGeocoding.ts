@@ -71,6 +71,17 @@ async function inEnglish(r: GeoResult): Promise<GeoResult> {
   return res.json()
 }
 
+/** 지도에서 누른 지명(영어·로마자 이름과 좌표) → 같은 이름 중 가장 가까운 장소(약 50km 안). 못 찾으면 null, 연결 실패는 throw */
+export async function findPlace(name: string, lat: number, lng: number): Promise<City | null> {
+  const res = await fetch(`${API}/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`)
+  if (!res.ok) throw new Error(`geocoding ${res.status}`)
+  const data = await res.json()
+  const found: GeoResult[] = Array.isArray(data?.results) ? data.results : []
+  const dist = (c: City) => Math.hypot((c.lng - lng) * Math.cos((lat * Math.PI) / 180), c.lat - lat)
+  const near = found.map(toCity).filter((c): c is City => c !== null && dist(c) < 0.5)
+  return near.sort((a, b) => dist(a) - dist(b))[0] ?? null
+}
+
 export function useGeocoding() {
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<City[]>([])

@@ -23,6 +23,8 @@ export interface City {
 interface AppState {
   selectedCity: City | null
   setSelectedCity: (city: City, shouldPause?: boolean, openSidebar?: boolean) => void
+  // 지도가 고른 도시로 가까이 갈지: 사용자가 고르면 true, 처음 위치 잡기(useInitialLocation, shouldPause=false)는 지구본만 돌림
+  zoomToSelected: boolean
   isAutoRotating: boolean
   lastInteraction: number
   pauseRotation: () => void
@@ -69,6 +71,8 @@ interface AppState {
   citiesError: boolean
   discoveredCity: City | null
   setDiscoveredCity: (city: City | null) => void
+  // 검색·지도에서 새로 찾은 장소: 약 15km 안에 등록된 도시가 있으면 그 도시를, 없으면 탐사 도시로 고른다
+  selectFoundCity: (city: City) => void
   registerCity: (city: City) => Promise<boolean>
   // 참여 중인 채팅방 정보
   joinedRooms: ChatRoom[]
@@ -149,8 +153,9 @@ const INITIAL_CITY: City = {
 
 export const useStore = create<AppState>((set, get) => ({
   selectedCity: INITIAL_CITY,
+  zoomToSelected: false,
   setSelectedCity: (city, shouldPause = true, openSidebar = true) => {
-    set(openSidebar ? { selectedCity: city, isSidebarOpen: true } : { selectedCity: city })
+    set(openSidebar ? { selectedCity: city, isSidebarOpen: true, zoomToSelected: shouldPause } : { selectedCity: city, zoomToSelected: shouldPause })
     if (shouldPause) {
       get().pauseRotation()
     }
@@ -324,6 +329,11 @@ export const useStore = create<AppState>((set, get) => ({
   },
   discoveredCity: null,
   setDiscoveredCity: (city) => set({ discoveredCity: city }),
+  selectFoundCity: (city) => {
+    const existing = get().cities.find((db) => Math.abs(db.lat - city.lat) < 0.15 && Math.abs(db.lng - city.lng) < 0.15)
+    set({ discoveredCity: existing ? null : city })
+    get().setSelectedCity(existing ?? city)
+  },
   registerCity: async (city) => {
     try {
       const { error } = await supabase.from('cities').insert({

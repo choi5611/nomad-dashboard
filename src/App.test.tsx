@@ -39,7 +39,7 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('@/hooks/useRealtimeSync', () => ({ useRealtimeSync: () => {} }))
 vi.mock('@/hooks/useInitialLocation', () => ({ useInitialLocation: () => {} }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
-vi.mock('@/components/canvas/Scene', () => ({
+vi.mock('@/components/map/WorldMap', () => ({
   default: () => {
     if (h.sceneThrows) throw new Error('Error creating WebGL context.')
     return null
@@ -237,7 +237,7 @@ describe('App 만료·취소된 인증 링크 안내 (UX-02)', () => {
 
 describe('App 지구본을 못 그리는 기기 (UX-20)', () => {
   it('지구본이 실패하면(WebGL 없음 등) 검은 화면 대신 안내를 보이고, 나머지 화면은 그대로', () => {
-    expect(screen.queryByText('3D 지구본을 표시할 수 없어요')).toBeNull()
+    expect(screen.queryByText('지도를 표시할 수 없어요')).toBeNull()
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     h.sceneThrows = true
     try {
@@ -247,7 +247,7 @@ describe('App 지구본을 못 그리는 기기 (UX-20)', () => {
           <App />
         </QueryClientProvider>,
       )
-      expect(screen.getByText('3D 지구본을 표시할 수 없어요')).toBeInTheDocument()
+      expect(screen.getByText('지도를 표시할 수 없어요')).toBeInTheDocument()
       expect(screen.getByText(/위 검색창에서 도시를 찾으면/)).toBeInTheDocument()
       expect(h.appRenders).toBeGreaterThan(before) // 검색창이 있는 대시보드는 그대로 그려짐
     } finally {

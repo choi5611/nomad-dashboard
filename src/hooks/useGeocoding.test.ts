@@ -2,7 +2,7 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { toast } from 'sonner'
 import { useStore, type City } from '@/store/useStore'
-import { useGeocoding } from './useGeocoding'
+import { findPlace, useGeocoding } from './useGeocoding'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
@@ -241,5 +241,52 @@ describe('useGeocoding', () => {
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect(out).toBeNull() // 검색 안 함은 못 찾음([])이 아님
+  })
+})
+
+describe('findPlace (지도에서 누른 지명 → 그 장소)', () => {
+  const respond = (body: unknown) => fetchMock.mockImplementationOnce(() => Promise.resolve(ok(body)))
+
+  it('같은 이름 중 누른 곳에서 가장 가까운 장소를 도시로 (텍사스의 Paris가 아니라)', async () => {
+    respond({ results: [PARIS_TX, PARIS] })
+    const city = await findPlace('Paris', 48.86, 2.34)
+    expect(city).toMatchObject({ name: 'Paris (Île-de-France Region, France)', lat: 48.85, lng: 2.35, timezone: 'Europe/Paris', countryCode: 'FR', priority: 3 })
+    const url = urlOf(0)
+    expect([url.pathname, url.searchParams.get('name'), url.searchParams.get('language'), url.searchParams.get('count')]).toEqual(['/v1/search', 'Paris', 'en', '10'])
+  })
+
+  it('막혀야 함: 같은 이름이 약 50km 밖에만 있으면 null (엉뚱한 도시 방을 열지 않게)', async () => {
+    respond({ results: [PARIS_TX] })
+    expect(await findPlace('Paris', 48.86, 2.34)).toBeNull()
+  })
+
+  it('엣지: 경도 거리는 위도만큼 줄여 잰다 (북쪽에선 경도 0.9도가 약 50km)', async () => {
+    const north = place({ name: 'Northtown', latitude: 60, longitude: 10.9 })
+    respond({ results: [north] })
+    expect((await findPlace('Northtown', 60, 10))?.name).toMatch(/^Northtown/)
+    respond({ results: [{ ...north, latitude: 60.6, longitude: 10 }] })
+    expect(await findPlace('Northtown', 60, 10)).toBeNull()
+  })
+
+  it('막혀야 함: 공항·산 같은 장소, 결과 없음, 모양이 다른 응답은 null', async () => {
+    respond({ results: [place({ feature_code: 'AIRP' })] })
+    expect(await findPlace('Paris', 48.85, 2.35)).toBeNull()
+    respond({ generationtime_ms: 1 })
+    expect(await findPlace('Paris', 48.85, 2.35)).toBeNull()
+    respond({ results: 'oops' })
+    expect(await findPlace('Paris', 48.85, 2.35)).toBeNull()
+  })
+
+  it('이름은 주소에 맞게 바꿔 보낸다 (공백·한글·&)', async () => {
+    respond({ results: [] })
+    await findPlace('Ho Chi Minh & 호치민', 10.8, 106.6)
+    expect(urlOf(0).searchParams.get('name')).toBe('Ho Chi Minh & 호치민')
+  })
+
+  it('서버 오류·연결 실패는 던진다 (못 찾음과 구분해 알림이 다름)', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: false, status: 503, json: async () => ({}) } as Response))
+    await expect(findPlace('Paris', 48.85, 2.35)).rejects.toThrow('geocoding 503')
+    fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
+    await expect(findPlace('Paris', 48.85, 2.35)).rejects.toThrow('Failed to fetch')
   })
 })

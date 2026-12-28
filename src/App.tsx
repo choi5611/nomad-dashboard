@@ -23,8 +23,8 @@ import { getT, useT } from "@/store/useLocale"
 import { ErrorBoundary } from "@/components/common/ErrorBoundary"
 import ErrorState from "@/components/common/ErrorState"
 
-// three.js(지구본)를 별도 청크로 분리: 헤더·피드·채팅이 three.js 다운로드를 기다리지 않고 먼저 뜸
-const Scene = lazy(() => import("@/components/canvas/Scene"))
+// 지도(MapLibre)를 별도 청크로 분리: 헤더·피드·채팅이 지도 라이브러리 다운로드를 기다리지 않고 먼저 뜸
+const WorldMap = lazy(() => import("@/components/map/WorldMap"))
 
 function App() {
   const t = useT()
@@ -134,7 +134,7 @@ function App() {
   return (
     // h-dvh: 100vh(h-screen)는 iOS 사파리 주소창까지 포함한 높이라 아래가 잘림. dvh를 모르는 옛 브라우저는 h-screen 그대로. 하단 탭 자리는 아이폰 홈 표시줄(안전 영역)만큼 더
     <div className={`relative w-full h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-black text-white ${isMobile ? 'pb-[calc(72px+env(safe-area-inset-bottom))]' : ''}`}>
-      {/* 지구본(WebGL·텍스처) 오류가 피드·채팅까지 앱 전체를 내리지 않도록 따로 감쌈. 검은 화면 대신 안내 (WebGL이 없는 기기 포함) */}
+      {/* 지도(WebGL) 오류가 피드·채팅까지 앱 전체를 내리지 않도록 따로 감쌈. 검은 화면 대신 안내 (WebGL이 없는 기기 포함) */}
       <ErrorBoundary
         fallback={
           <div className="absolute inset-0 flex items-center justify-center bg-black px-6 text-center">
@@ -145,15 +145,15 @@ function App() {
           </div>
         }
       >
-        {/* 지구본 청크를 받는 동안 지구본 그리드 윤곽과 같은 자리·크기의 원 (카메라 거리 20·fov 45에서 지름 ≈ 화면 높이의 62.6%) */}
+        {/* 지도 청크를 받는 동안 처음 지구본과 같은 자리·크기의 원 (화면 짧은 쪽의 75%, mapStyle.fitZoom) */}
         <Suspense
           fallback={
             <div className="absolute inset-0 z-0 bg-black">
-              <div className="absolute left-1/2 top-1/2 h-[62.6%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-400/20" />
+              <div className="absolute left-1/2 top-1/2 w-[75vmin] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-400/20" />
             </div>
           }
         >
-          <Scene />
+          <WorldMap />
         </Suspense>
       </ErrorBoundary>
       {citiesFailed && (

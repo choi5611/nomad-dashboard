@@ -16,6 +16,46 @@ describe('setSelectedCity', () => {
   })
 })
 
+describe('setSelectedCity 지도 확대 여부 (zoomToSelected)', () => {
+  it('사용자가 고르면 가까이 가고, 처음 위치 잡기(멈추지 않음)는 확대하지 않는다 (피드를 여는지와 상관없이)', () => {
+    useStore.getState().setSelectedCity(city('Tokyo'))
+    expect(useStore.getState().zoomToSelected).toBe(true)
+    useStore.getState().setSelectedCity(city('Osaka'), false, false)
+    expect(useStore.getState()).toMatchObject({ zoomToSelected: false })
+    useStore.getState().setSelectedCity(city('Kyoto'), false, true)
+    expect(useStore.getState().zoomToSelected).toBe(false)
+  })
+})
+
+describe('selectFoundCity (검색·지도에서 새로 찾은 장소)', () => {
+  const at = (name: string, lat: number, lng: number): City => ({ ...city(name), lat, lng })
+  const SEOUL = at('Seoul', 37.5665, 126.978)
+
+  it('약 15km(0.15도) 안에 등록된 도시가 있으면 그 도시를 고르고 탐사 핀은 지운다 (같은 곳에 방이 두 개 생기지 않게)', () => {
+    useStore.setState({ cities: [SEOUL], discoveredCity: at('Old', 1, 1) })
+    useStore.getState().selectFoundCity(at('Jung-gu (Seoul, South Korea)', 37.56, 126.99))
+    expect(useStore.getState().selectedCity).toBe(SEOUL)
+    expect(useStore.getState().discoveredCity).toBeNull()
+    expect(useStore.getState().isSidebarOpen).toBe(true)
+  })
+
+  it('없으면 그 장소를 탐사 도시로 고른다', () => {
+    useStore.setState({ cities: [SEOUL], discoveredCity: null })
+    const incheon = at('Incheon (South Korea)', 37.4563, 126.7052)
+    useStore.getState().selectFoundCity(incheon)
+    expect(useStore.getState().selectedCity).toBe(incheon)
+    expect(useStore.getState().discoveredCity).toBe(incheon)
+  })
+
+  it('엣지: 경계(정확히 0.15도)는 다른 도시, 경도만 가까워도 다른 도시', () => {
+    useStore.setState({ cities: [at('A', 0, 0)], discoveredCity: null })
+    useStore.getState().selectFoundCity(at('B', 0.15, 0))
+    expect(useStore.getState().selectedCity?.name).toBe('B')
+    useStore.getState().selectFoundCity(at('C', 5, 0.01))
+    expect(useStore.getState().selectedCity?.name).toBe('C')
+  })
+})
+
 describe('fetchJoinedRooms 방장', () => {
   // room_members → 내 방(room_id만), chat_rooms → 방 정보(created_by는 못 읽음), rpc('my_room_owners') → 방장, rpc('my_room_custom_names') → 내 방 이름
   const selects: [string, unknown][] = []

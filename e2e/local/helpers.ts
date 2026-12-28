@@ -21,6 +21,10 @@ export async function mockExternal(context: BrowserContext) {
   await context.route('https://api.dicebear.com/**', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
   )
+  // 지도 타일 서버(OpenFreeMap·NASA·AWS)는 막는다: 바탕 지도 대신 위성 사진 스타일로 그려지고 핀은 그대로라, 막혀도 빈 화면이 아닌지도 같이 확인
+  for (const host of ['https://tiles.openfreemap.org/**', 'https://gibs.earthdata.nasa.gov/**', 'https://s3.amazonaws.com/elevation-tiles-prod/**']) {
+    await context.route(host, (route) => route.abort())
+  }
 }
 
 export async function login(page: Page, email: string) {

@@ -22,6 +22,9 @@ export function textRecord(v: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
 }
 
+/** 지도 바탕 지명에 쓸 언어 열쇠(ko, en, zh-Hans …): 도시 이름표(cityLabel)가 먼저 보는 언어와 같게 */
+export const primaryNameLang = (): string => nameKey(userLangs()[0] || 'en')
+
 /** 화면에 보일 도시 이름: 브라우저 언어 순서대로 찾고, 없으면 영어 이름(name). 저장·비교에는 쓰지 않는다 (도시 id는 name) */
 export function cityLabel(city: Pick<City, 'name' | 'names'>, langs: readonly string[] = userLangs()): string {
   for (const l of langs) {
@@ -35,11 +38,11 @@ export function cityLabel(city: Pick<City, 'name' | 'names'>, langs: readonly st
 const norm = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s\-'’.·]/g, '')
 
 const regionNames = new Map<string, Intl.DisplayNames | null>()
-function countryName(code: string, lang: string, style: 'long' | 'short' = 'long'): string | undefined {
-  const key = `${lang}|${style}`
+function countryName(code: string, lang: string): string | undefined {
+  const key = lang
   if (!regionNames.has(key)) {
     try {
-      regionNames.set(key, new Intl.DisplayNames([lang], { type: 'region', style }))
+      regionNames.set(key, new Intl.DisplayNames([lang], { type: 'region' }))
     } catch {
       regionNames.set(key, null) // 잘못된 언어 태그
     }
@@ -49,12 +52,6 @@ function countryName(code: string, lang: string, style: 'long' | 'short' = 'long
   } catch {
     return undefined // 두 글자가 아닌 옛 코드 등
   }
-}
-
-/** 지구본 이름표용 나라 이름: 브라우저 첫 언어의 짧은 이름(한국·미국·UK·홍콩). 코드가 두 글자가 아니면 undefined */
-export function countryShortName(code: string, langs: readonly string[] = userLangs()): string | undefined {
-  if (!/^[A-Za-z]{2}$/.test(code)) return undefined
-  return countryName(code.toUpperCase(), langs[0] ?? 'en', 'short')
 }
 
 /** 검색어가 도시 이름(모든 언어·다른 표기) 또는 나라 이름(브라우저 언어·영어)에 들어 있으면 true */

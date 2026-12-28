@@ -13,6 +13,7 @@ export default function CitySearch() {
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const dbCities = useStore((state) => state.cities)
   const setDiscoveredCity = useStore((state) => state.setDiscoveredCity)
+  const selectFoundCity = useStore((state) => state.selectFoundCity)
 
   // Discovery Search State
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -32,28 +33,11 @@ export default function CitySearch() {
   }
 
   const handleSelectCity = (city: City, isNew: boolean = false) => {
-    // 💡 지능형 중복 체크: 이미 DB에 비슷한 좌표의 도시가 있는지 확인 (약 15km 반경)
-    if (isNew) {
-      const THRESHOLD = 0.15 
-      const existingMatch = dbCities?.find(db => 
-        Math.abs(db.lat - city.lat) < THRESHOLD && 
-        Math.abs(db.lng - city.lng) < THRESHOLD
-      )
-
-      if (existingMatch) {
-        city = existingMatch
-        isNew = false // 기존 핀으로 전환
-      }
-    }
-
-    
-    if (isNew) {
-      setDiscoveredCity(city)
-    } else {
+    if (isNew) selectFoundCity(city) // 💡 약 15km 안에 등록된 도시가 있으면 그 도시로
+    else {
       setDiscoveredCity(null) // 기존 도시 선택 시 탐사 핀 제거
+      setSelectedCity(city)
     }
-    
-    setSelectedCity(city)
     setSearchQuery("")
     setGeoResults([])
     setNoMatchFor(null)

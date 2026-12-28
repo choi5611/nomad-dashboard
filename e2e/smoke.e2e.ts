@@ -15,6 +15,10 @@ test.beforeEach(async ({ context }) => {
   await context.route('https://api.dicebear.com/**', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
   )
+  // 지도 타일 서버(OpenFreeMap·NASA·AWS)는 막는다: 바탕 지도 대신 위성 사진 스타일로 그려지고 핀은 그대로라, 막혀도 빈 화면이 아닌지도 같이 확인
+  for (const host of ['https://tiles.openfreemap.org/**', 'https://gibs.earthdata.nasa.gov/**', 'https://s3.amazonaws.com/elevation-tiles-prod/**']) {
+    await context.route(host, (route) => route.abort())
+  }
 })
 
 function collectPageErrors(page: Page) {
@@ -33,7 +37,7 @@ async function selectCity(page: Page, query: string, label: string) {
 test.describe('desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop 전용')
 
-  test('앱이 뜨고 지구본과 헤더가 보인다', async ({ page }) => {
+  test('앱이 뜨고 지도와 헤더가 보인다', async ({ page }) => {
     const errors = collectPageErrors(page)
     await page.goto('/')
     await expect(page).toHaveTitle(/Nomad Dashboard/)
@@ -49,6 +53,19 @@ test.describe('desktop', () => {
     await selectCity(page, 'Tokyo', '도쿄')
     await expect(page).toHaveTitle('도쿄 · Nomad Dashboard')
     await expect(page.getByText('게시글을 불러오는 중...')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('지도 서버가 막혀도 도시 핀이 보이고, 핀을 누르면 그 도시 피드가 열린다', async ({ page }) => {
+    const errors = collectPageErrors(page)
+    await page.goto('/')
+    await selectCity(page, 'Tokyo', '도쿄') // 도쿄로 확대해 날아감 (확대해 있으면 돌지 않아 핀이 멈춰 있음)
+    const feed = page.getByPlaceholder('글·사용자·태그 검색') // 피드 패널에만 있음 (닫으면 화면 밖으로 밀려남)
+    await page.getByRole('button', { name: '닫기', exact: true }).click()
+    await expect(feed).not.toBeInViewport()
+    await page.locator('.maplibregl-marker').getByRole('button', { name: '도쿄', exact: true }).click()
+    await expect(feed).toBeInViewport()
+    await expect(page.getByRole('heading', { level: 2, name: '도쿄' })).toBeVisible()
     expect(errors).toEqual([])
   })
 
@@ -144,8 +161,8 @@ test.describe('배포 뒤 옛 페이지', () => {
   // 서비스 워커가 페이지를 넘겨받는 시점에 따라 page.route가 요청을 못 잡을 수 있어 막는다 (여기선 앱 코드만 검사)
   test.use({ serviceWorkers: 'block' })
 
-  test('지구본 청크가 사라져 로드에 실패하면 한 번만 새로고침한다', async ({ page }) => {
-    await page.route('**/assets/Scene-*.js', (route) => route.fulfill({ status: 404 }))
+  test('지도 청크가 사라져 로드에 실패하면 한 번만 새로고침한다', async ({ page }) => {
+    await page.route('**/assets/WorldMap-*.js', (route) => route.fulfill({ status: 404 }))
     let loads = 0
     page.on('load', () => loads++)
     await page.goto('/')

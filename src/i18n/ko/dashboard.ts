@@ -19,7 +19,7 @@ export default {
   myProfile: '내 프로필',
   chat: '채팅',
   citiesLoadFailed: '도시 목록을 불러오지 못했어요',
-  globeUnavailable: '3D 지구본을 표시할 수 없어요',
+  globeUnavailable: '지도를 표시할 수 없어요',
   globeUnavailableHint: '위 검색창에서 도시를 찾으면 피드와 채팅은 그대로 쓸 수 있어요',
   offline: '오프라인이에요. 연결되면 자동으로 다시 불러와요.',
   // 도시 검색
@@ -30,6 +30,8 @@ export default {
   searchWorld: '전 세계 데이터베이스 검색하기',
   noMatch: '찾는 곳이 없어요. 영어나 현지 이름으로 찾아 보세요 (예: Tokyo, 東京)',
   searchFailed: '도시 검색에 실패했어요. 잠시 후 다시 시도해 주세요.',
+  // 지도에서 누른 지명을 도시 검색으로 찾지 못함 (바다 이름·작은 마을 등)
+  placeNotFound: (name: string) => `'${name}'의 도시 정보를 찾지 못했어요. 검색창에서 찾아 보세요.`,
   // 위젯
   weather: '날씨',
   exchangeRate: '환율',

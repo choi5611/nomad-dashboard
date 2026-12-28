@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { Map as MapLibreMap, Marker, setWorkerUrl, type FilterSpecification, type MapMouseEvent, type StyleSpecification } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { toast } from 'sonner'
+import CityPin from './CityPin'
+import { angularDistance, hiddenByOverlap } from './visibility'
+import {
+  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION,
+  buildStyle, fitZoom, placeName, withoutOurCities,
+} from './mapStyle'
+import { useStore, type City } from '@/store/useStore'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useVisitedSpots } from '@/hooks/useVisitedSpots'
+import { useCityActivity } from '@/hooks/useCityActivity'
+import { findPlace } from '@/hooks/useGeocoding'
+import { cityLabel, primaryNameLang } from '@/utils/cityNames'
+import { getT, useNameLocale } from '@/store/useLocale'
+
+// 지도 작업자(worker) 파일: MapLibre는 자기 위치에서 이름을 조립해 찾으므로 Vite가 빌드에 넣지 않는다 → 주소를 직접 알려 줌
+setWorkerUrl(workerUrl)
+
+const CITY_ZOOM = 6.5 // 도시를 고르면: 그 지역의 도·주변 도시 이름이 보이는 정도
+const NEAR_ZOOM = 1.6 // 이보다 가까우면 priority 2 도시까지 (휴대폰 시작 화면은 1 근처라 priority 1만)
+const SPOT_ZOOM = 4 // 방문 기록이 있는 발견 도시(작은 핀) (UX-21)
+const SPIN_DEG_PER_SEC = 3 // 자동 회전 (예전 지구본과 비슷한 빠르기)
+const SPIN_MAX_ZOOM = 3 // 이보다 확대해 있으면 돌지 않음
+// 지구본 가장자리(지평선) 근처 핀은 이름표가 우주로 삐져나와 보여서 숨김 (예전 지구본도 가장자리 조금 앞에서 숨김)
+const LIMB_DEG = 72
+const LIMB_MAX_ZOOM = 4 // 이보다 가까우면 화면 밖은 어차피 안 보여서 따지지 않음
+const STYLE_TIMEOUT_MS = 8000 // 바탕 지도 서버가 응답하지 않으면 기다리지 않고 FALLBACK_STYLE로
+// 데스크톱에서 오른쪽 패널이 열리면 그만큼 비켜서 도시를 가운데에 둔다 (CommunitySidebar md:w-96, ChatSidebar md:w-[400px])
+const PANEL_PX = { community: 384, chat: 400 }
+
+// MapLibre 6은 WebGL2만 씀. 없으면 지도를 만들다 비동기로 실패해 ErrorBoundary가 못 잡으므로 미리 확인해 그릴 때 던짐
+// (App의 ErrorBoundary가 안내를 보임). 확인용 컨텍스트는 바로 놓음 (동시에 열 수 있는 수가 정해져 있음)
+function hasWebGL2() {
+  const gl = document.createElement('canvas').getContext('webgl2')
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return !!gl
+}
+
+async function loadStyle(lang: string): Promise<StyleSpecification> {
+  try {
+    const res = await fetch(BASE_STYLE_URL, { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) })
+    if (!res.ok) throw new Error(`map style ${res.status}`)
+    return buildStyle(await res.json(), lang)
+  } catch (error) {
+    console.error('Map style failed, using fallback:', error)
+    return FALLBACK_STYLE
+  }
+}
+
+const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+
+const subscribeVisibility = (onChange: () => void) => {
+  document.addEventListener('visibilitychange', onChange)
+  return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+// 지도가 안 보이는 동안 자동 회전을 멈춤: 탭이 숨겨짐, 휴대폰에서 피드·채팅·설정이 전체 화면을 덮음,
+// 로그인·설정·창(Dialog)이 화면 전체를 흐린 배경으로 덮음. 덮고 1초 뒤에 멈춰 패널이 밀려 들어오는 동안·도시로 날아가는 동안은 그대로
+function useMapPaused(isMobile: boolean) {
+  const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden)
+  const covered = useStore((s) =>
+    s.isLoginModalOpen || s.isSettingsOpen || s.coveringDialogs > 0 || (isMobile && (s.isSidebarOpen || s.isChatOpen))
+  )
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!covered) return
+    const id = setTimeout(() => setSettled(true), 1000)
+    return () => {
+      clearTimeout(id)
+      setSettled(false)
+    }
+  }, [covered])
+  return hidden || (covered && settled)
+}
+
+export default function WorldMap() {
+  const [webgl2] = useState(hasWebGL2)
+  if (!webgl2) throw new Error('WebGL2 unavailable')
+
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<MapLibreMap | null>(null)
+  // 스타일(층 목록)을 다 읽었는지. isStyleLoaded()는 타일을 받는 동안에도 false라 그것만 보면 지명 바꾸기를 놓침
+  const [styleReady, setStyleReady] = useState(false)
+  // 만들 때 받은 스타일의 지명 층 (언어 바꾸기·우리 도시 이름 숨기기에 씀)
+  const styleLayers = useRef<{ labels: string[]; places: Map<string, FilterSpecification | undefined> }>({ labels: [], places: new Map() })
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  // '동작 줄이기'(A11Y-04): 자동 회전을 끄고 도시로 날아가는 이동은 바로 옮김
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const paused = useMapPaused(isMobile)
+  const nameLocale = useNameLocale() // 화면 언어를 바꾸면 이름표·지도 지명을 다시 그림
+
+  const cities = useStore((s) => s.cities)
+  const selectedCity = useStore((s) => s.selectedCity)
+  const setSelectedCity = useStore((s) => s.setSelectedCity)
+  const isSidebarOpen = useStore((s) => s.isSidebarOpen)
+  const isChatOpen = useStore((s) => s.isChatOpen)
+  const activities = useCityActivity()
+  const visitedSpots = useVisitedSpots()
+
+  // 0: 멀리(priority 1만) / 1: priority 2까지 / 2: 방문한 발견 도시까지. 경계를 지날 때만 다시 렌더링
+  const [band, setBand] = useState(0)
+  const visibleCities = useMemo(
+    () => cities.filter((c) => {
+      const p = c.priority || 3
+      return p === 1 || (p === 2 && band >= 1) || (band >= 2 && visitedSpots.has(c.name))
+    }),
+    [cities, band, visitedSpots]
+  )
+
+  // 1. 지도 만들기 (한 번). 바탕 지도를 못 받아도 FALLBACK_STYLE로 그려 핀은 보이고 눌림
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    let cancelled = false
+    let created: MapLibreMap | null = null
+    loadStyle(primaryNameLang()).then((style) => {
+      if (cancelled) return
+      styleLayers.current = {
+        labels: style.layers.filter((l) => l.type === 'symbol' && LABEL_LAYER.test(l.id) && l.layout?.['text-field']).map((l) => l.id),
+        places: new Map(style.layers.filter((l) => CLICKABLE_PLACE_LAYER.test(l.id)).map((l) => [l.id, 'filter' in l ? l.filter : undefined])),
+      }
+      const width = container.clientWidth || window.innerWidth
+      const height = container.clientHeight || window.innerHeight
+      created = new MapLibreMap({
+        container,
+        style,
+        center: [127, 25],
+        zoom: fitZoom(width, height),
+        // 접힌 (i) 단추로: 펼친 긴 줄은 아래 위젯·패널과 겹침 (처음엔 펼쳐져 있다가 지도를 움직이면 접힘)
+        attributionControl: { compact: true, customAttribution: OPEN_METEO_ATTRIBUTION },
+      })
+      created.once('style.load', () => setStyleReady(true))
+      setMap(created)
+    })
+    return () => {
+      cancelled = true
+      created?.remove()
+    }
+  }, [])
+
+  // 2. 확대 단계 (보일 도시 목록)
+  useEffect(() => {
+    if (!map) return
+    const update = () => {
+      const z = map.getZoom()
+      setBand(z >= SPOT_ZOOM ? 2 : z >= NEAR_ZOOM ? 1 : 0)
+    }
+    update()
+    map.on('zoom', update)
+    return () => { map.off('zoom', update) }
+  }, [map])
+
+  // 3. 지도 지명 언어 + 앱 핀이 있는 도시의 지도 쪽 이름 숨기기 (스타일을 읽은 뒤에)
+  useEffect(() => {
+    if (!map || !styleReady) return
+    const ourNames = cities.flatMap((c) => [c.name, ...Object.values(c.names ?? {})])
+    const label = placeName(primaryNameLang())
+    for (const id of styleLayers.current.labels) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', label)
+    for (const [id, filter] of styleLayers.current.places) if (map.getLayer(id)) map.setFilter(id, withoutOurCities(filter, ourNames))
+  }, [map, styleReady, cities, nameLocale])
+
+  // 4. 도시 핀: 보일 도시마다 Marker 하나, 그 안에 React로 CityPin을 그림 (createPortal)
+  const markers = useRef(new Map<string, Marker>())
+  const [pinElements, setPinElements] = useState<Map<string, HTMLElement>>(() => new Map())
+  useEffect(() => {
+    if (!map) return
+    const keep = new Set(visibleCities.map((c) => c.name))
+    for (const [name, marker] of markers.current) {
+      if (!keep.has(name)) {
+        marker.remove()
+        markers.current.delete(name)
+      }
+    }
+    const next = new Map<string, HTMLElement>()
+    for (const city of visibleCities) {
+      let marker = markers.current.get(city.name)
+      if (!marker) {
+        const element = document.createElement('div')
+        // 지구 뒤편(가려진) 핀은 투명해질 뿐 남아 있으므로 누르지 못하게
+        element.className = '[&.maplibregl-marker-covered]:pointer-events-none'
+        // 좌표를 먼저 줘야 함 (addTo가 바로 자리를 계산하다 좌표가 없으면 던짐)
+        marker = new Marker({ element, anchor: 'bottom', opacityWhenCovered: '0' }).setLngLat([city.lng, city.lat]).addTo(map)
+        markers.current.set(city.name, marker)
+      } else marker.setLngLat([city.lng, city.lat])
+      next.set(city.name, marker.getElement())
+    }
+    setPinElements(next)
+  }, [map, visibleCities])
+  useEffect(() => {
+    const all = markers.current
+    return () => {
+      all.forEach((m) => m.remove())
+      all.clear()
+    }
+  }, [])
+
+  // 5. 이름표끼리 겹치면 앞 순서(priority 높은 것 → 활동 많은 것)만 남기고 뒤는 흐리게 숨김 (핀 아이콘은 남음)
+  const pills = useMemo(() => new Map<string, HTMLElement>(), [])
+  // 도시마다 같은 ref 함수를 줌 (매 렌더마다 새 함수면 React가 다시 붙이며 이름표가 깜빡임)
+  const pillRefs = useMemo(() => new Map(cities.map((c) => [c.name, (el: HTMLElement | null) => {
+    if (!el) {
+      pills.delete(c.name)
+      return
+    }
+    el.style.opacity = '0' // 다음 겹침 계산에서 보일지 정해짐 (새로 나타나는 이름표는 서서히 보임)
+    pills.set(c.name, el)
+  }])), [cities, pills])
+  const labelOrder = useMemo(() => {
+    const act = (name: string) => activities[name.toLowerCase()] || 0
+    return [...visibleCities].sort((a, b) => (a.priority || 3) - (b.priority || 3) || act(b.name) - act(a.name)).map((c) => c.name)
+  }, [visibleCities, activities])
+  useEffect(() => {
+    if (!map) return
+    let last = 0
+    const check = () => {
+      last = performance.now()
+      const center = map.getCenter()
+      const far = map.getZoom() < LIMB_MAX_ZOOM
+      // 지구 뒤편(MapLibre가 투명하게 함)·가장자리 근처 핀은 숨기고 겹침 판정에서도 뺌
+      const els = labelOrder.flatMap((name) => {
+        const marker = markers.current.get(name)
+        const el = pills.get(name)
+        if (!marker || !el) return []
+        const pin = marker.getElement()
+        const nearLimb = far && angularDistance(center, marker.getLngLat()) > LIMB_DEG
+        pin.style.visibility = nearLimb ? 'hidden' : ''
+        return nearLimb || pin.classList.contains('maplibregl-marker-covered') ? [] : [el]
+      })
+      const hidden = hiddenByOverlap(els.map((el) => el.getBoundingClientRect()))
+      els.forEach((el, i) => { el.style.opacity = hidden.has(i) ? '0' : '1' })
+    }
+    // 움직이는 동안은 0.2초마다, 멈추면 마지막 자리로 한 번 더
+    const onRender = () => { if (performance.now() - last > 200) check() }
+    map.on('render', onRender)
+    map.on('moveend', check)
+    const first = requestAnimationFrame(check) // 새 핀이 붙은 직후 (지도가 멈춰 있으면 render가 안 옴)
+    return () => {
+      cancelAnimationFrame(first)
+      map.off('render', onRender)
+      map.off('moveend', check)
+    }
+  }, [map, labelOrder, pills, pinElements])
+
+  // 6. 바탕 지도의 도시·마을 이름을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시는 탐사 도시로)
+  useEffect(() => {
+    if (!map) return
+    const layers = () => [...styleLayers.current.places.keys()].filter((id) => map.getLayer(id))
+    // 손가락으로도 누르기 쉽게 누른 곳 주변 8px까지
+    const placeAt = ({ point: p }: MapMouseEvent) => {
+      const ids = layers()
+      if (!ids.length) return undefined
+      return map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ids })[0]
+    }
+    let latest = 0
+    const onClick = async (e: MapMouseEvent) => {
+      const feature = placeAt(e)
+      if (!feature || feature.geometry.type !== 'Point') return
+      const props = feature.properties
+      const name = text(props['name:en']) ?? text(props.name_en) ?? text(props['name:latin']) ?? text(props.name)
+      if (!name) return
+      const [lng, lat] = feature.geometry.coordinates
+      const id = ++latest
+      try {
+        const city = await findPlace(name, lat, lng)
+        if (id !== latest) return // 빨리 두 번 누르면 마지막 것만
+        if (city) useStore.getState().selectFoundCity(city)
+        else toast(getT().dashboard.placeNotFound(text(props[`name:${primaryNameLang()}`]) ?? name))
+      } catch (error) {
+        console.error('Place lookup failed:', error)
+        if (id === latest) toast.error(getT().dashboard.searchFailed)
+      }
+    }
+    const onMove = (e: MapMouseEvent) => { map.getCanvas().style.cursor = placeAt(e) ? 'pointer' : '' }
+    map.on('click', onClick)
+    map.on('mousemove', onMove)
+    return () => {
+      map.off('click', onClick)
+      map.off('mousemove', onMove)
+    }
+  }, [map])
+
+  // 7. 도시를 고르면 그 도시로 이동. 사용자가 고른 것은 지역이 보이게 확대, 처음 위치 잡기는 지구본만 돌림 (zoomToSelected).
+  // 같은 도시에서 패널만 열리고 닫히면 가운데만 다시 맞춤
+  const lastCityName = useRef<string | null>(null)
+  // 날아가는 중의 목표 확대 값. 날아가는 곡선은 멀어졌다 다가가므로, 도중에 패널이 열리고 닫혀 이동을 새로 하면 지금(중간) 확대 값이 아니라 이 값으로
+  const flightZoom = useRef<number | null>(null)
+  useEffect(() => {
+    if (!map) return
+    const landed = () => { flightZoom.current = null } // 도착, 또는 사용자가 끌어서 멈춤
+    map.on('moveend', landed)
+    return () => { map.off('moveend', landed) }
+  }, [map])
+  useEffect(() => {
+    if (!map || !selectedCity) return
+    const panel = isMobile ? 0 : isChatOpen ? PANEL_PX.chat : isSidebarOpen ? PANEL_PX.community : 0
+    const padding = { top: 0, bottom: 0, left: 0, right: panel }
+    const center: [number, number] = [selectedCity.lng, selectedCity.lat]
+    const zoomNow = flightZoom.current ?? map.getZoom()
+    const fly = (zoom: number) => {
+      if (reducedMotion) return map.jumpTo({ center, padding, zoom })
+      map.flyTo({ center, padding, zoom, duration: 2000, essential: true })
+      flightZoom.current = zoom
+    }
+    if (lastCityName.current !== selectedCity.name) {
+      lastCityName.current = selectedCity.name
+      // 이미 더 가까이 보고 있으면(지도에서 옆 동네를 누름) 멀어지지 않게
+      fly(useStore.getState().zoomToSelected ? Math.max(CITY_ZOOM, zoomNow) : zoomNow)
+      useStore.getState().pauseRotation()
+    } else if (flightZoom.current !== null) {
+      fly(flightZoom.current)
+    } else {
+      map.easeTo({ center, padding, duration: reducedMotion ? 0 : 300 })
+    }
+  }, [map, selectedCity, isSidebarOpen, isChatOpen, isMobile, reducedMotion])
+
+  // 8. 멀리서 보고 있으면 천천히 돌기. 사용자가 손대면 멈추고(pauseRotation이 몇 초 뒤 다시 켬), 덮여 있거나 '동작 줄이기'면 안 돎
+  useEffect(() => {
+    if (!map) return
+    const pause = () => useStore.getState().pauseRotation()
+    const onMoveStart = (e: { originalEvent?: unknown }) => { if (e.originalEvent) pause() } // 코드로 움직인 건 빼고
+    map.on('movestart', onMoveStart)
+    map.on('mousedown', pause)
+    map.on('touchstart', pause)
+    return () => {
+      map.off('movestart', onMoveStart)
+      map.off('mousedown', pause)
+      map.off('touchstart', pause)
+    }
+  }, [map])
+  useEffect(() => {
+    if (!map || reducedMotion || paused) return
+    let frame = 0
+    let prev = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(now - prev, 100) / 1000
+      prev = now
+      if (useStore.getState().isAutoRotating && map.getZoom() < SPIN_MAX_ZOOM && !map.isMoving()) {
+        const c = map.getCenter()
+        map.setCenter([c.lng + SPIN_DEG_PER_SEC * dt, c.lat])
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [map, reducedMotion, paused])
+
+  const byName = useMemo(() => new Map(cities.map((c): [string, City] => [c.name, c])), [cities])
+
+  return (
+    // 지도 요소는 MapLibre CSS가 position: relative로 바꾸므로 자리는 바깥 div가 잡음
+    <div className="absolute inset-0 z-0 bg-[#020617]">
+    <div
+      ref={containerRef}
+      // 출처 표시(오른쪽 아래)가 휴대폰 아래 메뉴(72px)·데스크톱 오른쪽 패널에 가리지 않게, 앱 색에 맞춰 어둡게
+      className={`h-full w-full [&_.maplibregl-ctrl-bottom-right]:mb-[calc(72px+env(safe-area-inset-bottom))] md:[&_.maplibregl-ctrl-bottom-right]:mb-0 [&_.maplibregl-ctrl-attrib]:!bg-slate-900/70 [&_.maplibregl-ctrl-attrib]:text-white/60 [&_.maplibregl-ctrl-attrib_a]:!text-white/70 ${
+        isChatOpen ? 'md:[&_.maplibregl-ctrl-bottom-right]:mr-[400px]' : isSidebarOpen ? 'md:[&_.maplibregl-ctrl-bottom-right]:mr-96' : ''
+      }`}
+    >
+      {[...pinElements].map(([name, element]) => {
+        const city = byName.get(name)
+        if (!city) return null
+        return createPortal(
+          <CityPin
+            label={cityLabel(city)}
+            activityCount={activities[city.name.toLowerCase()] || 0}
+            small={(city.priority || 3) === 3}
+            onSelect={() => setSelectedCity(city)}
+            pillRef={pillRefs.get(city.name)}
+          />,
+          element,
+          name
+        )
+      })}
+    </div>
+    </div>
+  )
+}
