@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // 공개 저장소라 소스맵을 공개해도 새로 드러나는 것이 없음. Sentry가 받아 가서 오류 위치를 원본 코드 줄로 보여 줌
+  build: { sourcemap: true },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

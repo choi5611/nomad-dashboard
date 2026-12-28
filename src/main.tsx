@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { MissingEnvScreen } from './components/common/MissingEnvScreen'
 import { isSupabaseConfigured } from './lib/supabase'
 import { reloadOnceOnChunkError, watchForNewVersion } from './lib/appUpdate'
+import { loadSentry } from './lib/sentry'
 import { detectLocale, savedLocale, useLocale } from './store/useLocale'
 
 const queryClient = new QueryClient({
@@ -46,6 +47,9 @@ if (import.meta.env.PROD) {
   reloadOnceOnChunkError()
   watchForNewVersion(new URL(import.meta.url).pathname)
 }
+
+// 오류 모니터링은 첫 화면을 불러온 뒤에 (D-70)
+window.addEventListener('load', () => void loadSentry(), { once: true })
 
 // PWA 서비스 워커는 운영 빌드에서만 등록 (개발 서버에선 HMR 응답과 섞여 혼란. e2e는 vite preview로 운영 빌드를 검사)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

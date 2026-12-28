@@ -1,6 +1,7 @@
 import React, { Component, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { getT } from '@/store/useLocale'
+import { captureError } from '@/lib/sentry'
 
 interface Props {
   children: ReactNode
@@ -32,8 +33,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    // 에러 로깅 (프로덕션에서는 Sentry 등의 서비스로 전송)
     console.error('ErrorBoundary caught an error:', error, errorInfo)
+    captureError(error, errorInfo.componentStack)
 
     this.setState({
       error,
