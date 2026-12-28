@@ -13,6 +13,7 @@ interface CommentListProps {
   sentinelRef: (node?: Element | null) => void
   isFetchingNextPage: boolean
   highlightCommentId?: string
+  onTagClick?: (tag: string) => void
 }
 
 export default function CommentList({
@@ -24,7 +25,8 @@ export default function CommentList({
   onAvatarClick,
   sentinelRef,
   isFetchingNextPage,
-  highlightCommentId
+  highlightCommentId,
+  onTagClick
 }: CommentListProps) {
   const t = useT()
   // 계층형 구조로 변환 (부모 - 자식)
@@ -56,6 +58,7 @@ export default function CommentList({
             onDelete={() => onDelete(comment.id)}
             onAvatarClick={() => onAvatarClick(comment.author.id)}
             isHighlighted={highlightCommentId === comment.id}
+            onTagClick={onTagClick}
           />
           {/* 대댓글 */}
           <div className="pl-8 space-y-2 border-l-2 border-white/5 ml-2">
@@ -68,6 +71,7 @@ export default function CommentList({
                 onDelete={() => onDelete(reply.id)}
                 onAvatarClick={() => onAvatarClick(reply.author.id)}
                 isHighlighted={highlightCommentId === reply.id}
+                onTagClick={onTagClick}
               />
             ))}
           </div>

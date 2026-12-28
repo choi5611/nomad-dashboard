@@ -177,3 +177,27 @@ describe('CommentSection 자동 포커스 없음 (BUG-30)', () => {
     expect(focus).not.toHaveBeenCalled()
   })
 })
+
+describe('CommentSection 댓글 속 #태그 (D-11)', () => {
+  it('댓글·답글의 #태그를 누르면 # 없이 그 태그로 거름, @멘션·보통 글자는 버튼이 아님', () => {
+    const onTagClick = vi.fn()
+    h.hasNextPage = false
+    h.pages = [{ totalCount: 2, comments: [
+      { ...comment(1), content: '여기 #카페 좋아요 @writer' },
+      { ...comment(2), parent_id: 'c1', content: '저도 #치앙마이' },
+    ] }]
+    render(<CommentSection postId="p1" onTagClick={onTagClick} />)
+    fireEvent.click(screen.getByRole('button', { name: '#카페' }))
+    fireEvent.click(screen.getByRole('button', { name: '#치앙마이' }))
+    expect(onTagClick.mock.calls).toEqual([['카페'], ['치앙마이']])
+    expect(screen.queryByRole('button', { name: '@writer' })).toBeNull()
+  })
+
+  it('엣지: 거를 곳이 없으면(onTagClick 없음) 강조만, 버튼 아님', () => {
+    h.hasNextPage = false
+    h.pages = [{ totalCount: 1, comments: [{ ...comment(1), content: '#카페' }] }]
+    render(<CommentSection postId="p1" />)
+    expect(screen.getByText('#카페')).toHaveClass('text-cyan-400')
+    expect(screen.queryByRole('button', { name: '#카페' })).toBeNull()
+  })
+})

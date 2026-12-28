@@ -6,6 +6,7 @@ import { formatDate } from "@/utils/formatDate"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
 import { splitMention } from "@/utils/mention"
+import HashtagText from "@/components/ui/HashtagText"
 
 interface CommentItemProps {
   comment: Comment
@@ -14,6 +15,7 @@ interface CommentItemProps {
   onDelete: () => void
   onAvatarClick: () => void
   isHighlighted?: boolean
+  onTagClick?: (tag: string) => void
 }
 
 export default function CommentItem({
@@ -22,7 +24,8 @@ export default function CommentItem({
   onReply,
   onDelete,
   onAvatarClick,
-  isHighlighted
+  isHighlighted,
+  onTagClick
 }: CommentItemProps) {
   const t = useT()
   const itemRef = useRef<HTMLDivElement>(null)
@@ -58,7 +61,8 @@ export default function CommentItem({
         return <span key={i}><span className="text-cyan-400 font-medium">@{name}</span>{rest}</span>
       }
       if (matched && part.startsWith("#")) {
-        return <span key={i} className="text-cyan-400">{part}</span> // 댓글 태그는 누를 곳이 없어 강조만 (눌리는 것처럼 보이던 밑줄·손가락 제거)
+        // 본문 태그와 같은 버튼: 누르면 그 태그로 피드를 거름 (D-11), 누를 곳이 없으면 강조만
+        return <HashtagText key={i} text={part} onTagClick={onTagClick} />
       }
       return <span key={i}>{part}</span>
     })

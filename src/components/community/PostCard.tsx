@@ -163,6 +163,7 @@ const PostCard = memo(function PostCard({
           onCommentCountChange={setCommentCount}
           highlightCommentId={navigationTarget?.postId === post.id ? navigationTarget.commentId : undefined}
           onHighlightDone={navigationTarget?.postId === post.id ? finishNavigation : undefined}
+          onTagClick={onTagClick}
         />
       )}
 

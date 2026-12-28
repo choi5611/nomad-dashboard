@@ -21,9 +21,11 @@ interface CommentSectionProps {
   highlightCommentId?: string
   // 강조할 댓글을 찾아 잠깐 보여 줬거나, 끝까지 불러와도 없을 때 (알림 이동 끝)
   onHighlightDone?: () => void
+  // 댓글 속 #태그를 누르면 본문 태그처럼 그 태그로 피드를 거름 (D-11)
+  onTagClick?: (tag: string) => void
 }
 
-export default function CommentSection({ postId, onCommentCountChange, highlightCommentId, onHighlightDone }: CommentSectionProps) {
+export default function CommentSection({ postId, onCommentCountChange, highlightCommentId, onHighlightDone, onTagClick }: CommentSectionProps) {
   const t = useT()
   const user = useAuth((state) => state.user)
   const {
@@ -108,6 +110,7 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
             sentinelRef={ref}
             isFetchingNextPage={isFetchingNextPage}
             highlightCommentId={highlightCommentId}
+            onTagClick={onTagClick}
           />
         )}
         {isFetchNextPageError && (
