@@ -1,0 +1,21 @@
+{{/* Supabase 대시보드 Authentication → Emails → Templates → "Reset password"에 그대로 붙여넣는 원본 (대시보드에만 저장되므로 여기서 고치고 다시 붙여넣는다).
+제목(Subject): Nomad Dashboard 비밀번호 재설정 / Reset your password
+언어: confirmation.html과 같은 규칙 (user_metadata.locale이 ko|en이면 그 언어만, 아니면 둘 다) */}}
+{{- $l := printf "%v" .Data.locale -}}
+<div style="max-width:480px;margin:0 auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111;line-height:1.6">
+{{- if ne $l "en" }}
+  <h2 style="margin:0 0 12px">비밀번호 재설정</h2>
+  <p style="margin:0 0 20px">아래 버튼을 누르면 Nomad Dashboard의 새 비밀번호를 정할 수 있어요.</p>
+  <p style="margin:0 0 20px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;border-radius:8px;text-decoration:none">새 비밀번호 정하기</a></p>
+  <p style="margin:0;font-size:13px;color:#666">비밀번호 찾기를 요청하지 않았다면 이 메일은 무시하셔도 돼요. 비밀번호는 바뀌지 않아요.</p>
+{{- end }}
+{{- if and (ne $l "ko") (ne $l "en") }}
+  <hr style="margin:28px 0;border:0;border-top:1px solid #ddd">
+{{- end }}
+{{- if ne $l "ko" }}
+  <h2 style="margin:0 0 12px">Reset your password</h2>
+  <p style="margin:0 0 20px">Tap the button below to choose a new password for Nomad Dashboard.</p>
+  <p style="margin:0 0 20px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;border-radius:8px;text-decoration:none">Choose a new password</a></p>
+  <p style="margin:0;font-size:13px;color:#666">If you didn't ask for this, you can ignore this email. Your password won't change.</p>
+{{- end }}
+</div>

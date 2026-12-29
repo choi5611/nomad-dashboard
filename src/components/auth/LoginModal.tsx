@@ -19,7 +19,8 @@ type View = 'signin' | 'signup' | 'forgot'
 
 export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const t = useT()
-  const legalHash = useLocale((state) => state.locale) === 'en' ? '#en' : ''
+  const locale = useLocale((state) => state.locale)
+  const legalHash = locale === 'en' ? '#en' : ''
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [passwordConfirm, setPasswordConfirm] = useState("")
@@ -52,7 +53,8 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
         toast.success(getT().auth.resetSent, { description: getT().auth.resetSentDetail })
         setView('signin')
       } else if (isSignUp) {
-        const { error } = await supabase.auth.signUp({ email, password, options: { captchaToken } })
+        // 인증·비밀번호 찾기 메일 템플릿이 user_metadata.locale로 언어를 고름 (supabase/templates/)
+        const { error } = await supabase.auth.signUp({ email, password, options: { captchaToken, data: { locale } } })
         if (error) throw error
         toast.success(getT().auth.signupSent, { description: getT().auth.signupSentDetail })
       } else {

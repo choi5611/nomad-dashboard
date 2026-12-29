@@ -149,7 +149,8 @@ describe('LoginModal 자동완성·가입 비밀번호 확인 (UX-17)', () => {
     await user.type(screen.getByLabelText('비밀번호'), 'secret12')
     await user.type(screen.getByLabelText('비밀번호 확인'), 'secret12')
     await user.click(screen.getByRole('button', { name: '가입하기' }))
-    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined } })
+    // 가입 인증 메일을 화면 언어로 (메일 템플릿이 user_metadata.locale을 봄 — supabase/templates/)
+    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined, data: { locale: 'ko' } } })
     // 구글·깃허브로 이미 가입한 이메일이면 서버가 메일을 안 보내고 성공만 줌 → 가입 여부는 숨기고 다른 길을 알림 (todo2 D-18)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('확인 메일을 보냈어요!', expect.objectContaining({ description: expect.stringContaining('메일이 안 오면 구글·깃허브 로그인이나 비밀번호 찾기') })))
   })
@@ -272,6 +273,17 @@ describe('LoginModal 화면 언어 (D-56)', () => {
     await user.click(screen.getByRole('button', { name: 'Sign up' }))
     expect(screen.getByRole('dialog', { name: 'Create account' })).toBeInTheDocument()
   })
+
+  it('영어 화면에서 가입하면 인증 메일도 영어로 오게 locale=en을 함께 보낸다', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    const { user } = renderOpen()
+    await user.click(screen.getByRole('button', { name: 'Sign up' }))
+    await user.type(screen.getByLabelText('Email address'), 'a@b.co')
+    await user.type(screen.getByLabelText('Password'), 'secret12')
+    await user.type(screen.getByLabelText('Confirm password'), 'secret12')
+    await user.click(screen.getByRole('button', { name: 'Sign up' }))
+    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: undefined, data: { locale: 'en' } } })
+  })
 })
 
 describe('LoginModal 봇 방지 CAPTCHA (D-88)', () => {
@@ -335,7 +347,7 @@ describe('LoginModal 봇 방지 CAPTCHA (D-88)', () => {
     await user.type(screen.getByLabelText('비밀번호 확인'), 'secret12')
     await user.click(screen.getByRole('button', { name: 'captcha-pass' }))
     await user.click(screen.getByRole('button', { name: '가입하기' }))
-    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: 'captcha-token' } })
+    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.co', password: 'secret12', options: { captchaToken: 'captcha-token', data: { locale: 'ko' } } })
 
     await user.click(screen.getByRole('button', { name: '로그인하기' }))
     await user.click(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }))

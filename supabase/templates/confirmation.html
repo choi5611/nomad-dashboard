@@ -1,0 +1,22 @@
+{{/* Supabase 대시보드 Authentication → Emails → Templates → "Confirm signup"에 그대로 붙여넣는 원본 (대시보드에만 저장되므로 여기서 고치고 다시 붙여넣는다).
+제목(Subject): Nomad Dashboard 이메일 인증 / Confirm your email
+언어: 가입할 때 웹이 user_metadata.locale에 화면 언어(ko|en)를 넣는다. 값이 없거나(예전 가입) 다른 값이면 한국어·영어 둘 다 보낸다.
+printf로 글자로 바꿔서 비교한다 — 숫자 같은 다른 형식이 들어와도 템플릿 오류로 메일이 막히지 않게 */}}
+{{- $l := printf "%v" .Data.locale -}}
+<div style="max-width:480px;margin:0 auto;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111;line-height:1.6">
+{{- if ne $l "en" }}
+  <h2 style="margin:0 0 12px">이메일 인증</h2>
+  <p style="margin:0 0 20px">Nomad Dashboard 가입을 마치려면 아래 버튼을 눌러 주세요.</p>
+  <p style="margin:0 0 20px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;border-radius:8px;text-decoration:none">이메일 인증하기</a></p>
+  <p style="margin:0;font-size:13px;color:#666">직접 가입하지 않았다면 이 메일은 무시하셔도 돼요.</p>
+{{- end }}
+{{- if and (ne $l "ko") (ne $l "en") }}
+  <hr style="margin:28px 0;border:0;border-top:1px solid #ddd">
+{{- end }}
+{{- if ne $l "ko" }}
+  <h2 style="margin:0 0 12px">Confirm your email</h2>
+  <p style="margin:0 0 20px">Tap the button below to finish signing up for Nomad Dashboard.</p>
+  <p style="margin:0 0 20px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#111;color:#fff;border-radius:8px;text-decoration:none">Confirm email</a></p>
+  <p style="margin:0;font-size:13px;color:#666">If you didn't sign up, you can ignore this email.</p>
+{{- end }}
+</div>
