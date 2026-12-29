@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openLoginDialog } from './local/helpers'
 
 // 로그인 없이 읽기만 하는 스모크 테스트. .env의 운영 Supabase에 붙으므로 데이터를 쓰는 동작은 넣지 않는다.
 
@@ -68,7 +69,7 @@ test.describe('desktop', () => {
 
   test('로그인 버튼을 누르면 로그인 모달이 열린다', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: '로그인', exact: true }).click()
+    await openLoginDialog(page)
     await expect(page.getByText('반가워요, 여행자님!')).toBeVisible()
     await expect(page.getByPlaceholder('이메일 주소')).toBeVisible()
   })
@@ -76,7 +77,7 @@ test.describe('desktop', () => {
   // 재설정 메일은 보내지 않음 (화면 전환·닫기만)
   test('로그인 창에서 비밀번호 찾기로 갈 수 있고, Esc로 닫힌다', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: '로그인', exact: true }).click()
+    await openLoginDialog(page)
     await page.getByRole('button', { name: '비밀번호를 잊으셨나요?' }).click()
     await expect(page.getByRole('dialog', { name: '비밀번호 찾기' })).toBeVisible()
     await expect(page.getByRole('button', { name: '재설정 링크 보내기' })).toBeVisible()

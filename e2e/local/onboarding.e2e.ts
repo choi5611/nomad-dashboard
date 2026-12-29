@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { LOCAL, PASSWORD, USERS } from './env'
-import { collectPageErrors, setup } from './helpers'
+import { collectPageErrors, openLoginDialog, setup } from './helpers'
 
 test.beforeEach(async ({ context }) => setup(context))
 
@@ -13,7 +13,7 @@ test('온보딩 전 계정은 로그인하면 닫을 수 없는 창, 닉네임·
   expect(error).toBeNull()
 
   await page.goto('/')
-  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await openLoginDialog(page)
   const login = page.getByRole('dialog', { name: '반가워요, 여행자님!' })
   await login.getByLabel('이메일 주소').fill(USERS.a.email)
   await login.getByLabel('비밀번호', { exact: true }).fill(PASSWORD)

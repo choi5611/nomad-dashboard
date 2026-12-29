@@ -24,9 +24,18 @@ export async function mockExternal(context: BrowserContext) {
   }
 }
 
+// 첫 화면에서 피드가 자동으로 열리면 머리가 0.3초 동안 384px 비켜, 그 사이 누름·뗌이 다른 곳에 떨어지면 클릭이 빠짐(창 안 뜸) → 창이 뜰 때까지 다시 누름
+export async function openLoginDialog(page: Page) {
+  const dialog = page.getByRole('dialog')
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.getByRole('button', { name: '로그인', exact: true }).click({ timeout: 2000 })
+    await expect(dialog).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+}
+
 export async function login(page: Page, email: string) {
   await page.goto('/')
-  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await openLoginDialog(page)
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('이메일 주소').fill(email)
   await dialog.getByLabel('비밀번호', { exact: true }).fill(PASSWORD)
