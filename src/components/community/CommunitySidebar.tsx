@@ -70,6 +70,9 @@ export default function CommunitySidebar() {
     category: activeTab, 
     cityId: showAll ? undefined : cityId,
     excludeTestAccounts: showAll,
+    // 모든 도시는 추천순(검색·태그는 최신순 그대로). 한 도시 피드는 글이 적어 최신순
+    recommended: showAll && !selectedTag && !debouncedSearchQuery,
+    viewCity: cityId,
     hashtag: selectedTag,
     searchQuery: debouncedSearchQuery
   })

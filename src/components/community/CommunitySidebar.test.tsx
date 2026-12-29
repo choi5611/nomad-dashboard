@@ -13,6 +13,7 @@ import { defaultAvatar } from '@/utils/media'
 
 // 피드 조회: from('searchable_posts')...then → 그 도시 글(검색·태그 ilike, 커서 lt 반영) / 글 하나 조회: ...eq('id').maybeSingle()
 // failFeed: 첫 페이지 조회 실패, failNextPage: 다음 페이지(lt) 조회 실패. tables: 보낸 요청의 테이블, ilikes: 검색 패턴
+// 추천 피드: rpc('get_feed') → QA 글을 뺀 h.feed를 그 순서 그대로(= 서버가 매긴 추천순), rpcArgs: 넘긴 인자
 const h = vi.hoisted(() => ({
   feed: [] as Record<string, unknown>[],
   byId: {} as Record<string, Record<string, unknown> | 'error'>,
@@ -22,6 +23,7 @@ const h = vi.hoisted(() => ({
   inView: false,
   tables: [] as string[],
   ilikes: [] as string[],
+  rpcArgs: [] as Record<string, unknown>[],
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -63,6 +65,13 @@ vi.mock('@/lib/supabase', () => ({
         })
       }
       return q
+    }),
+    rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+      h.tables.push(`rpc:${fn}`)
+      h.rpcArgs.push(args)
+      if (h.failFeed) return { data: null, error: { message: 'network' } }
+      const rows = h.feed.filter((p) => !p.author_is_test && (!args.p_category || p.category === args.p_category))
+      return { data: rows.map((p, i) => ({ ...p, score: 100 - i, as_of: '2026-12-29T00:00:00Z' })), error: null }
     }),
   },
 }))
@@ -128,6 +137,7 @@ beforeEach(() => {
   h.inView = false
   h.tables = []
   h.ilikes = []
+  h.rpcArgs = []
   vi.mocked(toast.error).mockClear()
   useStore.setState({ selectedCity: city('Seoul'), navigationTarget: null })
   useAuth.setState({ user: null })
@@ -538,6 +548,23 @@ describe('CommunitySidebar 모든 도시 피드 (D-42)', () => {
     expect(scope('Seoul', true)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('b0 내용')).toBeNull())
     expect(card('s3')).toHaveClass('border-cyan-500')
+  })
+
+  it('모든 도시는 추천순(서버가 매긴 순서, 보는 도시를 넘김), 검색하면 최신순 글 목록, 한 도시 피드는 그대로 최신순', async () => {
+    await mount()
+    expect(h.tables).not.toContain('rpc:get_feed')
+
+    fireEvent.click(scope('모든 도시', false))
+    await screen.findByText('b0 내용')
+    expect(h.rpcArgs).toEqual([expect.objectContaining({ p_city: 'seoul', p_category: undefined })])
+    // 가장 최근 글(b0)이 맨 위가 아니라 서버가 준 순서대로
+    expect(shownIds()).toEqual([...seoulFeed.map((p) => p.id), 'b0'])
+
+    h.tables = []
+    fireEvent.change(screen.getByPlaceholderText('글·사용자·태그 검색'), { target: { value: 'b0' } })
+    await waitFor(() => expect(shownIds()).toEqual(['b0']))
+    expect(h.tables).toContain('searchable_posts')
+    expect(h.tables).not.toContain('rpc:get_feed')
   })
 
   it('도시를 안 골랐으면 제목이 모든 도시, 전환 버튼 없이 모든 도시 글 (QA 글 뺌)', async () => {

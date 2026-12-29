@@ -8,7 +8,10 @@ import { useInfinitePosts, updateCachedPost, type FeedPost } from './useInfinite
 
 // supabase.from(table)의 체인 호출을 기록하고, 테이블마다 테스트가 정한 행을 돌려준다 (sent: 실제로 보낸 요청 순서)
 type Call = { table: string; ops: unknown[][] }
-const h = vi.hoisted(() => ({ calls: [] as Call[], sent: [] as string[], rows: {} as Record<string, unknown[]>, blocked: new Set<string>() }))
+const h = vi.hoisted(() => ({
+  calls: [] as Call[], sent: [] as string[], rows: {} as Record<string, unknown[]>, blocked: new Set<string>(),
+  rpcArgs: [] as Record<string, unknown>[], rpcRows: [] as unknown[], rpcError: null as unknown,
+}))
 vi.mock('./useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.blocked }) }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -27,6 +30,11 @@ vi.mock('@/lib/supabase', () => ({
         resolve({ data: h.rows[table] ?? [], error: null })
       }
       return q
+    },
+    rpc: (fn: string, args: Record<string, unknown>) => {
+      h.sent.push(`rpc:${fn}`)
+      h.rpcArgs.push(args)
+      return Promise.resolve({ data: h.rpcError ? null : h.rpcRows, error: h.rpcError })
     },
   },
 }))
@@ -48,6 +56,9 @@ beforeEach(() => {
   h.sent = []
   h.rows = {}
   h.blocked = new Set()
+  h.rpcArgs = []
+  h.rpcRows = []
+  h.rpcError = null
   useAuth.setState({ user: { id: 'me' } as User })
 })
 
@@ -169,6 +180,48 @@ describe('useInfinitePosts 모든 도시 (D-42)', () => {
     const mine = setup({ category: 'all', authorId: 'qa' })
     await waitFor(() => expect(mine.result.current.isSuccess).toBe(true))
     expect(ops('searchable_posts', 'eq')).toEqual([['eq', 'city_id', 'seoul'], ['eq', 'author_id', 'qa']])
+  })
+})
+
+describe('useInfinitePosts 추천순 (D-42 추천)', () => {
+  const ranked = (n: number) => Array.from({ length: n }, (_, i) => ({ ...row(`r${i}`), score: 100 - i, as_of: '2026-12-29T00:00:00+00:00' }))
+
+  it('되어야 함: 글 뷰 대신 get_feed를 보는 도시와 부르고, 다음 페이지는 마지막 글의 (기준 시각, 점수, id)로', async () => {
+    h.rpcRows = ranked(10)
+    h.rows = { likes: [{ post_id: 'r1' }] }
+    const { result } = setup({ category: 'all', recommended: true, viewCity: 'Tokyo' })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(h.sent).toEqual(['rpc:get_feed', 'likes'])
+    expect(h.rpcArgs).toEqual([{ p_city: 'Tokyo', p_category: undefined, p_as_of: undefined, p_after_score: undefined, p_after_id: undefined, p_limit: 10 }])
+    expect(result.current.data!.pages[0].slice(0, 2).map((p) => [p.id, p.liked_by_me])).toEqual([['r0', false], ['r1', true]])
+
+    h.rpcRows = ranked(3)
+    await act(() => result.current.fetchNextPage())
+    expect(h.rpcArgs[1]).toMatchObject({ p_city: 'Tokyo', p_as_of: '2026-12-29T00:00:00+00:00', p_after_score: 91, p_after_id: 'r9' })
+    // 10개보다 적게 오면 끝
+    await waitFor(() => expect(result.current.data!.pages).toHaveLength(2))
+    expect(result.current.hasNextPage).toBe(false)
+    expect(ops('searchable_posts', 'select')).toEqual([])
+  })
+
+  it('엣지: 카테고리를 고르면 같이 넘기고, 차단한 사람 글은 빼도 커서는 받은 그대로', async () => {
+    h.blocked = new Set(['blocked'])
+    h.rpcRows = ranked(10).map((r, i) => (i === 9 ? { ...r, author_id: 'blocked' } : r))
+    const { result } = setup({ category: 'cafe', recommended: true })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(h.rpcArgs[0]).toMatchObject({ p_city: undefined, p_category: 'cafe' })
+    expect(result.current.data!.pages[0]).toHaveLength(9)
+    await act(() => result.current.fetchNextPage())
+    expect(h.rpcArgs[1]).toMatchObject({ p_after_score: 91, p_after_id: 'r9' })
+  })
+
+  it('막혀야 함: get_feed가 실패하면 빈 피드가 아니라 오류', async () => {
+    h.rpcError = { message: 'boom' }
+    const { result } = setup({ category: 'all', recommended: true })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.data).toBeUndefined()
   })
 })
 

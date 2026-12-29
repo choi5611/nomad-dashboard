@@ -14,6 +14,8 @@ interface UseInfinitePostsProps {
   authorId?: string
   likedByUserId?: string
   excludeTestAccounts?: boolean // QA 계정 글 빼기 (모든 도시 피드, todo2 D-42)
+  recommended?: boolean // 최신순 대신 추천순(DB 함수 get_feed: 친구·내 반응·인기·시간, QA 글 뺌). 카테고리만 같이 씀
+  viewCity?: string // 추천순에서 지금 보고 있는 도시 (그 도시·같은 나라 글에 가산점)
 }
 
 const POSTS_PER_PAGE = 10
@@ -22,10 +24,12 @@ const POSTS_PER_PAGE = 10
 const POST_COLUMNS =
   "id, content, category, created_at, author_id, author_username, author_avatar_url, image_urls, likes_count, comments_count, city_id"
 type PostRow = Omit<SearchablePost, "search_blob">
+// 추천순 페이지 커서: 첫 페이지의 기준 시각(as_of)을 끝까지 넘겨 페이지마다 점수가 흔들리지 않게
+type FeedCursor = { asOf: string; score: number; id: string }
 
 // 뷰의 데이터를 PostCard가 기대하는 구조로 변환 (likes_count, comments_count는 뷰에서 이미 숫자로 제공됨)
 // liked_by_me: 지금 로그인한 사람이 좋아요했는지, liked_at: '좋아요한 글' 목록의 커서
-const toPost = (row: PostRow, likedIds: Set<string>, likedAt?: string) => ({
+const toPost = (row: PostRow & { score?: number; as_of?: string }, likedIds: Set<string>, likedAt?: string) => ({
   ...row,
   liked_by_me: likedIds.has(row.id),
   liked_at: likedAt,
@@ -86,6 +90,8 @@ export function useInfinitePosts({
   authorId, 
   likedByUserId,
   excludeTestAccounts = false,
+  recommended = false,
+  viewCity,
 }: UseInfinitePostsProps) {
   // 로그인한 사람이 바뀌면 좋아요 표시(liked_by_me)를 다시 받도록 키에 넣는다
   const viewerId = useAuth((state) => state.user?.id)
@@ -97,9 +103,24 @@ export function useInfinitePosts({
     [blockedIds],
   )
   return useInfiniteQuery({
-    queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, excludeTestAccounts, viewerId],
+    queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, excludeTestAccounts, recommended, viewCity, viewerId],
     select: hideBlocked,
     queryFn: async ({ pageParam }) => {
+      if (recommended) {
+        const cursor = typeof pageParam === "object" ? pageParam : null
+        const { data, error } = await supabase.rpc("get_feed", {
+          p_city: viewCity,
+          p_category: category === "all" ? undefined : category,
+          p_as_of: cursor?.asOf,
+          p_after_score: cursor?.score,
+          p_after_id: cursor?.id,
+          p_limit: POSTS_PER_PAGE,
+        })
+        if (error) throw error
+        const rows = data ?? []
+        const likedIds = await fetchLikedIds(viewerId, rows.map((r) => r.id))
+        return rows.map((row) => toPost(row, likedIds))
+      }
       // 일반 posts 테이블 대신, 댓글까지 합쳐진 searchable_posts 뷰를 조회합니다.
       let query = supabase
         .from("searchable_posts")
@@ -117,14 +138,14 @@ export function useInfinitePosts({
           .eq("user_id", likedByUserId)
           .order("created_at", { ascending: false })
           .limit(POSTS_PER_PAGE)
-        if (pageParam) likesQuery = likesQuery.lt("created_at", pageParam)
+        if (typeof pageParam === "string") likesQuery = likesQuery.lt("created_at", pageParam)
         const { data: likes, error: likesError } = await likesQuery
         if (likesError) throw likesError
         if (!likes?.length) return []
         // 좋아요 시각은 서버 기본값(now())이라 비지 않음 (컬럼만 nullable)
         likedAt = new Map(likes.map((l) => [l.post_id, l.created_at as string]))
         query = query.in("id", [...likedAt.keys()])
-      } else if (pageParam) {
+      } else if (typeof pageParam === "string") {
         // 커서 방식: 마지막 글보다 오래된 글만 가져와서, 스크롤 중 새 글이 올라와도 같은 글이 두 번 나오지 않음
         // shortcut: created_at이 완전히 같은 두 글이 페이지 경계에 걸리면 하나가 빠짐, 문제되면 (created_at, id) 커서로 교체
         query = query.lt("created_at", pageParam)
@@ -177,12 +198,14 @@ export function useInfinitePosts({
       const likedIds = await fetchLikedIds(viewerId, rows.map((r) => r.id))
       return rows.map((row) => toPost(row, likedIds))
     },
-    initialPageParam: null as string | null,
+    initialPageParam: null as string | FeedCursor | null,
     getNextPageParam: (lastPage) => {
       // 마지막 페이지가 POSTS_PER_PAGE보다 적으면 더 이상 데이터가 없는 것
       // shortcut: 좋아요한 글에 도시·카테고리 필터를 같이 걸면 걸러진 만큼 페이지가 짧아져 일찍 끝남, 같이 쓰게 되면 likes 개수로 판단
       const last = lastPage[lastPage.length - 1]
-      return lastPage.length === POSTS_PER_PAGE ? (last.liked_at ?? last.created_at) : undefined
+      if (lastPage.length < POSTS_PER_PAGE) return undefined
+      if (last.score !== undefined && last.as_of) return { asOf: last.as_of, score: last.score, id: last.id }
+      return last.liked_at ?? last.created_at
     },
   })
 }

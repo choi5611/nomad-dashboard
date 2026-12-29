@@ -820,6 +820,31 @@ export type Database = {
       delete_own_message: { Args: { p_id: string }; Returns: undefined }
       delete_room: { Args: { p_room_id: string }; Returns: undefined }
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_feed: {
+        Args: {
+          p_after_id?: string
+          p_after_score?: number
+          p_as_of?: string
+          p_category?: string
+          p_city?: string
+          p_limit?: number
+        }
+        Returns: {
+          as_of: string
+          author_avatar_url: string
+          author_id: string
+          author_username: string
+          category: string
+          city_id: string
+          comments_count: number
+          content: string
+          created_at: string
+          id: string
+          image_urls: string[]
+          likes_count: number
+          score: number
+        }[]
+      }
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {
