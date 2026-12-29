@@ -67,10 +67,15 @@ create function auth.jwt() returns jsonb language sql stable as $$
     )::jsonb
 $$;
 
--- storage: 마이그레이션이 정책을 만드는 표만 (20261230000000 운영자 파일 삭제). 운영은 supabase_storage_admin 소유에 칸·정책이 더 있음
+-- storage: 마이그레이션이 정책을 만드는 표만 (20261230000000 운영자 파일 삭제). 운영은 supabase_storage_admin 소유에 칸이 더 있음
+--   운영에 적용된 정책은 CI가 운영 pg_policies에서 읽어 다시 만듦 (ci.yml db-test) → 그 정책들이 쓰는 foldername도 운영 정의 그대로
 create schema storage;
 grant usage on schema storage to anon, authenticated, service_role;
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+create function storage.foldername(name text) returns text[] language sql immutable parallel safe as $$
+  select (string_to_array(name, '/'))[1 : array_length(string_to_array(name, '/'), 1) - 1]
+$$;
+grant execute on function storage.foldername(text) to anon, authenticated, service_role;
 alter table storage.objects enable row level security;
 grant select, insert, update, delete on storage.objects to anon, authenticated;
 
