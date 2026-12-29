@@ -90,7 +90,7 @@ describe('DashboardOverlay 방문 인증', () => {
     signIn('u1')
     renderOverlay()
     await answer(['seoul'])
-    expect(verified()).toBeInTheDocument()
+    expect(await screen.findByText('방문 완료')).toBeInTheDocument() // 전체 테스트로 바쁠 때 settle(10ms)보다 늦게 그려질 수 있음
 
     select(TOKYO)
     expect(verified()).not.toBeInTheDocument()
