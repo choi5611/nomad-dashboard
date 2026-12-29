@@ -10,6 +10,16 @@ import type { Profile } from "@/types/profile"
 import { getT } from "@/store/useLocale"
 
 type Buddy = { id: string; username: string | null; avatar_url: string | null }
+
+// 그룹 기본 이름 = 멤버 이름 목록 ("민혁, Bob, Carol"): 'OO님의 그룹'처럼 만든 사람 언어로 저장하면 다른 언어 멤버에게도 그 언어로 보여서.
+// 방 이름은 50자까지(DB rooms_len)라 넘으면 들어가는 만큼만 쓰고 나머지는 +N (닉네임은 15자까지라 한 명 + N은 늘 들어감)
+const ROOM_NAME_MAX = 50
+function groupName(names: string[]) {
+  const label = (n: number) => names.slice(0, n).join(', ') + (n < names.length ? ` +${names.length - n}` : '')
+  let shown = names.length
+  while (shown > 1 && label(shown).length > ROOM_NAME_MAX) shown--
+  return label(shown)
+}
 type FriendshipRow = { id: string; status: Friend['status']; user_id: string; friend_id: string; requester: Buddy; recipient: Buddy }
 
 export function useFriends(user: User | null, profile: Profile | null) {
@@ -124,7 +134,7 @@ export function useFriends(user: User | null, profile: Profile | null) {
     if (validSelectedIds.length === 0 || !user || !profile) return
     setIsCreating(true)
     try {
-      const roomName = getT().social.groupName(profile.username)
+      const roomName = groupName([profile.username, ...validSelectedIds.map((id) => acceptedFriends.find((f) => f.id === id)!.username)])
       // 방과 멤버(나 + 고른 친구)를 서버가 한 트랜잭션으로 만든다 (멤버 넣기가 실패하면 빈 방도 안 남음)
       const { data: roomId, error } = await supabase.rpc('create_group_room', { p_name: roomName, p_member_ids: validSelectedIds })
 

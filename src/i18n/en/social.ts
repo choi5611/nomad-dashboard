@@ -31,7 +31,6 @@ const social: Dict['social'] = {
   requestDeclined: 'Request declined.',
   friendRemoved: (name: string) => `You're no longer friends with ${name}.`,
   removeFriendFailed: (reason: string) => `Couldn't remove friend. ${reason}`,
-  groupName: (name: string) => `${name}'s group`,
   groupCreated: 'Group chat created!',
   groupCreateFailed: (reason: string) => `Couldn't create the group. ${reason}`,
   sendRequest: 'Add friend',

@@ -31,7 +31,6 @@ export default {
   requestDeclined: '요청을 거절했어요.',
   friendRemoved: (name: string) => `${name}님과 친구를 끊었어요.`,
   removeFriendFailed: (reason: string) => `친구를 끊지 못했어요. ${reason}`,
-  groupName: (name: string) => `${name}님의 그룹`,
   groupCreated: '그룹 채팅방을 만들었어요!',
   groupCreateFailed: (reason: string) => `그룹을 만들지 못했어요. ${reason}`,
   sendRequest: '친구 요청 보내기',

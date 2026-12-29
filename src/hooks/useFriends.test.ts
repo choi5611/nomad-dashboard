@@ -6,6 +6,7 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { useFriends } from './useFriends'
 import { useStore } from '@/store/useStore'
+import { useLocale } from '@/store/useLocale'
 import { toast } from 'sonner'
 import type { Profile } from '@/types/profile'
 
@@ -250,10 +251,10 @@ describe('useFriends 그룹 만들기', () => {
     const result = await createWith(['bob', 'carol'])
 
     expect(h.rpc).toHaveBeenCalledTimes(1)
-    expect(h.rpc).toHaveBeenCalledWith('create_group_room', { p_name: 'me님의 그룹', p_member_ids: ['bob', 'carol'] })
+    expect(h.rpc).toHaveBeenCalledWith('create_group_room', { p_name: 'me, bob, carol', p_member_ids: ['bob', 'carol'] })
     expect(h.tables).not.toContain('chat_rooms')
     expect(h.tables).not.toContain('room_members')
-    expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'room-1', name: 'me님의 그룹' })
+    expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'room-1', name: 'me, bob, carol' })
     expect(toast.success).toHaveBeenCalledWith('그룹 채팅방을 만들었어요!')
     expect(refresh).toHaveBeenCalled()
     expect(result.current.selectedIds).toEqual([])
@@ -270,6 +271,28 @@ describe('useFriends 그룹 만들기', () => {
     expect(refresh).not.toHaveBeenCalled()
     expect(result.current.selectedIds).toEqual(['bob'])
     expect(result.current.isCreating).toBe(false)
+  })
+
+  it('기본 이름은 화면 언어와 상관없이 멤버 이름 목록 (영어 화면에서 만들어도 같은 이름)', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    try {
+      h.rpc.mockResolvedValueOnce({ data: 'room-1', error: null })
+      await createWith(['carol'])
+      expect(h.rpc).toHaveBeenCalledWith('create_group_room', { p_name: 'me, carol', p_member_ids: ['carol'] })
+    } finally {
+      await act(() => useLocale.getState().setLocale('ko'))
+    }
+  })
+
+  it('엣지: 이름을 다 붙이면 50자(방 이름 한도)를 넘을 때 들어가는 만큼만 쓰고 나머지는 +N', async () => {
+    const long = Array.from({ length: 6 }, (_, i) => `friend${i}`.padEnd(15, 'x')) // 닉네임 최대 15자
+    h.rows = long.map((id) => row(id))
+    h.rpc.mockResolvedValueOnce({ data: 'room-1', error: null })
+    await createWith(long)
+    const name = (h.rpc.mock.calls[0][1] as { p_name: string }).p_name
+    // me(2) + ", "(2) + 15 + ", " + 15 = 36, 하나 더 붙이면 53 > 50
+    expect(name).toBe(`me, ${long[0]}, ${long[1]} +4`)
+    expect(name.length).toBeLessThanOrEqual(50)
   })
 
   it('엣지: 아무도 안 고르면 서버에 요청하지 않는다', async () => {
