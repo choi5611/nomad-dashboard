@@ -11,6 +11,8 @@ export const OPEN_METEO_ATTRIBUTION = '<a href="https://open-meteo.com/" target=
 // 지도 자체 지명 중 언어를 바꾸는 층 / 누르면 그 도시 커뮤니티를 여는 층
 export const LABEL_LAYER = /^(place_|water_name)/
 export const CLICKABLE_PLACE_LAYER = /^place_(city|town|village)/
+// 길게 누른(근처 도시, NearbyCities) 손가락을 뗄 때 브라우저가 click을 보낼 수 있어, 그 사이 온 click은 지명 누르기로 치지 않음
+export const STRAY_CLICK_MS = 700
 
 // 앱 색(남색 바다·푸른 국경)으로: 원래 dark 스타일은 회색이고 바다가 땅보다 밝다
 const COLORS: Record<string, [string, string]> = {

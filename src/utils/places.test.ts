@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { parsePlaces, suggestPlaces, type Place } from './places'
+import { nearestPlaces, parsePlaces, suggestPlaces, type Place } from './places'
 
 // scripts/build-places.mjs가 만드는 모양 (칸마다 배열, 인구 많은 순)
 const DATA = {
@@ -150,5 +150,20 @@ describe('public/places.json (실제 사전)', () => {
     const portland = suggestPlaces(real, 'portland').filter((s) => s.place.countryCode === 'US')
     expect(portland.length).toBeGreaterThan(1)
     expect(portland.every((s) => s.place.admin1 !== '')).toBe(true)
+  })
+})
+
+describe('nearestPlaces (지구본 길게 누르기 — 근처 도시)', () => {
+  it('가까운 순, maxKm 안만, 최대 limit개', () => {
+    // 서울(37.6, 127.0) 근처를 누름 → 서울(약 10km), 부산(약 320km)
+    expect(nearestPlaces(places(), 37.5, 127.0, 5, 400).map(({ place, km }) => [place.name, Math.round(km)])).toEqual([['Seoul', 11], ['Busan', 321]])
+    expect(nearestPlaces(places(), 37.5, 127.0, 5, 300).map(({ place }) => place.name)).toEqual(['Seoul'])
+    expect(nearestPlaces(places(), 37.5, 127.0, 1, 20000).map(({ place }) => place.name)).toEqual(['Seoul'])
+  })
+
+  it('엣지: 날짜 변경선 건너편도 가깝게 (경도 179.9와 -179.9), 근처에 없으면 빈 목록', () => {
+    const fiji = parsePlaces({ regions: [['FJ', '']], id: [1, 2], name: ['East', 'West'], region: [0, 0], lat: [-170, -170], lng: [1799, -1799], terms: [[], []] })
+    expect(nearestPlaces(fiji, -17, 179.95, 5, 50).map(({ place }) => place.name)).toEqual(['East', 'West'])
+    expect(nearestPlaces(places(), 0, -150, 5, 300)).toEqual([])
   })
 })

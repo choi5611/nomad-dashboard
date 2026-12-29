@@ -98,6 +98,7 @@ vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({ default: '/mapli
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 vi.mock('@/hooks/useGeocoding', () => ({ findPlace: vi.fn() }))
+vi.mock('./NearbyCities', () => ({ default: () => null })) // 길게 누르기 목록은 NearbyCities.test에서
 const activity: Record<string, number> = {}
 vi.mock('@/hooks/useCityActivity', () => ({ useCityActivity: () => activity }))
 let visitedSpots = new Set<string>()
@@ -572,6 +573,21 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
     expect(useStore.getState().selectedCity?.name).toBe('Gyeongju')
     expect(useStore.getState().discoveredCity?.name).toBe('Gyeongju')
     expect(useStore.getState().isSidebarOpen).toBe(true)
+  })
+
+  it('막혀야 함: 길게 누른(근처 도시) 손가락을 뗄 때 0.7초 안에 오는 click은 지명 누르기로 치지 않음', async () => {
+    let now = 5_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const { map } = await setup()
+    map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gyeongju' })])
+    vi.mocked(findPlace).mockResolvedValue(GYEONGJU)
+    act(() => map.fire('contextmenu', { point: { x: 100, y: 50 } }))
+    now += 300
+    await click(map)
+    expect(findPlace).not.toHaveBeenCalled()
+    now += 1000
+    await click(map)
+    expect(findPlace).toHaveBeenCalledWith('Gyeongju', 35.84, 129.21)
   })
 
   it('영어 이름이 없으면 name_en → 로마자 → 현지 이름 순서로 찾는다', async () => {

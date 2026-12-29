@@ -32,6 +32,11 @@ export default {
   searchFailed: '도시 검색에 실패했어요. 잠시 후 다시 시도해 주세요.',
   // 지도에서 누른 지명을 도시 검색으로 찾지 못함 (바다 이름·작은 마을 등)
   placeNotFound: (name: string) => `'${name}'의 도시 정보를 찾지 못했어요. 검색창에서 찾아 보세요.`,
+  // 지구본을 길게 누르거나(휴대폰) 오른쪽 클릭(컴퓨터)한 곳 근처 도시 (도시 사전)
+  nearbyTitle: '근처 도시',
+  nearbyEmpty: (km: number) => `${km}km 안에 도시가 없어요`,
+  nearbyFailed: '도시 목록을 불러오지 못했어요',
+  nearbyKm: (km: number) => `약 ${km}km`,
   // 위젯
   weather: '날씨',
   exchangeRate: '환율',

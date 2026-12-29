@@ -1,3 +1,4 @@
+import { angularDistance } from '@/components/map/visibility'
 import { norm } from '@/utils/cityNames'
 
 // 도시 검색 자동완성 사전 (public/places.json, scripts/build-places.mjs가 GeoNames cities15000으로 만듦)
@@ -67,4 +68,16 @@ export function suggestPlaces(places: Place[], query: string, skip?: (place: Pla
     if (out.length === LIMIT) break
   }
   return out
+}
+
+const KM_PER_DEG = 111.195 // 지구 둘레 / 360
+
+/** 누른 곳에서 가까운 순으로 maxKm 안의 장소 최대 limit개 (지구본 길게 누르기). 사전 좌표가 소수 한 자리라 거리는 약 ±10km */
+export function nearestPlaces(places: Place[], lat: number, lng: number, limit: number, maxKm: number): { place: Place; km: number }[] {
+  const out: { place: Place; km: number }[] = []
+  for (const place of places) {
+    const km = angularDistance({ lat, lng }, place) * KM_PER_DEG
+    if (km <= maxKm) out.push({ place, km })
+  }
+  return out.sort((a, b) => a.km - b.km).slice(0, limit)
 }

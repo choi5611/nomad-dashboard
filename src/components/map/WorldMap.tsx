@@ -5,9 +5,10 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { toast } from 'sonner'
 import CityPin from './CityPin'
+import NearbyCities from './NearbyCities'
 import { angularDistance, hiddenByOverlap } from './visibility'
 import {
-  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION,
+  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, STRAY_CLICK_MS,
   buildStyle, fitZoom, placeName, withoutOurCities,
 } from './mapStyle'
 import { useStore, type City } from '@/store/useStore'
@@ -257,7 +258,10 @@ export default function WorldMap() {
       return map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ids })[0]
     }
     let latest = 0
+    let pressedAt = 0 // 길게 누르기(근처 도시)를 뗄 때 오는 click은 지명 누르기로 치지 않음
+    const onPress = () => { pressedAt = Date.now() }
     const onClick = async (e: MapMouseEvent) => {
+      if (Date.now() - pressedAt < STRAY_CLICK_MS) return
       const feature = placeAt(e)
       if (!feature || feature.geometry.type !== 'Point') return
       const props = feature.properties
@@ -276,9 +280,11 @@ export default function WorldMap() {
       }
     }
     const onMove = (e: MapMouseEvent) => { map.getCanvas().style.cursor = placeAt(e) ? 'pointer' : '' }
+    map.on('contextmenu', onPress)
     map.on('click', onClick)
     map.on('mousemove', onMove)
     return () => {
+      map.off('contextmenu', onPress)
       map.off('click', onClick)
       map.off('mousemove', onMove)
     }
@@ -377,6 +383,7 @@ export default function WorldMap() {
         )
       })}
     </div>
+    {map && <NearbyCities map={map} />}
     </div>
   )
 }
