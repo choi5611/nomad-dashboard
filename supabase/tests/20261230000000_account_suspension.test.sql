@@ -101,8 +101,6 @@ select tests.expect_error(format($$select admin_handle_report('post', %L, null)$
 select tests.expect_error(format($$select admin_handle_report('city_message', %L, 'suspend', 0)$$, tests.id('bcity')), 'bad_days');
 select tests.expect_error(format($$select admin_handle_report('city_message', %L, 'suspend', 3651)$$, tests.id('bcity')), 'bad_days');
 select tests.expect_error(format($$select admin_handle_report('post', %L, 'dismiss')$$, tests.id('apost')), 'no_open_reports');
--- 사용자(프로필)는 지울 수 없음 → 아무것도 안 바뀜
-select tests.expect_error(format($$select admin_handle_report('user', %L, 'remove')$$, tests.id('bob')), 'cannot_remove');
 select tests.ok(pg_temp.open_count() = 8, '실패한 처리는 신고를 그대로 둠');
 
 -------------------------------------------------------------------------------
@@ -201,7 +199,7 @@ select tests.expect_rows($$select * from my_suspension()$$, 0);
 select tests.expect_rows(format($$insert into posts (author_id, city_id, category, content) values (%L, 'seoul', 'tip', '풀린 뒤')$$, tests.id('bob')), 1);
 
 -------------------------------------------------------------------------------
--- 영구 정지(사용자 신고, 프로필은 안 지움) → 목록 → 풀기 (기록은 남음)
+-- 영구 정지(사용자 신고, 프로필 행은 남음 — 사진·소개 비우기는 20261230100000 테스트) → 목록 → 풀기 (기록은 남음)
 -------------------------------------------------------------------------------
 select tests.login(tests.id('op'));
 select admin_handle_report('user', tests.id('bob'), 'suspend');
@@ -220,27 +218,7 @@ select tests.expect_rows(format($$insert into comments (post_id, author_id, cont
 select tests.logout();
 select tests.ok((select count(*) = 2 and count(lifted_at) = 1 from account_sanctions where user_id = tests.id('bob')), '풀어도 기록은 남음 (만료 1 + 풀린 영구 1)');
 
--------------------------------------------------------------------------------
--- 운영자 파일 삭제 정책: 토큰의 app_metadata.admin일 때 글 사진·영상 통만 (프로필 사진 통·일반 사용자·user_metadata는 안 됨)
--------------------------------------------------------------------------------
-create function pg_temp.login_claims(uid uuid, extra jsonb) returns void language plpgsql as $$
-begin
-  perform set_config('request.jwt.claims', (jsonb_build_object('sub', uid, 'role', 'authenticated') || extra)::text, true);
-  perform set_config('role', 'authenticated', true);
-end $$;
-create policy t_public_read on storage.objects for select using (true); -- 운영의 공개 읽기 정책 대신 (테스트 안에서만)
-insert into storage.objects (bucket_id, name) values
-  ('post-images', tests.id('bob') || '/1.webp'), ('post-videos', tests.id('bob') || '/2.mp4'), ('avatars', tests.id('bob') || '/a.webp');
-select tests.ok(exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'Admins can delete post media'
-  and cmd = 'DELETE' and roles = array['authenticated']::name[]), '운영자 파일 삭제 정책: DELETE · authenticated');
-select pg_temp.login_claims(tests.id('alice'), '{}');
-select tests.expect_rows($$delete from storage.objects$$, 0);
-select pg_temp.login_claims(tests.id('fake'), '{"user_metadata": {"admin": true}}');
-select tests.expect_rows($$delete from storage.objects$$, 0);
-select pg_temp.login_claims(tests.id('op'), '{"app_metadata": {"admin": true}}');
-select tests.expect_rows($$delete from storage.objects$$, 2);
-select tests.logout();
-select tests.ok((select array_agg(bucket_id) = array['avatars'] from storage.objects), '프로필 사진 통은 남음');
+-- 운영자 파일 삭제 정책(글 사진·영상·프로필 사진)은 20261230100000_admin_remove_profile.test.sql
 
 -- 정지된 사람이 탈퇴하면 정지 기록도 지워짐 (shortcut, 마이그레이션 주석)
 delete from profiles where id = tests.id('bob');
