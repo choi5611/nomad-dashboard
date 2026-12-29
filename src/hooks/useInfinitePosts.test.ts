@@ -156,6 +156,22 @@ describe('useInfinitePosts 검색 (PERF-08)', () => {
   })
 })
 
+describe('useInfinitePosts 모든 도시 (D-42)', () => {
+  it('되어야 함: QA 계정 글을 빼라고 하면 author_is_test = false로 거르고, 도시는 거르지 않음', async () => {
+    const { result } = setup({ category: 'all', excludeTestAccounts: true })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(ops('searchable_posts', 'eq')).toEqual([['eq', 'author_is_test', false]])
+  })
+
+  it('막혀야 함: 그 밖의 목록(도시 피드·내 글)은 QA 글을 거르지 않음', async () => {
+    const city = setup({ category: 'all', cityId: 'Seoul' })
+    await waitFor(() => expect(city.result.current.isSuccess).toBe(true))
+    const mine = setup({ category: 'all', authorId: 'qa' })
+    await waitFor(() => expect(mine.result.current.isSuccess).toBe(true))
+    expect(ops('searchable_posts', 'eq')).toEqual([['eq', 'city_id', 'seoul'], ['eq', 'author_id', 'qa']])
+  })
+})
+
 describe('updateCachedPost', () => {
   const post = (id: string) => ({ id, likes_count: 1, liked_by_me: false }) as FeedPost
 

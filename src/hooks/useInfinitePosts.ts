@@ -13,6 +13,7 @@ interface UseInfinitePostsProps {
   searchQuery?: string
   authorId?: string
   likedByUserId?: string
+  excludeTestAccounts?: boolean // QA 계정 글 빼기 (모든 도시 피드, todo2 D-42)
 }
 
 const POSTS_PER_PAGE = 10
@@ -83,7 +84,8 @@ export function useInfinitePosts({
   hashtag, 
   searchQuery, 
   authorId, 
-  likedByUserId 
+  likedByUserId,
+  excludeTestAccounts = false,
 }: UseInfinitePostsProps) {
   // 로그인한 사람이 바뀌면 좋아요 표시(liked_by_me)를 다시 받도록 키에 넣는다
   const viewerId = useAuth((state) => state.user?.id)
@@ -95,7 +97,7 @@ export function useInfinitePosts({
     [blockedIds],
   )
   return useInfiniteQuery({
-    queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, viewerId],
+    queryKey: ["posts", category, cityId, hashtag, searchQuery, authorId, likedByUserId, excludeTestAccounts, viewerId],
     select: hideBlocked,
     queryFn: async ({ pageParam }) => {
       // 일반 posts 테이블 대신, 댓글까지 합쳐진 searchable_posts 뷰를 조회합니다.
@@ -130,6 +132,10 @@ export function useInfinitePosts({
 
       if (cityId) {
         query = query.eq("city_id", cityId.toLowerCase())
+      }
+
+      if (excludeTestAccounts) {
+        query = query.eq("author_is_test", false)
       }
 
       if (category !== "all") {

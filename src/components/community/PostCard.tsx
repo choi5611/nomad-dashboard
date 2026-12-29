@@ -37,6 +37,7 @@ interface PostCardProps {
   onDelete?: () => void
   onTagClick?: (tag: string) => void
   disableProfileClick?: boolean
+  cityName?: string // 모든 도시 피드에서 어느 도시 글인지
 }
 
 const PostCard = memo(function PostCard({ 
@@ -45,7 +46,8 @@ const PostCard = memo(function PostCard({
   typeLabel, 
   onDelete, 
   onTagClick, 
-  disableProfileClick 
+  disableProfileClick,
+  cityName,
 }: PostCardProps) {
   const t = useT()
   const user = useAuth((state) => state.user)
@@ -126,6 +128,7 @@ const PostCard = memo(function PostCard({
         authorName={authorName}
         avatarUrl={avatarUrl}
         formattedDate={formattedDate}
+        cityName={cityName}
         isAuthor={isAuthor}
         typeIcon={typeIcon}
         typeLabel={typeLabel}

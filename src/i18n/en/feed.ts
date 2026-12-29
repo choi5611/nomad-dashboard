@@ -11,7 +11,8 @@ const feed: Dict['feed'] = {
   tabAll: 'All',
   tabUsers: 'Nomads',
 
-  selectCity: 'Choose a city',
+  allCities: 'All cities',
+  feedScope: 'Feed scope',
   leaderboard: 'Leaderboard',
   newPost: 'New post',
   refresh: 'Refresh',

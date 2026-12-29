@@ -1,4 +1,4 @@
-import { Flag, Trash2, type LucideIcon } from "lucide-react"
+import { Flag, MapPin, Trash2, type LucideIcon } from "lucide-react"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
 
@@ -7,6 +7,7 @@ interface PostHeaderProps {
   authorName: string
   avatarUrl: string
   formattedDate: string
+  cityName?: string
   isAuthor: boolean
   typeIcon: LucideIcon
   typeLabel: string
@@ -19,6 +20,7 @@ export default function PostHeader({
   authorName,
   avatarUrl,
   formattedDate,
+  cityName,
   isAuthor,
   typeIcon: TypeIcon,
   typeLabel,
@@ -34,7 +36,7 @@ export default function PostHeader({
         className={`w-10 h-10 rounded-full bg-slate-700 transition-all ${onProfileClick ? 'cursor-pointer hover:ring-2 hover:ring-cyan-500/50' : 'cursor-default'}`}
         onClick={() => onProfileClick?.()}
       />
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {/* 이름은 버튼: 키보드로도 프로필을 열게 (A11Y-02, 사진은 같은 동작이라 마우스용으로만) */}
@@ -71,7 +73,16 @@ export default function PostHeader({
             </ReportButton>
           )}
         </div>
-        <span className="text-xs text-white/50">{formattedDate}</span>
+        <span className="flex items-center gap-1 text-xs text-white/50">
+          {cityName && (
+            <>
+              <MapPin className="w-3 h-3 shrink-0" aria-hidden />
+              <span className="truncate">{cityName}</span>
+              <span aria-hidden>·</span>
+            </>
+          )}
+          <span className="shrink-0">{formattedDate}</span>
+        </span>
       </div>
     </div>
   )

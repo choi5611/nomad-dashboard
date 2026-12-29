@@ -54,7 +54,8 @@ vi.mock('@/lib/supabase', () => ({
         resolve({
           data: h.feed.filter(
             (p) =>
-              p.city_id === filters.city_id &&
+              (filters.city_id === undefined || p.city_id === filters.city_id) &&
+              (filters.author_is_test === undefined || !!p.author_is_test === filters.author_is_test) &&
               (!filters.lt || String(p.created_at) < String(filters.lt)) &&
               (!filters.ilike || String(p.content).includes(String(filters.ilike))),
           ),
@@ -481,6 +482,73 @@ describe('CommunitySidebar 피드 탭과 채팅 탭은 따로 (UX-13)', () => {
       expect(useStore.getState().activeTab).toBe('open')
     }
     expect(screen.getByRole('button', { name: '맛집', pressed: true })).toBeInTheDocument() // 피드 탭은 바뀜
+  })
+})
+
+describe('CommunitySidebar 모든 도시 피드 (D-42)', () => {
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+  const scope = (name: string, pressed: boolean) => screen.getByRole('button', { name, pressed })
+
+  it('되어야 함: 모든 도시를 누르면 도시 구분 없이 보여 주고, 카드마다 어느 도시 글인지, QA 계정 글은 뺌', async () => {
+    h.feed.push(post('t0', 'tokyo', 22), { ...post('qa0', 'seoul', 23), author_is_test: true })
+    useStore.setState({ cities: [{ ...city('Seoul'), names: { ko: '서울' } }, city('Busan')] })
+    await act(() => useLocale.getState().setLocale('ko', true)) // 고른 화면 언어의 도시 이름 (안 고르면 jsdom 브라우저 언어 en)
+    await mount()
+    expect(screen.queryByText('b0 내용')).toBeNull()
+    expect(screen.getByText('qa0 내용')).toBeInTheDocument() // 도시 피드에서는 QA 글도 그대로 (거르는 건 모든 도시만)
+
+    fireEvent.click(scope('모든 도시', false))
+    await screen.findByText('b0 내용')
+    expect(scope('모든 도시', true)).toBeInTheDocument()
+    expect(scope('Seoul', false)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('모든 도시')
+    expect(screen.queryByText('qa0 내용')).toBeNull()
+    expect(within(card('s0')).getByText('서울')).toBeInTheDocument() // 등록 도시는 화면 언어 이름
+    expect(within(card('b0')).getByText('Busan')).toBeInTheDocument()
+    expect(within(card('t0')).getByText('tokyo')).toBeInTheDocument() // 목록에 없는 도시는 저장된 값 그대로
+
+    fireEvent.click(scope('Seoul', false))
+    await screen.findByText('qa0 내용')
+    expect(screen.queryByText('b0 내용')).toBeNull()
+    expect(within(card('s0')).queryByText('서울')).toBeNull() // 한 도시를 볼 때는 도시 이름표 없음
+  })
+
+  it('다른 도시를 고르면 그 도시 피드로, 같은 도시를 다시 받으면(도시 목록 새로고침) 모든 도시 그대로', async () => {
+    await mount()
+    fireEvent.click(scope('모든 도시', false))
+    await screen.findByText('b0 내용')
+
+    act(() => useStore.setState({ selectedCity: city('Seoul') })) // 같은 이름의 새 객체
+    expect(scope('모든 도시', true)).toBeInTheDocument()
+
+    act(() => useStore.getState().setSelectedCity(city('Busan')))
+    expect(scope('Busan', true)).toBeInTheDocument()
+    await screen.findByText('b0 내용')
+    expect(screen.queryByText('s0 내용')).toBeNull()
+  })
+
+  it('알림으로 간 글: 모든 도시를 보다가도 그 도시 피드로 돌아가 강조', async () => {
+    await mount()
+    fireEvent.click(scope('모든 도시', false))
+    await screen.findByText('b0 내용')
+
+    navigate('s3')
+    expect(scope('Seoul', true)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('b0 내용')).toBeNull())
+    expect(card('s3')).toHaveClass('border-cyan-500')
+  })
+
+  it('도시를 안 골랐으면 제목이 모든 도시, 전환 버튼 없이 모든 도시 글 (QA 글 뺌)', async () => {
+    h.feed.push({ ...post('qa0', 'seoul', 23), author_is_test: true })
+    useStore.setState({ selectedCity: null })
+    renderSidebar()
+    await screen.findByText('b0 내용')
+    expect(screen.getByRole('heading', { level: 2, name: '모든 도시' })).toBeVisible()
+    expect(screen.queryByRole('group', { name: '피드 범위' })).toBeNull()
+    expect(screen.getByText('s0 내용')).toBeInTheDocument()
+    expect(screen.queryByText('qa0 내용')).toBeNull()
   })
 })
 

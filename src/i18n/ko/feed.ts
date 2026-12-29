@@ -12,7 +12,8 @@ export default {
   tabUsers: '노마드',
 
   // 피드 머리·검색
-  selectCity: '도시를 골라 주세요',
+  allCities: '모든 도시',
+  feedScope: '피드 범위',
   leaderboard: '리더보드',
   newPost: '새 게시글 작성',
   refresh: '새로고침',

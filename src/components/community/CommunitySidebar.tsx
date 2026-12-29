@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { X, MapPin, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
+import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -50,6 +50,14 @@ export default function CommunitySidebar() {
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
 
   const cityId = selectedCity?.name?.toLowerCase()
+  // 모든 도시: 도시 구분 없이 최신순 (글이 없는 도시도 빈 화면이 안 되게, todo2 D-42). 다른 도시를 고르면 그 도시로 돌아감
+  const [allCities, setAllCities] = useState(false)
+  const [prevCityId, setPrevCityId] = useState(cityId)
+  if (cityId !== prevCityId) {
+    setPrevCityId(cityId)
+    setAllCities(false)
+  }
+  const showAll = allCities || !cityId
   const { 
     data, 
     fetchNextPage, 
@@ -60,7 +68,8 @@ export default function CommunitySidebar() {
     refetch
   } = useInfinitePosts({ 
     category: activeTab, 
-    cityId,
+    cityId: showAll ? undefined : cityId,
+    excludeTestAccounts: showAll,
     hashtag: selectedTag,
     searchQuery: debouncedSearchQuery
   })
@@ -80,6 +89,7 @@ export default function CommunitySidebar() {
   if (navigationTarget !== prevNavTarget) {
     setPrevNavTarget(navigationTarget)
     if (navigationTarget) {
+      setAllCities(false)
       setActiveTab("all")
       setSelectedTag(null)
       setSearchQuery("")
@@ -118,8 +128,11 @@ export default function CommunitySidebar() {
         ? t.feed.emptyCategory(tabs.find((tab) => tab.id === activeTab)?.label ?? "")
         : null
 
+  const cities = useStore((state) => state.cities)
   const renderPost = (post: (typeof posts)[number]) => {
     const { icon, label } = postCategory(post.category)
+    // 모든 도시에서는 어느 도시 글인지 보여 줌 (city_id는 도시 이름 소문자)
+    const city = showAll && post.city_id ? cities.find((c) => c.name.toLowerCase() === post.city_id) : undefined
 
     return (
       <PostCard 
@@ -128,6 +141,7 @@ export default function CommunitySidebar() {
         typeIcon={icon} 
         typeLabel={label} 
         onTagClick={setSelectedTag}
+        cityName={showAll ? (city ? cityLabel(city) : post.city_id ?? undefined) : undefined}
       />
     )
   }
@@ -142,13 +156,37 @@ export default function CommunitySidebar() {
     >
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <MapPin className="w-5 h-5 text-cyan-400" />
-          <h2 className="text-lg font-bold text-white">
-            {selectedCity ? cityLabel(selectedCity) : t.feed.selectCity}
-          </h2>
-        </div>
-        <div className="flex items-center gap-1">
+        {selectedCity ? (
+          <>
+            <h2 className="sr-only">{showAll ? t.feed.allCities : cityLabel(selectedCity)}</h2>
+            <div role="group" aria-label={t.feed.feedScope} className="flex min-w-0 items-center gap-0.5 rounded-lg bg-white/5 p-0.5">
+              {[
+                { all: false, icon: MapPin, label: cityLabel(selectedCity) },
+                { all: true, icon: Globe, label: t.feed.allCities },
+              ].map(({ all, icon: Icon, label }) => (
+                <button
+                  key={label}
+                  onClick={() => setAllCities(all)}
+                  aria-pressed={allCities === all}
+                  title={label} // 긴 도시 이름은 잘려 보여서 마우스를 올리면 전체
+                  className={`flex min-w-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold transition-colors ${
+                    allCities === all ? "bg-cyan-500/20 text-cyan-300" : "text-white/60 hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className={all ? "whitespace-nowrap" : "truncate"}>{label}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Globe className="w-5 h-5 text-cyan-400" />
+            <h2 className="text-lg font-bold text-white">{t.feed.allCities}</h2>
+          </div>
+        )}
+        {/* 컴퓨터는 새로고침까지 단추 5개라 도시 이름이 잘리지 않게 여백을 줄임 */}
+        <div className="flex shrink-0 items-center gap-1 md:[&>button]:p-1.5">
           <button 
             onClick={() => setIsLeaderboardOpen(true)}
             className="p-2 hover:bg-white/10 rounded-lg transition-colors text-yellow-400 group relative"
