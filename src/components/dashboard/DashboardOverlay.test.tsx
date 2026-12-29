@@ -81,7 +81,7 @@ beforeEach(() => {
   h.toast.error.mockClear()
   h.mobile = true
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  useStore.setState({ selectedCity: SEOUL, cities: [] })
+  useStore.setState({ selectedCity: SEOUL, cities: [], isChatOpen: false, isSidebarOpen: false })
   useAuth.setState({ user: null, profile: null })
 })
 
@@ -267,6 +267,29 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
     renderOverlay()
     expect(header().className).toContain('md:flex-row')
     expect(header().className).not.toContain('xl:flex-row')
+  })
+  it('채팅 창을 열면 머리·바닥이 그 너비(400px)만큼 비켜 로그인·알림·채팅 버튼이 창 밑에 깔리지 않음 (전엔 0px)', () => {
+    h.mobile = false
+    useStore.setState({ isChatOpen: true })
+    renderOverlay()
+    expect(header().style.paddingRight).toBe('400px')
+    expect(document.querySelector('footer')!.style.paddingRight).toBe('400px')
+    expect(header().className).toContain('xl:flex-row')
+  })
+  it('피드와 채팅을 둘 다 열면 784px 비키고, 남은 폭이 좁아 1680px부터 가로·바닥 카드는 모자라면 위아래로', () => {
+    h.mobile = false
+    useStore.setState({ isChatOpen: true, isSidebarOpen: true })
+    renderOverlay()
+    expect(header().style.paddingRight).toBe('784px')
+    expect(header().className).toContain('min-[1680px]:flex-row')
+    expect(header().className).not.toMatch(/(^| )(md|xl):flex-row/)
+    expect(document.querySelector('footer')!.className).toContain('md:flex-wrap')
+  })
+  it('휴대폰은 창이 화면 전체를 덮어서 비키지 않음', () => {
+    h.mobile = true
+    useStore.setState({ isChatOpen: true, isSidebarOpen: true })
+    renderOverlay()
+    expect(header().style.paddingRight).toBe('0px')
   })
   it('부제 줄은 자리가 모자라면 배지를 다음 줄로 (부제가 몇 글자로 잘리지 않게)', () => {
     renderOverlay()
