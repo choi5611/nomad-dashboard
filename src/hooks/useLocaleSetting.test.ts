@@ -10,9 +10,11 @@ import { useApplyProfileLocale, useLocaleSetting } from './useLocaleSetting'
 const h = vi.hoisted(() => ({
   updates: [] as { values: unknown; id: unknown }[],
   error: null as unknown,
+  updateUser: vi.fn(async (_attrs: unknown) => ({ data: {}, error: null as unknown })),
 }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    auth: { updateUser: h.updateUser },
     from: (table: string) => ({
       update: (values: unknown) => ({
         eq: async (_col: string, id: unknown) => {
@@ -33,6 +35,7 @@ beforeEach(() => {
   h.error = null
   localStorage.clear()
   vi.mocked(toast.error).mockClear()
+  h.updateUser.mockClear()
   useAuth.setState({ user: null, profile: null, loading: false })
 })
 afterEach(async () => {
@@ -127,5 +130,66 @@ describe('useApplyProfileLocale (로그인하면 계정의 언어로)', () => {
     await vi.waitFor(() => expect(getLocale()).toBe('en'))
     act(() => useAuth.setState({ user: { id: 'u2' } as User, profile: profile({ id: 'u2', locale: 'ko' }) }))
     await vi.waitFor(() => expect(getLocale()).toBe('ko'))
+  })
+})
+
+// 인증·비밀번호 찾기 메일 언어 = user_metadata.locale (supabase/templates/). 서버에 보낸 값을 모듈이 기억하므로 테스트마다 다른 계정 id
+describe('메일 언어(user_metadata.locale)를 화면 언어에 맞춤', () => {
+  const signInAs = (id: string, over: Partial<Profile> = {}, metaLocale?: string) =>
+    act(() => useAuth.setState({ user: { id, user_metadata: metaLocale ? { locale: metaLocale } : {} } as unknown as User, profile: profile({ id, ...over }), loading: false }))
+
+  it('되어야 함: 설정에서 바꾸면 메일 언어도 바꿈', async () => {
+    await signInAs('m1', {}, 'ko')
+    const { result } = renderHook(() => useLocaleSetting())
+    await act(() => result.current.changeLocale('en'))
+    expect(h.updateUser).toHaveBeenCalledWith({ data: { locale: 'en' } })
+  })
+
+  it('회귀: 한 번 바꾼 뒤 원래 언어로 되돌려도 다시 보냄 (스토어의 user_metadata는 새로고침 전까지 예전 값)', async () => {
+    await signInAs('m2', {}, 'ko')
+    const { result } = renderHook(() => useLocaleSetting())
+    await act(() => result.current.changeLocale('en'))
+    await act(() => result.current.changeLocale('ko'))
+    expect(h.updateUser.mock.calls.map((c) => c[0])).toEqual([{ data: { locale: 'en' } }, { data: { locale: 'ko' } }])
+  })
+
+  it('엣지: 이미 같은 언어면 보내지 않음, 비로그인도 보내지 않음', async () => {
+    const { result } = renderHook(() => useLocaleSetting())
+    await act(() => result.current.changeLocale('en'))
+    await signInAs('m3', {}, 'ko')
+    await act(() => result.current.changeLocale('ko'))
+    expect(h.updateUser).not.toHaveBeenCalled()
+  })
+
+  it('경쟁: 저장을 기다리는 사이 계정이 바뀌면 지금 계정의 메일 언어를 바꾸지 않음', async () => {
+    await signInAs('m4', {}, 'ko')
+    const { result } = renderHook(() => useLocaleSetting())
+    const pending = result.current.changeLocale('en')
+    await signInAs('m5', {}, 'ko')
+    await act(() => pending)
+    expect(h.updateUser).not.toHaveBeenCalled()
+  })
+
+  it('실패: 메일 언어 저장이 실패해도 알림 없이 기록만, 다음에 다시 시도', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.updateUser.mockResolvedValueOnce({ data: {}, error: { message: 'boom' } })
+    await signInAs('m6', {}, 'ko')
+    const { result } = renderHook(() => useLocaleSetting())
+    await act(() => result.current.changeLocale('en'))
+    await vi.waitFor(() => expect(err).toHaveBeenCalled())
+    expect(toast.error).not.toHaveBeenCalled()
+    await act(() => result.current.changeLocale('en')) // 같은 언어를 다시 골라도 실패한 값은 보낸 걸로 치지 않음
+    expect(h.updateUser.mock.calls.map((c) => c[0])).toEqual([{ data: { locale: 'en' } }, { data: { locale: 'en' } }])
+  })
+
+  it('되어야 함: 로그인하면 계정에 고른 언어로, 고른 적 없으면 지금 화면 언어로 맞춤 (예전 가입자도 다음 방문 때)', async () => {
+    renderHook(() => useApplyProfileLocale())
+    await signInAs('m7', { locale: 'en' })
+    expect(h.updateUser).toHaveBeenLastCalledWith({ data: { locale: 'en' } })
+    await vi.waitFor(() => expect(getLocale()).toBe('en'))
+    await signInAs('m8', { locale: null })
+    expect(h.updateUser).toHaveBeenLastCalledWith({ data: { locale: 'en' } })
+    await signInAs('m9', { locale: null }, 'en')
+    expect(h.updateUser).toHaveBeenCalledTimes(2)
   })
 })

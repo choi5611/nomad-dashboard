@@ -32,6 +32,7 @@ vi.mock('@/lib/supabase', () => {
         },
         initialize: async () => ({ error: h.initError }),
         signOut: () => h.signOut!(),
+        updateUser: async () => ({ data: {}, error: null }), // 로그인하면 메일 언어를 화면 언어에 맞춤 (useApplyProfileLocale)
       },
     },
   }
