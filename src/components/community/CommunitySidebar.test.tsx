@@ -93,7 +93,6 @@ vi.mock('./CommentSection', () => ({
   ),
 }))
 vi.mock('./UserProfileModal', () => ({ default: () => null }))
-vi.mock('./LeaderboardModal', () => ({ default: () => null }))
 vi.mock('./PullToRefresh', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 
 Element.prototype.scrollIntoView = vi.fn()
@@ -500,6 +499,16 @@ describe('CommunitySidebar 모든 도시 피드 (D-42)', () => {
     await act(() => useLocale.getState().setLocale('ko'))
   })
   const scope = (name: string, pressed: boolean) => screen.getByRole('button', { name, pressed })
+
+  it('막혀야 함: 머리에 리더보드 단추가 없고(프로필 랭크 카드로 옮김), 모든 도시는 줄지 않고 도시 이름만 말줄임 — 전에는 같이 줄어 글자가 오른쪽 단추 위로 넘침', async () => {
+    await act(() => useLocale.getState().setLocale('ko', true))
+    await mount()
+    expect(screen.queryByTitle('리더보드')).toBeNull()
+    expect(scope('모든 도시', false)).toHaveClass('shrink-0')
+    expect(scope('모든 도시', false)).not.toHaveClass('min-w-0')
+    expect(scope('Seoul', true)).toHaveClass('min-w-0')
+    expect(scope('Seoul', true)).not.toHaveClass('shrink-0')
+  })
 
   it('되어야 함: 모든 도시를 누르면 도시 구분 없이 보여 주고, 카드마다 어느 도시 글인지, QA 계정 글은 뺌', async () => {
     h.feed.push(post('t0', 'tokyo', 22), { ...post('qa0', 'seoul', 23), author_is_test: true })

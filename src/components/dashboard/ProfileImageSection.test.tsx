@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import ProfileImageSection from './ProfileImageSection'
 
 vi.mock('./MedalCollection', () => ({ default: () => null }))
+vi.mock('@/components/community/LeaderboardModal', () => ({ default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div>리더보드 창</div> : null) }))
 
 const renderSection = (onFileChange = vi.fn(), uploading = false) =>
   render(
@@ -34,5 +35,14 @@ describe('ProfileImageSection 아바타 바꾸기 (UX-04)', () => {
   it('엣지: 올리는 중에는 다시 고를 수 없다', () => {
     renderSection(vi.fn(), true)
     expect(screen.getByLabelText('프로필 사진 바꾸기')).toBeDisabled()
+  })
+})
+
+describe('ProfileImageSection 리더보드 (피드 머리에서 랭크 카드로 옮김)', () => {
+  it('되어야 함: 랭크 카드의 리더보드를 누르면 리더보드 창이 열린다', async () => {
+    renderSection()
+    expect(screen.queryByText('리더보드 창')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '리더보드' }))
+    expect(screen.getByText('리더보드 창')).toBeInTheDocument()
   })
 })

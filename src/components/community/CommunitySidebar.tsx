@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
+import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -11,7 +11,6 @@ import WritePostForm from "./WritePostForm"
 import UserSearchList from "./UserSearchList"
 import { useQueryClient } from "@tanstack/react-query"
 import PullToRefresh from "./PullToRefresh"
-import LeaderboardModal from "./LeaderboardModal"
 import ErrorState from "../common/ErrorState"
 import { useDebounce } from "@/hooks/useDebounce"
 import { postCategory } from "@/constants/categories"
@@ -35,7 +34,6 @@ export default function CommunitySidebar() {
   const closeSidebar = useStore((state) => state.closeSidebar)
   const [activeTab, setActiveTab] = useState("all")
   const [isWriting, setIsWriting] = useState(false)
-  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const isChatOpen = useStore((state) => state.isChatOpen)
@@ -158,7 +156,7 @@ export default function CommunitySidebar() {
       } ${isMobile ? 'pb-[80px]' : ''}`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-white/10">
+      <div className="flex items-center justify-between gap-3 p-4 border-b border-white/10">
         {selectedCity ? (
           <>
             <h2 className="sr-only">{showAll ? t.feed.allCities : cityLabel(selectedCity)}</h2>
@@ -172,7 +170,8 @@ export default function CommunitySidebar() {
                   onClick={() => setAllCities(all)}
                   aria-pressed={allCities === all}
                   title={label} // 긴 도시 이름은 잘려 보여서 마우스를 올리면 전체
-                  className={`flex min-w-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold transition-colors ${
+                  // '모든 도시'는 줄지 않고(전에는 같이 줄어 글자가 오른쪽 단추 위로 넘침) 자리가 모자라면 도시 이름만 말줄임
+                  className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold transition-colors ${all ? "shrink-0" : "min-w-0"} ${
                     allCities === all ? "bg-cyan-500/20 text-cyan-300" : "text-white/60 hover:bg-white/5 hover:text-white"
                   }`}
                 >
@@ -188,16 +187,8 @@ export default function CommunitySidebar() {
             <h2 className="text-lg font-bold text-white">{t.feed.allCities}</h2>
           </div>
         )}
-        {/* 컴퓨터는 새로고침까지 단추 5개라 도시 이름이 잘리지 않게 여백을 줄임 */}
+        {/* 컴퓨터는 새로고침까지 단추 4개라 도시 이름이 잘리지 않게 여백을 줄임. 리더보드는 프로필의 랭크 카드로 옮김 */}
         <div className="flex shrink-0 items-center gap-1 md:[&>button]:p-1.5">
-          <button 
-            onClick={() => setIsLeaderboardOpen(true)}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors text-yellow-400 group relative"
-            title={t.feed.leaderboard}
-          >
-            <Trophy className="w-5 h-5 group-hover:drop-shadow-[0_0_8px_rgba(250,204,21,0.5)] transition-all" />
-          </button>
-
           <button 
             onClick={() => setIsWriting(true)} 
             className="p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400"
@@ -360,7 +351,6 @@ export default function CommunitySidebar() {
           onPostCreate={() => queryClient.invalidateQueries({ queryKey: ["posts"] })}
         />
       )}
-      <LeaderboardModal isOpen={isLeaderboardOpen} onClose={() => setIsLeaderboardOpen(false)} />
     </div>
   )
 }

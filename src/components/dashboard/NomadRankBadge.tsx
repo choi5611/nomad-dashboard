@@ -1,4 +1,7 @@
+import { useState } from "react"
 import { motion } from "framer-motion"
+import { Trophy } from "lucide-react"
+import LeaderboardModal from "@/components/community/LeaderboardModal"
 import { getNomadRank, getRankProgress } from "@/utils/rankUtils"
 import AnimatedNumber from "@/components/ui/AnimatedNumber"
 import { useT } from "@/store/useLocale"
@@ -12,6 +15,7 @@ export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
   const rank = getNomadRank(xp)
   const Icon = rank.icon
   const progress = getRankProgress(xp)
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false)
 
   return (
     <div className="mt-6 w-full bg-white/5 border border-white/10 rounded-2xl p-4 relative overflow-hidden group/rank">
@@ -26,6 +30,15 @@ export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
           <p className="text-[11px] text-white/60 uppercase tracking-widest font-bold">{t.dashboard.rankTitle}</p>
           <p className={`text-sm font-bold tracking-tight ${rank.color}`}>{rank.name}</p>
         </div>
+        {/* 리더보드(XP 순위)는 내 랭크 옆에 (전에는 피드 머리에 있어 도시 이름 단추와 겹침) */}
+        <button
+          type="button"
+          onClick={() => setIsLeaderboardOpen(true)}
+          className="relative ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-yellow-400 hover:bg-white/10 transition-colors"
+        >
+          <Trophy className="w-4 h-4" />
+          {t.feed.leaderboard}
+        </button>
       </div>
 
       <div className="space-y-1.5">
@@ -43,6 +56,7 @@ export default function NomadRankBadge({ xp }: NomadRankBadgeProps) {
           />
         </div>
       </div>
+      <LeaderboardModal isOpen={isLeaderboardOpen} onClose={() => setIsLeaderboardOpen(false)} />
     </div>
   )
 }
