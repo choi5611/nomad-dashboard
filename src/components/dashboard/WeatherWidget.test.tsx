@@ -29,8 +29,12 @@ const reply = (c: Coord, temperature: number, weathercode = 0) =>
   act(async () => {
     const i = pending.findIndex((p) => p.lat === String(c.lat))
     pending.splice(i, 1)[0].settle({ ok: true, json: async () => ({ current_weather: { temperature, weathercode } }) } as Response)
-    // 응답 처리와 Query의 알림(setTimeout 0)까지 끝나게 기다린다
-    await new Promise((r) => setTimeout(r, 10))
+    // 응답이 캐시에 들어갈 때까지 기다린 뒤, 그때 걸린 Query의 알림(setTimeout 0)보다 늦게 끝낸다
+    // (고정 10ms만 기다리면 전체 테스트·커버리지로 바쁠 때 알림보다 먼저 끝나 화면이 안 바뀐 채로 검사함)
+    const query = client.getQueryCache().find({ queryKey: ['weather', `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`] })!
+    // vi.waitFor는 가짜 Date를 앞으로 돌려(15분 경계 테스트가 어긋남) 진짜 setTimeout으로 돈다. 끝나지 않으면 테스트 시간 초과
+    while (query.state.fetchStatus !== 'idle') await new Promise((r) => setTimeout(r, 0))
+    await new Promise((r) => setTimeout(r, 0))
   })
 
 let client: QueryClient
