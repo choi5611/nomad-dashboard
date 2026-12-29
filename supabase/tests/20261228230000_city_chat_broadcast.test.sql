@@ -107,9 +107,10 @@ select tests.expect_rows($$insert into messages (content, author_id, city_id) va
 select tests.expect_rows($$insert into messages (content, author_id, city_id) values ('교토 b', tests.id('alice'), 'kyoto')$$, 1);
 select tests.logout();
 
--- 트리거 순서: 속도 제한 다음에 느린 모드 (이름 순)
+-- 트리거 순서: 속도 제한 다음에 느린 모드 (이름 순, 둘 사이 순서만 — 다른 BEFORE 트리거(정지 trg_guard_suspended 20261230000000)는 따로)
 select tests.ok((select array_agg(tgname order by tgname) from pg_trigger
-    where tgrelid = 'public.messages'::regclass and not tgisinternal and tgtype & 2 = 2) = array['trg_rl_messages', 'trg_slow_mode_messages']::name[],
+    where tgrelid = 'public.messages'::regclass and not tgisinternal and tgtype & 2 = 2
+      and tgname in ('trg_rl_messages', 'trg_slow_mode_messages')) = array['trg_rl_messages', 'trg_slow_mode_messages']::name[],
   'BEFORE 트리거는 속도 제한 → 느린 모드');
 
 rollback;
