@@ -46,6 +46,8 @@ export default {
     sessionExpired: '로그인이 만료됐어요. 다시 로그인해 주세요',
     offline: '인터넷 연결을 확인해 주세요',
     unknown: '잠시 후 다시 시도해 주세요',
+    suspended: '계정이 이용 정지돼 지금은 할 수 없어요. 기간은 내 정보에서 볼 수 있어요',
+    reportAlreadyHandled: '이미 처리된 신고예요',
   },
   // 글 첨부로 고른 파일 검사 (한도는 Storage 버킷과 같게)
   media: {

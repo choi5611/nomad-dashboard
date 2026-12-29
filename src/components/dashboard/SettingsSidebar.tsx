@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { X, User, Loader2, Download } from "lucide-react"
+import { X, User, Loader2, Download, ShieldAlert } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -20,6 +20,9 @@ import { useExportMyData } from "@/hooks/useExportMyData"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "@/store/useLocale"
 import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
+import SuspensionNotice from "./SuspensionNotice"
+import ReportQueueModal from "./ReportQueueModal"
+import { isAdmin } from "@/hooks/useModeration"
 
 export default function SettingsSidebar() {
   const isSettingsOpen = useStore((s) => s.isSettingsOpen)
@@ -33,6 +36,7 @@ export default function SettingsSidebar() {
   const { deleteAccount } = useDeleteAccount()
   const { exportMyData, exporting } = useExportMyData()
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isReportsOpen, setIsReportsOpen] = useState(false)
 
   // 프로필 업데이트 훅
   const { username, setUsername, loading, handleUpdateProfile, handleUpdatePrivacy } = useProfileUpdate(
@@ -141,6 +145,8 @@ export default function SettingsSidebar() {
                 </div>
               ) : (
                 <>
+                  <SuspensionNotice />
+
                   {/* Profile Image Section */}
                   <ProfileImageSection
                     email={user?.email}
@@ -226,6 +232,18 @@ export default function SettingsSidebar() {
 
                   {/* 내 데이터 내보내기·탈퇴 (D-57) */}
                   <div className="pt-4 border-t border-white/5 space-y-1">
+                    {/* 운영자만 (app_metadata.admin) */}
+                    {isAdmin(user) && (
+                      <button
+                        type="button"
+                        onClick={() => setIsReportsOpen(true)}
+                        className="w-full py-3 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                        {t.settings.reportQueue}
+                      </button>
+                    )}
+                    {isReportsOpen && <ReportQueueModal onClose={() => setIsReportsOpen(false)} />}
                     <button
                       type="button"
                       onClick={exportMyData}

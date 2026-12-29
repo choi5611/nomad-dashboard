@@ -15,6 +15,76 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_sanctions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          id: string
+          lifted_at: string | null
+          reason: string
+          report_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason: string
+          report_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          lifted_at?: string | null
+          reason?: string
+          report_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_sanctions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "listed_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_sanctions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_sanctions_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_sanctions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "listed_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_sanctions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       anonymous_message_senders: {
         Row: {
           message_id: string
@@ -602,6 +672,9 @@ export type Database = {
           id: string
           reason: string
           reporter_id: string | null
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
           snapshot: Json | null
           target_id: string
           target_type: string
@@ -614,6 +687,9 @@ export type Database = {
           id?: string
           reason: string
           reporter_id?: string | null
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
           snapshot?: Json | null
           target_id: string
           target_type: string
@@ -625,6 +701,9 @@ export type Database = {
           id?: string
           reason?: string
           reporter_id?: string | null
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
           snapshot?: Json | null
           target_id?: string
           target_type?: string
@@ -634,6 +713,20 @@ export type Database = {
           {
             foreignKeyName: "reports_reporter_id_fkey"
             columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "listed_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_resolved_by_fkey"
+            columns: ["resolved_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -790,6 +883,42 @@ export type Database = {
       }
     }
     Functions: {
+      admin_handle_report: {
+        Args: {
+          p_action: string
+          p_days?: number
+          p_target_id: string
+          p_target_type: string
+        }
+        Returns: undefined
+      }
+      admin_lift_suspension: { Args: { p_user_id: string }; Returns: undefined }
+      admin_open_reports: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          details: string[]
+          first_at: string
+          last_at: string
+          reasons: string[]
+          report_count: number
+          snapshot: Json
+          target_id: string
+          target_suspended: boolean
+          target_type: string
+          target_user_id: string
+          target_username: string
+        }[]
+      }
+      admin_suspensions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          ends_at: string
+          reason: string
+          user_id: string
+          username: string
+        }[]
+      }
       avatar_url_ok: { Args: { uid: string; url: string }; Returns: boolean }
       can_see_group_message: {
         Args: { rid: string; sent_at: string }
@@ -913,6 +1042,13 @@ export type Database = {
         Returns: {
           owner_id: string
           room_id: string
+        }[]
+      }
+      my_suspension: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ends_at: string
+          reason: string
         }[]
       }
       my_unread_counts: {

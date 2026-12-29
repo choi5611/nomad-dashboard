@@ -24,6 +24,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/components/community/TravelLog', () => ({ default: () => null }))
 vi.mock('@/components/community/MyActivityList', () => ({ default: () => null }))
 vi.mock('@/components/community/BlockedUsersList', () => ({ default: () => null }))
+vi.mock('./SuspensionNotice', () => ({ default: () => null }))
+vi.mock('./ReportQueueModal', () => ({ default: () => <div>신고 처리 창</div> }))
 
 const signInWith = (over: Partial<Profile>) =>
   act(() => useAuth.setState({ user: { id: 'u1' } as User, loading: false, profile: { id: 'u1', is_stealth_mode: false, is_private_log: false, ...over } as Profile }))
@@ -172,5 +174,24 @@ describe('SettingsSidebar 이용약관·개인정보 처리방침 링크 (D-58)'
     signInWith({})
     render(<SettingsSidebar />)
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html#en')
+  })
+})
+
+describe('SettingsSidebar 신고 처리 단추 (운영자만)', () => {
+  const signInAs = (user: Partial<User>) =>
+    act(() => useAuth.setState({ user: { id: 'u1', app_metadata: {}, user_metadata: {}, ...user } as User, loading: false, profile: { id: 'u1' } as Profile }))
+
+  it('되어야 함: app_metadata.admin이면 단추가 보이고 누르면 신고 처리 창', async () => {
+    signInAs({ app_metadata: { admin: true } })
+    render(<SettingsSidebar />)
+    expect(screen.queryByText('신고 처리 창')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '신고 처리' }))
+    expect(screen.getByText('신고 처리 창')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 일반 사용자·user_metadata.admin(본인이 바꿀 수 있는 칸)이면 단추가 없다', () => {
+    signInAs({ user_metadata: { admin: true } })
+    render(<SettingsSidebar />)
+    expect(screen.queryByRole('button', { name: '신고 처리' })).toBeNull()
   })
 })

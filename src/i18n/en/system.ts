@@ -44,6 +44,8 @@ const system: Dict['system'] = {
     sessionExpired: 'Your login has expired. Please log in again',
     offline: 'Please check your internet connection',
     unknown: 'Please try again in a moment',
+    suspended: "Your account is suspended, so you can't do this now. See Me for how long",
+    reportAlreadyHandled: 'This report was already handled',
   },
   media: {
     videoTooBig: (name: string) => `${name}: Videos can be up to 50 MB.`,

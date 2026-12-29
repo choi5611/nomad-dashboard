@@ -72,4 +72,31 @@ export default {
   deleteAccountConfirm: '영구 삭제',
   accountDeleted: '계정을 삭제했어요. 그동안 고마웠어요.',
   deleteAccountFailed: (reason: string) => `계정을 삭제하지 못했어요: ${reason}`,
+
+  // 이용 정지 안내 (useMySuspension, 20261230000000_account_suspension.sql)
+  suspendedTitle: '이용 정지 중',
+  suspendedReason: (reason: string) => `사유: ${reason}`,
+  suspendedUntil: (date: string) => `${date}까지 글·댓글·메시지·좋아요·친구 요청을 할 수 없어요.`,
+  suspendedForever: '운영자가 풀 때까지 글·댓글·메시지·좋아요·친구 요청을 할 수 없어요.',
+  suspendedHint: '읽기, 내 글 지우기, 신고, 차단, 탈퇴는 그대로 할 수 있어요. 이의가 있으면 메일로 알려 주세요:',
+
+  // 신고 처리 (운영자만, ReportQueueModal)
+  reportQueue: '신고 처리',
+  reportQueueEmpty: '열린 신고가 없어요',
+  reportQueueLoadFailed: '신고 목록을 불러오지 못했어요',
+  reportCount: (n: number) => `${n}건`,
+  reportDismiss: '기각',
+  reportRemove: '지우기',
+  reportSuspend: (days: number | null) => (days ? `${days}일 정지` : '영구 정지'),
+  reportRemoveNote: '정지하면 이 내용도 지워져요.',
+  reportRemoveProfileNote: '프로필은 사진·소개만 지워지고 닉네임·글은 그대로예요.',
+  reportConfirmTitle: (action: string) => `${action}할까요?`,
+  reportConfirmMessage: '이 대상의 열린 신고가 모두 처리되고, 지운 내용은 되돌릴 수 없어요.',
+  reportHandled: '처리했어요',
+  reportActionFailed: (reason: string) => `처리하지 못했어요: ${reason}`,
+  targetSuspended: '정지 중',
+  suspensionsTitle: '정지 중인 사용자',
+  suspensionForever: '영구',
+  liftSuspension: '풀기',
+  suspensionLifted: '정지를 풀었어요',
 }
