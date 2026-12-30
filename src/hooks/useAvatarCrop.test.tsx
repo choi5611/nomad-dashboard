@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   // 버킷 → 내 폴더의 파일 (저장 공간 한도 계산용)
   listed: {} as Record<string, { id: string; name: string; metadata: { size: number } }[]>,
   updateError: null as null | { message: string },
+  uploadError: null as null | { message: string },
+  suspended: false,
   // 사파리처럼 webp 대신 PNG가 나오는 경우
   cropped: new Blob(['x'], { type: 'image/png' }),
 }))
@@ -30,7 +32,7 @@ vi.mock('@/lib/supabase', () => ({
         upload: async (path: string, _b: Blob, opts?: { contentType?: string }) => {
           h.calls.push('upload')
           h.uploads.push({ path, contentType: opts?.contentType })
-          return { data: { path }, error: null }
+          return h.uploadError ? { data: null, error: h.uploadError } : { data: { path }, error: null }
         },
         remove: async (paths: string[]) => {
           h.calls.push('remove')
@@ -42,6 +44,7 @@ vi.mock('@/lib/supabase', () => ({
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://proj.supabase.co/storage/v1/object/public/avatars/${path}` } }),
       }),
     },
+    rpc: async () => ({ data: h.suspended ? [{ reason: 'spam', ends_at: null }] : [], error: null }),
     from: () => ({
       update: () => ({
         eq: async () => {
@@ -76,6 +79,8 @@ describe('useAvatarCrop', () => {
     h.calls = []
     h.listed = {}
     h.updateError = null
+    h.uploadError = null
+    h.suspended = false
     useAuth.setState({ profile: null })
     vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co')
     seq = 0
@@ -143,6 +148,30 @@ describe('useAvatarCrop', () => {
     await cropAndApply(result)
     expect(h.removed).toEqual([[h.uploads[0].path]])
     expect(toast.error).toHaveBeenCalled()
+  })
+
+  it('정지돼 올리기가 막히면(RLS) 정지 안내, 프로필은 안 바꾸고 지울 파일도 없음', async () => {
+    h.uploadError = { message: 'new row violates row-level security policy' }
+    h.suspended = true
+    const { result } = renderHook(() => useAvatarCrop(me, vi.fn()), { wrapper })
+    await cropAndApply(result)
+    expect(toast.error).toHaveBeenCalledWith('계정이 이용 정지돼 지금은 할 수 없어요. 기간은 내 정보에서 볼 수 있어요')
+    expect(h.calls).toEqual(['upload'])
+    expect(h.removed).toEqual([])
+  })
+
+  it('막혀야 함: RLS여도 정지가 아니면(로그인이 끊긴 경우 등) 정지 안내를 보이지 않음', async () => {
+    h.uploadError = new Error('new row violates row-level security policy')
+    const { result } = renderHook(() => useAvatarCrop(me, vi.fn()), { wrapper })
+    await cropAndApply(result)
+    expect(toast.error).toHaveBeenCalledWith('사진을 올리지 못했어요: new row violates row-level security policy')
+  })
+
+  it('그 밖의 올리기 실패는 원래 이유 그대로', async () => {
+    h.uploadError = new Error('The object exceeded the maximum allowed size') // supabase-js StorageApiError는 Error
+    const { result } = renderHook(() => useAvatarCrop(me, vi.fn()), { wrapper })
+    await cropAndApply(result)
+    expect(toast.error).toHaveBeenCalledWith('사진을 올리지 못했어요: The object exceeded the maximum allowed size')
   })
 
   it('프로필 저장 뒤 새로고침이 실패해도 이미 프로필이 가리키는 파일은 지우지 않음', async () => {

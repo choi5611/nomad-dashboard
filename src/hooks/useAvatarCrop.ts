@@ -8,7 +8,8 @@ import type { User } from "@supabase/supabase-js"
 import type { Area } from "react-easy-crop"
 import { getT } from "@/store/useLocale"
 import { useAuth } from "@/store/useAuth"
-import { storageFullError } from "./myFiles"
+import { storageFullError, uploadFailure } from "./myFiles"
+import { userErrorMessage } from "@/utils/errorMessage"
 import { removeUploads } from "./usePostMedia"
 
 export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) => Promise<void>) {
@@ -69,7 +70,7 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
           upsert: true,
         })
 
-      if (uploadError) throw uploadError
+      if (uploadError) throw await uploadFailure(uploadError)
       orphanPath = path
 
       // Public URL 가져오기
@@ -104,7 +105,8 @@ export function useAvatarCrop(user: User | null, fetchProfile: (userId: string) 
         const { error: removeError } = await supabase.storage.from("avatars").remove([orphanPath])
         if (removeError) console.error("아바타 파일 정리 실패:", removeError)
       }
-      toast.error(getT().settings.photoUploadFailed(error instanceof Error ? error.message : String(error)))
+      const reason = error instanceof Error ? error.message : String(error)
+      toast.error(reason === "suspended" ? userErrorMessage(error) : getT().settings.photoUploadFailed(reason))
     } finally {
       setUploading(false)
     }

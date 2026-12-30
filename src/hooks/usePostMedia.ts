@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { compressImage, extensionOf, mediaFileError, videoLengthError } from "@/utils/media"
 import { getT } from "@/store/useLocale"
-import { storageFullError } from "./myFiles"
+import { storageFullError, uploadFailure } from "./myFiles"
 
 export type Upload = { bucket: 'post-images' | 'post-videos'; path: string }
 
@@ -109,7 +109,7 @@ export function usePostMedia() {
         .from(upload.bucket)
         .upload(upload.path, finalFile, { contentType: finalFile.type })
 
-      if (uploadError) throw uploadError
+      if (uploadError) throw await uploadFailure(uploadError)
       return upload
     }))
 

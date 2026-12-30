@@ -21,6 +21,14 @@ export async function listMyFiles(bucket: (typeof MY_BUCKETS)[number], userId: s
   return files
 }
 
+/** 올리기 오류: 내 폴더 올리기가 RLS에 걸리면 정말 정지인지(20261230130000) 서버에 물어 'suspended'(userErrorMessage가 정지 문구로),
+ *  아니면 원래 오류 — 로그인이 끊겨 요청이 비로그인으로 나가도 RLS에 걸림 (그때 정지 문구를 보이지 않게) */
+export async function uploadFailure(error: { message: string }): Promise<unknown> {
+  if (!/row-level security/i.test(error.message)) return error
+  const { data } = await supabase.rpc("my_suspension") // 비로그인이면 권한 오류 → data 없음
+  return data?.length ? new Error("suspended") : error
+}
+
 /** 새로 올릴 크기(bytes)를 더하면 사용자별 한도를 넘는지: 넘으면 안내 문구, 아니면 null. 목록을 못 읽으면 던짐 (올릴 때만 부름) */
 export async function storageFullError(userId: string, newBytes: number): Promise<string | null> {
   const lists = await Promise.all(MY_BUCKETS.map((bucket) => listMyFiles(bucket, userId)))

@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   inserts: [] as Record<string, unknown>[],
   // 이 버킷으로의 업로드는 실패 (사진은 압축을 기다려서 업로드 순서가 고른 순서와 다름)
   failBucket: null as null | string,
+  failMessage: '업로드 실패',
+  suspended: false,
   insertError: null as null | { message: string; code?: string },
   // 버킷 → 내 폴더의 파일 (저장 공간 한도 계산용)
   listed: {} as Record<string, { id: string; name: string; metadata: { size: number } }[]>,
@@ -35,7 +37,7 @@ vi.mock('@/lib/supabase', () => ({
         },
         upload: async (path: string, file: File, opts?: { contentType?: string }) => {
           h.uploads.push({ bucket, path, type: file.type, contentType: opts?.contentType })
-          return bucket === h.failBucket ? { data: null, error: { message: '업로드 실패' } } : { data: { path }, error: null }
+          return bucket === h.failBucket ? { data: null, error: { message: h.failMessage } } : { data: { path }, error: null }
         },
         remove: async (paths: string[]) => {
           h.removed.push({ bucket, paths })
@@ -44,6 +46,7 @@ vi.mock('@/lib/supabase', () => ({
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://proj.supabase.co/storage/v1/object/public/${bucket}/${path}` } }),
       }),
     },
+    rpc: async () => ({ data: h.suspended ? [{ reason: 'spam', ends_at: null }] : [], error: null }),
     from: () => ({
       insert: async (row: Record<string, unknown>) => {
         h.inserts.push(row)
@@ -106,6 +109,8 @@ describe('WritePostForm 첨부', () => {
     h.removed = []
     h.inserts = []
     h.failBucket = null
+    h.failMessage = '업로드 실패'
+    h.suspended = false
     h.insertError = null
     h.discoveredCity = null
     h.registerCity.mockReset().mockResolvedValue('ok')
@@ -232,6 +237,32 @@ describe('WritePostForm 첨부', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  // 정지된 사람은 Storage 올리기가 RLS에 막힘 (20261230130000) — 전에는 글 저장에서 정지 문구가 나왔는데 이제 올리기에서 먼저 막혀 일반 문구가 되지 않게
+  it('정지돼 사진 올리기가 막히면 정지 안내를 보이고 글은 저장하지 않음', async () => {
+    h.failBucket = 'post-images'
+    h.failMessage = 'new row violates row-level security policy'
+    h.suspended = true
+    const { input, user, onClose } = setup()
+    await user.upload(input, file('a.jpg', 'image/jpeg'))
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('계정이 이용 정지돼')))
+    expect(h.inserts).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('막혀야 함: RLS여도 정지가 아니면(로그인이 끊긴 경우 등) 정지 안내 대신 일반 안내', async () => {
+    h.failBucket = 'post-images'
+    h.failMessage = 'new row violates row-level security policy'
+    const { input, user } = setup()
+    await user.upload(input, file('a.jpg', 'image/jpeg'))
+    await writeAndSubmit(user)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toast.error).not.toHaveBeenCalledWith(expect.stringContaining('이용 정지'))
+    expect(h.inserts).toEqual([])
+  })
+
   it('파일은 다 올라갔는데 글 저장이 실패하면: 올린 파일을 버킷별로 모두 지움', async () => {
     h.insertError = { message: 'posts_image_urls_allowed' }
     const { input, user, onClose } = setup()
@@ -284,6 +315,8 @@ describe('WritePostForm 사용자별 저장 공간 한도 (D-30)', () => {
     h.removed = []
     h.inserts = []
     h.failBucket = null
+    h.failMessage = '업로드 실패'
+    h.suspended = false
     h.insertError = null
     h.discoveredCity = null
     h.listed = {}
@@ -346,6 +379,8 @@ describe('WritePostForm 새 도시 등록 (N21)', () => {
     h.removed = []
     h.inserts = []
     h.failBucket = null
+    h.failMessage = '업로드 실패'
+    h.suspended = false
     h.insertError = null
     h.discoveredCity = { name: 'Seoul' }
     h.registerCity.mockReset().mockResolvedValue('ok')

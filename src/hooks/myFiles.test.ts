@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useLocale } from '@/store/useLocale'
-import { STORAGE_LIMIT_MB, storageFullError } from './myFiles'
+import { STORAGE_LIMIT_MB, storageFullError, uploadFailure } from './myFiles'
 
 type Entry = { id: string | null; name: string; metadata: { size?: unknown } | null }
 const h = vi.hoisted(() => ({
   files: {} as Record<string, { id: string | null; name: string; metadata: { size?: unknown } | null }[]>, // 버킷 → '<id>/' 아래 항목
   listError: null as null | { message: string },
+  suspension: { data: [] as unknown[] | null, error: null as null | { message: string } },
+  rpcCalls: 0,
   calls: [] as string[],
 }))
 
@@ -19,6 +21,10 @@ vi.mock('@/lib/supabase', () => ({
           return { data: (h.files[bucket] ?? []).slice(opts.offset, opts.offset + opts.limit), error: null }
         },
       }),
+    },
+    rpc: async () => {
+      h.rpcCalls++
+      return h.suspension
     },
   },
 }))
@@ -70,5 +76,28 @@ describe('storageFullError: 사용자별 300MB (세 버킷 합)', () => {
   it('막혀야 함: 목록을 못 읽으면 던짐 (모른 채 올리지 않음)', async () => {
     h.listError = { message: 'Failed to fetch' }
     await expect(storageFullError('me', 1)).rejects.toEqual(h.listError)
+  })
+})
+
+describe('uploadFailure (내 폴더 올리기 오류)', () => {
+  const rls = { message: 'new row violates row-level security policy' }
+  it('RLS에 걸리고 정말 정지면(20261230130000) suspended 오류로 (덮어쓰기 USING 문구도)', async () => {
+    h.suspension = { data: [{ reason: 'spam', ends_at: null }], error: null }
+    expect(await uploadFailure(rls)).toEqual(new Error('suspended'))
+    expect(await uploadFailure({ message: 'new row violates row-level security policy (USING expression) for table "objects"' })).toEqual(new Error('suspended'))
+  })
+
+  it('막혀야 함: RLS여도 정지가 아니거나(로그인이 끊겨 비로그인) 물어보지 못하면 원래 오류 그대로', async () => {
+    h.suspension = { data: [], error: null }
+    expect(await uploadFailure(rls)).toBe(rls)
+    h.suspension = { data: null, error: { message: 'permission denied for function my_suspension' } }
+    expect(await uploadFailure(rls)).toBe(rls)
+  })
+
+  it('그 밖의 오류는 서버에 묻지 않고 그대로', async () => {
+    h.rpcCalls = 0
+    const other = { message: 'Payload too large' }
+    expect(await uploadFailure(other)).toBe(other)
+    expect(h.rpcCalls).toBe(0)
   })
 })
