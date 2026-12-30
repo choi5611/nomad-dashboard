@@ -960,6 +960,7 @@ export type Database = {
           p_category?: string
           p_city?: string
           p_limit?: number
+          p_query?: string
         }
         Returns: {
           as_of: string
@@ -975,6 +976,7 @@ export type Database = {
           image_urls: string[]
           likes_count: number
           score: number
+          similar_post: boolean
         }[]
       }
       get_my_profile: {

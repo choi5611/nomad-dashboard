@@ -2,8 +2,8 @@
 begin;
 
 select tests.ok((select not prosecdef and provolatile = 's' from pg_proc where oid = 'public.get_feed'::regproc), 'security invoker·stable');
-select tests.ok(has_function_privilege('anon', 'public.get_feed(text,text,timestamptz,double precision,uuid,int)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.get_feed(text,text,timestamptz,double precision,uuid,int)', 'EXECUTE'), '비로그인·로그인 실행 권한');
+select tests.ok(has_function_privilege('anon', 'public.get_feed(text,text,timestamptz,double precision,uuid,int,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.get_feed(text,text,timestamptz,double precision,uuid,int,text)', 'EXECUTE'), '비로그인·로그인 실행 권한');
 select tests.ok(not exists (select 1 from pg_proc, aclexplode(proacl) a where oid = 'public.get_feed'::regproc and a.grantee = 0),
   'public(모든 역할)에는 권한 없음');
 
