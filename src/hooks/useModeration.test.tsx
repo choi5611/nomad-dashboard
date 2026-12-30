@@ -1,10 +1,10 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
-import { isAdmin, useModerationActions, useMySuspension, type OpenReport } from './useModeration'
+import { isAdmin, useModerationActions, useMySuspension, useOpenReportCount, useReportQueue, type OpenReport } from './useModeration'
 
 const h = vi.hoisted(() => ({
   calls: [] as string[],
@@ -167,5 +167,54 @@ describe('useModerationActions.handle', () => {
     expect(spy).toHaveBeenCalled()
     expect(h.calls.filter((c) => c.startsWith('remove'))).toEqual([])
     spy.mockRestore()
+  })
+})
+
+describe('useOpenReportCount (운영자 배지)', () => {
+  const reportCalls = () => h.calls.filter((c) => c.startsWith('rpc admin_open_reports')).length
+
+  it('되어야 함: 운영자면 열린 신고(대상별) 수', async () => {
+    useAuth.setState({ user: { id: 'op', app_metadata: { admin: true }, user_metadata: {} } as unknown as User })
+    h.rows = [report({ target_id: 'p1' }), report({ target_id: 'p2' })]
+    const { result } = renderHook(() => useOpenReportCount(), { wrapper })
+    await waitFor(() => expect(result.current).toBe(2))
+  })
+
+  it('막혀야 함: 일반 사용자·user_metadata.admin이면 부르지 않고 0', async () => {
+    for (const user of [{ id: 'u', app_metadata: {}, user_metadata: {} }, { id: 'u', app_metadata: {}, user_metadata: { admin: true } }]) {
+      useAuth.setState({ user: user as unknown as User })
+      h.rows = [report({})]
+      const { result } = renderHook(() => useOpenReportCount(), { wrapper })
+      await new Promise((r) => setTimeout(r, 20))
+      expect(result.current).toBe(0)
+    }
+    expect(h.calls).toEqual([])
+  })
+
+  it('되어야 함: 신고 처리 창과 같은 목록을 나눠 씀 (함께 떠도 한 번만 읽음)', async () => {
+    useAuth.setState({ user: { id: 'op', app_metadata: { admin: true }, user_metadata: {} } as unknown as User })
+    h.rows = [report({})]
+    const { result } = renderHook(() => ({ n: useOpenReportCount(), q: useReportQueue(true) }), { wrapper })
+    await waitFor(() => expect(result.current.q.isSuccess).toBe(true))
+    expect(result.current.n).toBe(1)
+    expect(reportCalls()).toBe(1)
+  })
+
+  it('되어야 함: 알림이 없으니 5분마다 다시 읽음', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      useAuth.setState({ user: { id: 'op', app_metadata: { admin: true }, user_metadata: {} } as unknown as User })
+      h.rows = [report({})]
+      const { result } = renderHook(() => useOpenReportCount(), { wrapper })
+      await waitFor(() => expect(result.current).toBe(1))
+      h.rows = [report({ target_id: 'p1' }), report({ target_id: 'p2' }), report({ target_id: 'p3' })]
+      await act(() => vi.advanceTimersByTimeAsync(4 * 60_000))
+      expect(result.current).toBe(1)
+      await act(() => vi.advanceTimersByTimeAsync(60_000 + 100))
+      await waitFor(() => expect(result.current).toBe(3))
+      expect(reportCalls()).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -78,6 +78,7 @@ const settings: Dict['settings'] = {
   reportQueueEmpty: 'No open reports',
   reportQueueLoadFailed: "Couldn't load reports",
   reportCount: (n: number) => (n === 1 ? '1 report' : `${n} reports`),
+  reportOpenCount: (n: number) => (n === 1 ? '1 open report' : `${n} open reports`),
   reportDismiss: 'Dismiss',
   reportRemove: 'Remove',
   reportSuspend: (days: number | null) => (days ? `Suspend ${days} days` : 'Suspend forever'),

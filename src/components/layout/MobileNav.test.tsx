@@ -4,8 +4,11 @@ import { useStore } from '@/store/useStore'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
 import MobileNav from './MobileNav'
 import { useLocale } from '@/store/useLocale'
+import { useAuth } from '@/store/useAuth'
+import type { User } from '@supabase/supabase-js'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/components/dashboard/OpenReportBadge', () => ({ default: () => <span data-testid="open-report-badge" /> }))
 
 const button = (label: string) => screen.getByRole('button', { name: new RegExp(label) })
 // 강조된 탭은 text-cyan-400, 나머지는 text-white/40
@@ -123,5 +126,21 @@ describe('MobileNav 화면 언어 (D-56)', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['지구본', '피드', '채팅', '내 정보'])
     await act(() => useLocale.getState().setLocale('en'))
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Explore', 'Feed', 'Chat', 'Me'])
+  })
+})
+
+describe('MobileNav 신고 배지 (운영자만)', () => {
+  afterEach(() => useAuth.setState({ user: null }))
+
+  it('되어야 함: 운영자면 내 정보 탭에 열린 신고 배지', () => {
+    useAuth.setState({ user: { id: 'op', app_metadata: { admin: true }, user_metadata: {} } as unknown as User })
+    render(<MobileNav />)
+    expect(button('내 정보')).toContainElement(screen.getByTestId('open-report-badge'))
+  })
+
+  it('막혀야 함: 일반 사용자·user_metadata.admin이면 배지가 없다', () => {
+    useAuth.setState({ user: { id: 'u', app_metadata: {}, user_metadata: { admin: true } } as unknown as User })
+    render(<MobileNav />)
+    expect(screen.queryByTestId('open-report-badge')).toBeNull()
   })
 })

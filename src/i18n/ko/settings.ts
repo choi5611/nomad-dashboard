@@ -85,6 +85,7 @@ export default {
   reportQueueEmpty: '열린 신고가 없어요',
   reportQueueLoadFailed: '신고 목록을 불러오지 못했어요',
   reportCount: (n: number) => `${n}건`,
+  reportOpenCount: (n: number) => `열린 신고 ${n}건`,
   reportDismiss: '기각',
   reportRemove: '지우기',
   reportSuspend: (days: number | null) => (days ? `${days}일 정지` : '영구 정지'),

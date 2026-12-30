@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { render, screen, act, fireEvent } from '@testing-library/react'
+import { render, screen, act, fireEvent, cleanup } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
@@ -44,6 +44,7 @@ vi.mock('@/components/community/NotificationCenter', () => ({ default: () => nul
 vi.mock('./WeatherWidget', () => ({ default: () => null }))
 vi.mock('./ExchangeRateWidget', () => ({ default: () => null }))
 vi.mock('./ClockWidget', () => ({ default: () => null }))
+vi.mock('./OpenReportBadge', () => ({ default: () => <span data-testid="open-report-badge" /> }))
 
 const city = (name: string, countryCode: string): City => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode, currencyCode: 'USD' })
 const SEOUL = city('Seoul', 'KR')
@@ -248,6 +249,16 @@ describe('DashboardOverlay 내 아바타 (N22·BUG-34, 데스크톱 헤더)', ()
 
   it('엣지: 사진이 없으면 내 id로 만든 기본 그림', () => {
     expect(myAvatar(null)).toBe(defaultAvatar('u1'))
+  })
+
+  it('되어야 함: 운영자면 내 프로필 단추에 열린 신고 배지, 일반 사용자는 없음', () => {
+    myAvatar(null)
+    expect(screen.queryByTestId('open-report-badge')).toBeNull()
+    cleanup()
+    h.mobile = false
+    act(() => useAuth.setState({ user: { id: 'op', app_metadata: { admin: true } } as unknown as User, profile: { id: 'op', username: 'op' } as Profile }))
+    renderOverlay()
+    expect(screen.getByAltText('내 프로필').closest('button')).toContainElement(screen.getByTestId('open-report-badge'))
   })
 })
 

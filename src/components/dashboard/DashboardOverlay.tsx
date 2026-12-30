@@ -18,6 +18,8 @@ import AnimatedNumber from "@/components/ui/AnimatedNumber"
 import { useVisits, type Visit } from "@/hooks/useVisits"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { avatarSrc } from "@/utils/media"
+import { isAdmin } from "@/hooks/useModeration"
+import OpenReportBadge from "./OpenReportBadge"
 import { cityLabel } from "@/utils/cityNames"
 import { getT, useNameLocale, useT } from "@/store/useLocale"
 
@@ -163,9 +165,10 @@ export default function DashboardOverlay() {
           <div className="flex-1 basis-0 flex justify-end gap-3 lg:gap-4 pointer-events-auto items-center">
             {selectedCity && <div className={["hidden lg:block", "hidden 2xl:block", "hidden min-[1920px]:block"][tier]}><ClockWidget timezone={selectedCity.timezone} /></div>}
             {user ? (
-              <button onClick={() => openSettings()} className="flex items-center gap-2 p-1.5 pr-3 lg:pr-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all group shrink-0">
+              <button onClick={() => openSettings()} className="relative flex items-center gap-2 p-1.5 pr-3 lg:pr-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all group shrink-0">
                 <img src={avatarSrc(profile?.avatar_url, user.id)} alt={t.dashboard.myProfile} className="w-7 h-7 lg:w-8 lg:h-8 rounded-full border border-cyan-500/30" />
                 {!profile ? <div className="h-4 w-16 lg:w-20 bg-white/10 rounded animate-pulse" /> : <span className="text-xs lg:text-sm font-medium text-white/70 group-hover:text-white truncate max-w-[80px] lg:max-w-[120px]">{profile.username}</span>}
+                {isAdmin(user) && <OpenReportBadge className="absolute -top-1.5 -right-1.5" />}
               </button>
             ) : (
               <button onClick={openLoginModal} className="px-3 lg:px-4 py-1.5 lg:py-2 bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/30 rounded-xl text-cyan-400 text-xs lg:text-sm font-bold transition-all shrink-0">{t.common.login}</button>

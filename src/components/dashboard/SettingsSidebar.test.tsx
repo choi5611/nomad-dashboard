@@ -26,6 +26,7 @@ vi.mock('@/components/community/MyActivityList', () => ({ default: () => null })
 vi.mock('@/components/community/BlockedUsersList', () => ({ default: () => null }))
 vi.mock('./SuspensionNotice', () => ({ default: () => null }))
 vi.mock('./ReportQueueModal', () => ({ default: () => <div>신고 처리 창</div> }))
+vi.mock('./OpenReportBadge', () => ({ default: () => <span data-testid="open-report-badge" /> }))
 
 const signInWith = (over: Partial<Profile>) =>
   act(() => useAuth.setState({ user: { id: 'u1' } as User, loading: false, profile: { id: 'u1', is_stealth_mode: false, is_private_log: false, ...over } as Profile }))
@@ -185,6 +186,7 @@ describe('SettingsSidebar 신고 처리 단추 (운영자만)', () => {
     signInAs({ app_metadata: { admin: true } })
     render(<SettingsSidebar />)
     expect(screen.queryByText('신고 처리 창')).toBeNull()
+    expect(screen.getByRole('button', { name: '신고 처리' })).toContainElement(screen.getByTestId('open-report-badge'))
     await userEvent.click(screen.getByRole('button', { name: '신고 처리' }))
     expect(screen.getByText('신고 처리 창')).toBeInTheDocument()
   })

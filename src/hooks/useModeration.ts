@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { User } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
@@ -28,18 +28,32 @@ export function useMySuspension() {
   })
 }
 
+const reportQueue = queryOptions({
+  queryKey: ["admin-reports"],
+  queryFn: async () => {
+    const [reports, suspensions] = await Promise.all([supabase.rpc("admin_open_reports"), supabase.rpc("admin_suspensions")])
+    if (reports.error) throw reports.error
+    if (suspensions.error) throw suspensions.error
+    return { reports: reports.data, suspensions: suspensions.data }
+  },
+})
+
 /** 운영자: 열린 신고(대상별) + 정지 중인 사용자. 창을 열었을 때만 */
 export function useReportQueue(enabled: boolean) {
-  return useQuery({
-    queryKey: ["admin-reports"],
-    queryFn: async () => {
-      const [reports, suspensions] = await Promise.all([supabase.rpc("admin_open_reports"), supabase.rpc("admin_suspensions")])
-      if (reports.error) throw reports.error
-      if (suspensions.error) throw suspensions.error
-      return { reports: reports.data, suspensions: suspensions.data }
-    },
-    enabled,
+  return useQuery({ ...reportQueue, enabled })
+}
+
+/** 운영자: 열린 신고 수(대상별, 배지). 신고 알림이 없어서(웹훅 안 씀) 화면을 보는 동안 5분마다·창으로 돌아올 때 다시 읽음 */
+export function useOpenReportCount() {
+  const admin = useAuth((s) => isAdmin(s.user))
+  const { data } = useQuery({
+    ...reportQueue,
+    enabled: admin,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    select: (d) => d.reports.length,
   })
+  return admin ? (data ?? 0) : 0
 }
 
 export function useModerationActions() {

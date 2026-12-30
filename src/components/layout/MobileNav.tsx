@@ -3,6 +3,9 @@ import { useShallow } from "zustand/react/shallow"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { motion } from "framer-motion"
 import { useT } from "@/store/useLocale"
+import { useAuth } from "@/store/useAuth"
+import { isAdmin } from "@/hooks/useModeration"
+import OpenReportBadge from "@/components/dashboard/OpenReportBadge"
 
 type View = 'globe' | 'community' | 'chat' | 'settings'
 
@@ -12,6 +15,7 @@ export default function MobileNav() {
     useShallow((s) => ({ isSidebarOpen: s.isSidebarOpen, isChatOpen: s.isChatOpen, isSettingsOpen: s.isSettingsOpen, setActiveView: s.setActiveView })),
   )
   const totalUnread = useStore((s) => selectUnreadCounts(s).total)
+  const admin = useAuth((s) => isAdmin(s.user))
   
   // 현재 어떤 뷰가 활성화되어 있는지 판단
   let activeView: View = 'globe'
@@ -50,6 +54,7 @@ export default function MobileNav() {
                   {item.badge > 99 ? '99+' : item.badge}
                 </span>
               ) : null}
+              {item.id === 'settings' && admin && <OpenReportBadge className="absolute -top-1 -right-1" />}
             </div>
             <span className="text-xs font-bold uppercase tracking-tighter">
               {item.label}

@@ -22,6 +22,7 @@ import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "@/store/useLoc
 import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
 import SuspensionNotice from "./SuspensionNotice"
 import ReportQueueModal from "./ReportQueueModal"
+import OpenReportBadge from "./OpenReportBadge"
 import { isAdmin } from "@/hooks/useModeration"
 
 export default function SettingsSidebar() {
@@ -241,6 +242,7 @@ export default function SettingsSidebar() {
                       >
                         <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                         {t.settings.reportQueue}
+                        <OpenReportBadge />
                       </button>
                     )}
                     {isReportsOpen && <ReportQueueModal onClose={() => setIsReportsOpen(false)} />}
