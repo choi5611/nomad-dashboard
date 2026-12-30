@@ -73,6 +73,13 @@ export function placeName(lang: string): ExpressionSpecification {
   return ['coalesce', ...keys.map((k): ExpressionSpecification => ['get', k]), ['get', 'name:latin'], ['get', 'name']]
 }
 
+/** 지명 층의 글자. 누르면 커뮤니티가 열리는 도시·마을은 이름 앞에 앱 색 점을 붙여, 안 눌리는 나라·도·바다 이름과 구분한다
+ *  (점이 글자의 일부라 이름이 겹쳐 숨으면 점도 같이 숨음 — 점만 흩어져 난잡해지지 않게) */
+export function labelField(layerId: string, lang: string): ExpressionSpecification {
+  if (!CLICKABLE_PLACE_LAYER.test(layerId)) return placeName(lang)
+  return ['format', '● ', { 'text-color': '#22d3ee', 'font-scale': 0.8 }, placeName(lang), {}]
+}
+
 /** 앱 핀이 있는 도시는 지도 쪽 이름을 숨긴다 (안 그러면 '런던 런던'처럼 두 번 나옴). names: 우리 도시의 모든 언어 이름 */
 export function withoutOurCities(filter: FilterSpecification | undefined, names: string[]): FilterSpecification {
   const list: ExpressionSpecification = ['literal', names]
@@ -94,7 +101,15 @@ export function buildStyle(base: StyleSpecification, lang: string): StyleSpecifi
         layer = { ...layer, paint: { ...layer.paint, 'fill-opacity': 0.35 } } as LayerSpecification // 고도 색이 비치게
       }
       if (layer.type === 'symbol' && LABEL_LAYER.test(layer.id) && layer.layout?.['text-field']) {
-        layer = { ...layer, layout: { ...layer.layout, 'text-field': placeName(lang) } }
+        layer = { ...layer, layout: { ...layer.layout, 'text-field': labelField(layer.id, lang) } }
+        if (CLICKABLE_PLACE_LAYER.test(layer.id)) {
+          const { 'icon-image': _icon, ...layout } = layer.layout ?? {} // 원래 스타일의 흐린 점 대신 이름 앞의 점
+          layer = {
+            ...layer,
+            layout: { ...layout, 'text-anchor': 'left', 'text-offset': [-0.4, 0] }, // 점이 도시 자리에 오게
+            paint: { ...layer.paint, 'text-color': '#e2e8f0', 'text-halo-color': 'rgba(2,6,23,0.85)', 'text-halo-width': 1.4 },
+          }
+        }
       }
       return layer
     })

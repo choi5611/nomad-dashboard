@@ -9,7 +9,7 @@ import NearbyCities from './NearbyCities'
 import { angularDistance, hiddenByOverlap } from './visibility'
 import {
   BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, STRAY_CLICK_MS,
-  buildStyle, fitZoom, placeName, withoutOurCities,
+  buildStyle, fitZoom, labelField, withoutOurCities,
 } from './mapStyle'
 import { useStore, type City } from '@/store/useStore'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -160,8 +160,8 @@ export default function WorldMap() {
   useEffect(() => {
     if (!map || !styleReady) return
     const ourNames = cities.flatMap((c) => [c.name, ...Object.values(c.names ?? {})])
-    const label = placeName(primaryNameLang())
-    for (const id of styleLayers.current.labels) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', label)
+    const lang = primaryNameLang()
+    for (const id of styleLayers.current.labels) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', labelField(id, lang))
     for (const [id, filter] of styleLayers.current.places) if (map.getLayer(id)) map.setFilter(id, withoutOurCities(filter, ourNames))
   }, [map, styleReady, cities, nameLocale])
 

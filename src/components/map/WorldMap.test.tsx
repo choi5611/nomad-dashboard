@@ -7,7 +7,7 @@ import { useLocale, getT } from '@/store/useLocale'
 import { findPlace } from '@/hooks/useGeocoding'
 import WorldMap from './WorldMap'
 import { angularDistance } from './visibility'
-import { FALLBACK_STYLE, OPEN_METEO_ATTRIBUTION, fitZoom, placeName, withoutOurCities } from './mapStyle'
+import { FALLBACK_STYLE, OPEN_METEO_ATTRIBUTION, fitZoom, labelField, placeName, withoutOurCities } from './mapStyle'
 
 // MapLibre 대신: 지도가 받은 값과 부른 메서드를 기록하고, 이벤트는 테스트가 직접 일으킴 (jsdom에는 WebGL이 없음)
 type Handler = (e?: unknown) => void
@@ -676,7 +676,7 @@ describe('WorldMap 지도 지명 언어와 겹치는 이름', () => {
     const { map } = await setup({ styleLoaded: false })
     expect(map.setLayoutProperty).not.toHaveBeenCalled() // 스타일을 읽기 전에는 층이 없음
     await act(async () => map.fire('style.load'))
-    expect(map.setLayoutProperty).toHaveBeenCalledWith('place_city', 'text-field', placeName('en'))
+    expect(map.setLayoutProperty).toHaveBeenCalledWith('place_city', 'text-field', labelField('place_city', 'en'))
     expect(map.setLayoutProperty).toHaveBeenCalledWith('water_name', 'text-field', placeName('en'))
     expect(map.setLayoutProperty).not.toHaveBeenCalledWith('highway_name_motorway', expect.anything(), expect.anything())
     expect(map.setFilter).toHaveBeenCalledWith('place_city', withoutOurCities(placeFilter as never, names()))

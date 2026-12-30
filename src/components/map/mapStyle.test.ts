@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import type { FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl'
-import { FALLBACK_STYLE, buildStyle, fitZoom, placeName, withoutOurCities } from './mapStyle'
+import { FALLBACK_STYLE, buildStyle, fitZoom, labelField, placeName, withoutOurCities } from './mapStyle'
 import { hiddenByOverlap } from './visibility'
 
 // OpenFreeMap dark 스타일의 줄인 모양 (2026-12-28 tiles.openfreemap.org/styles/dark 의 층 이름·종류 그대로)
@@ -43,9 +43,32 @@ describe('buildStyle', () => {
 
   it('지명 층만 고른 언어로, 도로 번호 같은 다른 글자는 그대로', () => {
     const s = buildStyle(base(), 'ko')
-    expect(layer(s, 'place_city').layout?.['text-field']).toEqual(placeName('ko'))
+    expect(layer(s, 'place_city').layout?.['text-field']).toEqual(labelField('place_city', 'ko'))
     expect(layer(s, 'water_name').layout?.['text-field']).toEqual(placeName('ko'))
     expect(layer(s, 'highway_name_motorway').layout?.['text-field']).toBe('{ref}')
+  })
+
+  it('누르면 열리는 도시·마을만 점 + 밝은 글자, 원래 흐린 점은 뺌. 나라·도·바다 이름은 원래 칠 그대로 (안 눌리는데 눌릴 것처럼 보이지 않게)', () => {
+    const b = base()
+    const place = (id: string): LayerSpecification => ({
+      id, type: 'symbol', source: 'openmaptiles', 'source-layer': 'place',
+      layout: { 'text-field': '{name}', 'icon-image': 'circle-11', 'text-anchor': 'center' }, paint: { 'text-color': '#656565' },
+    })
+    const clickable = ['place_city_large', 'place_town', 'place_village']
+    const plain = ['place_country_major', 'place_state', 'place_suburb', 'place_other']
+    b.layers.push(...[...clickable, ...plain].map(place))
+    const s = buildStyle(b, 'ko')
+    for (const id of clickable) {
+      expect(layer(s, id).layout?.['text-field']).toEqual(['format', '● ', expect.objectContaining({ 'text-color': '#22d3ee' }), placeName('ko'), {}])
+      expect(layer(s, id).layout).not.toHaveProperty('icon-image')
+      expect(layer(s, id).layout?.['text-anchor']).toBe('left') // 점이 도시 자리에
+      expect(layer(s, id).paint?.['text-color']).toBe('#e2e8f0')
+    }
+    for (const id of plain) {
+      expect(layer(s, id).layout).toEqual({ 'text-field': placeName('ko'), 'icon-image': 'circle-11', 'text-anchor': 'center' })
+      expect(layer(s, id).paint).toEqual({ 'text-color': '#656565' })
+    }
+    expect(validateStyleMin({ ...s, sprite: 'https://tiles.openfreemap.org/sprites/ofm_f384/ofm' })).toEqual([])
   })
 
   it('받은 스타일 객체는 바꾸지 않는다 (언어를 바꿔 다시 만들 때 원본이 필요)', () => {
