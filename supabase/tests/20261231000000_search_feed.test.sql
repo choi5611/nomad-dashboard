@@ -64,10 +64,10 @@ select tests.ok(pg_temp.found('secret') = '{}', 'QA 글 없음, QA 글과 비슷
 select tests.logout();
 select pg_temp.reset();
 
--- 5. 맞는 정도가 같으면 추천 점수: 친구 > 남, 새 글 > 오래된 글. 친구 새 글도 +1000 고정은 아님
-select pg_temp.post('a1', 'sushi 1', 10); select pg_temp.post('fr', 'sushi 2', 10); select pg_temp.post('a2', 'sushi 3', 500); select pg_temp.post('a3', '#sushi', 5000);
+-- 5. 맞는 정도가 같으면 인기·시간: 새 글 > 오래된 글. 친구 글이라고 올라가지 않음
+select pg_temp.post('a1', 'sushi 1', 10); select pg_temp.post('fr', 'sushi 2', 11); select pg_temp.post('a2', 'sushi 3', 500); select pg_temp.post('a3', '#sushi', 5000);
 select tests.login(tests.id('me'));
-select tests.ok(pg_temp.found('sushi') = array['#sushi', 'sushi 2', 'sushi 1', 'sushi 3'], '친구·새 글이 위, 맞는 정도는 못 넘음');
+select tests.ok(pg_temp.found('sushi') = array['#sushi', 'sushi 1', 'sushi 2', 'sushi 3'], '새 글이 위(친구 글이어도 그대로), 맞는 정도는 못 넘음');
 select tests.ok((select bool_and(score < 13) from public.get_feed(p_as_of => '2027-01-01Z', p_query => 'sushi')), '검색 점수에는 친구 고정 없음');
 -- 검색어가 없으면 전과 같은 추천 피드
 select tests.ok((select count(*) = 4 and bool_and(similar_post is false) and max(score) > 1000 from public.get_feed(p_as_of => '2027-01-01Z')), '검색어 없음: 모든 글, 친구 새 글 고정 그대로');
