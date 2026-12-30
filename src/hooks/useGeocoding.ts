@@ -91,6 +91,21 @@ export async function findPlace(name: string, lat: number, lng: number): Promise
   return toCity({ ...city, name, admin1: city.name, latitude: lat, longitude: lng })
 }
 
+/** 도시의 그 언어 이름 (지도 이름표가 아니라 검색 등으로 연 도시). 없으면 undefined, 연결 실패는 throw */
+export async function localName(city: City, lang: string): Promise<string | undefined> {
+  const name = city.name.replace(/ \(.*$/, "") // "이름 (행정구역, 국가)"에서 이름만
+  const res = await fetch(`${API}/search?name=${encodeURIComponent(name)}&count=10&language=${lang.split("-")[0]}&format=json`)
+  if (!res.ok) throw new Error(`geocoding ${res.status}`)
+  const data = await res.json()
+  const found: GeoResult[] = Array.isArray(data?.results) ? data.results : []
+  const same = found.find((r) => isPlace(r) && Math.abs(Number(r.latitude) - city.lat) < 0.15 && Math.abs(Number(r.longitude) - city.lng) < 0.15)
+  const local = text(same?.name)
+  // 그 언어 이름이 없으면 로마자가 옴(파주 → P’aju): 로마자를 안 쓰는 언어면 버림
+  const latin = (s: string) => /^\p{Script=Latin}/u.test(s)
+  const usesLatin = latin(new Intl.DisplayNames([lang], { type: "language" }).of(lang) ?? "")
+  return local && (usesLatin || !latin(local)) ? local : undefined
+}
+
 export function useGeocoding() {
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<City[]>([])

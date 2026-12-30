@@ -22,6 +22,15 @@ export function textRecord(v: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
 }
 
+/** 바탕 지도 지명 자료(name:ko, name:ja …)에 든 여러 언어 이름 → names 모양 */
+export function tileNames(props: Record<string, unknown>): Record<string, string> {
+  const names = textRecord(Object.fromEntries(Object.entries(props).flatMap(([k, v]) => {
+    const lang = /^name:([a-z]{2,3}(?:-Han[st])?)$/.exec(k)?.[1]
+    return lang ? [[lang, v]] : []
+  })))
+  return names.zh ? { 'zh-Hans': names.zh, ...names } : names
+}
+
 /** 지도 바탕 지명에 쓸 언어 열쇠(ko, en, zh-Hans …): 도시 이름표(cityLabel)가 먼저 보는 언어와 같게 */
 export const primaryNameLang = (): string => nameKey(userLangs()[0] || 'en')
 

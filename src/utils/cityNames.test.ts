@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { useLocale } from '@/store/useLocale'
-import { cityLabel, cityMatches, primaryNameLang, textRecord } from './cityNames'
+import { cityLabel, cityMatches, primaryNameLang, textRecord, tileNames } from './cityNames'
 
 const TOKYO = {
   name: 'Tokyo', countryCode: 'JP',
@@ -107,5 +107,14 @@ describe('도시 이름 언어 순서 (D-56: 고른 화면 언어 먼저)', () =
     await useLocale.getState().setLocale('en', false)
     expect(cityLabel(tokyo)).toBe('東京')
     expect(primaryNameLang()).toBe('ja')
+  })
+})
+
+describe('tileNames (지도 이름표의 여러 언어 이름)', () => {
+  it('name:언어 칸만 옮기고, 중국어는 간체·번체 열쇠로', () => {
+    expect(tileNames({ class: 'city', rank: 7, name: '성남시', name_en: 'Seongnam', 'name:ko': '성남시', 'name:ja': '城南市', 'name:latin': 'Seongnam', 'name:nonlatin': '성남시', 'name:zh-Hant': '城南市', 'name:zh': '城南', 'name:fr': '', 'name:de': 3 }))
+      .toEqual({ ko: '성남시', ja: '城南市', 'zh-Hant': '城南市', zh: '城南', 'zh-Hans': '城南' })
+    expect(tileNames({ 'name:zh': '首爾', 'name:zh-Hans': '首尔' })['zh-Hans']).toBe('首尔')
+    expect(tileNames({ name: '성남시' })).toEqual({})
   })
 })

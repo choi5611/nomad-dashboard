@@ -18,6 +18,7 @@ import { useInitialLocation } from "@/hooks/useInitialLocation"
 import { useSharedPostLink } from "@/hooks/useSharedPostLink"
 import { useRealtimeSync } from "@/hooks/useRealtimeSync"
 import { useCityDocumentTitle } from "@/hooks/useCityDocumentTitle"
+import { useCityLocalName } from "@/hooks/useCityLocalName"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { useApplyProfileLocale } from "@/hooks/useLocaleSetting"
 import { getT, useT } from "@/store/useLocale"
@@ -83,6 +84,7 @@ function App() {
 
   // 고른 도시를 탭 제목에
   useCityDocumentTitle()
+  useCityLocalName()
 
   // 4. 세션 관리
   useEffect(() => {

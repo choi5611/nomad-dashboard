@@ -566,13 +566,14 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
 
   it('누른 곳 주변 8px의 도시 이름을 (마을 층은 안 찾음) 영어 이름과 좌표로 찾아 그 도시를 연다 (처음 보는 도시는 탐사 도시로)', async () => {
     const { map } = await setup()
-    map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gyeongju', name_en: 'Gyeongju-si', name: '경주시' })])
+    map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gyeongju', name_en: 'Gyeongju-si', name: '경주시', 'name:ko': '경주시', 'name:ja': '慶州市' })])
     vi.mocked(findPlace).mockResolvedValue(GYEONGJU)
     await click(map)
     expect(map.queryRenderedFeatures).toHaveBeenCalledWith([[92, 42], [108, 58]], { layers: ['place_city', 'place_town'] })
     expect(findPlace).toHaveBeenCalledWith('Gyeongju', 35.84, 129.21)
     expect(useStore.getState().selectedCity?.name).toBe('Gyeongju')
     expect(useStore.getState().discoveredCity?.name).toBe('Gyeongju')
+    expect(useStore.getState().selectedCity?.names).toMatchObject({ ko: '경주시', ja: '慶州市' }) // 제목이 화면 언어로
     expect(useStore.getState().isSidebarOpen).toBe(true)
   })
 

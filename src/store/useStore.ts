@@ -73,6 +73,7 @@ interface AppState {
   setDiscoveredCity: (city: City | null) => void
   // 검색·지도에서 새로 찾은 장소: 약 15km 안에 등록된 도시가 있으면 그 도시를, 없으면 탐사 도시로 고른다
   selectFoundCity: (city: City) => void
+  nameCity: (name: string, names: Record<string, string>) => void // 화면에 보일 언어별 이름을 더함 (저장하지 않음)
   // daily_limit: 24시간에 3곳까지(서버 guard_city_discovery, 20261101090005_xp_farming_guards.sql). 다시 시도해도 안 되므로 따로 알림
   registerCity: (city: City) => Promise<'ok' | 'daily_limit' | 'failed'>
   // 참여 중인 채팅방 정보
@@ -316,7 +317,8 @@ export const useStore = create<AppState>((set, get) => ({
       countryCode: c.country_code,
       currencyCode: c.currency_code,
       priority: c.priority,
-      names: textRecord(c.names),
+      // 방금 등록한 도시는 DB에 이름이 없어(사용자는 못 넣음) 보고 있던 이름을 이어 씀
+      names: { ...(get().selectedCity?.name === c.display_name ? get().selectedCity?.names : {}), ...textRecord(c.names) },
       aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : [],
       id: c.id,
       discovererId: c.discoverer_id,
@@ -330,6 +332,10 @@ export const useStore = create<AppState>((set, get) => ({
   },
   discoveredCity: null,
   setDiscoveredCity: (city) => set({ discoveredCity: city }),
+  nameCity: (name, names) => {
+    const add = <T extends City | null>(c: T): T => (c?.name === name ? { ...c, names: { ...c.names, ...names } } : c)
+    set((s) => ({ cities: s.cities.map(add), selectedCity: add(s.selectedCity), discoveredCity: add(s.discoveredCity) }))
+  },
   selectFoundCity: (city) => {
     const existing = get().cities.find((db) => Math.abs(db.lat - city.lat) < 0.15 && Math.abs(db.lng - city.lng) < 0.15)
     set({ discoveredCity: existing ? null : city })

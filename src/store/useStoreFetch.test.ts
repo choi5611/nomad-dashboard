@@ -78,6 +78,14 @@ describe('fetchCities 고른 도시 새로 고침', () => {
     await useStore.getState().fetchCities()
     expect(useStore.getState().selectedCity).toBe(first)
   })
+  it('방금 등록한 도시(DB에 이름 없음)는 보고 있던 이름을 이어 쓰고, DB에 있는 이름이 먼저', async () => {
+    const spot = { name: 'Seoul', lat: 1, lng: 2, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW', names: { ko: '서울특별시', ja: 'ソウル' } }
+    useStore.setState({ selectedCity: spot })
+    h.tables.cities = { data: [{ ...row, names: { ko: '서울' } }, { ...row, display_name: 'Other', names: {} }], error: null }
+    await useStore.getState().fetchCities()
+    expect(useStore.getState().selectedCity?.names).toEqual({ ko: '서울', ja: 'ソウル' })
+    expect(useStore.getState().cities[1].names).toEqual({})
+  })
   it('목록에 없는 도시(탐사로 고른 곳)는 그대로', async () => {
     const spot = { name: 'Somewhere (X)', lat: 5, lng: 5, timezone: 'UTC', countryCode: 'KR', currencyCode: 'KRW', priority: 3 }
     useStore.setState({ selectedCity: spot })

@@ -16,7 +16,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useVisitedSpots } from '@/hooks/useVisitedSpots'
 import { useCityActivity } from '@/hooks/useCityActivity'
 import { findPlace } from '@/hooks/useGeocoding'
-import { cityLabel, primaryNameLang } from '@/utils/cityNames'
+import { cityLabel, primaryNameLang, tileNames } from '@/utils/cityNames'
 import { getT, useNameLocale } from '@/store/useLocale'
 
 // 지도 작업자(worker) 파일: MapLibre는 자기 위치에서 이름을 조립해 찾으므로 Vite가 빌드에 넣지 않는다 → 주소를 직접 알려 줌
@@ -272,7 +272,7 @@ export default function WorldMap() {
       try {
         const city = await findPlace(name, lat, lng)
         if (id !== latest) return // 빨리 두 번 누르면 마지막 것만
-        if (city) useStore.getState().selectFoundCity(city)
+        if (city) useStore.getState().selectFoundCity({ ...city, names: tileNames(props) })
         else toast(getT().dashboard.placeNotFound(text(props[`name:${primaryNameLang()}`]) ?? name))
       } catch (error) {
         console.error('Place lookup failed:', error)
