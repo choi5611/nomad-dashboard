@@ -10,11 +10,11 @@ interface UseInfinitePostsProps {
   category: string
   cityId?: string
   hashtag?: string | null
-  searchQuery?: string
+  searchQuery?: string // recommended일 때만
   authorId?: string
   likedByUserId?: string
   excludeTestAccounts?: boolean // QA 계정 글 빼기 (모든 도시 피드, todo2 D-42)
-  recommended?: boolean // 최신순 대신 추천순(DB 함수 get_feed: 친구·내 반응·인기·시간, QA 글 뺌). 카테고리만 같이 씀
+  recommended?: boolean // 최신순 대신 추천순(DB 함수 get_feed: 친구·내 반응·인기·시간, QA 글 뺌). 카테고리·검색어(맞는 글 → 비슷한 글)만 같이 씀
   viewCity?: string // 추천순에서 지금 보고 있는 도시 (그 도시·같은 나라 글에 가산점)
 }
 
@@ -29,7 +29,7 @@ type FeedCursor = { asOf: string; score: number; id: string }
 
 // 뷰의 데이터를 PostCard가 기대하는 구조로 변환 (likes_count, comments_count는 뷰에서 이미 숫자로 제공됨)
 // liked_by_me: 지금 로그인한 사람이 좋아요했는지, liked_at: '좋아요한 글' 목록의 커서
-const toPost = (row: PostRow & { score?: number; as_of?: string }, likedIds: Set<string>, likedAt?: string) => ({
+const toPost = (row: PostRow & { score?: number; as_of?: string; similar_post?: boolean }, likedIds: Set<string>, likedAt?: string) => ({
   ...row,
   liked_by_me: likedIds.has(row.id),
   liked_at: likedAt,
@@ -109,12 +109,13 @@ export function useInfinitePosts({
       if (recommended) {
         const cursor = typeof pageParam === "object" ? pageParam : null
         const { data, error } = await supabase.rpc("get_feed", {
-          p_city: viewCity,
+          p_city: searchQuery ? undefined : viewCity, // 검색 순서는 보는 도시와 상관없음
           p_category: category === "all" ? undefined : category,
           p_as_of: cursor?.asOf,
           p_after_score: cursor?.score,
           p_after_id: cursor?.id,
           p_limit: POSTS_PER_PAGE,
+          p_query: searchQuery ? sanitizeSearchQuery(searchQuery) : undefined,
         })
         if (error) throw error
         const rows = data ?? []
@@ -170,17 +171,6 @@ export function useInfinitePosts({
 
       if (authorId) {
         query = query.eq("author_id", authorId)
-      }
-
-      if (searchQuery) {
-        const sanitizedQuery = sanitizeSearchQuery(searchQuery)
-        const terms = sanitizedQuery.trim().split(/\s+/)
-        terms.forEach(term => {
-          if (term) {
-            // 게시글 본문 + 모든 댓글 + 작성자명이 합쳐진 'search_blob'에서 검색! (%, _ 는 글자 그대로 찾음)
-            query = query.ilike("search_blob", `%${escapeLikePattern(term)}%`)
-          }
-        })
       }
 
       const { data, error } = await query.returns<PostRow[]>()

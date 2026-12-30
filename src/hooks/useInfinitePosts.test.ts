@@ -155,14 +155,12 @@ describe('useInfinitePosts 좋아요한 글 (PERF-07)', () => {
 })
 
 describe('useInfinitePosts 검색 (PERF-08)', () => {
-  it('막혀야 함: 검색어·해시태그의 %, _ 는 와일드카드가 아니라 글자 그대로 찾는다', async () => {
-    const { result } = setup({ category: 'all', cityId: 'seoul', hashtag: 'tag_1', searchQuery: '100% a_b' })
+  it('막혀야 함: 해시태그의 %, _ 는 와일드카드가 아니라 글자 그대로 찾는다', async () => {
+    const { result } = setup({ category: 'all', cityId: 'seoul', hashtag: 'tag_1' })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
     expect(ops('searchable_posts', 'ilike')).toEqual([
       ['ilike', 'search_blob', '%#tag\\_1%'],
-      ['ilike', 'search_blob', '%100\\%%'],
-      ['ilike', 'search_blob', '%a\\_b%'],
     ])
   })
 })
@@ -215,6 +213,16 @@ describe('useInfinitePosts 추천순 (D-42 추천)', () => {
     expect(result.current.data!.pages[0]).toHaveLength(9)
     await act(() => result.current.fetchNextPage())
     expect(h.rpcArgs[1]).toMatchObject({ p_after_score: 91, p_after_id: 'r9' })
+  })
+
+  it('검색어는 앞뒤 공백을 떼고 100자까지 넘기고, 다음 페이지에도 같이', async () => {
+    h.rpcRows = ranked(10).map((r, i) => ({ ...r, similar_post: i > 4 }))
+    const { result } = setup({ category: 'all', recommended: true, viewCity: 'Tokyo', searchQuery: ` 라멘 ${'x'.repeat(200)}` })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    await act(() => result.current.fetchNextPage())
+    expect(h.rpcArgs.map((a) => a.p_city)).toEqual([undefined, undefined]) // 보는 도시는 검색에 보내지 않음
+    expect(h.rpcArgs.map((a) => a.p_query)).toEqual(Array(2).fill(`라멘 ${'x'.repeat(97)}`))
+    expect(result.current.data!.pages[0].filter((p) => p.similar_post)).toHaveLength(5)
   })
 
   it('막혀야 함: get_feed가 실패하면 빈 피드가 아니라 오류', async () => {

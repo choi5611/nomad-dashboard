@@ -92,4 +92,16 @@ describe('UserSearchList', () => {
     await user.keyboard(' ')
     expect(await screen.findByTestId('profile')).toHaveTextContent('u1')
   })
+
+  it('처음엔 세 명만, "모두 보기"를 누르면 나머지도. 없거나 찾는 중이면 자리를 차지하지 않음', () => {
+    h.search.data = [1, 2, 3, 4, 5].map((n) => ({ id: `u${n}`, username: `킴${n}`, avatar_url: null, xp: 0 }))
+    const { container, rerender } = render(<UserSearchList searchQuery="킴" />)
+    expect(screen.getAllByText(/^킴/).map((el) => el.textContent)).toEqual(['킴1', '킴2', '킴3'])
+    fireEvent.click(screen.getByRole('button', { name: '5명 모두 보기' }))
+    expect(screen.getAllByText(/^킴/)).toHaveLength(5)
+    expect(screen.queryByRole('button', { name: /모두 보기/ })).toBeNull()
+    h.search = { ...h.search, data: [] }
+    rerender(<UserSearchList searchQuery="없음" />)
+    expect(container).toBeEmptyDOMElement()
+  })
 })

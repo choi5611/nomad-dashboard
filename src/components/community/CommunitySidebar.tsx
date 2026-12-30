@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import PostCard from "./PostCard"
 import WritePostForm from "./WritePostForm"
 import UserSearchList from "./UserSearchList"
+import { useUserSearch } from "@/hooks/useUserSearch"
 import { useQueryClient } from "@tanstack/react-query"
 import PullToRefresh from "./PullToRefresh"
 import ErrorState from "../common/ErrorState"
@@ -17,25 +18,21 @@ import { postCategory } from "@/constants/categories"
 import { cityLabel } from "@/utils/cityNames"
 import { getT, useNameLocale, useT } from "@/store/useLocale"
 
-// 해시태그 값이라 번역하지 않는다 (누르면 이 글자로 글을 거름)
 export default function CommunitySidebar() {
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
   const t = useT()
-  const tabs = [
-    { id: "all", label: t.feed.tabAll },
-    { id: "experience", label: t.feed.category.experience },
-    { id: "restaurant", label: t.feed.category.restaurant },
-    { id: "cafe", label: t.feed.category.cafe },
-    { id: "tip", label: t.feed.category.tip },
-    { id: "users", label: t.feed.tabUsers },
-  ]
   const selectedCity = useStore((state) => state.selectedCity)
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const closeSidebar = useStore((state) => state.closeSidebar)
-  const [activeTab, setActiveTab] = useState("all")
   const [isWriting, setIsWriting] = useState(false)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  // 검색 화면: 검색창에 들어오면 켜지고(글자를 치기 전엔 추천 게시물) X·Esc나 도시·범위·태그를 고르면 꺼짐
+  const [isSearching, setIsSearching] = useState(false)
+  const closeSearch = useCallback(() => {
+    setIsSearching(false)
+    setSearchQuery("")
+  }, [])
   const isChatOpen = useStore((state) => state.isChatOpen)
   const toggleChat = useStore((state) => state.toggleChat)
   const isMobile = useMediaQuery("(max-width: 767px)")
@@ -46,6 +43,7 @@ export default function CommunitySidebar() {
   
   // Search Debounce (300ms)
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
+  const query = searchQuery.trim() ? debouncedSearchQuery.trim() : "" // 지우면 기다리지 않고 바로
 
   const cityId = selectedCity?.name?.toLowerCase()
   // 모든 도시: 도시 구분 없이 최신순 (글이 없는 도시도 빈 화면이 안 되게, todo2 D-42). 다른 도시를 고르면 그 도시로 돌아감
@@ -54,8 +52,15 @@ export default function CommunitySidebar() {
   if (cityId !== prevCityId) {
     setPrevCityId(cityId)
     setAllCities(false)
+    closeSearch()
   }
-  const showAll = allCities || !cityId
+  // 글자를 칠 때마다 카드(memo)를 다시 그리지 않게 같은 함수로
+  const onTagClick = useCallback((tag: string) => {
+    if (isSearching) setAllCities(true) // 검색 결과는 모든 도시 글이라, 한 도시로 거르면 누른 글이 사라짐
+    closeSearch()
+    setSelectedTag(tag)
+  }, [isSearching, closeSearch])
+  const showAll = allCities || !cityId || isSearching // 검색은 도시 구분 없이
   const { 
     data, 
     fetchNextPage, 
@@ -65,15 +70,16 @@ export default function CommunitySidebar() {
     status,
     refetch
   } = useInfinitePosts({ 
-    category: activeTab, 
+    category: "all", 
     cityId: showAll ? undefined : cityId,
     excludeTestAccounts: showAll,
-    // 모든 도시는 추천순(검색·태그는 최신순 그대로). 한 도시 피드는 글이 적어 최신순
-    recommended: showAll && !selectedTag && !debouncedSearchQuery,
+    // 모든 도시·검색은 추천순(태그는 최신순 그대로). 한 도시 피드는 글이 적어 최신순
+    recommended: showAll && !selectedTag,
     viewCity: cityId,
     hashtag: selectedTag,
-    searchQuery: debouncedSearchQuery
+    searchQuery: query
   })
+  const { data: people } = useUserSearch(query)
 
   const navigationTarget = useStore((state) => state.navigationTarget)
   const [prevNavTarget, setPrevNavTarget] = useState(navigationTarget)
@@ -91,9 +97,8 @@ export default function CommunitySidebar() {
     setPrevNavTarget(navigationTarget)
     if (navigationTarget) {
       setAllCities(false)
-      setActiveTab("all")
       setSelectedTag(null)
-      setSearchQuery("")
+      closeSearch()
       setTargetId(navigationTarget.postId)
     }
   }
@@ -107,7 +112,7 @@ export default function CommunitySidebar() {
   const posts = data?.pages.flatMap((page) => page) || []
 
   // 알림으로 간 글이 불러온 목록(최신 10개씩)에 없으면 id로 가져와 목록 위에 붙인다
-  const isPlainFeed = activeTab === "all" && !selectedTag && !debouncedSearchQuery
+  const isPlainFeed = !selectedTag && !isSearching
   const { data: targetPost, isError: isTargetError } = usePostById(
     targetId,
     isPlainFeed && status === "success" && !posts.some((p) => p.id === targetId)
@@ -120,14 +125,11 @@ export default function CommunitySidebar() {
     if (isTargetError) toast.error(getT().feed.postLoadFailed)
   }, [isTargetError])
 
-  // 검색·태그·카테고리로 걸렀는데 없으면 '첫 글을 써 달라' 대신 걸러서 없다고 알려 준다
-  const emptyMessage = debouncedSearchQuery
-    ? t.feed.emptySearch(debouncedSearchQuery)
-    : selectedTag
-      ? t.feed.emptyTag(selectedTag)
-      : activeTab !== "all"
-        ? t.feed.emptyCategory(tabs.find((tab) => tab.id === activeTab)?.label ?? "")
-        : null
+  // 검색·태그로 걸렀는데 없으면 '첫 글을 써 달라' 대신 걸러서 없다고 알려 준다
+  const emptyMessage = query ? t.feed.emptySearch(query) : selectedTag ? t.feed.emptyTag(selectedTag) : null
+  const matched = listPosts.filter((p) => !p.similar_post)
+  const similar = listPosts.filter((p) => p.similar_post)
+  const heading = (text: string) => <h3 className="text-sm font-semibold text-white/70">{text}</h3>
 
   const cities = useStore((state) => state.cities)
   const renderPost = (post: (typeof posts)[number]) => {
@@ -141,7 +143,7 @@ export default function CommunitySidebar() {
         post={post} 
         typeIcon={icon} 
         typeLabel={label} 
-        onTagClick={setSelectedTag}
+        onTagClick={onTagClick}
         cityName={showAll ? (city ? cityLabel(city) : post.city_id ?? undefined) : undefined}
       />
     )
@@ -167,12 +169,15 @@ export default function CommunitySidebar() {
               ].map(({ all, icon: Icon, label }) => (
                 <button
                   key={label}
-                  onClick={() => setAllCities(all)}
-                  aria-pressed={allCities === all}
+                  onClick={() => {
+                    setAllCities(all)
+                    closeSearch()
+                  }}
+                  aria-pressed={showAll === all}
                   title={label} // 긴 도시 이름은 잘려 보여서 마우스를 올리면 전체
                   // '모든 도시'는 줄지 않고(전에는 같이 줄어 글자가 오른쪽 단추 위로 넘침) 자리가 모자라면 도시 이름만 말줄임
                   className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-sm font-semibold transition-colors ${all ? "shrink-0" : "min-w-0"} ${
-                    allCities === all ? "bg-cyan-500/20 text-cyan-300" : "text-white/60 hover:bg-white/5 hover:text-white"
+                    showAll === all ? "bg-cyan-500/20 text-cyan-300" : "text-white/60 hover:bg-white/5 hover:text-white"
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -238,51 +243,30 @@ export default function CommunitySidebar() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => {
+              setIsSearching(true)
+              setSelectedTag(null)
+            }}
+            onChange={(e) => {
+              setIsSearching(true) // Esc로 닫은 뒤 다시 입력하면
+              setSearchQuery(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !e.nativeEvent.isComposing) closeSearch()
+            }}
             placeholder={t.feed.searchPlaceholder}
             className="w-full bg-black/20 border border-white/10 rounded-xl py-2 pl-10 pr-10 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 transition-all placeholder:text-white/50"
           />
-          {searchQuery && (
+          {isSearching && (
             <button
-              aria-label={t.feed.clearSearch}
-              onClick={() => setSearchQuery("")}
+              aria-label={t.feed.closeSearch}
+              onClick={closeSearch}
               className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-white/10 rounded-full transition-colors"
             >
               <X className="w-3 h-3 text-white/40" />
             </button>
           )}
         </div>
-        
-        {/* Popular Tags Suggestion */}
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {t.feed.popularTags.map(tag => (
-            <button
-              key={tag}
-              onClick={() => setSelectedTag(tag)}
-              className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/5 text-white/60 hover:text-cyan-400 hover:border-cyan-500/30 hover:bg-cyan-500/5 transition-all"
-            >
-              #{tag}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-white/10">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            // 피드 탭만 바꾼다 (예전엔 채팅창 탭까지 친구·도시로 바꿨음, UX-13)
-            onClick={() => setActiveTab(tab.id)}
-            aria-pressed={activeTab === tab.id}
-            className={`flex-1 py-3 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 transition-colors ${
-              activeTab === tab.id ? "text-cyan-400 border-b-2 border-cyan-400 bg-white/5" 
-              : "text-white/70 hover:text-white hover:bg-white/5"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
       </div>
 
       {/* Tag Badge */}
@@ -313,9 +297,8 @@ export default function CommunitySidebar() {
         disabled={!isMobile}
       >
         <div className="p-4 space-y-4">
-          {activeTab === "users" ? (
-            <UserSearchList searchQuery={debouncedSearchQuery} />
-          ) : status === 'pending' ? (
+          {query && <UserSearchList key={query} searchQuery={query} />}
+          {status === 'pending' ? (
             <div className="flex flex-col items-center justify-center h-40 text-white/50 gap-3">
               <Loader2 className="w-8 h-8 animate-spin" />
               <p className="text-sm">{t.feed.loadingPosts}</p>
@@ -323,7 +306,10 @@ export default function CommunitySidebar() {
           ) : posts.length > 0 ? (
             <>
               {pinnedPost && renderPost(pinnedPost)}
-              {listPosts.map(renderPost)}
+              {isSearching && matched.length > 0 && heading(query ? t.feed.matchedPosts : t.feed.recommendedPosts)}
+              {matched.map(renderPost)}
+              {similar.length > 0 && heading(t.feed.similarPosts)}
+              {similar.map(renderPost)}
               {isFetchNextPageError ? (
                 <ErrorState message={t.feed.morePostsFailed} onRetry={() => fetchNextPage()} />
               ) : (
@@ -336,7 +322,7 @@ export default function CommunitySidebar() {
           ) : status === 'error' ? (
             // 조회 실패를 '글 없음'으로 보이지 않게
             <ErrorState message={t.feed.postsLoadFailed} onRetry={() => refetch()} />
-          ) : (
+          ) : query && people?.length ? null : ( // 사람은 찾았으면 '결과 없음'을 보이지 않음
             <div className="flex flex-col items-center justify-center h-40 text-white/50 text-center px-6">
               <p className="text-sm">
                 {emptyMessage ?? <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>}

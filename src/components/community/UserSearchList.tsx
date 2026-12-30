@@ -1,5 +1,5 @@
 import { useUserSearch } from "@/hooks/useUserSearch"
-import { Loader2, Users, ChevronRight, Search } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useState } from "react"
 import UserProfileModal from "./UserProfileModal"
@@ -9,51 +9,28 @@ import ErrorState from "../common/ErrorState"
 import { useT } from "@/store/useLocale"
 import { getNomadRank } from "@/utils/rankUtils"
 
+const FIRST = 3 // 글이 바로 아래 보이게 처음엔 세 명만
+
 interface UserSearchListProps {
   searchQuery: string
 }
 
 export default function UserSearchList({ searchQuery }: UserSearchListProps) {
-  const { data: users, isLoading, isError, refetch } = useUserSearch(searchQuery)
+  const { data: users, isError, refetch } = useUserSearch(searchQuery)
   // 누르면 프로필만 연다 (보던 지구본·피드는 그대로). 그 사람 도시로 가기는 프로필 안 버튼 (D-12)
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false) // 검색어가 바뀌면 부모가 key로 새로 만듦
   const t = useT()
 
-  if (searchQuery.length < 2) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-white/50 text-center px-6">
-        <Search className="w-10 h-10 mb-4 opacity-20" />
-        <p className="text-sm whitespace-pre-line">{t.social.searchHint}</p>
-      </div>
-    )
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-white/50 gap-3">
-        <Loader2 className="w-8 h-8 animate-spin" />
-        <p className="text-sm">{t.social.searching}</p>
-      </div>
-    )
-  }
-
-  if (isError) {
-    return <ErrorState message={t.social.searchFailed} onRetry={() => refetch()} />
-  }
-
-  if (!users || users.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-white/50 text-center px-6">
-        <Users className="w-10 h-10 mb-4 opacity-20" />
-        <p className="text-sm">{t.social.noUsers}</p>
-      </div>
-    )
-  }
+  // 글과 한 화면에 나오므로 찾는 중이거나 없으면 자리를 차지하지 않음 (둘 다 없다는 안내는 CommunitySidebar)
+  if (isError) return <ErrorState message={t.social.searchFailed} onRetry={() => refetch()} />
+  if (!users || users.length === 0) return null
 
   return (
-    <div className="space-y-3">
+    <section className="space-y-3">
+      <h3 className="text-sm font-semibold text-white/70">{t.feed.people}</h3>
       <AnimatePresence mode="popLayout">
-        {users.map((user, index) => (
+        {(showAll ? users : users.slice(0, FIRST)).map((user, index) => (
           <motion.button
             type="button"
             key={user.id}
@@ -96,6 +73,15 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
           </motion.button>
         ))}
       </AnimatePresence>
+      {!showAll && users.length > FIRST && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="w-full rounded-xl py-2 text-sm font-medium text-cyan-400 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 transition-colors"
+        >
+          {t.feed.showAllPeople(users.length)}
+        </button>
+      )}
 
       {selectedUserId && (
         <UserProfileModal
@@ -104,6 +90,6 @@ export default function UserSearchList({ searchQuery }: UserSearchListProps) {
           onClose={() => setSelectedUserId(null)}
         />
       )}
-    </div>
+    </section>
   )
 }

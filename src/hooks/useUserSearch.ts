@@ -13,10 +13,14 @@ export function useUserSearch(query: string) {
         .from("listed_profiles")
         .select("id, username, avatar_url, country_code, xp")
         .ilike("username", `%${escapeLikePattern(sanitizeSearchQuery(query))}%`)
+        .order("xp", { ascending: false })
         .limit(20)
 
       if (error) throw error
-      return data || []
+      // 닉네임이 검색어로 시작하는 사람 먼저, 그 안은 XP 순 그대로 (sort는 같은 값의 순서를 지킴)
+      const q = query.toLowerCase()
+      const later = (u: { username: string | null }) => (u.username?.toLowerCase().startsWith(q) ? 0 : 1)
+      return (data || []).sort((a, b) => later(a) - later(b))
     },
     enabled: query.length >= 2,
   })

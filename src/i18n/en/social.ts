@@ -37,10 +37,7 @@ const social: Dict['social'] = {
   requestPending: 'Request sent',
   friendshipLoadFailed: "Couldn't load friend status · Retry",
 
-  searchHint: 'Type at least 2 characters\nto find other nomads.',
-  searching: 'Searching nomads…',
   searchFailed: "Couldn't search nomads.",
-  noUsers: 'No matching nomads.',
 
   profile: 'Profile',
   countrySince: (date: string) => `since ${date}`,

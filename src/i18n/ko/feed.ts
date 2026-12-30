@@ -8,8 +8,6 @@ export default {
     tip: '팁',
     other: '기타',
   },
-  tabAll: '전체',
-  tabUsers: '노마드',
 
   // 피드 머리·검색
   allCities: '모든 도시',
@@ -19,7 +17,12 @@ export default {
   refresh: '새로고침',
   liveChat: '실시간 채팅',
   searchPlaceholder: '글·사용자·태그 검색',
-  clearSearch: '검색어 지우기',
+  closeSearch: '검색 닫기',
+  recommendedPosts: '추천 게시물',
+  people: '사람',
+  showAllPeople: (count: number) => `${count}명 모두 보기`,
+  matchedPosts: '게시물',
+  similarPosts: '비슷한 게시물',
   tagFilter: '태그',
   clearFilter: '필터 초기화',
 
@@ -31,7 +34,6 @@ export default {
   emptyFeedHint: '첫 번째 소식을 들려주세요!',
   emptySearch: (query: string) => `'${query}' 검색 결과가 없어요.`,
   emptyTag: (tag: string) => `#${tag} 태그가 달린 글이 없어요.`,
-  emptyCategory: (category: string) => `아직 ${category} 글이 없어요.`,
   // 링크·알림으로 연 글 하나
   postLoadFailed: '글을 불러오지 못했어요',
   postUnavailable: '삭제되었거나 볼 수 없는 글이에요',
@@ -106,7 +108,4 @@ export default {
   outsideTop100: 'TOP 100 밖',
 
   blockedMessage: '차단한 사용자의 메시지',
-
-  // 누르면 그 해시태그로 거르는 인기 태그 (언어마다 사람들이 쓰는 태그가 달라서 따로)
-  popularTags: ['맛집', '디지털노마드', '카페', '태국', '한달살기', '작업공간'],
 }

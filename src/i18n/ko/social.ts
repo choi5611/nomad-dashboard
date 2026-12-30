@@ -38,10 +38,7 @@ export default {
   friendshipLoadFailed: '친구 상태를 불러오지 못했어요 · 다시 시도',
 
   // 사용자 검색 (UserSearchList)
-  searchHint: '두 글자 이상 입력해서\n다른 노마드를 찾아보세요.',
-  searching: '노마드를 찾는 중…',
   searchFailed: '노마드를 검색하지 못했어요.',
-  noUsers: '일치하는 노마드가 없어요.',
 
   // 프로필 창 (UserProfileModal·탭들)
   profile: '프로필',

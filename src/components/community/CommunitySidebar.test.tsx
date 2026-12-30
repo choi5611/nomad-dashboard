@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   tables: [] as string[],
   ilikes: [] as string[],
   rpcArgs: [] as Record<string, unknown>[],
+  similar: [] as Record<string, unknown>[],
+  people: [] as Record<string, unknown>[],
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -52,6 +54,7 @@ vi.mock('@/lib/supabase', () => ({
       }
       q.then = (resolve: (v: unknown) => void) => {
         h.tables.push(table)
+        if (table === 'listed_profiles') return resolve({ data: h.people, error: null })
         if (h.failFeed || (h.failNextPage && filters.lt)) return resolve({ data: null, error: { message: 'network' } })
         resolve({
           data: h.feed.filter(
@@ -70,7 +73,10 @@ vi.mock('@/lib/supabase', () => ({
       h.tables.push(`rpc:${fn}`)
       h.rpcArgs.push(args)
       if (h.failFeed) return { data: null, error: { message: 'network' } }
-      const rows = h.feed.filter((p) => !p.author_is_test && (!args.p_category || p.category === args.p_category))
+      // 검색이면 서버처럼 맞는 글 → 비슷한 글(h.similar)만
+      const q = args.p_query as string | undefined
+      const all = h.feed.filter((p) => !p.author_is_test && (!args.p_category || p.category === args.p_category))
+      const rows = q === undefined ? all : [...all.filter((p) => String(p.content).includes(q)), ...h.similar.map((p) => ({ ...p, similar_post: true }))]
       return { data: rows.map((p, i) => ({ ...p, score: 100 - i, as_of: '2026-12-29T00:00:00Z' })), error: null }
     }),
   },
@@ -108,6 +114,8 @@ const old = post('old', 'seoul', 1)
 
 const card = (id: string) => screen.getByText(`${id} 내용`).closest('.group') as HTMLElement
 const shownIds = () => screen.getAllByText(/ 내용$/).map((el) => el.textContent!.replace(' 내용', ''))
+const searchBox = () => screen.getByPlaceholderText('글·사용자·태그 검색')
+const type = (value: string) => fireEvent.change(searchBox(), { target: { value } })
 const navigate = (postId: string, commentId?: string) => act(() => useStore.getState().setNavigationTarget({ postId, commentId }))
 
 function renderSidebar() {
@@ -137,6 +145,8 @@ beforeEach(() => {
   h.tables = []
   h.ilikes = []
   h.rpcArgs = []
+  h.similar = []
+  h.people = []
   vi.mocked(toast.error).mockClear()
   useStore.setState({ selectedCity: city('Seoul'), navigationTarget: null })
   useAuth.setState({ user: null })
@@ -203,16 +213,16 @@ describe('CommunitySidebar 알림으로 간 글', () => {
     expect(shownIds().slice(0, 2)).toEqual(['old', 'new'])
   })
 
-  it('막혀야 함: 다른 도시로 옮기거나 탭으로 거르면 붙인 글은 빠진다', async () => {
+  it('막혀야 함: 다른 도시로 옮기거나 검색하면 붙인 글은 빠진다', async () => {
     await mount()
     navigate('old')
     await screen.findByText('old 내용')
 
-    fireEvent.click(screen.getByRole('button', { name: '맛집' }))
-    await screen.findByText('s0 내용') // 거른 목록이 다 불러와진 뒤
+    fireEvent.focus(searchBox())
+    await screen.findByText('b0 내용') // 추천 목록이 다 불러와진 뒤
     expect(screen.queryByText('old 내용')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: '전체' }))
+    fireEvent.click(screen.getByRole('button', { name: '검색 닫기' }))
     await screen.findByText('old 내용')
     act(() => useStore.getState().setSelectedCity(city('Busan')))
     await screen.findByText('b0 내용')
@@ -265,15 +275,15 @@ describe('CommunitySidebar 알림 이동은 한 번만 (N4)', () => {
     expect(card('s3')).not.toHaveClass('border-cyan-500')
   })
 
-  it('지운 뒤 그 글이 다시 그려져도(탭 전환·도시 왕복) 다시 스크롤·강조하지 않는다', async () => {
+  it('지운 뒤 그 글이 다시 그려져도(검색 열고 닫기·도시 왕복) 다시 스크롤·강조하지 않는다', async () => {
     await mount()
     navigate('s3')
     await advance(200 + NAV_HIGHLIGHT_MS)
     const before = scrolls()
 
-    fireEvent.click(screen.getByRole('button', { name: '맛집' }))
+    fireEvent.focus(searchBox())
     await screen.findByText('s3 내용')
-    fireEvent.click(screen.getByRole('button', { name: '전체' }))
+    fireEvent.click(screen.getByRole('button', { name: '검색 닫기' }))
     act(() => useStore.getState().setSelectedCity(city('Busan')))
     await screen.findByText('b0 내용')
     act(() => useStore.getState().setSelectedCity(city('Seoul')))
@@ -407,37 +417,27 @@ describe('CommunitySidebar 조회 실패 (BUG-03)', () => {
 const emptyCity = () => useStore.setState({ selectedCity: city('Empty') })
 const empty = (text: string) => screen.findByText(text, { exact: false })
 
-describe('CommunitySidebar 빈 목록 문구 (UX-11)·인기 태그 (UX-14)', () => {
+describe('CommunitySidebar 빈 목록 문구 (UX-11)·태그 거르기', () => {
   beforeEach(emptyCity)
 
   it('걸러서 없을 때는 "첫 글을 써 달라" 대신 무엇으로 걸러서 없는지 알려 준다', async () => {
     renderSidebar()
     await empty('아직 게시글이 없어요.')
 
-    fireEvent.click(screen.getByRole('button', { name: '맛집' }))
-    await empty('아직 맛집 글이 없어요.')
-    // BUG-02: 카페 탭 (예전엔 라벨·아이콘만 있고 탭이 없었음)
-    fireEvent.click(screen.getByRole('button', { name: '카페' }))
-    await empty('아직 카페 글이 없어요.')
-    fireEvent.click(screen.getByRole('button', { name: '전체' }))
-
-    fireEvent.change(screen.getByPlaceholderText('글·사용자·태그 검색'), { target: { value: '없는말' } })
+    type('없는말')
     await empty("'없는말' 검색 결과가 없어요.")
     expect(screen.queryByText(/첫 번째 소식/)).toBeNull()
   })
 
-  it('인기 태그는 본문 태그처럼 TAG 필터로 건다 (검색창에 넣지 않음), 초기화하면 풀린다', async () => {
+  it('본문의 태그를 누르면 TAG 필터로 건다 (검색창에 넣지 않음), 초기화하면 풀린다', async () => {
+    h.feed = [{ ...post('s0', 'empty', 20), content: '점심 #카페' }]
     renderSidebar()
-    await empty('아직 게시글이 없어요.')
-
-    fireEvent.click(screen.getByRole('button', { name: '#카페' }))
-    await empty('#카페 태그가 달린 글이 없어요.')
+    fireEvent.click(await screen.findByRole('button', { name: '#카페' }))
+    await waitFor(() => expect(h.ilikes).toEqual(['%#카페%']))
     expect(screen.getByText('태그')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('글·사용자·태그 검색')).toHaveValue('')
-    expect(h.ilikes).toEqual(['%#카페%'])
-
+    expect(searchBox()).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: '필터 초기화' }))
-    await empty('아직 게시글이 없어요.')
+    expect(screen.queryByText('태그')).toBeNull()
   })
 })
 
@@ -478,19 +478,96 @@ describe('CommunitySidebar 글 작성자 아바타 (BUG-34·N22)', () => {
   })
 })
 
-describe('CommunitySidebar 피드 탭과 채팅 탭은 따로 (UX-13)', () => {
-  beforeEach(emptyCity)
+describe('CommunitySidebar 검색 (맞는 글·비슷한 글·사람·추천)', () => {
+  const scope = (name: string, pressed: boolean) => screen.getByRole('button', { name, pressed })
+  const headings = () => screen.queryAllByRole('heading', { level: 3 }).map((el) => el.textContent)
+  const person = (id: string, username: string) => ({ id, username, avatar_url: null, country_code: null, xp: 0 })
 
-  it('막혀야 함: 피드의 노마드·전체·카테고리 탭을 눌러도 채팅창 탭(라운지)은 그대로', async () => {
-    useStore.setState({ activeTab: 'open' })
-    renderSidebar()
-    await empty('아직 게시글이 없어요.')
+  it('종류 탭과 해시태그 예시가 없고, 평소에는 소제목 없이 그 도시 글만', async () => {
+    await mount()
+    for (const name of ['전체', '맛집', '카페', '노마드', '#맛집', '#카페']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(headings()).toEqual([])
+    expect(screen.queryByRole('button', { name: '검색 닫기' })).toBeNull()
+  })
 
-    for (const name of ['노마드', '전체', '맛집']) {
-      fireEvent.click(screen.getByRole('button', { name }))
-      expect(useStore.getState().activeTab).toBe('open')
+  it('검색창에 들어오면 추천 게시물(모든 도시), X나 Esc로 닫으면 보던 도시 글로', async () => {
+    await mount()
+    for (const close of [() => fireEvent.click(screen.getByRole('button', { name: '검색 닫기' })), () => fireEvent.keyDown(searchBox(), { key: 'Escape' })]) {
+      fireEvent.focus(searchBox())
+      await screen.findByText('b0 내용')
+      expect(headings()).toEqual(['추천 게시물'])
+      expect(scope('모든 도시', true)).toBeInTheDocument()
+      expect(h.rpcArgs.at(-1)).toMatchObject({ p_city: 'seoul', p_query: undefined })
+      close()
+      await waitFor(() => expect(screen.queryByText('b0 내용')).toBeNull())
+      expect(scope('Seoul', true)).toBeInTheDocument()
     }
-    expect(screen.getByRole('button', { name: '맛집', pressed: true })).toBeInTheDocument() // 피드 탭은 바뀜
+    expect(h.tables).not.toContain('listed_profiles') // 글자를 치기 전엔 사람을 찾지 않음
+  })
+
+  it('글자를 치면 사람 → 맞는 글 → 비슷한 글 순서로 한 화면에', async () => {
+    h.similar = [post('t0', 'tokyo', 3)]
+    h.people = [person('u1', 'b0킴')]
+    await mount()
+    type(' b0 ')
+    await screen.findByText('t0 내용')
+    await screen.findByText('b0킴')
+    expect(headings()).toEqual(['사람', '게시물', '비슷한 게시물'])
+    expect(shownIds()).toEqual(['b0', 't0'])
+    expect(h.rpcArgs.at(-1)).toMatchObject({ p_query: 'b0', p_city: undefined })
+  })
+
+  it('맞는 글이 없으면 그 소제목 없이 비슷한 글만, 사람만 있으면 "결과 없음"을 보이지 않음', async () => {
+    h.similar = [post('t0', 'tokyo', 3)]
+    await mount()
+    type('zz')
+    await screen.findByText('t0 내용')
+    expect(headings()).toEqual(['비슷한 게시물'])
+
+    h.similar = []
+    h.people = [person('u1', 'yy')]
+    type('yy')
+    await screen.findByText('yy')
+    expect(headings()).toEqual(['사람'])
+    expect(screen.queryByText(/검색 결과가 없어요/)).toBeNull()
+  })
+
+  it('막혀야 함: 검색 중 도시·범위를 고르거나 알림으로 가면 검색이 닫힌다', async () => {
+    await mount()
+    for (const leave of [
+      () => fireEvent.click(scope('Seoul', false)),
+      () => act(() => useStore.getState().setSelectedCity(city('Busan'))),
+      () => navigate('s3'),
+    ]) {
+      act(() => useStore.setState({ selectedCity: city('Seoul') }))
+      type('b0')
+      await screen.findByRole('heading', { level: 3, name: '게시물' })
+      leave()
+      expect(searchBox()).toHaveValue('')
+      expect(screen.queryByRole('button', { name: '검색 닫기' })).toBeNull()
+    }
+  })
+
+  it('검색 결과의 태그를 누르면 모든 도시에서 그 태그로 (다른 도시 글이라 사라지지 않게), 다시 검색하면 태그는 풀림', async () => {
+    h.feed = [...seoulFeed, { ...post('b0', 'busan', 21), content: 'b0 #바다' }]
+    await mount()
+    type('b0')
+    await screen.findByRole('heading', { level: 3, name: '게시물' })
+    fireEvent.click(await screen.findByRole('button', { name: '#바다' }))
+    expect(screen.queryByRole('button', { name: '검색 닫기' })).toBeNull()
+    expect(scope('모든 도시', true)).toBeInTheDocument()
+    expect(searchBox()).toHaveValue('')
+    expect(await screen.findByRole('button', { name: '#바다' })).toBeInTheDocument()
+    fireEvent.focus(searchBox())
+    expect(screen.queryByText('태그')).toBeNull()
+  })
+
+  it('검색이 실패하면 "결과 없음"이 아니라 오류', async () => {
+    await mount()
+    h.failFeed = true
+    type('b0')
+    await screen.findByText('글을 불러오지 못했어요.')
+    expect(screen.queryByText(/검색 결과가 없어요/)).toBeNull()
   })
 })
 
@@ -559,7 +636,7 @@ describe('CommunitySidebar 모든 도시 피드 (D-42)', () => {
     expect(card('s3')).toHaveClass('border-cyan-500')
   })
 
-  it('모든 도시는 추천순(서버가 매긴 순서, 보는 도시를 넘김), 검색하면 최신순 글 목록, 한 도시 피드는 그대로 최신순', async () => {
+  it('모든 도시는 추천순(서버가 매긴 순서, 보는 도시를 넘김), 한 도시 피드는 그대로 최신순', async () => {
     await mount()
     expect(h.tables).not.toContain('rpc:get_feed')
 
@@ -568,12 +645,6 @@ describe('CommunitySidebar 모든 도시 피드 (D-42)', () => {
     expect(h.rpcArgs).toEqual([expect.objectContaining({ p_city: 'seoul', p_category: undefined })])
     // 가장 최근 글(b0)이 맨 위가 아니라 서버가 준 순서대로
     expect(shownIds()).toEqual([...seoulFeed.map((p) => p.id), 'b0'])
-
-    h.tables = []
-    fireEvent.change(screen.getByPlaceholderText('글·사용자·태그 검색'), { target: { value: 'b0' } })
-    await waitFor(() => expect(shownIds()).toEqual(['b0']))
-    expect(h.tables).toContain('searchable_posts')
-    expect(h.tables).not.toContain('rpc:get_feed')
   })
 
   it('도시를 안 골랐으면 제목이 모든 도시, 전환 버튼 없이 모든 도시 글 (QA 글 뺌)', async () => {
@@ -604,28 +675,19 @@ describe('CommunitySidebar 닫히면 Tab 순서·스크린 리더에서 빠짐 (
     act(() => useStore.getState().closeSidebar())
     expect(panel()).toHaveAttribute('inert')
   })
-
-  it('피드 탭은 지금 고른 탭을 aria-pressed로 알린다', async () => {
-    renderSidebar()
-    expect(screen.getByRole('button', { name: '전체', pressed: true })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '팁' }))
-    expect(screen.getByRole('button', { name: '팁', pressed: true })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '전체', pressed: false })).toBeInTheDocument()
-  })
 })
 
 describe('CommunitySidebar 사용자 검색 (PERF-08)', () => {
   beforeEach(emptyCity)
 
-  it('노마드 탭 사용자 검색은 키 입력마다가 아니라 입력이 멈춘 뒤 한 번만 조회', async () => {
+  it('사용자 검색은 키 입력마다가 아니라 입력이 멈춘 뒤 한 번만 조회', async () => {
     renderSidebar()
     await empty('아직 게시글이 없어요.')
-    fireEvent.click(screen.getByRole('button', { name: '노마드' }))
     h.tables = []
 
     const input = screen.getByPlaceholderText('글·사용자·태그 검색')
     for (const value of ['노마', '노마드', '노마드킴']) fireEvent.change(input, { target: { value } })
-    await screen.findByText('일치하는 노마드가 없어요.')
+    await empty("'노마드킴' 검색 결과가 없어요.")
     // QA 테스트 계정을 서버가 뺀 목록(listed_profiles 뷰)에서 찾는다 (D-82)
     expect(h.tables.filter((t) => t === 'listed_profiles')).toHaveLength(1)
     expect(h.tables).not.toContain('profiles')
@@ -653,30 +715,25 @@ describe('CommunitySidebar 화면 언어 (D-56)', () => {
     await act(() => useLocale.getState().setLocale('ko'))
   })
 
-  it('되어야 함: 연 채로 영어로 바꾸면 탭·검색창·글 카드의 카테고리·댓글 수 라벨이 바로 영어로 (글 내용은 그대로)', async () => {
+  it('되어야 함: 연 채로 영어로 바꾸면 검색창·글 카드의 카테고리·댓글 수 라벨이 바로 영어로 (글 내용은 그대로)', async () => {
     h.feed = [{ ...post('s0', 'seoul', 20), category: 'restaurant' }]
     await mount()
     expect(within(card('s0')).getByText('맛집')).toBeInTheDocument()
 
     await act(() => useLocale.getState().setLocale('en'))
-    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Nomads' })).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Search posts, users, tags')).toBeInTheDocument()
     expect(within(card('s0')).getByText('Food')).toBeInTheDocument()
     expect(within(card('s0')).getByRole('button', { name: '0 comments' })).toBeInTheDocument()
     expect(screen.getByText('s0 내용')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '전체' })).toBeNull()
-    expect(screen.getByRole('button', { name: '#coworking' })).toBeInTheDocument() // 인기 태그도 그 언어 사람들이 쓰는 태그
-    expect(screen.queryByRole('button', { name: '#카페' })).toBeNull()
   })
 
-  it('엣지: 영어로 걸러서 없을 때 문구도 영어 (카테고리 이름이 문장 안에 들어감)', async () => {
+  it('엣지: 영어로 걸러서 없을 때 문구도 영어 (검색어가 문장 안에 들어감)', async () => {
     emptyCity()
     await act(() => useLocale.getState().setLocale('en'))
     renderSidebar()
     await empty('No posts yet.')
-    fireEvent.click(screen.getByRole('button', { name: 'Food' }))
-    await empty('No posts in Food yet.')
+    fireEvent.change(screen.getByPlaceholderText('Search posts, users, tags'), { target: { value: 'zz' } })
+    await empty("No results for 'zz'.")
   })
 })
 

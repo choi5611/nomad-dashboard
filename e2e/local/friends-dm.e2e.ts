@@ -21,7 +21,6 @@ test('친구 요청 → 수락 → 1:1 메시지가 실시간으로 오간다', 
   // A: 노마드 검색으로 B를 찾아 친구 요청
   await login(a, USERS.a.email)
   await selectCity(a, 'Seoul', '서울')
-  await a.getByRole('button', { name: '노마드', exact: true }).click()
   await a.getByPlaceholder('글·사용자·태그 검색').fill(USERS.b.username)
   await a.getByRole('button', { name: new RegExp(USERS.b.username) }).click()
   await a.getByRole('button', { name: '친구 요청 보내기' }).click()

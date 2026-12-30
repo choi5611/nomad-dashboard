@@ -8,8 +8,6 @@ const feed: Dict['feed'] = {
     tip: 'Tips',
     other: 'Other',
   },
-  tabAll: 'All',
-  tabUsers: 'Nomads',
 
   allCities: 'All cities',
   feedScope: 'Feed scope',
@@ -18,7 +16,12 @@ const feed: Dict['feed'] = {
   refresh: 'Refresh',
   liveChat: 'Live chat',
   searchPlaceholder: 'Search posts, users, tags',
-  clearSearch: 'Clear search',
+  closeSearch: 'Close search',
+  recommendedPosts: 'Recommended',
+  people: 'People',
+  showAllPeople: (count: number) => `Show all ${count}`,
+  matchedPosts: 'Posts',
+  similarPosts: 'Similar posts',
   tagFilter: 'Tag',
   clearFilter: 'Clear filter',
 
@@ -29,7 +32,6 @@ const feed: Dict['feed'] = {
   emptyFeedHint: 'Be the first to share something!',
   emptySearch: (query: string) => `No results for '${query}'.`,
   emptyTag: (tag: string) => `No posts tagged #${tag}.`,
-  emptyCategory: (category: string) => `No posts in ${category} yet.`,
   postLoadFailed: "Couldn't load the post",
   postUnavailable: 'This post was deleted or is unavailable',
 
@@ -98,7 +100,5 @@ const feed: Dict['feed'] = {
   outsideTop100: 'Outside the top 100',
 
   blockedMessage: 'Message from a blocked user',
-
-  popularTags: ['food', 'digitalnomad', 'cafe', 'thailand', 'slowtravel', 'coworking'],
 }
 export default feed
