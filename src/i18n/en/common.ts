@@ -25,6 +25,6 @@ const common: Dict['common'] = {
   termsOfService: 'Terms',
   privacyPolicy: 'Privacy Policy',
   policyChangeNotice: 'Privacy Policy update from January 5, 2027: we will check whether reported accounts connect through a VPN',
-  policyChangeNotice2: "Privacy Policy update from January 6, 2027: an email whose account was deleted while suspended can't sign up again until the suspension ends",
+  policyChangeNotice2: "Privacy Policy update from January 6, 2027: an email whose account was deleted while suspended can't sign up again until the suspension ends. It also adds details on our email provider, legal basis and recommended feed",
 }
 export default common

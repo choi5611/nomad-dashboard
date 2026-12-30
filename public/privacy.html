@@ -6,7 +6,7 @@
   <title>개인정보 처리방침 · Nomad Dashboard</title>
   <meta name="description" content="Nomad Dashboard 개인정보 처리방침 / Privacy Policy">
   <!-- 개정 예고 중(2027-01-05 시행, 웹 PolicyChangeNotice·DB private.vpn_check_starts_at()과 같은 시각): 시행일에 .notice 내용을 본문에 합치고 terms_version을 새 마이그레이션으로 올린다 -->
-  <!-- 두 번째 개정 예고(2027-01-06 시행, 웹 SIGNUP_BLOCK_AT·DB private.signup_block_starts_at()과 같은 시각): 시행일에 두 번째 .notice 내용을 3번 예외 목록에 합친다 -->
+  <!-- 두 번째 개정 예고(2027-01-06 시행, 웹 SIGNUP_BLOCK_AT·DB private.signup_block_starts_at()과 같은 시각): 시행일에 두 번째 .notice 내용을 본문 1·2·3·5번에 합친다 (이메일 HMAC은 3번 예외 목록) -->
   <!-- 문서를 고치면 시행일·버전(profiles.terms_version 기본값, 지금은 마이그레이션 20261228170000의 2026-12-28.2)도 새 마이그레이션으로 같이 바꾼다 (todo2 D-58) -->
   <style>
     body { margin: 0; background: #020617; color: #cbd5e1; font: 15px/1.75 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
@@ -42,9 +42,15 @@
       </ul>
     </div>
     <div class="notice">
-      <p><strong>개정 예고: 2027년 1월 6일 시행</strong> (2026년 12월 30일 알림). 그때까지는 아래 지금 내용이 적용됩니다.</p>
+      <p><strong>개정 예고: 2027년 1월 6일 시행</strong> (2026년 12월 30일 알림). 그때까지는 아래 지금 내용이 적용됩니다. 첫 항목은 새로 바뀌는 내용이고, 나머지는 이미 하고 있는 처리를 빠짐없이 더 자세히 적는 것입니다.</p>
       <ul>
         <li><strong>3번 보유·이용 기간의 예외에 추가 — 이용 정지 중 탈퇴한 회원의 이메일</strong>: 제재를 피하려는 재가입을 막기 위해, 이용 정지 기간 중 탈퇴한 회원의 이메일 주소는 원래 주소로 되돌릴 수 없도록 비밀키로 일방향 암호화(HMAC-SHA256)한 값으로만 바꿔 다른 정보와 분리해 보관합니다. 이메일 주소 자체와 닉네임·정지 사유 등 다른 정보는 남기지 않습니다. 같은 받은편지함으로 가는 주소(대소문자, "+" 뒤 글자, Gmail 주소의 점)는 같은 주소로 봅니다. 보관 기간은 정지가 끝나는 때까지(영구 정지는 탈퇴한 때부터 1년)이며, 이 기간에는 같은 이메일로 가입하거나 계정 이메일을 그 주소로 바꿀 수 없고, 기간이 지나면 하루 안에 자동으로 삭제합니다. 근거는 「개인정보 보호법」 제15조 제1항 제6호(개인정보처리자의 정당한 이익)이며, 이용자의 권리와 비교·검토해 필요한 최소한으로 정했습니다. 이의가 있으면 아래 보호책임자에게 메일로 알려 주세요.</li>
+        <li><strong>5번 처리 위탁에 추가 — 메일 발송</strong>: 네이버 주식회사(대한민국) / 가입 확인·비밀번호 찾기 메일 발송 / 이메일 주소와 메일 내용(확인 링크). 연락처 privacy@naver.com, 1588-3820. 네이버는 국내 회사이고, 5번 표의 나머지 업체는 국외에 있습니다.</li>
+        <li><strong>1번에 추가 — 처리하는 항목</strong>: 이용 정지 기록(사유, 기간, 처리한 시각)과 운영 처리 알림, 대화를 마지막으로 읽은 시각(안 읽은 메시지 수 표시), 접속 국가를 마지막으로 확인한 시각. 모두 계정을 삭제할 때까지 보관합니다.</li>
+        <li><strong>2번에 추가 — 추천 피드</strong>: "모든 도시" 피드의 글 순서를 정하는 데 친구 관계, 최근 90일 동안 남긴 좋아요·댓글, 보고 있는 도시를 씁니다. 서비스 안에서 글 순서를 정할 때만 쓰고 광고에 쓰지 않습니다.</li>
+        <li><strong>처리의 법적 근거</strong>: 아래 항목은 「개인정보 보호법」에 따라 동의 없이 처리합니다. ① 회원가입·로그인, 프로필, 접속 국가, 작성한 글·메시지와 활동 기록, 알림, 읽은 시각, 추천 피드: 서비스 이용 계약의 이행(제15조 제1항 제4호). ② 로그인 세션 기록, 자동 가입 확인, 신고·이용 정지 기록, 신고된 계정의 접속 확인, 오류 기록, 백업: 부정 이용 방지와 안전한 운영이라는 정당한 이익(제15조 제1항 제6호). 따로 동의를 받아 처리하는 항목은 지금 없으며, 생기면 먼저 동의를 받습니다.</li>
+        <li><strong>5번에 추가 — 국외 이전의 근거와 연락처</strong>: 국외 이전은 서비스 이용 계약의 이행에 필요한 처리 위탁·보관이며, 이 방침에 공개하는 방식으로 합니다(「개인정보 보호법」 제28조의8 제1항 제3호 가목). 연락처: Supabase privacy@supabase.com, Vercel privacy@vercel.com, Sentry compliance@sentry.io, Cloudflare privacyquestions@cloudflare.com, GitHub privacy@github.com, IPLocate support@iplocate.io, DiceBear contact@dicebear.com, country.is github.com/lineofflight/country(메일 주소를 공개하지 않음).</li>
+        <li><strong>다른 사람에게 보이는 정보</strong>: 닉네임, 프로필 사진, 자기소개, 경험치·등급·배지, 접속 국가·가입 국가와 나라가 바뀐 횟수, 글·댓글·좋아요, 도시 채팅 메시지, 등록한 도시는 로그인하지 않은 사람도 볼 수 있습니다. 도시 방문 기록도 볼 수 있으며, 설정에서 숨길 수 있습니다. 1:1 대화와 그룹 대화는 참여한 사람만 볼 수 있고, 신고된 메시지는 운영자도 봅니다.</li>
       </ul>
     </div>
     <p>Nomad Dashboard(이하 "서비스")는 개인이 운영하는 디지털 노마드 커뮤니티입니다. 서비스는 「개인정보 보호법」에 따라 이용자의 개인정보를 아래와 같이 처리합니다.</p>
@@ -151,9 +157,15 @@
       </ul>
     </div>
     <div class="notice">
-      <p><strong>Upcoming change: effective January 6, 2027</strong> (announced December 30, 2026). Until then, the current text below applies.</p>
+      <p><strong>Upcoming change: effective January 6, 2027</strong> (announced December 30, 2026). Until then, the current text below applies. The first item is a new change; the others describe more completely what we already do.</p>
       <ul>
         <li><strong>Added to the exceptions in section 3 (retention) — email of accounts deleted while suspended</strong>: to stop people from evading a suspension by signing up again, if you delete your account while it is suspended we keep only a one-way keyed hash (HMAC-SHA256) of your email address, which cannot be turned back into the address, stored separately from other data. We do not keep the address itself or anything else (such as your nickname or the reason for the suspension). Addresses that reach the same inbox (letter case, anything after "+", dots in Gmail addresses) count as the same address. We keep it until the suspension ends (for a permanent suspension, 1 year after deletion). During that time the address cannot be used to sign up or be set as an account's email, and afterwards it is deleted automatically within a day. Legal basis: our legitimate interest (Korean Personal Information Protection Act, Article 15(1)(6)), weighed against your rights and limited to what is necessary. To object, email the privacy officer below.</li>
+        <li><strong>Added to section 5 (processors) — email delivery</strong>: NAVER Corp. (Republic of Korea) — sending sign-up confirmation and password reset emails — your email address and the email content (the confirmation link). Contact: privacy@naver.com, +82-1588-3820. NAVER is located in Korea; the other companies listed in section 5 are outside Korea.</li>
+        <li><strong>Added to section 1 — information we process</strong>: suspension records (reason, period and time) and moderation notices, when you last read each chat (to show unread counts), and when your connection country was last checked. All are kept until you delete your account.</li>
+        <li><strong>Added to section 2 — recommended feed</strong>: to order posts in the "All cities" feed we use your friendships, your likes and comments from the last 90 days, and the city you are viewing. This is used only to order posts within the Service, never for advertising.</li>
+        <li><strong>Legal basis</strong>: we process the following without separate consent under the Korean Personal Information Protection Act. (1) Account, profile, connection country, the content you create and your activity, notifications, read times and the recommended feed: performance of our contract with you (Article 15(1)(4)). (2) Sign-in session records, bot checks, report and suspension records, connection checks on reported accounts, error reports and backups: our legitimate interest in preventing abuse and running the Service safely (Article 15(1)(6)). We currently process nothing that requires separate consent; if that changes, we will ask first.</li>
+        <li><strong>Added to section 5 — basis and contacts for transfers abroad</strong>: transfers abroad are processing and storage needed to perform our contract with you, disclosed in this policy (Article 28-8(1)3(a) of the same Act). Contacts: Supabase privacy@supabase.com, Vercel privacy@vercel.com, Sentry compliance@sentry.io, Cloudflare privacyquestions@cloudflare.com, GitHub privacy@github.com, IPLocate support@iplocate.io, DiceBear contact@dicebear.com, country.is github.com/lineofflight/country (no email address published).</li>
+        <li><strong>What other people can see</strong>: your nickname, profile picture, bio, XP, rank and badges, connection country, sign-up country and how often your country changed, posts, comments, likes, city chat messages and the cities you added are visible even to people who are not signed in. So are your city visits, which you can hide in Settings. Direct and group chats are visible only to their participants; reported messages are also seen by the operator.</li>
       </ul>
     </div>
     <p>Nomad Dashboard (the "Service") is a digital nomad community run by an individual. This policy explains how the Service handles your personal information under the Korean Personal Information Protection Act.</p>
