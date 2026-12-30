@@ -6,6 +6,7 @@
   <title>개인정보 처리방침 · Nomad Dashboard</title>
   <meta name="description" content="Nomad Dashboard 개인정보 처리방침 / Privacy Policy">
   <!-- 개정 예고 중(2027-01-05 시행, 웹 PolicyChangeNotice·DB private.vpn_check_starts_at()과 같은 시각): 시행일에 .notice 내용을 본문에 합치고 terms_version을 새 마이그레이션으로 올린다 -->
+  <!-- 두 번째 개정 예고(2027-01-06 시행, 웹 SIGNUP_BLOCK_AT·DB private.signup_block_starts_at()과 같은 시각): 시행일에 두 번째 .notice 내용을 3번 예외 목록에 합친다 -->
   <!-- 문서를 고치면 시행일·버전(profiles.terms_version 기본값, 지금은 마이그레이션 20261228170000의 2026-12-28.2)도 새 마이그레이션으로 같이 바꾼다 (todo2 D-58) -->
   <style>
     body { margin: 0; background: #020617; color: #cbd5e1; font: 15px/1.75 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
@@ -38,6 +39,12 @@
         <li><strong>가입 후 첫 화면</strong>: 이용약관·개인정보 처리방침에 동의한 시각(동의한 문서 버전 포함)과 만 14세 이상임을 확인한 시각을 저장합니다.</li>
         <li><strong>사진·영상 삭제</strong>: 글을 지우면 그 글의 사진·영상을, 프로필 사진을 바꾸면 예전 사진을 바로 지웁니다(백업에는 최대 30일 남을 수 있음).</li>
         <li><strong>5번 DiceBear</strong>: 웹은 기본 프로필 그림을 기기에서 직접 그려 DiceBear에 아무것도 보내지 않습니다. 모바일 앱에서 프로필 사진이 없을 때만 쓰며, 넘어가는 정보는 계정 식별값입니다.</li>
+      </ul>
+    </div>
+    <div class="notice">
+      <p><strong>개정 예고: 2027년 1월 6일 시행</strong> (2026년 12월 30일 알림). 그때까지는 아래 지금 내용이 적용됩니다.</p>
+      <ul>
+        <li><strong>3번 보유·이용 기간의 예외에 추가 — 이용 정지 중 탈퇴한 회원의 이메일</strong>: 제재를 피하려는 재가입을 막기 위해, 이용 정지 기간 중 탈퇴한 회원의 이메일 주소는 원래 주소로 되돌릴 수 없도록 비밀키로 일방향 암호화(HMAC-SHA256)한 값으로만 바꿔 다른 정보와 분리해 보관합니다. 이메일 주소 자체와 닉네임·정지 사유 등 다른 정보는 남기지 않습니다. 같은 받은편지함으로 가는 주소(대소문자, "+" 뒤 글자, Gmail 주소의 점)는 같은 주소로 봅니다. 보관 기간은 정지가 끝나는 때까지(영구 정지는 탈퇴한 때부터 1년)이며, 이 기간에는 같은 이메일로 가입하거나 계정 이메일을 그 주소로 바꿀 수 없고, 기간이 지나면 하루 안에 자동으로 삭제합니다. 근거는 「개인정보 보호법」 제15조 제1항 제6호(개인정보처리자의 정당한 이익)이며, 이용자의 권리와 비교·검토해 필요한 최소한으로 정했습니다. 이의가 있으면 아래 보호책임자에게 메일로 알려 주세요.</li>
       </ul>
     </div>
     <p>Nomad Dashboard(이하 "서비스")는 개인이 운영하는 디지털 노마드 커뮤니티입니다. 서비스는 「개인정보 보호법」에 따라 이용자의 개인정보를 아래와 같이 처리합니다.</p>
@@ -141,6 +148,12 @@
         <li><strong>First-run screen</strong>: we record when you agreed to the Terms and Privacy Policy (and which version) and when you confirmed you are 14 or older.</li>
         <li><strong>Photo and video deletion</strong>: when you delete a post we delete its photos and videos, and when you change your profile picture we delete the old one (backups may keep them for up to 30 days).</li>
         <li><strong>Section 5, DiceBear</strong>: the website now draws default avatars on your device and sends nothing to DiceBear. It is used only by the mobile app when you have no profile picture, with your account ID.</li>
+      </ul>
+    </div>
+    <div class="notice">
+      <p><strong>Upcoming change: effective January 6, 2027</strong> (announced December 30, 2026). Until then, the current text below applies.</p>
+      <ul>
+        <li><strong>Added to the exceptions in section 3 (retention) — email of accounts deleted while suspended</strong>: to stop people from evading a suspension by signing up again, if you delete your account while it is suspended we keep only a one-way keyed hash (HMAC-SHA256) of your email address, which cannot be turned back into the address, stored separately from other data. We do not keep the address itself or anything else (such as your nickname or the reason for the suspension). Addresses that reach the same inbox (letter case, anything after "+", dots in Gmail addresses) count as the same address. We keep it until the suspension ends (for a permanent suspension, 1 year after deletion). During that time the address cannot be used to sign up or be set as an account's email, and afterwards it is deleted automatically within a day. Legal basis: our legitimate interest (Korean Personal Information Protection Act, Article 15(1)(6)), weighed against your rights and limited to what is necessary. To object, email the privacy officer below.</li>
       </ul>
     </div>
     <p>Nomad Dashboard (the "Service") is a digital nomad community run by an individual. This policy explains how the Service handles your personal information under the Korean Personal Information Protection Act.</p>

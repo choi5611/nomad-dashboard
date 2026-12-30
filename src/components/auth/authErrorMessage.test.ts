@@ -27,6 +27,13 @@ describe('authErrorMessage', () => {
     expect(authErrorMessage({ status: 400, message: 'something else' })).toContain('(400)')
   })
 
+  // 가입 트리거가 막으면 Auth는 500 unexpected_failure "Database error saving new user"만 줌 (로컬 GoTrue로 확인한 모양)
+  it('정지 중 탈퇴한 이메일로 가입하면 이유와 다시 가입할 수 있는 때를 알린다 (일반 500과 구분)', () => {
+    expect(authErrorMessage({ status: 500, code: 'unexpected_failure', message: 'Database error saving new user' }))
+      .toBe('가입하지 못했어요. 이용 정지 중 탈퇴한 이메일이면 정지가 끝난 뒤 다시 가입할 수 있어요. 아니라면 잠시 후 다시 시도해 주세요.')
+    expect(authErrorMessage({ status: 500, code: 'unexpected_failure', message: 'Database error updating user' })).toContain('(500)')
+  })
+
   it('네트워크 실패는 연결 확인 안내', () => {
     expect(authErrorMessage(new TypeError('Failed to fetch'))).toBe('인터넷 연결을 확인해 주세요.')
   })

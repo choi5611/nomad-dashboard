@@ -64,6 +64,7 @@ export default {
     samePassword: '지금 쓰는 비밀번호와 다른 비밀번호를 입력해 주세요.',
     emailRateLimit: '메일을 너무 자주 요청했어요. 잠시 후 다시 시도해 주세요.',
     requestRateLimit: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
+    signupFailed: '가입하지 못했어요. 이용 정지 중 탈퇴한 이메일이면 정지가 끝난 뒤 다시 가입할 수 있어요. 아니라면 잠시 후 다시 시도해 주세요.',
     sessionMissing: '재설정 링크가 만료됐어요. 비밀번호 찾기를 다시 해 주세요.',
     captchaFailed: '보안 확인(로봇 확인)이 끝나지 않았어요. 확인 표시가 뜬 뒤 다시 눌러 주세요.',
     passwordTooShort: '비밀번호는 6자 이상이어야 해요.',

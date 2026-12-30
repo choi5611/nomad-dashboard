@@ -59,6 +59,7 @@ const auth: Dict['auth'] = {
     samePassword: 'Enter a password different from your current one.',
     emailRateLimit: 'Too many emails requested. Please try again later.',
     requestRateLimit: 'Too many requests. Please try again later.',
+    signupFailed: "Couldn't sign up. If this email's account was deleted while suspended, you can sign up again after the suspension ends. Otherwise, please try again later.",
     sessionMissing: 'The reset link has expired. Please reset your password again.',
     captchaFailed: "The security check didn't go through. Wait for the check mark, then try again.",
     passwordTooShort: 'Password must be at least 6 characters.',

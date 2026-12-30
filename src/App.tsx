@@ -118,7 +118,9 @@ function App() {
       toast.error(
         error.details?.code === 'otp_expired'
           ? getT().auth.linkExpired
-          : getT().auth.loginFailed,
+          : error.message.includes('Database error saving new user') // 구글·깃허브 가입을 가입 트리거가 막음 (정지 중 탈퇴한 이메일)
+            ? getT().auth.errors.signupFailed
+            : getT().auth.loginFailed,
       )
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
     })

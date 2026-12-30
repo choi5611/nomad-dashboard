@@ -230,6 +230,12 @@ describe('App 만료·취소된 인증 링크 안내 (UX-02)', () => {
     expect(toast.error).toHaveBeenCalledWith('로그인하지 못했어요. 다시 시도해 주세요.')
   })
 
+  it('구글·깃허브 가입을 가입 트리거가 막으면(정지 중 탈퇴한 이메일) 그 이유를 알린다', async () => {
+    await renderWithInitError(new AuthImplicitGrantRedirectError('Database error saving new user', { error: 'server_error', code: 'unexpected_failure' }))
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('이용 정지 중 탈퇴한 이메일'))
+    expect(window.location.hash).toBe('')
+  })
+
   it('막혀야 함: 링크와 무관한 초기화 결과(오류 없음)에는 아무것도 띄우지 않는다', async () => {
     await act(async () => {})
     expect(toast.error).not.toHaveBeenCalled()

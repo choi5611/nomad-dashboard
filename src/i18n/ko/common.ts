@@ -26,4 +26,5 @@ export default {
   termsOfService: '이용약관',
   privacyPolicy: '개인정보 처리방침',
   policyChangeNotice: '개인정보 처리방침 개정 예고: 2027년 1월 5일부터 신고된 계정은 접속 IP로 VPN 사용 여부를 확인해요',
+  policyChangeNotice2: '개인정보 처리방침 개정 예고: 2027년 1월 6일부터 이용 정지 중 탈퇴한 이메일은 정지가 끝날 때까지 다시 가입할 수 없어요',
 }
