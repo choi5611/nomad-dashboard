@@ -4,6 +4,18 @@
 create or replace trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- 정지 회피 재가입 막기 트리거 (20261230120000, 운영 정의 그대로). 덤프는 auth 스키마를 안 담아 운영에 들어간 뒤엔 함수만 옴
+-- → 함수가 있으면 여기서 만들고, 아직 운영 전(함수 없음)이면 그 마이그레이션이 만듦
+do $$
+begin
+  if to_regprocedure('private.block_suspended_signup()') is not null then
+    create or replace trigger trg_block_suspended_signup before insert or update of email on auth.users
+      for each row execute function private.block_suspended_signup();
+    create or replace trigger trg_keep_suspension_on_delete before delete on auth.users
+      for each row execute function private.keep_suspension_on_delete();
+  end if;
+end $$;
+
 -- 테스트 헬퍼 (pgTAP 없이). *.test.sql은 begin; ... rollback;이라 테스트 데이터는 남지 않음
 create schema tests;
 grant usage on schema tests to anon, authenticated;
