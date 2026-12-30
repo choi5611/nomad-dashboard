@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { AlertCircle, Loader2 } from "lucide-react"
 import Dialog, { DialogTitle } from "./Dialog"
 import { useT } from "@/store/useLocale"
@@ -16,6 +16,9 @@ interface ConfirmModalProps {
   // 되돌릴 수 없는 일(탈퇴): 이 글자를 그대로 입력해야 확인 버튼이 눌림
   confirmPhrase?: string
   confirmPhraseLabel?: string
+  // 문구와 버튼 사이에 넣을 것(고르기 칸 등), 그것 때문에 아직 확인하면 안 되면 confirmDisabled
+  children?: ReactNode
+  confirmDisabled?: boolean
 }
 
 export default function ConfirmModal({
@@ -28,7 +31,9 @@ export default function ConfirmModal({
   onClose,
   variant = "danger",
   confirmPhrase,
-  confirmPhraseLabel
+  confirmPhraseLabel,
+  children,
+  confirmDisabled = false,
 }: ConfirmModalProps) {
   const t = useT()
   const messageId = useId()
@@ -46,7 +51,7 @@ export default function ConfirmModal({
 
   const handleConfirm = () => {
     // 타입이 void여도 실제로는 async 함수를 넘기는 곳이 있어 값으로 판단
-    if (phraseMismatch) return
+    if (phraseMismatch || confirmDisabled) return
     const result = onConfirm()
     if (!(result instanceof Promise)) return close()
     setPending(true)
@@ -82,6 +87,8 @@ export default function ConfirmModal({
         {message}
       </p>
 
+      {children}
+
       {confirmPhrase !== undefined && (
         <div className="mb-6 space-y-2">
           <label htmlFor={phraseId} className="block text-xs text-white/70">{confirmPhraseLabel}</label>
@@ -110,7 +117,7 @@ export default function ConfirmModal({
         <button
           type="button"
           onClick={handleConfirm}
-          disabled={pending || phraseMismatch}
+          disabled={pending || phraseMismatch || confirmDisabled}
           className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 ${
             variant === "danger"
             ? "bg-red-500 hover:bg-red-600 text-white"

@@ -31,6 +31,9 @@ export default function ReportQueueModal({ onClose }: { onClose: () => void }) {
   const { data, isLoading, isError, refetch, isFetching } = useReportQueue(true)
   const { handle, lift } = useModerationActions()
   const [pending, setPending] = useState<Pending | null>(null)
+  // 사용자 신고 지우기: 사진·소개 / 닉네임 중 고른 것만 (사진만 문제인 사람의 닉네임, 닉네임만 문제인 사람의 사진을 같이 지우지 않게, 20261230140000)
+  const [parts, setParts] = useState({ profile: false, name: false })
+  const pickParts = pending?.report.target_type === "user" && pending.action === "remove"
   const when = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
   const reasonLabel = (r: string) => t.social.reportReasons[r as ReportReason] ?? r
 
@@ -125,7 +128,7 @@ export default function ReportQueueModal({ onClose }: { onClose: () => void }) {
                         <button disabled={busy} onClick={() => run({ report: r, action: "dismiss" })} className={`${button} bg-white/10 hover:bg-white/20 text-white`}>
                           {t.settings.reportDismiss}
                         </button>
-                        <button disabled={busy} onClick={() => setPending({ report: r, action: "remove", label: t.settings.reportRemove })} className={`${button} bg-orange-500/20 hover:bg-orange-500/30 text-orange-200`}>
+                        <button disabled={busy} onClick={() => { setParts({ profile: false, name: false }); setPending({ report: r, action: "remove", label: t.settings.reportRemove }) }} className={`${button} bg-orange-500/20 hover:bg-orange-500/30 text-orange-200`}>
                           {t.settings.reportRemove}
                         </button>
                         {r.target_user_id &&
@@ -180,12 +183,33 @@ export default function ReportQueueModal({ onClose }: { onClose: () => void }) {
         message={[
           t.settings.reportConfirmMessage,
           // 정지는 글·댓글 등은 지우지만 프로필은 안 지움 (사용자 신고는 행동 때문인 경우가 많아서, 20261230100000)
-          pending?.report.target_type === "user" ? pending.action === "remove" && t.settings.reportRemoveProfileNote : pending?.action === "suspend" && t.settings.reportRemoveNote,
+          pending?.report.target_type === "user" ? pickParts && t.settings.reportRemoveProfileNote : pending?.action === "suspend" && t.settings.reportRemoveNote,
         ].filter(Boolean).join(" ")}
         confirmText={pending?.label}
-        onConfirm={() => (pending ? run(pending) : undefined)}
+        confirmDisabled={pickParts && !parts.profile && !parts.name}
+        onConfirm={() =>
+          pending
+            ? run(pickParts ? { ...pending, action: parts.profile && parts.name ? "remove_all" : parts.name ? "remove_name" : "remove" } : pending)
+            : undefined
+        }
         onClose={() => setPending(null)}
-      />
+      >
+        {pickParts && (
+          <div className="mb-6 space-y-2">
+            {([["profile", t.settings.reportRemovePhotoBio], ["name", t.settings.reportResetNickname]] as const).map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-sm text-white/80">
+                <input
+                  type="checkbox"
+                  checked={parts[key]}
+                  onChange={(e) => setParts((p) => ({ ...p, [key]: e.target.checked }))}
+                  className="w-4 h-4 accent-red-500"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        )}
+      </ConfirmModal>
     </Dialog>
   )
 }

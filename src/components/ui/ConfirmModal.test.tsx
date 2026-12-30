@@ -187,3 +187,26 @@ describe('ConfirmModal 글자 입력 확인 (탈퇴, D-57)', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 })
+
+describe('ConfirmModal 고르기 칸 (신고 처리 지우기)', () => {
+  it('막혀야 함: confirmDisabled면 확인 버튼이 안 눌리고, 문구와 버튼 사이에 넣은 것이 보인다', () => {
+    const onConfirm = vi.fn()
+    render(
+      <ConfirmModal isOpen title="지우기" message="지울까요?" onConfirm={onConfirm} onClose={vi.fn()} confirmDisabled>
+        <label><input type="checkbox" /> 닉네임</label>
+      </ConfirmModal>,
+    )
+    expect(screen.getByRole('checkbox', { name: '닉네임' })).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: '확인' })
+    expect(confirm).toBeDisabled()
+    fireEvent.click(confirm)
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('되어야 함: confirmDisabled가 풀리면 눌린다', () => {
+    const onConfirm = vi.fn()
+    render(<ConfirmModal isOpen title="지우기" message="지울까요?" onConfirm={onConfirm} onClose={vi.fn()} confirmDisabled={false} />)
+    fireEvent.click(screen.getByRole('button', { name: '확인' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+})

@@ -94,20 +94,61 @@ describe('ReportQueueModal', () => {
     expect(h.handle).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'suspend', days: 7 }))
   })
 
-  it('되어야 함: 사용자 신고 지우기는 "사진·소개만" 안내, 사용자 정지는 "내용도 지워져요" 안내 없음 (프로필은 안 지움)', async () => {
+  it('되어야 함: 사용자 신고 지우기는 사진·소개 / 닉네임 중 고른 것만 (안 고르면 못 누름), 사용자 정지는 고르기·"내용도 지워져요" 없음', async () => {
     const r = report({ target_type: 'user', target_id: 'u9', snapshot: { username: 'troll', bio: '나쁜 소개' } })
     h.reports = [r]
     render(<ReportQueueModal onClose={() => {}} />)
-    await userEvent.click(within(card('troll — 나쁜 소개')).getByRole('button', { name: '지우기' }))
-    const remove = screen.getByRole('dialog', { name: '지우기할까요?' })
-    expect(remove).toHaveTextContent('프로필은 사진·소개만 지워지고 닉네임·글은 그대로예요.')
-    await userEvent.click(within(remove).getByRole('button', { name: '지우기' }))
-    expect(h.handle).toHaveBeenCalledWith(expect.objectContaining({ report: r, action: 'remove' }))
+    const open = async () => {
+      await userEvent.click(within(card('troll — 나쁜 소개')).getByRole('button', { name: '지우기' }))
+      return screen.getByRole('dialog', { name: '지우기할까요?' })
+    }
+    const pick = async (dialog: HTMLElement, ...names: string[]) => {
+      for (const name of names) await userEvent.click(within(dialog).getByRole('checkbox', { name }))
+      await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
+    }
+    const PHOTO = '프로필 사진·소개 지우기'
+    const NAME = '닉네임을 기본 이름으로 바꾸기'
+
+    let dialog = await open()
+    expect(dialog).toHaveTextContent('고른 것만 지워지고 글은 그대로예요. 닉네임은 기본 이름(nomad_…)으로 바뀌고 본인이 바로 새로 고를 수 있어요.')
+    expect(within(dialog).getByRole('checkbox', { name: PHOTO })).not.toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: NAME })).not.toBeChecked()
+    expect(within(dialog).getByRole('button', { name: '지우기' })).toBeDisabled()
+    await pick(dialog, NAME)
+    expect(h.handle).toHaveBeenLastCalledWith(expect.objectContaining({ report: r, action: 'remove_name' }))
+
+    dialog = await open() // 다시 열면 지난번 고른 것이 남지 않음
+    expect(within(dialog).getByRole('checkbox', { name: NAME })).not.toBeChecked()
+    await pick(dialog, PHOTO)
+    expect(h.handle).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'remove' }))
+
+    await pick(await open(), PHOTO, NAME)
+    expect(h.handle).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'remove_all' }))
+
+    dialog = await open() // 골랐다가 다시 끄면 못 누름
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: NAME }))
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: NAME }))
+    expect(within(dialog).getByRole('button', { name: '지우기' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+    expect(h.handle).toHaveBeenCalledTimes(3)
 
     await userEvent.click(within(card('troll — 나쁜 소개')).getByRole('button', { name: '30일 정지' }))
     const suspend = screen.getByRole('dialog', { name: '30일 정지할까요?' })
     expect(suspend).not.toHaveTextContent('정지하면 이 내용도 지워져요.')
-    expect(suspend).not.toHaveTextContent('프로필은 사진·소개만')
+    expect(suspend).not.toHaveTextContent('고른 것만')
+    expect(within(suspend).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('되면 안 됨: 글 신고 지우기에는 고르기 칸이 없고 그대로 remove', async () => {
+    const r = report({})
+    h.reports = [r]
+    render(<ReportQueueModal onClose={() => {}} />)
+    await userEvent.click(within(card('문제의 글')).getByRole('button', { name: '지우기' }))
+    const dialog = screen.getByRole('dialog', { name: '지우기할까요?' })
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+    expect(dialog).not.toHaveTextContent('고른 것만')
+    await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
+    expect(h.handle).toHaveBeenCalledWith(expect.objectContaining({ report: r, action: 'remove' }))
   })
 
   it('되면 안 됨: 작성자를 모르면(탈퇴) 정지 단추가 없다 (사용자 신고에도 지우기는 있음)', () => {

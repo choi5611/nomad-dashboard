@@ -8,7 +8,8 @@ import { removeUploads } from "./usePostMedia"
 import { listMyFiles } from "./myFiles"
 
 export type OpenReport = Database["public"]["Functions"]["admin_open_reports"]["Returns"][number]
-export type ReportAction = "dismiss" | "remove" | "suspend"
+// remove_name·remove_all은 사용자 신고만: 닉네임만 / 사진·소개 + 닉네임 (20261230140000)
+export type ReportAction = "dismiss" | "remove" | "remove_name" | "remove_all" | "suspend"
 
 // 운영자 = app_metadata.admin (사용자가 바꿀 수 없는 칸, SQL 편집기에서 넣음). 화면만 가르고 권한은 서버 함수가 다시 확인
 export const isAdmin = (user: User | null | undefined) => user?.app_metadata?.admin === true
@@ -77,7 +78,7 @@ export function useModerationActions() {
         )
       }
       // 프로필 지우기(정지는 프로필을 안 지움): 사진 칸을 비운 뒤라 그 사람의 프로필 사진 폴더는 어디서도 안 씀 → 통째로 (신고 뒤 바꾼 사진까지)
-      if (report.target_type === "user" && action === "remove") {
+      if (report.target_type === "user" && (action === "remove" || action === "remove_all")) {
         const uid = report.target_id
         await listMyFiles("avatars", uid).then(
           (files) => removeUploads(files.map((f) => ({ bucket: "avatars", path: `${uid}/${f.name}` }))),
