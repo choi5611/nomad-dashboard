@@ -8,8 +8,8 @@ import CityPin from './CityPin'
 import NearbyCities from './NearbyCities'
 import { angularDistance, hiddenByOverlap } from './visibility'
 import {
-  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, STRAY_CLICK_MS,
-  buildStyle, fitZoom, labelField, withoutOurCities,
+  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, PLACE_LAYER, STRAY_CLICK_MS,
+  buildStyle, fitZoom, isClickablePlace, labelField, withoutOurCities,
 } from './mapStyle'
 import { useStore, type City } from '@/store/useStore'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -123,7 +123,7 @@ export default function WorldMap() {
       if (cancelled) return
       styleLayers.current = {
         labels: style.layers.filter((l) => l.type === 'symbol' && LABEL_LAYER.test(l.id) && l.layout?.['text-field']).map((l) => l.id),
-        places: new Map(style.layers.filter((l) => CLICKABLE_PLACE_LAYER.test(l.id)).map((l) => [l.id, 'filter' in l ? l.filter : undefined])),
+        places: new Map(style.layers.filter((l) => PLACE_LAYER.test(l.id)).map((l) => [l.id, 'filter' in l ? l.filter : undefined])),
       }
       const width = container.clientWidth || window.innerWidth
       const height = container.clientHeight || window.innerHeight
@@ -247,15 +247,15 @@ export default function WorldMap() {
     }
   }, [map, labelOrder, pills, pinElements])
 
-  // 6. 바탕 지도의 도시·마을 이름을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시는 탐사 도시로)
+  // 6. 바탕 지도의 도시 이름(점이 붙은 것)을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시는 탐사 도시로)
   useEffect(() => {
     if (!map) return
-    const layers = () => [...styleLayers.current.places.keys()].filter((id) => map.getLayer(id))
+    const layers = () => [...styleLayers.current.places.keys()].filter((id) => CLICKABLE_PLACE_LAYER.test(id) && map.getLayer(id))
     // 손가락으로도 누르기 쉽게 누른 곳 주변 8px까지
     const placeAt = ({ point: p }: MapMouseEvent) => {
       const ids = layers()
       if (!ids.length) return undefined
-      return map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ids })[0]
+      return map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ids }).find((f) => isClickablePlace(f.properties.name))
     }
     let latest = 0
     let pressedAt = 0 // 길게 누르기(근처 도시)를 뗄 때 오는 click은 지명 누르기로 치지 않음

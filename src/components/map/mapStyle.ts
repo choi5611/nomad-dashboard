@@ -8,9 +8,14 @@ const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{
 // 한 줄: 도시 검색 자동완성 사전(public/places.json)이 GeoNames 자료(CC BY 4.0). 설명 "(weather, places)"는 뺌 — 붙이면 1400px 화면에서 도시를 고른 뒤 출처가 두 줄로 늘어 날씨·환율 칸 밑으로 삐져나옴
 export const OPEN_METEO_ATTRIBUTION = '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)'
 
-// 지도 자체 지명 중 언어를 바꾸는 층 / 누르면 그 도시 커뮤니티를 여는 층
+// 지도 자체 지명 중 언어를 바꾸는 층 / 앱 핀과 이름이 겹치면 숨기는 층 / 누르면 그 도시 커뮤니티를 여는 층
 export const LABEL_LAYER = /^(place_|water_name)/
-export const CLICKABLE_PLACE_LAYER = /^place_(city|town|village)/
+export const PLACE_LAYER = /^place_(city|town|village)/
+export const CLICKABLE_PLACE_LAYER = /^place_(city|town)/
+// 도시 단위까지만 누름 (사용자 12-30 "시 까지만"). 한국의 읍·면은 지도 자료에서 외국 소도시(빠이·우붓)와 같은 town이라 현지 이름의 끝 글자로 뺌
+const TOO_SMALL = ['읍', '면']
+export const isClickablePlace = (localName: unknown) => !(typeof localName === 'string' && TOO_SMALL.includes(localName.slice(-1)))
+const tooSmall: ExpressionSpecification = ['in', ['slice', ['coalesce', ['get', 'name'], ''], -1], ['literal', TOO_SMALL]]
 // 길게 누른(근처 도시, NearbyCities) 손가락을 뗄 때 브라우저가 click을 보낼 수 있어, 그 사이 온 click은 지명 누르기로 치지 않음
 export const STRAY_CLICK_MS = 700
 
@@ -73,11 +78,11 @@ export function placeName(lang: string): ExpressionSpecification {
   return ['coalesce', ...keys.map((k): ExpressionSpecification => ['get', k]), ['get', 'name:latin'], ['get', 'name']]
 }
 
-/** 지명 층의 글자. 누르면 커뮤니티가 열리는 도시·마을은 이름 앞에 앱 색 점을 붙여, 안 눌리는 나라·도·바다 이름과 구분한다
+/** 지명 층의 글자. 누르면 커뮤니티가 열리는 도시는 이름 앞에 앱 색 점을 붙여, 안 눌리는 나라·도·읍·면·마을 이름과 구분한다
  *  (점이 글자의 일부라 이름이 겹쳐 숨으면 점도 같이 숨음 — 점만 흩어져 난잡해지지 않게) */
 export function labelField(layerId: string, lang: string): ExpressionSpecification {
   if (!CLICKABLE_PLACE_LAYER.test(layerId)) return placeName(lang)
-  return ['format', '● ', { 'text-color': '#22d3ee', 'font-scale': 0.8 }, placeName(lang), {}]
+  return ['case', tooSmall, placeName(lang), ['format', '● ', { 'text-color': '#22d3ee', 'font-scale': 0.8 }, placeName(lang), {}]]
 }
 
 /** 앱 핀이 있는 도시는 지도 쪽 이름을 숨긴다 (안 그러면 '런던 런던'처럼 두 번 나옴). names: 우리 도시의 모든 언어 이름 */
@@ -107,7 +112,7 @@ export function buildStyle(base: StyleSpecification, lang: string): StyleSpecifi
           layer = {
             ...layer,
             layout: { ...layout, 'text-anchor': 'left', 'text-offset': [-0.4, 0] }, // 점이 도시 자리에 오게
-            paint: { ...layer.paint, 'text-color': '#e2e8f0', 'text-halo-color': 'rgba(2,6,23,0.85)', 'text-halo-width': 1.4 },
+            paint: { ...layer.paint, 'text-color': ['case', tooSmall, '#656565', '#e2e8f0'], 'text-halo-color': 'rgba(2,6,23,0.85)', 'text-halo-width': 1.4 },
           }
         }
       }

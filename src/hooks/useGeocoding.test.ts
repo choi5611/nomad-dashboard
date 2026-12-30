@@ -2,10 +2,12 @@ import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { toast } from 'sonner'
 import { useStore, type City } from '@/store/useStore'
+import { loadPlaces, type Place } from '@/utils/places'
 import { findPlace, useGeocoding } from './useGeocoding'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+vi.mock('@/utils/places', async (original) => ({ ...(await original<typeof import('@/utils/places')>()), loadPlaces: vi.fn(async () => []) }))
 
 // Open-Meteo 실제 응답 모양 (2026-12-28 geocoding-api.open-meteo.com/v1/search?name=Paris, /v1/get?id=… 에서 확인)
 const place = (over: Record<string, unknown>) => ({
@@ -255,16 +257,16 @@ describe('findPlace (지도에서 누른 지명 → 그 장소)', () => {
     expect([url.pathname, url.searchParams.get('name'), url.searchParams.get('language'), url.searchParams.get('count')]).toEqual(['/v1/search', 'Paris', 'en', '10'])
   })
 
-  it('막혀야 함: 같은 이름이 약 50km 밖에만 있으면 null (엉뚱한 도시 방을 열지 않게)', async () => {
+  it('막혀야 함: 같은 이름이 약 20km 밖에만 있으면 그 장소가 아님 (엉뚱한 도시 방을 열지 않게)', async () => {
     respond({ results: [PARIS_TX] })
     expect(await findPlace('Paris', 48.86, 2.34)).toBeNull()
   })
 
-  it('엣지: 경도 거리는 위도만큼 줄여 잰다 (북쪽에선 경도 0.9도가 약 50km)', async () => {
-    const north = place({ name: 'Northtown', latitude: 60, longitude: 10.9 })
+  it('엣지: 경도 거리는 위도만큼 줄여 잰다 (북쪽에선 경도 0.36도가 약 20km)', async () => {
+    const north = place({ name: 'Northtown', latitude: 60, longitude: 10.36 })
     respond({ results: [north] })
     expect((await findPlace('Northtown', 60, 10))?.name).toMatch(/^Northtown/)
-    respond({ results: [{ ...north, latitude: 60.6, longitude: 10 }] })
+    respond({ results: [{ ...north, latitude: 60.24, longitude: 10 }] })
     expect(await findPlace('Northtown', 60, 10)).toBeNull()
   })
 
@@ -275,6 +277,41 @@ describe('findPlace (지도에서 누른 지명 → 그 장소)', () => {
     expect(await findPlace('Paris', 48.85, 2.35)).toBeNull()
     respond({ results: 'oops' })
     expect(await findPlace('Paris', 48.85, 2.35)).toBeNull()
+  })
+
+  describe('검색에 없는 곳 (이름 적는 법이 다른 도시, 외국 소도시 일부)', () => {
+    const dict = (id: number, name: string, countryCode: string, lat: number, lng: number): Place => ({ id, name, countryCode, admin1: '', lat, lng, names: [name], keys: [name] })
+    const CHEONAN = place({ id: 1845759, name: 'Cheonan', latitude: 36.81, longitude: 127.15, country_code: 'KR', timezone: 'Asia/Seoul', country: 'South Korea', admin1: 'Chungcheongnam-do' })
+
+    it('지도의 이름·좌표 그대로 열고, 나라·시간대는 가장 가까운 도시 것, 이름엔 그 도시도 (같은 이름 마을과 방이 섞이지 않게)', async () => {
+      vi.mocked(loadPlaces).mockResolvedValueOnce([dict(1, 'Seoul', 'KR', 37.6, 127), dict(1845759, 'Cheonan', 'KR', 36.8, 127.2)])
+      respond({ generationtime_ms: 1 })
+      respond(CHEONAN)
+      expect(await findPlace('Baebang-eup', 36.77, 127.05)).toMatchObject({
+        name: 'Baebang-eup (Cheonan, South Korea)', lat: 36.77, lng: 127.05, timezone: 'Asia/Seoul', countryCode: 'KR', priority: 3,
+      })
+      expect([urlOf(1).pathname, urlOf(1).searchParams.get('id')]).toEqual(['/v1/get', '1845759'])
+    })
+
+    it('이름이 같은 옆 마을(약 40km)이 검색돼도 그곳이 아니라 누른 곳을 연다', async () => {
+      vi.mocked(loadPlaces).mockResolvedValueOnce([dict(1845759, 'Cheonan', 'KR', 36.8, 127.2)])
+      respond({ results: [{ ...CHEONAN, name: 'Nam', latitude: 37.13, longitude: 127.05 }] })
+      respond(CHEONAN)
+      expect(await findPlace('Nam', 36.77, 127.05)).toMatchObject({ lat: 36.77, lng: 127.05 })
+    })
+
+    it('막혀야 함: 300km 안에 도시가 없으면 null, 사전이나 도시 정보를 못 받으면 던진다', async () => {
+      vi.mocked(loadPlaces).mockResolvedValueOnce([dict(1845759, 'Cheonan', 'KR', 36.8, 127.2)])
+      respond({ results: [] })
+      expect(await findPlace('Nowhere', 0, 0)).toBeNull()
+      vi.mocked(loadPlaces).mockRejectedValueOnce(new Error('places.json 503'))
+      respond({ results: [] })
+      await expect(findPlace('Baebang-eup', 36.77, 127.05)).rejects.toThrow('places.json 503')
+      vi.mocked(loadPlaces).mockResolvedValueOnce([dict(1845759, 'Cheonan', 'KR', 36.8, 127.2)])
+      respond({ results: [] })
+      fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: false, status: 503 } as Response))
+      await expect(findPlace('Baebang-eup', 36.77, 127.05)).rejects.toThrow('geocoding get 503')
+    })
   })
 
   it('이름은 주소에 맞게 바꿔 보낸다 (공백·한글·&)', async () => {

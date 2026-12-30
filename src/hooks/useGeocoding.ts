@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { useStore, type City } from "@/store/useStore"
 import { getT } from "@/store/useLocale"
+import { loadPlaces, nearestPlaces } from "@/utils/places"
 
 // Open-Meteo 도시 검색(GeoNames 기반) 결과에서 쓰는 부분만. 외부 데이터라 값마다 확인한다
 // (Photon 공개 API가 2026-12-28부터 연결을 거부해 교체. 날씨도 같은 업체)
@@ -71,15 +72,23 @@ async function inEnglish(r: GeoResult): Promise<GeoResult> {
   return res.json()
 }
 
-/** 지도에서 누른 지명(영어·로마자 이름과 좌표) → 같은 이름 중 가장 가까운 장소(약 50km 안). 못 찾으면 null, 연결 실패는 throw */
+/** 지도에서 누른 지명(영어·로마자 이름과 좌표) → 같은 이름 중 가장 가까운 장소(약 20km 안 — 더 넓으면 이름이 같은 옆 마을이 열림).
+ *  검색에 없는 곳(이름 적는 법이 다른 도시, 외국 소도시 일부)은 지도의 이름·좌표 그대로 열고, 나라·행정구역·시간대는 도시 사전에서 가장 가까운 도시 것을 쓴다.
+ *  300km 안에 도시가 없으면 null, 연결 실패는 throw
+ *  shortcut: 국경 바로 옆 마을은 이웃 나라로 열릴 수 있음, 문제가 되면 나라 경계 자료로 판정 */
 export async function findPlace(name: string, lat: number, lng: number): Promise<City | null> {
   const res = await fetch(`${API}/search?name=${encodeURIComponent(name)}&count=10&language=en&format=json`)
   if (!res.ok) throw new Error(`geocoding ${res.status}`)
   const data = await res.json()
   const found: GeoResult[] = Array.isArray(data?.results) ? data.results : []
   const dist = (c: City) => Math.hypot((c.lng - lng) * Math.cos((lat * Math.PI) / 180), c.lat - lat)
-  const near = found.map(toCity).filter((c): c is City => c !== null && dist(c) < 0.5)
-  return near.sort((a, b) => dist(a) - dist(b))[0] ?? null
+  const near = found.map(toCity).filter((c): c is City => c !== null && dist(c) < 0.2).sort((a, b) => dist(a) - dist(b))
+  if (near[0]) return near[0]
+  const [closest] = nearestPlaces(await loadPlaces(), lat, lng, 1, 300)
+  if (!closest) return null
+  const city = await inEnglish({ id: closest.place.id })
+  // 괄호에 행정구역 대신 가까운 도시: 같은 지역에 이름이 같은 곳이 있을 수 있는데 채팅방은 이름으로 나뉨 (둘 다 넣으면 등록 한도 60자를 넘음)
+  return toCity({ ...city, name, admin1: city.name, latitude: lat, longitude: lng })
 }
 
 export function useGeocoding() {

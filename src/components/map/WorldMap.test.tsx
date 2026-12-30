@@ -130,6 +130,7 @@ const baseStyle = (): StyleSpecification => ({
     { id: 'highway_name_motorway', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', layout: { 'text-field': '{ref}' } },
     { id: 'place_city', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', filter: placeFilter as never, layout: { 'text-field': '{name}' } },
     { id: 'place_town', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', layout: { 'text-field': '{name}' } },
+    { id: 'place_village', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', layout: { 'text-field': '{name}' } },
     { id: 'water_name', type: 'symbol', source: 'openmaptiles', 'source-layer': 'water_name', layout: { 'text-field': '{name}' } },
   ],
 })
@@ -563,7 +564,7 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
   const feature = (properties: Record<string, string>, type = 'Point') => ({ geometry: { type, coordinates: [129.21, 35.84] }, properties })
   const click = (map: FakeMapLike) => act(async () => { map.fire('click', { point: { x: 100, y: 50 } }) })
 
-  it('누른 곳 주변 8px의 도시·마을 이름을 영어 이름과 좌표로 찾아 그 도시를 연다 (처음 보는 도시는 탐사 도시로)', async () => {
+  it('누른 곳 주변 8px의 도시 이름을 (마을 층은 안 찾음) 영어 이름과 좌표로 찾아 그 도시를 연다 (처음 보는 도시는 탐사 도시로)', async () => {
     const { map } = await setup()
     map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gyeongju', name_en: 'Gyeongju-si', name: '경주시' })])
     vi.mocked(findPlace).mockResolvedValue(GYEONGJU)
@@ -588,6 +589,19 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
     now += 1000
     await click(map)
     expect(findPlace).toHaveBeenCalledWith('Gyeongju', 35.84, 129.21)
+  })
+
+  it('막혀야 함: 읍·면은 열지 않고 손가락 커서도 안 나옴, 옆에 시가 같이 걸리면 시를 연다', async () => {
+    const { map } = await setup()
+    vi.mocked(findPlace).mockResolvedValue(GYEONGJU)
+    map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gapyeong', name: '가평읍' })])
+    await click(map)
+    act(() => map.fire('mousemove', { point: { x: 100, y: 50 } }))
+    expect(findPlace).not.toHaveBeenCalled()
+    expect(map.canvas.style.cursor).toBe('')
+    map.queryRenderedFeatures.mockReturnValue([feature({ name: '진위면' }), feature({ 'name:en': 'Osan', name: '오산시' })])
+    await click(map)
+    expect(findPlace).toHaveBeenCalledWith('Osan', 35.84, 129.21)
   })
 
   it('영어 이름이 없으면 name_en → 로마자 → 현지 이름 순서로 찾는다', async () => {
@@ -681,6 +695,7 @@ describe('WorldMap 지도 지명 언어와 겹치는 이름', () => {
     expect(map.setLayoutProperty).not.toHaveBeenCalledWith('highway_name_motorway', expect.anything(), expect.anything())
     expect(map.setFilter).toHaveBeenCalledWith('place_city', withoutOurCities(placeFilter as never, names()))
     expect(map.setFilter).toHaveBeenCalledWith('place_town', withoutOurCities(undefined, names()))
+    expect(map.setFilter).toHaveBeenCalledWith('place_village', expect.anything()) // 안 눌리는 마을도 핀과 이름이 겹치면 숨김 (창구)
   })
 
   it('회귀: 타일을 받는 중(isStyleLoaded가 false)에 도시 목록이 바뀌어도 새 목록으로 숨긴다', async () => {
