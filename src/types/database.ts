@@ -491,32 +491,35 @@ export type Database = {
         Row: {
           comment_id: string | null
           created_at: string
+          detail: string | null
           id: string
           is_read: boolean
           post_id: string | null
           receiver_id: string
-          sender_id: string
+          sender_id: string | null
           type: string
         }
         ComputedFields: never
         Insert: {
           comment_id?: string | null
           created_at?: string
+          detail?: string | null
           id?: string
           is_read?: boolean
           post_id?: string | null
           receiver_id: string
-          sender_id: string
+          sender_id?: string | null
           type: string
         }
         Update: {
           comment_id?: string | null
           created_at?: string
+          detail?: string | null
           id?: string
           is_read?: boolean
           post_id?: string | null
           receiver_id?: string
-          sender_id?: string
+          sender_id?: string | null
           type?: string
         }
         Relationships: [

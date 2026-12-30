@@ -214,6 +214,82 @@ describe('NotificationCenter 글 알림 누르기', () => {
   })
 })
 
+describe('NotificationCenter 운영 처리 알림', () => {
+  // 보낸 사람 없음, detail에 무엇을 했는지 (DB 20261230150000)
+  const mod = (detail: string) => ({
+    id: 'm-' + detail, type: 'moderation', detail, sender_id: null, sender_profile: null, post_id: null, comment_id: null, is_read: false,
+    created_at: new Date().toISOString(),
+  })
+  beforeEach(() => {
+    useAuth.setState({ user: me })
+    useStore.setState({ isSettingsOpen: false, isSidebarOpen: false, isChatOpen: false, navigationTarget: null })
+    vi.mocked(supabase.from).mockClear()
+  })
+  afterEach(async () => {
+    await act(() => useLocale.getState().setLocale('ko'))
+  })
+  async function openItem(name: RegExp) {
+    await mount()
+    fireEvent.click(bell())
+    return screen.getByRole('button', { name })
+  }
+
+  it.each([
+    ['nickname', '내 닉네임을 기본 이름으로 바꿨어요. 설정에서 바로 새로 고를 수 있어요.'],
+    ['profile', '내 프로필 사진·소개를 지웠어요.'],
+    ['profile_nickname', '내 프로필 사진·소개를 지우고 닉네임을 기본 이름으로 바꿨어요.'],
+    ['suspended', '계정을 이용 정지했어요. 기간·사유는 설정에서 볼 수 있어요.'],
+  ])('%s: 방패 + "운영팀이 …" + 이의 연락처, 보낸 사람 사진·이름 없음, 누르면 설정이 열림', async (detail, text) => {
+    h.notifications = [mod(detail)]
+    const item = await openItem(new RegExp('^운영팀\\s*이 신고를 확인해 ' + text.replace(/[.()]/g, '\\$&')))
+    expect(item).toHaveTextContent('이의 제기: 157350@naver.com')
+    expect(item.querySelector('img')).toBeNull()
+    expect(item).not.toHaveTextContent(/누군가|친구 요청/)
+    await act(async () => {
+      fireEvent.click(item)
+    })
+    expect(useStore.getState()).toMatchObject({ isSettingsOpen: true, isChatOpen: false, navigationTarget: null })
+    expect(h.updates).toHaveLength(1) // 읽음 표시
+  })
+
+  it.each([
+    ['post', '내 글을 지웠어요.'],
+    ['comment', '내 댓글을 지웠어요.'],
+    ['city_message', '내 도시 채팅 메시지를 지웠어요.'],
+    ['direct_message', '내 메시지를 지웠어요.'],
+    ['city', '내가 등록한 도시를 지웠어요.'],
+  ])('%s 지움: 문구만 — 누르면 글 조회·설정·채팅 없이 닫고 읽음 표시', async (detail, text) => {
+    h.notifications = [mod(detail)]
+    const item = await openItem(new RegExp('^운영팀\\s*이 신고를 확인해 ' + text.replace('.', '\\.')))
+    await act(async () => {
+      fireEvent.click(item)
+    })
+    expect(supabase.from).not.toHaveBeenCalledWith('posts')
+    expect(useStore.getState()).toMatchObject({ isSettingsOpen: false, isChatOpen: false, isSidebarOpen: false, navigationTarget: null })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.updates).toHaveLength(1)
+  })
+
+  it('영어: "Moderators …" + 이의 연락처', async () => {
+    await act(() => useLocale.getState().setLocale('en'))
+    h.notifications = [mod('suspended')]
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }))
+    const item = screen.getByRole('button', { name: /^Moderators\s*suspended your account after a report\./ })
+    expect(item).toHaveTextContent('To appeal: 157350@naver.com')
+  })
+
+  it('회귀: 같은 목록의 일반 알림은 전처럼 보낸 사람 이름·사진', async () => {
+    h.notifications = [mod('post'), {
+      id: 'n1', type: 'like', post_id: 'p1', sender_id: 's1', is_read: false,
+      created_at: new Date().toISOString(), sender_profile: { username: 'mina', avatar_url: '' },
+    }]
+    const item = await openItem(/^mina\s*님이 내 글을 좋아해요\./)
+    expect(item.querySelector('img')).not.toBeNull()
+    expect(screen.getByRole('button', { name: /^운영팀/ })).not.toHaveTextContent('mina')
+  })
+})
+
 describe('NotificationCenter 화면 언어 (D-56)', () => {
   beforeEach(() => {
     h.notifications = [{

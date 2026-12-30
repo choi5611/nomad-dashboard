@@ -3,7 +3,7 @@ import { useMySuspension } from "@/hooks/useModeration"
 import type { ReportReason } from "@/hooks/useReport"
 import { useLocale, useT } from "@/store/useLocale"
 
-const CONTACT = "157350@naver.com" // public/terms.html 문의 메일과 같게
+export const CONTACT = "157350@naver.com" // public/terms.html 문의 메일과 같게 (운영 처리 알림의 이의 연락처도)
 
 /** 이용 정지 중이면 사유·끝나는 때·그래도 되는 것·이의 연락처 (정지 중 쓰기는 서버가 막고 오류 문구가 여기로 안내) */
 export default function SuspensionNotice() {

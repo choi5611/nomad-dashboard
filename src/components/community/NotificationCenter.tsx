@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bell, Heart, MessageCircle, X, Circle, UserPlus, Reply, AtSign } from "lucide-react"
+import { Bell, Heart, MessageCircle, X, Circle, UserPlus, Reply, AtSign, ShieldAlert } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
@@ -11,20 +11,27 @@ import { avatarSrc } from "@/utils/media"
 import ErrorState from "@/components/common/ErrorState"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { useLocale, useT } from "@/store/useLocale"
+import { CONTACT } from "@/components/dashboard/SuspensionNotice"
 
 interface Notification {
   id: string
   created_at: string
-  type: 'like' | 'comment' | 'friend_request' | 'reply' | 'mention'
+  type: 'like' | 'comment' | 'friend_request' | 'reply' | 'mention' | 'moderation'
   is_read: boolean
   post_id?: string | null
   comment_id?: string | null
-  sender_id: string
+  // 운영 처리 알림(moderation)은 보낸 사람이 없고 detail에 무엇을 했는지 (DB 검사로 정해진 값만)
+  detail?: ModerationDetail | null
+  sender_id: string | null
   sender_profile: {
     username: string
     avatar_url: string
-  }
+  } | null
 }
+
+type ModerationDetail = 'post' | 'comment' | 'city_message' | 'direct_message' | 'city' | 'profile' | 'nickname' | 'profile_nickname' | 'suspended'
+// 설정에서 볼 것이 있는 운영 알림 (내 프로필·정지 안내) — 누르면 설정을 연다. 지운 글·댓글 등은 갈 곳이 없음
+const OPENS_SETTINGS: (ModerationDetail | null | undefined)[] = ['profile', 'nickname', 'profile_nickname', 'suspended']
 
 const PAGE_SIZE = 20
 
@@ -164,6 +171,8 @@ export default function NotificationCenter() {
         postId: n.post_id, 
         commentId: n.comment_id || undefined 
       })
+    } else if (n.type === 'moderation') {
+      if (OPENS_SETTINGS.includes(n.detail)) useStore.getState().openSettings()
     } else if (n.type === 'friend_request') {
       const store = useStore.getState()
       store.setActiveTab('friends')
@@ -234,6 +243,11 @@ export default function NotificationCenter() {
                   onClick={() => handleNotifClick(n)}
                   className={`w-full text-left p-4 border-b border-white/5 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:bg-white/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500/50 flex gap-3 relative ${!n.is_read ? 'bg-cyan-500/5' : ''}`}
                 >
+                  {n.type === 'moderation' ? (
+                    <span className="shrink-0 w-10 h-10 rounded-full border border-amber-400/30 bg-amber-400/10 flex items-center justify-center">
+                      <ShieldAlert aria-hidden="true" className="w-5 h-5 text-amber-400" />
+                    </span>
+                  ) : (
                   <span className="relative shrink-0">
                     <img
                       alt=""
@@ -254,11 +268,22 @@ export default function NotificationCenter() {
                       )}
                     </span>
                   </span>
-                  <span className="flex-1 min-w-0">
+                  )}
+                  <span className="flex-1 min-w-0 pr-3">{/* 오른쪽 위 안 읽음 점과 글자가 겹치지 않게 */}
+                    {n.type === 'moderation' ? (
+                      <>
+                        <span className="block text-xs text-white/80 leading-snug">
+                          <span className="font-bold text-white">{t.social.moderationFrom}</span>
+                          <span>{n.detail && t.social.moderationText[n.detail]}</span>
+                        </span>
+                        <span className="block text-[11px] text-white/50 mt-1">{t.social.moderationAppeal(CONTACT)}</span>
+                      </>
+                    ) : (
                     <span className="block text-xs text-white/80 leading-snug">
                       <span className="font-bold text-white">{n.sender_profile?.username || t.social.someone}</span>
                       <span>{t.social.notificationText[n.type] ?? t.social.notificationText.friend_request}</span>
                     </span>
+                    )}
                     <span className="block text-[11px] text-white/50 mt-1 font-mono">
                       {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: locale === 'en' ? enUS : ko })}
                     </span>
