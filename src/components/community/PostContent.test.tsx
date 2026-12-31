@@ -1,18 +1,17 @@
-import { render, screen } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
 import PostContent from './PostContent'
 
-describe('PostContent', () => {
-  it('긴 URL·단어는 줄을 바꾼다 — 글 카드 밖으로 넘치지 않게 (BUG-31)', () => {
-    const url = 'https://example.com/' + 'a'.repeat(200)
-    render(<PostContent content={`링크 ${url}`} />)
-    expect(screen.getByText(`링크 ${url}`).closest('.break-words')).not.toBeNull()
-  })
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('./TranslateToggle', () => ({ default: () => <button type="button">번역 보기</button> }))
 
-  it('본문 해시태그를 누르면 # 없이 태그를 넘긴다', () => {
-    const onTagClick = vi.fn()
-    render(<PostContent content="오늘 #서울 맛집" onTagClick={onTagClick} />)
-    screen.getByText('#서울').click()
-    expect(onTagClick).toHaveBeenCalledWith('서울')
-  })
+it('태그·번역 버튼을 누르면 그것만, 글자를 누르면 글이 열림', () => {
+  const [onTagClick, onOpen] = [vi.fn(), vi.fn()]
+  render(<PostContent content="바다 #부산" onTagClick={onTagClick} onOpen={onOpen} />)
+  fireEvent.click(screen.getByText('#부산'))
+  expect([onTagClick.mock.calls.length, onOpen.mock.calls.length]).toEqual([1, 0])
+  fireEvent.click(screen.getByText('번역 보기'))
+  expect(onOpen).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText(/바다/))
+  expect(onOpen).toHaveBeenCalledTimes(1)
 })

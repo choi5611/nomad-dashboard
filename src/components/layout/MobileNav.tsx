@@ -1,4 +1,4 @@
-import { Globe, MessageSquare, Users, Settings } from "lucide-react"
+import { Globe, MessageSquare, Newspaper, User } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { motion } from "framer-motion"
@@ -25,9 +25,9 @@ export default function MobileNav() {
 
   const navItems: { id: View; icon: typeof Globe; label: string; badge?: number }[] = [
     { id: 'globe', icon: Globe, label: t.dashboard.nav.globe },
-    { id: 'community', icon: Users, label: t.dashboard.nav.community },
+    { id: 'community', icon: Newspaper, label: t.dashboard.nav.community },
     { id: 'chat', icon: MessageSquare, label: t.dashboard.nav.chat, badge: totalUnread },
-    { id: 'settings', icon: Settings, label: t.dashboard.nav.settings },
+    { id: 'settings', icon: User, label: t.dashboard.nav.settings },
   ]
 
   return (

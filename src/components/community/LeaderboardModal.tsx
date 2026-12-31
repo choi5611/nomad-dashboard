@@ -3,7 +3,7 @@ import { useAuth } from "@/store/useAuth"
 import { useBlocks } from "@/hooks/useBlocks"
 import { X, Trophy, Medal, Crown } from "lucide-react"
 import { avatarSrc } from "@/utils/media"
-import { countryLabel } from "@/types/city-chat"
+import AuthorFlag from "@/components/common/AuthorFlag"
 import Dialog, { DialogTitle } from "@/components/ui/Dialog"
 import { useT } from "@/store/useLocale"
 import { getNomadRank } from "@/utils/rankUtils"
@@ -110,12 +110,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
                      <span className={`font-medium truncate ${isMe ? 'text-cyan-400' : 'text-white'}`}>
                        {profile.username || t.feed.anonymousNomad}
                      </span>
-                     {profile.country_code && (
-                       <span className="text-xs text-zinc-500" role="img" title={countryLabel(profile.country_code)} aria-label={countryLabel(profile.country_code)}>
-                         {/* 국기를 이모지로 보여줄 수도 있음 */}
-                         {profile.country_code}
-                       </span>
-                     )}
+                     <AuthorFlag code={profile.country_code} />
                   </div>
                   <div className="text-xs text-zinc-400 flex items-center gap-1">
                     {getNomadRank(profile.xp || 0).name}

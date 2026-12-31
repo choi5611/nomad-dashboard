@@ -786,3 +786,22 @@ it('랭킹: 로그인 전에도 피드에서 바로 열고 닫는다 (U5)', asyn
   fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+describe('글을 누르면 댓글 펼치기 (U14)', () => {
+  const comments = () => screen.queryAllByTestId('comments').length
+  it('글 내용을 누르면 펼쳐지고 다시 누르면 접힘', async () => {
+    await mount()
+    fireEvent.click(await screen.findByText('s0 내용'))
+    expect(comments()).toBe(1)
+    fireEvent.click(screen.getByText('s0 내용'))
+    expect(comments()).toBe(0)
+  })
+  it('막혀야 함: 글자를 끌어 고르는 중에는 펼치지 않음', async () => {
+    await mount()
+    const text = await screen.findByText('s0 내용')
+    const selection = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => '내용' } as Selection)
+    fireEvent.click(text)
+    expect(comments()).toBe(0)
+    selection.mockRestore()
+  })
+})

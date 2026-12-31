@@ -146,7 +146,7 @@ const PostCard = memo(function PostCard({
       />
 
       {/* Content */}
-      <PostContent content={post.content} onTagClick={onTagClick} />
+      <PostContent content={post.content} onTagClick={onTagClick} onOpen={() => setShowComments(!showComments)} />
 
       {/* Image Carousel */}
       <ImageCarousel

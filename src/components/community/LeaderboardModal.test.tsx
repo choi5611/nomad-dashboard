@@ -55,6 +55,7 @@ describe('LeaderboardModal (PERF-12)', () => {
     expect(h.calls).toEqual(['get_leaderboard'])
     // 나라 코드는 서버가 정한 접속 국가라고 밝힌다
     expect(screen.getAllByRole('img', { name: '접속 국가: 대한민국' })[0]).toHaveAttribute('title', '접속 국가: 대한민국')
+    expect(screen.getAllByRole('img', { name: '접속 국가: 대한민국' })[0]).toHaveTextContent('🇰🇷') // 글자 KR이 아니라 국기
   })
 
   it('BUG-18: 내 칸은 100명 안 순위 — 예전엔 받은 100명 중 비율이라 2명이면 "상위 100%"', async () => {
