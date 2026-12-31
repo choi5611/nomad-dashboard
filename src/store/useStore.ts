@@ -16,6 +16,7 @@ export interface City {
   priority?: number // 1: Country Representative, 2: Major City, 3: Spot
   names?: Record<string, string> // 언어별 표시 이름 (D-19, 화면 표시·검색에만)
   aliases?: string[] // 검색만 되는 다른 표기
+  address?: string // 검색으로 찾은 곳만: 찾은 언어로 쓴 '나라 > 도 > 시·군 > 읍·면' (화면 표시에만)
   id?: string // DB에서 받은 도시만 (검색으로 찾고 아직 등록 안 한 도시는 없음)
 }
 

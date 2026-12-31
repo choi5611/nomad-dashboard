@@ -33,6 +33,7 @@ export default function SuggestCityDialog({ city, onClose }: { city: City; onClo
   const rows = [
     [t.dashboard.suggestName, cityLabel(city) === city.name ? city.name : `${cityLabel(city)} · ${city.name}`],
     [t.dashboard.suggestCountry, countryLabel(city.countryCode)],
+    ...(city.address ? [[t.dashboard.suggestAddress, city.address]] : []),
     [t.dashboard.suggestCoords, `${city.lat.toFixed(4)}, ${city.lng.toFixed(4)}`],
     [t.dashboard.suggestTimezone, city.timezone],
     [t.dashboard.suggestCurrency, city.currencyCode],

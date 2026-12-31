@@ -14,6 +14,7 @@ export default {
   suggestHint: '아직 지도에 없는 곳이에요. 건의해 주시면 운영자가 확인하고 핀을 만들어요. 핀이 생기면 글을 쓰고 방문 인증도 할 수 있어요.',
   suggestName: '지역',
   suggestCountry: '나라',
+  suggestAddress: '주소',
   suggestCoords: '좌표',
   suggestTimezone: '시간대',
   suggestCurrency: '통화',

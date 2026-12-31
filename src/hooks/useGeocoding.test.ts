@@ -64,8 +64,8 @@ describe('useGeocoding', () => {
     await search(result, 'Paris', found([PARIS, PARIS_TX]))
 
     expect(result.current.results).toEqual([
-      { name: 'Paris (Île-de-France Region, France)', lat: 48.85, lng: 2.35, timezone: 'Europe/Paris', countryCode: 'FR', currencyCode: 'EUR', priority: 3 },
-      { name: 'Paris (Texas, United States)', lat: 33.66, lng: -95.55, timezone: 'America/Chicago', countryCode: 'US', currencyCode: 'USD', priority: 3 },
+      { name: 'Paris (Île-de-France Region, France)', lat: 48.85, lng: 2.35, timezone: 'Europe/Paris', countryCode: 'FR', currencyCode: 'EUR', priority: 3, address: 'France > Île-de-France Region' },
+      { name: 'Paris (Texas, United States)', lat: 33.66, lng: -95.55, timezone: 'America/Chicago', countryCode: 'US', currencyCode: 'USD', priority: 3, address: 'United States > Texas' },
     ])
     expect(result.current.loading).toBe(false)
     expect(toast.error).not.toHaveBeenCalled()
@@ -188,7 +188,51 @@ describe('useGeocoding', () => {
     })
   })
 
-  it('이름이 똑같은 결과(같은 이름 마을 여러 곳)는 첫 번째만', async () => {
+  describe('이름이 같은 곳 구분 (여수: 전남 여수시, 전남 해남·경기 평택의 마을)', () => {
+    // 2027-01-01 Open-Meteo 실제 응답의 행정구역
+    const kr = (id: number, name: string, latitude: number, admin: (string | undefined)[], over = {}) =>
+      place({ id, name, latitude, longitude: 127, feature_code: 'PPL', country_code: 'KR', country: 'South Korea', admin1: admin[0], admin2: admin[1], admin3: admin[2], ...over })
+    const HAENAM = kr(6395892, 'Yeosu', 34.65, ['Jeollanam-do', 'Haenam-gun', 'Gyegok-myeon'])
+    const PYEONGTAEK = kr(6575528, 'Yeosu', 37.02, ['Gyeonggi-do', 'Pyeongtaek-si', 'Oseong-myeon'])
+    const CITY = kr(1884138, 'Yeosu', 34.76, ['Jeollanam-do', 'Yeosu-si'], { feature_code: 'PPLA2', population: 268823 })
+
+    it('되어야 함: 그 이름의 도시가 없어 마을이 나올 때도 이름에 읍·면과 시·군이 붙어 서로 다르다. 자기 이름이 든 시·군은 안 붙인다', async () => {
+      const { result } = renderHook(() => useGeocoding())
+      const out = await search(result, 'Yeosu', found([{ ...CITY, name: 'Yeosu', population: 9 }, { ...HAENAM, population: 9 }, { ...PYEONGTAEK, population: 9 }]))
+      expect(names(out!)).toEqual([
+        'Yeosu (Jeollanam-do, South Korea)',
+        'Yeosu (Gyegok-myeon, Haenam-gun, Jeollanam-do, South Korea)',
+        'Yeosu (Oseong-myeon, Pyeongtaek-si, Gyeonggi-do, South Korea)'.replace('Oseong-myeon, ', ''), // 61자라 읍·면을 뺌
+      ])
+      expect(out!.map((c) => c.address)).toEqual([
+        'South Korea > Jeollanam-do > Yeosu-si', 'South Korea > Jeollanam-do > Haenam-gun > Gyegok-myeon', 'South Korea > Gyeonggi-do > Pyeongtaek-si > Oseong-myeon',
+      ])
+      expect(out!.every((c) => c.name.length <= 60)).toBe(true)
+    })
+
+    it('되어야 함: 한글로 찾으면 이름은 영어(같은 방), 주소는 한글', async () => {
+      const { result } = renderHook(() => useGeocoding())
+      let out: City[] | null = null
+      await act(async () => {
+        const p = result.current.searchCity('여수')
+        pending['여수'](found([{ ...HAENAM, country: '대한민국', admin1: '전라남도', admin2: '해남군', admin3: '계곡면' }]))
+        await vi.waitFor(() => expect(pending['id:6395892']).toBeDefined())
+        pending['id:6395892'](ok(HAENAM))
+        out = await p
+      })
+      expect(out![0]).toMatchObject({ name: 'Yeosu (Gyegok-myeon, Haenam-gun, Jeollanam-do, South Korea)', address: '대한민국 > 전라남도 > 해남군 > 계곡면' })
+    })
+
+    it('엣지: 60자가 넘어 이름이 같아져도 주소가 다르면 둘 다 나온다', async () => {
+      const { result } = renderHook(() => useGeocoding())
+      const long = 'A'.repeat(40)
+      const out = await search(result, 'Same', found([kr(1, 'Same', 1, [long, 'First-gun']), kr(2, 'Same', 2, [long, 'Second-gun'])]))
+      expect(new Set(names(out!)).size).toBe(1)
+      expect(out).toHaveLength(2)
+    })
+  })
+
+  it('이름과 주소가 똑같은 결과는 첫 번째만', async () => {
     const { result } = renderHook(() => useGeocoding())
     const canggu = (id: number, latitude: number) => place({ id, name: 'Canggu', latitude, feature_code: 'PPL', country_code: 'ID', country: 'Indonesia', admin1: 'Bali' })
 
@@ -313,7 +357,7 @@ describe('findPlace (지도에서 누른 지명 → 그 장소)', () => {
 
   describe('검색에 없는 곳 (이름 적는 법이 다른 도시, 외국 소도시 일부)', () => {
     const dict = (id: number, name: string, countryCode: string, lat: number, lng: number): Place => ({ id, name, countryCode, admin1: '', lat, lng, names: [name], keys: [name] })
-    const CHEONAN = place({ id: 1845759, name: 'Cheonan', latitude: 36.81, longitude: 127.15, country_code: 'KR', timezone: 'Asia/Seoul', country: 'South Korea', admin1: 'Chungcheongnam-do' })
+    const CHEONAN = place({ id: 1845759, name: 'Cheonan', latitude: 36.81, longitude: 127.15, country_code: 'KR', timezone: 'Asia/Seoul', country: 'South Korea', admin1: 'Chungcheongnam-do', admin2: 'Seobuk-gu' })
 
     it('지도의 이름·좌표 그대로 열고, 나라·시간대는 가장 가까운 도시 것, 이름엔 그 도시도 (같은 이름 마을과 방이 섞이지 않게)', async () => {
       vi.mocked(loadPlaces).mockResolvedValueOnce([dict(1, 'Seoul', 'KR', 37.6, 127), dict(1845759, 'Cheonan', 'KR', 36.8, 127.2)])

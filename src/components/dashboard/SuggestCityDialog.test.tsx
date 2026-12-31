@@ -37,6 +37,14 @@ beforeEach(() => {
 })
 
 describe('SuggestCityDialog', () => {
+  it('주소를 알면 보이고(같은 이름 구분), 모르면 줄이 없다', () => {
+    const { unmount } = show({ ...NARA, address: '일본 > 나라현 > 나라시' })
+    expect(screen.getByText('일본 > 나라현 > 나라시')).toBeInTheDocument()
+    unmount()
+    show()
+    expect(screen.queryByText('주소')).toBeNull()
+  })
+
   it('되어야 함: 지역·나라·좌표·시간대·통화가 채워져 있고, 누르면 그대로 보내고 닫힌다', async () => {
     show()
     for (const text of ['나라 · Nara (Nara, Japan)', '일본', '34.6851, 135.8048', 'Asia/Tokyo', 'JPY']) expect(screen.getByText(text)).toBeInTheDocument()

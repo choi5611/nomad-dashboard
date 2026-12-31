@@ -19,6 +19,9 @@ interface GeoResult {
   country_code?: unknown
   country?: unknown
   admin1?: unknown
+  admin2?: unknown
+  admin3?: unknown
+  admin4?: unknown
   population?: unknown
   timezone?: unknown
 }
@@ -30,6 +33,9 @@ const isPlace = (r: GeoResult) => /^(PPL|ISL|ADM|PCL)/.test(text(r.feature_code)
 
 // 인구 자료가 없는 작은 마을
 const isHamlet = (r: GeoResult) => /^PPL[LX]?$/.test(text(r.feature_code) ?? "") && !(Number(r.population) > 0)
+
+const unique = (list: unknown[]) => [...new Set(list.map(text).filter((h): h is string => !!h))]
+const address = (r: GeoResult) => unique([r.country, r.admin1, r.admin2, r.admin3, r.admin4]).join(" > ")
 
 // 시계가 Intl에 그대로 넘기므로 브라우저가 모르는 시간대면 쓰지 않는다(RangeError로 화면이 깨짐)
 function validTimezone(v: unknown) {
@@ -52,10 +58,13 @@ function toCity(r: GeoResult): City | null {
   if (!name || !code || !/^[a-z]{2}$/i.test(code) || typeof lat !== "number" || typeof lng !== "number" || !isPlace(r)) return null
   const countryCode = code.toUpperCase()
 
-  // 이름 구성: "장소명 (행정구역, 국가)"
-  const hints = [r.admin1, r.country].map(text).filter((h): h is string => !!h && h !== name)
-  const uniqueHints = Array.from(new Set(hints)).join(', ')
-  const displayName = uniqueHints ? `${name} (${uniqueHints})` : name
+  // 이름 구성: "장소명 (읍·면, 시·군, 도, 국가)" — 같은 도 안의 같은 이름도 구분되게. 글·채팅방이 이 이름으로 나뉨
+  // 자기 이름이 든 시·군(Yeosu의 Yeosu-si)은 빼고, 저장 한도 60자를 넘으면 작은 단위부터 뺀다
+  const small = unique([r.admin4, r.admin3, r.admin2]).filter((h) => !norm(h).includes(norm(name)))
+  const large = unique([r.admin1, r.country]).filter((h) => h !== name)
+  const full = (hints: string[]) => (hints.length ? `${name} (${unique(hints).join(", ")})` : name)
+  while (small.length && full([...small, ...large]).length > 60) small.shift()
+  const displayName = full([...small, ...large])
 
   // 시간대가 없으면 같은 나라의 기존 도시 값을 빌려 쓴다
   const sameCountry = useStore.getState().cities.find(c => c.countryCode === countryCode)
@@ -67,7 +76,8 @@ function toCity(r: GeoResult): City | null {
     timezone: validTimezone(r.timezone) ?? sameCountry?.timezone ?? "UTC",
     countryCode,
     currencyCode: CURRENCY_BY_COUNTRY[countryCode] ?? "USD",
-    priority: 3
+    priority: 3,
+    address: address(r),
   }
 }
 
@@ -94,7 +104,7 @@ export async function findPlace(name: string, lat: number, lng: number): Promise
   if (!closest) return null
   const city = await inEnglish({ id: closest.place.id })
   // 괄호에 행정구역 대신 가까운 도시: 같은 지역에 이름이 같은 곳이 있을 수 있는데 채팅방은 이름으로 나뉨 (둘 다 넣으면 등록 한도 60자를 넘음)
-  return toCity({ ...city, name, admin1: city.name, latitude: lat, longitude: lng })
+  return toCity({ ...city, name, admin1: city.name, admin2: undefined, admin3: undefined, admin4: undefined, latitude: lat, longitude: lng })
 }
 
 /** 도시의 그 언어 이름 (지도 이름표가 아니라 검색 등으로 연 도시). 없으면 undefined, 연결 실패는 throw */
@@ -140,11 +150,13 @@ export function useGeocoding() {
       const isKnown = dictionary.some((p) => p.keys.includes(q))
         || useStore.getState().cities.some((c) => [c.name, ...Object.values(c.names ?? {}), ...(c.aliases ?? [])].some((n) => norm(n) === q))
         || all.some((r) => !isHamlet(r) && norm(text(r.name) ?? "") === q)
-      const found = isKnown ? all.filter((r) => !isHamlet(r)) : all
-      const places = korean ? await Promise.all(found.filter((r) => typeof r.id === "number").map(inEnglish)) : found
-      const cities = places.map(toCity).filter((c): c is City => c !== null)
-      // 같은 이름의 마을이 여럿이면(Canggu 6곳 등) 화면에서 구분이 안 되므로 첫 번째만
-      const mappedResults = cities.filter((c, i) => cities.findIndex((d) => d.name === c.name) === i)
+      const found = all.filter((r) => !(isKnown && isHamlet(r)) && (!korean || typeof r.id === "number"))
+      const cities = (await Promise.all(found.map(async (r) => {
+        const city = toCity(korean ? await inEnglish(r) : r)
+        return city && { ...city, address: address(r) } // 한글로 찾았으면 한글 주소
+      }))).filter((c) => c !== null)
+      // 주소까지 같으면 구분이 안 되므로 첫 번째만
+      const mappedResults = cities.filter((c, i) => cities.findIndex((d) => d.name === c.name && d.address === c.address) === i)
 
       if (id === latest.current) setResults(mappedResults)
       return mappedResults

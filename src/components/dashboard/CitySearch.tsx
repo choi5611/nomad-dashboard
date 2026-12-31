@@ -212,8 +212,8 @@ export default function CitySearch() {
                   className={cn("w-full px-4 py-3 text-left hover:bg-white/5 border-b border-white/5 last:border-0 group flex items-center justify-between", active === worldIndex + 1 + j && "bg-white/10")}
                 >
                   <div className="flex flex-col">
-                    <span className="text-sm font-medium text-white/80 group-hover:text-cyan-300">{res.name}</span>
-                    <span className="text-[11px] text-white/50 uppercase">{res.countryCode} • {t.dashboard.discoveryCandidate}</span>
+                    <span className="text-sm font-medium text-white/80 group-hover:text-cyan-300">{res.name.replace(/ \(.*$/, "")}</span>
+                    <span className="text-[11px] text-white/50">{res.address || res.countryCode} • {t.dashboard.discoveryCandidate}</span>
                   </div>
                   <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
                 </button>

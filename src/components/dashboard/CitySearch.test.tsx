@@ -276,11 +276,11 @@ describe('CitySearch 도시 사전 자동완성', () => {
     await act(async () => {
       fireEvent.keyDown(input(), { key: 'Enter' })
     })
-    expect(await screen.findByText('Cancún (Quintana Roo, Mexico)')).toBeInTheDocument()
+    expect(await screen.findByText(/^Mexico > Quintana Roo/)).toBeInTheDocument()
     expect(screen.getByText('Canggu')).toBeInTheDocument()
     expect(screen.queryByText('Canggu (Bali, Indonesia)')).toBeNull()
     type('cang')
-    expect(screen.queryByText('Cancún (Quintana Roo, Mexico)')).toBeNull()
+    expect(screen.queryByText(/^Mexico > Quintana Roo/)).toBeNull()
     expect(await screen.findByText('Canggu')).toBeInTheDocument()
   })
 
@@ -322,7 +322,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
     await act(async () => {
       fireEvent.keyDown(input(), { key: 'Enter' })
     })
-    expect(await screen.findByText('Osaka (Japan)')).toBeInTheDocument()
+    expect(await screen.findByText(/^Japan > Osaka/)).toBeInTheDocument()
     expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('name')).toBe('Osaka')
     expect(toast.error).not.toHaveBeenCalled()
     expect(console.error).toHaveBeenCalled()

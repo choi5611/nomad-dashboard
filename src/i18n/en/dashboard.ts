@@ -13,6 +13,7 @@ const dashboard: Dict['dashboard'] = {
   suggestHint: "This place isn't on the map yet. Suggest it and we'll review it and add a pin. Once it's pinned, you can post and check in here.",
   suggestName: 'Place',
   suggestCountry: 'Country',
+  suggestAddress: 'Address',
   suggestCoords: 'Location',
   suggestTimezone: 'Time zone',
   suggestCurrency: 'Currency',
