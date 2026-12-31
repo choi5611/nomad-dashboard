@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useInfiniteComments } from './useInfiniteComments'
 
 // 페이지마다 select에 넘긴 옵션(count)을 기록. 댓글 25개 = 10·10·5
-const h = vi.hoisted(() => ({ selectOptions: [] as unknown[], blocked: new Set<string>() }))
+const h = vi.hoisted(() => ({ selectOptions: [] as unknown[], blocked: new Set<string>(), parents: {} as Record<string, string> }))
 vi.mock('./useBlocks', () => ({ useBlocks: () => ({ blockedIds: h.blocked }) }))
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -25,7 +25,7 @@ vi.mock('@/lib/supabase', () => ({
           return q
         },
         then: (resolve: (v: unknown) => void) => {
-          const data = Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, author: { id: i % 2 ? 'blocked' : 'a' } })).slice(range[0], range[1] + 1)
+          const data = Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, parent_id: h.parents[`c${i}`] ?? null, author: { id: i % 2 ? 'blocked' : 'a' } })).slice(range[0], range[1] + 1)
           resolve({ data, error: null, count: options?.count === 'exact' ? 25 : null })
         },
       }
@@ -62,5 +62,17 @@ describe('useInfiniteComments (PERF-17)', () => {
     expect(result.current.data!.pages[0].comments.map((c) => c.id)).toEqual(['c0', 'c2', 'c4', 'c6', 'c8'])
     expect(result.current.data!.pages[0].totalCount).toBe(25)
     expect(result.current.hasNextPage).toBe(true)
+  })
+
+  it('차단한 사람의 댓글에 달린 답글(다음 페이지 것·답글의 답글도)은 같이 뺀다: "삭제된 댓글"로 보이지 않게. 진짜 지워진 부모의 답글은 남긴다', async () => {
+    h.blocked = new Set(['blocked'])
+    h.parents = { c2: 'c1', c4: 'c2', c6: 'gone', c12: 'c1' }
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => ({ ...useInfiniteComments('p3') }), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    await act(() => result.current.fetchNextPage())
+    await waitFor(() => expect(result.current.data!.pages).toHaveLength(2))
+    expect(result.current.data!.pages.map((p) => p.comments.map((c) => c.id))).toEqual([['c0', 'c6', 'c8'], ['c10', 'c14', 'c16', 'c18']])
   })
 })

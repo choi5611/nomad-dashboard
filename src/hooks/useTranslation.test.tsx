@@ -254,6 +254,7 @@ describe('번역 보기 버튼 자리 (글·댓글)', () => {
       <CommentItem
         comment={{ id: 'c1', content: '@minho ありがとう', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
         onReply={vi.fn()}
+        onEdit={vi.fn()}
         onDelete={vi.fn()}
         onAvatarClick={vi.fn()}
       />,

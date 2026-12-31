@@ -4,13 +4,17 @@ import { useInView } from "react-intersection-observer"
 import { useInfiniteComments } from "@/hooks/useInfiniteComments"
 import { useCommentSubmit } from "@/hooks/useCommentSubmit"
 import { useCommentDelete } from "@/hooks/useCommentDelete"
+import { useCommentEdit } from "@/hooks/useCommentEdit"
 import { useReplyState } from "@/hooks/useReplyState"
 import CommentList from "./CommentList"
 import CommentInput from "./CommentInput"
+import EditTextDialog from "./EditTextDialog"
 import ConfirmModal from "../ui/ConfirmModal"
 import UserProfileModal from "./UserProfileModal"
 import ErrorState from "../common/ErrorState"
 import { useT } from "@/store/useLocale"
+import { TEXT_LIMITS } from "@/constants/limits"
+import type { Comment } from "@/types/comment"
 
 // 알림으로 간 글·댓글의 강조를 보여 주는 시간 (그 뒤 이동 대상을 지운다, PostCard도 같이 씀)
 export const NAV_HIGHLIGHT_MS = 3000
@@ -46,6 +50,8 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
 
   const { content, setContent, submitting, handleSubmit } = useCommentSubmit(postId)
   const { isDeleteModalOpen, setIsDeleteModalOpen, handleDelete, openDeleteModal } = useCommentDelete(postId)
+  const editComment = useCommentEdit(postId)
+  const [editing, setEditing] = useState<Comment | null>(null)
   const { replyTo, inputRef, handleReplyClick, clearReply } = useReplyState()
 
   // 열 때 입력창에 자동으로 포커스하지 않는다: 휴대폰에서 댓글만 읽으려 해도 키보드가 올라와 화면 반을 가림 (BUG-30)
@@ -105,6 +111,7 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
             isLoading={isLoading}
             currentUserId={user?.id}
             onReply={(comment) => handleReplyClick(comment, setContent)}
+            onEdit={setEditing}
             onDelete={openDeleteModal}
             onAvatarClick={openProfile}
             sentinelRef={ref}
@@ -129,6 +136,19 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
         inputRef={inputRef}
         user={user}
       />
+
+      {editing && (
+        <EditTextDialog
+          title={t.feed.editComment}
+          initialText={editing.content}
+          maxLength={TEXT_LIMITS.comment}
+          rows={4}
+          onSave={(text) => editComment(editing.id, text)}
+          savedMessage={t.feed.commentEdited}
+          goneMessage={t.feed.commentNotEditable}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       {/* Confirm Modal */}
       <ConfirmModal

@@ -13,6 +13,7 @@ const renderContent = (content: string) => {
     <CommentItem
       comment={{ id: 'c1', content, created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
       onReply={vi.fn()}
+      onEdit={vi.fn()}
       onDelete={vi.fn()}
       onAvatarClick={vi.fn()}
     />,
@@ -159,6 +160,7 @@ describe('CommentItem 긴 단어 (BUG-31)', () => {
       <CommentItem
         comment={{ id: 'c1', content: url, created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
         onReply={vi.fn()}
+        onEdit={vi.fn()}
         onDelete={vi.fn()}
         onAvatarClick={vi.fn()}
       />,
@@ -178,6 +180,7 @@ describe('CommentItem 답글·삭제 버튼 (UX-04)', () => {
         comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
         currentUserId={currentUserId}
         onReply={onReply}
+        onEdit={vi.fn()}
         onDelete={onDelete}
         onAvatarClick={vi.fn()}
       />,
@@ -214,6 +217,7 @@ describe('CommentItem 아바타 (N22)', () => {
       <CommentItem
         comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'u-a', username: 'alice', avatar_url } }}
         onReply={vi.fn()}
+        onEdit={vi.fn()}
         onDelete={vi.fn()}
         onAvatarClick={vi.fn()}
       />,
@@ -244,6 +248,7 @@ describe('CommentItem 작성자 프로필 (A11Y-02)', () => {
       <CommentItem
         comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
         onReply={vi.fn()}
+        onEdit={vi.fn()}
         onDelete={vi.fn()}
         onAvatarClick={onAvatarClick}
       />,
@@ -269,6 +274,7 @@ describe('CommentItem 신고 (D-46)', () => {
         comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
         currentUserId={me ?? undefined}
         onReply={vi.fn()}
+        onEdit={vi.fn()}
         onDelete={vi.fn()}
         onAvatarClick={vi.fn()}
       />,
@@ -289,5 +295,43 @@ describe('CommentItem 신고 (D-46)', () => {
     cleanup()
     renderAs(null)
     expect(screen.queryByRole('button', { name: '신고' })).toBeNull()
+  })
+})
+
+describe('CommentItem 수정', () => {
+  const renderAs = (me: string, edited_at: string | null = null) => {
+    const onEdit = vi.fn()
+    render(
+      <CommentItem
+        comment={{ id: 'c1', content: '댓글', created_at: '2026-12-22T00:00:00Z', edited_at, parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null } }}
+        currentUserId={me}
+        onReply={vi.fn()}
+        onEdit={onEdit}
+        onDelete={vi.fn()}
+        onAvatarClick={vi.fn()}
+      />,
+    )
+    return onEdit
+  }
+
+  it('되어야 함: 내 댓글에는 수정 버튼(마우스 없이도 보임), 누르면 고치기', () => {
+    const onEdit = renderAs('a')
+    const button = screen.getByRole('button', { name: '수정' })
+    expectVisibleWithoutHover(button)
+    fireEvent.click(button)
+    expect(onEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 남의 댓글에는 수정 버튼이 없다', () => {
+    renderAs('b')
+    expect(screen.queryByRole('button', { name: '수정' })).toBeNull()
+  })
+
+  it('고친 댓글에만 수정됨이 보인다', () => {
+    renderAs('b', '2026-12-23T00:00:00Z')
+    expect(screen.getByText(/· 수정됨$/)).toBeInTheDocument()
+    cleanup()
+    renderAs('b')
+    expect(screen.queryByText(/수정됨/)).toBeNull()
   })
 })

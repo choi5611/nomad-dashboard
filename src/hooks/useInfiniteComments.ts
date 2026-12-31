@@ -6,16 +6,27 @@ import type { Comment } from "@/types/comment"
 
 const PAGE_SIZE = 10
 
-type CommentPage = { comments: Comment[]; nextPage: number | undefined; totalCount: number }
+export type CommentPage = { comments: Comment[]; nextPage: number | undefined; totalCount: number }
 
 export function useInfiniteComments(postId: string) {
   // 내가 차단한 사람의 댓글은 내 화면에서만 뺀다 (그 댓글에 달린 답글도 같이 안 보임, 댓글 수는 그대로)
   const { blockedIds } = useBlocks()
   const hideBlocked = useCallback(
-    (data: InfiniteData<CommentPage>) =>
-      blockedIds.size === 0
-        ? data
-        : { ...data, pages: data.pages.map((page) => ({ ...page, comments: page.comments.filter((c) => !blockedIds.has(c.author?.id)) })) },
+    (data: InfiniteData<CommentPage>) => {
+      if (blockedIds.size === 0) return data
+      const hidden = new Set<string>() // 답글은 늘 부모보다 뒤에 옴. 안 빼면 부모가 지워진 답글('삭제된 댓글')로 보임
+      return {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          comments: page.comments.filter((c) => {
+            if (!blockedIds.has(c.author?.id) && !(c.parent_id && hidden.has(c.parent_id))) return true
+            hidden.add(c.id)
+            return false
+          }),
+        })),
+      }
+    },
     [blockedIds],
   )
   return useInfiniteQuery({
@@ -31,6 +42,7 @@ export function useInfiniteComments(postId: string) {
           id,
           content,
           created_at,
+          edited_at,
           parent_id,
           author:profiles!author_id (
             id,

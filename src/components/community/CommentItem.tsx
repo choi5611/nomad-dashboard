@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { Flag, Reply, Trash2 } from "lucide-react"
+import { Flag, Pencil, Reply, Trash2 } from "lucide-react"
 import type { Comment } from "@/types/comment"
 import { avatarSrc } from "@/utils/media"
 import { formatDate } from "@/utils/formatDate"
@@ -17,6 +17,7 @@ interface CommentItemProps {
   comment: Comment
   currentUserId?: string
   onReply: () => void
+  onEdit: () => void
   onDelete: () => void
   onAvatarClick: () => void
   isHighlighted?: boolean
@@ -27,6 +28,7 @@ export default function CommentItem({
   comment,
   currentUserId,
   onReply,
+  onEdit,
   onDelete,
   onAvatarClick,
   isHighlighted,
@@ -95,7 +97,7 @@ export default function CommentItem({
           <button type="button" onClick={onAvatarClick} className="text-sm font-medium text-white hover:text-cyan-400 transition-colors">
             {displayName}
           </button>
-          <span className="text-xs text-white/60">{formatDate(comment.created_at)}</span>
+          <span className="text-xs text-white/60">{formatDate(comment.created_at)}{comment.edited_at && ` · ${t.feed.edited}`}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">
           {translation.translated ?? formatContent(comment.content)}
@@ -109,9 +111,14 @@ export default function CommentItem({
             <Reply className="w-3 h-3" /> <span>{t.feed.reply}</span>
           </button>
           {isAuthor && (
-            <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
-              <Trash2 className="w-3 h-3" /> <span>{t.common.delete}</span>
-            </button>
+            <>
+              <button type="button" onClick={onEdit} className="flex items-center gap-1 text-xs text-white/60 hover:text-cyan-400">
+                <Pencil className="w-3 h-3" /> <span>{t.common.edit}</span>
+              </button>
+              <button type="button" onClick={onDelete} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">
+                <Trash2 className="w-3 h-3" /> <span>{t.common.delete}</span>
+              </button>
+            </>
           )}
           {!isAuthor && (
             <ReportButton targetType="comment" targetId={comment.id} className="flex items-center gap-1 text-xs text-white/60 hover:text-red-400">

@@ -4,7 +4,7 @@ import { collectPageErrors, login, mockExternal, selectCity, setup } from './hel
 
 test.beforeEach(async ({ context }) => setup(context))
 
-test('글을 올리고 댓글을 달면 다른 사람에게도 보이고, 고치고 지우면 그대로 반영된다', async ({ page, browser }) => {
+test('글과 댓글을 올리고 고치고 지우면 다른 사람에게도 그대로 보이고, 댓글을 지워도 남의 답글은 남는다', async ({ page, browser }) => {
   const errors = collectPageErrors(page)
   await login(page, USERS.a.email)
   await selectCity(page, 'Seoul', '서울')
@@ -36,6 +36,27 @@ test('글을 올리고 댓글을 달면 다른 사람에게도 보이고, 고치
   await postB.getByRole('button', { name: '댓글 1' }).click()
   await expect(postB.getByText(comment)).toBeVisible()
   await expect(postB.getByRole('button', { name: '게시글 수정' })).toHaveCount(0) // 남의 글은 못 고침
+
+  // B가 답글을 단 뒤 A가 댓글을 고치고 지움 → 답글은 '삭제된 댓글' 아래에 남음
+  const reply = `e2e 답글 ${Date.now()}`
+  await postB.getByText(comment).hover()
+  await postB.getByRole('button', { name: '답글', exact: true }).click()
+  await postB.getByPlaceholder('댓글을 입력하세요...').fill(reply)
+  await postB.getByRole('button', { name: '댓글 등록' }).click()
+  await expect(postB.getByText(reply)).toBeVisible()
+  await post.getByText(comment).hover()
+  await post.getByRole('button', { name: '수정', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('내용').fill(`${comment} 고침`)
+  await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+  await expect(post.getByText(`${comment} 고침`)).toBeVisible()
+  await expect(post.getByText(/· 수정됨/)).toBeVisible()
+  await post.getByText(comment).hover()
+  await post.getByRole('button', { name: '삭제', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '확인' }).click()
+  await expect(page.getByText('댓글을 삭제했어요.')).toBeVisible()
+  await expect(post.getByText(comment)).toHaveCount(0)
+  await expect(post.getByText('삭제된 댓글이에요.')).toBeVisible()
+  await expect(post.getByText(reply)).toBeVisible()
 
   // 글쓴이가 고치면 '수정됨'이 붙고, 새로고침한 B에게도 보임
   const edited = `${body} 고침`

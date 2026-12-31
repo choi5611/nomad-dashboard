@@ -1,4 +1,4 @@
-import { render, screen, act, fireEvent } from '@testing-library/react'
+import { render, screen, act, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   isFetchNextPageError: false,
   fetchNextPage: vi.fn(),
   refetch: vi.fn(),
+  edit: vi.fn(async () => true),
   inputRef: { current: null as { focus: () => void } | null },
 }))
 
@@ -35,6 +36,7 @@ vi.mock('@/hooks/useCommentSubmit', () => ({ useCommentSubmit: () => ({ content:
 vi.mock('@/hooks/useCommentDelete', () => ({
   useCommentDelete: () => ({ isDeleteModalOpen: false, setIsDeleteModalOpen: vi.fn(), handleDelete: vi.fn(), openDeleteModal: vi.fn() }),
 }))
+vi.mock('@/hooks/useCommentEdit', () => ({ useCommentEdit: () => h.edit }))
 vi.mock('@/hooks/useReplyState', () => ({ useReplyState: () => ({ replyTo: null, inputRef: h.inputRef, handleReplyClick: vi.fn(), clearReply: vi.fn() }) }))
 vi.mock('./CommentInput', () => ({ default: () => null }))
 vi.mock('./UserProfileModal', () => ({ default: () => null }))
@@ -56,6 +58,7 @@ beforeEach(() => {
   h.isFetchNextPageError = false
   h.fetchNextPage.mockClear()
   h.refetch.mockClear()
+  h.edit.mockClear()
   h.inputRef.current = null
   useAuth.setState({ user: null })
 })
@@ -199,5 +202,42 @@ describe('CommentSection 댓글 속 #태그 (D-11)', () => {
     render(<CommentSection postId="p1" />)
     expect(screen.getByText('#카페')).toHaveClass('text-cyan-400')
     expect(screen.queryByRole('button', { name: '#카페' })).toBeNull()
+  })
+})
+
+describe('CommentSection 댓글 수정', () => {
+  it('되어야 함: 내 댓글의 수정을 누르면 그 내용이 든 창이 뜨고, 저장하면 그 댓글만 고친 뒤 닫힌다', async () => {
+    h.hasNextPage = false
+    useAuth.setState({ user: { id: 'a' } as User })
+    render(<CommentSection postId="p1" />)
+    fireEvent.click(screen.getAllByRole('button', { name: '수정' })[1])
+    const dialog = screen.getByRole('dialog', { name: '댓글 수정' })
+    const input = within(dialog).getByLabelText('내용')
+    expect(input).toHaveValue('댓글 2')
+    expect(input).toHaveAttribute('maxlength', '1000')
+    fireEvent.change(input, { target: { value: ' 고친 댓글 ' } })
+    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: '저장' })) })
+    expect(h.edit).toHaveBeenCalledExactlyOnceWith('c2', '고친 댓글')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('CommentSection 부모가 지워진 답글', () => {
+  const reply = (n: number, parent: string) => ({ ...comment(n), parent_id: parent, content: `답글 ${n}` })
+
+  it('되어야 함: 같은 부모의 답글들 위에 "삭제된 댓글이에요."를 한 번만, 다른 댓글은 그대로', () => {
+    h.hasNextPage = false
+    h.pages = [{ totalCount: 5, comments: [comment(1), reply(2, 'gone'), reply(3, 'c1'), reply(4, 'gone'), comment(5)] }]
+    const { container } = render(<CommentSection postId="p1" />)
+    const order = Array.from(container.querySelectorAll('.leading-relaxed, p')).map((e) => e.textContent)
+    expect(order).toEqual(['댓글 1', '답글 3', '삭제된 댓글이에요.', '답글 2', '답글 4', '댓글 5'])
+  })
+
+  it('엣지: 남은 댓글이 그런 답글뿐이어도 "첫 댓글을 남겨보세요"가 아니다', () => {
+    h.hasNextPage = false
+    h.pages = [{ totalCount: 1, comments: [reply(2, 'gone')] }]
+    render(<CommentSection postId="p1" />)
+    expect(screen.getByText('답글 2')).toBeInTheDocument()
+    expect(screen.queryByText('첫 번째 댓글을 남겨보세요!')).toBeNull()
   })
 })

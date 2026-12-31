@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { useQueryClient } from "@tanstack/react-query"
 import { getT } from "@/store/useLocale"
+import { userErrorMessage } from "@/utils/errorMessage"
 
 export function useCommentDelete(postId: string) {
   const queryClient = useQueryClient()
@@ -22,8 +23,9 @@ export function useCommentDelete(postId: string) {
 
       queryClient.invalidateQueries({ queryKey: ["comments", postId] })
       toast.success(getT().feed.commentDeleted)
-    } catch {
-      toast.error(getT().feed.commentDeleteFailed)
+    } catch (e) {
+      console.error("Error deleting comment:", e)
+      toast.error(getT().feed.deleteFailed(userErrorMessage(e)))
     } finally {
       setDeletingCommentId(null)
       setIsDeleteModalOpen(false)

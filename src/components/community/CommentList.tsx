@@ -8,6 +8,7 @@ interface CommentListProps {
   isLoading: boolean
   currentUserId?: string
   onReply: (comment: Comment) => void
+  onEdit: (comment: Comment) => void
   onDelete: (commentId: string) => void
   onAvatarClick: (userId: string) => void
   sentinelRef: (node?: Element | null) => void
@@ -21,6 +22,7 @@ export default function CommentList({
   isLoading,
   currentUserId,
   onReply,
+  onEdit,
   onDelete,
   onAvatarClick,
   sentinelRef,
@@ -29,9 +31,28 @@ export default function CommentList({
   onTagClick
 }: CommentListProps) {
   const t = useT()
-  // 계층형 구조로 변환 (부모 - 자식)
-  const rootComments = comments.filter(c => !c.parent_id)
+  // 댓글과 그 답글. 부모가 지워진 답글은(20261231070000) 첫 답글 자리에 '삭제된 댓글'로 묶음
+  // 부모의 id가 아예 없을 때만: 답글은 늘 부모보다 뒤에 오므로 아직 안 불러온 것일 수는 없음
+  const ids = new Set(comments.map(c => c.id))
+  const threads = new Map<string, Comment | null>()
+  for (const c of comments) {
+    if (!c.parent_id) threads.set(c.id, c)
+    else if (!ids.has(c.parent_id) && !threads.has(c.parent_id)) threads.set(c.parent_id, null)
+  }
   const getReplies = (parentId: string) => comments.filter(c => c.parent_id === parentId)
+  const renderItem = (comment: Comment) => (
+    <CommentItem
+      key={comment.id}
+      comment={comment}
+      currentUserId={currentUserId}
+      onReply={() => onReply(comment)}
+      onEdit={() => onEdit(comment)}
+      onDelete={() => onDelete(comment.id)}
+      onAvatarClick={() => onAvatarClick(comment.author.id)}
+      isHighlighted={highlightCommentId === comment.id}
+      onTagClick={onTagClick}
+    />
+  )
 
   if (isLoading) {
     return (
@@ -41,7 +62,7 @@ export default function CommentList({
     )
   }
 
-  if (rootComments.length === 0) {
+  if (threads.size === 0) {
     return (
       <p className="text-center text-white/50 text-xs py-4">{t.feed.firstComment}</p>
     )
@@ -49,31 +70,12 @@ export default function CommentList({
 
   return (
     <>
-      {rootComments.map((comment) => (
-        <div key={comment.id} className="space-y-2">
-          <CommentItem
-            comment={comment}
-            currentUserId={currentUserId}
-            onReply={() => onReply(comment)}
-            onDelete={() => onDelete(comment.id)}
-            onAvatarClick={() => onAvatarClick(comment.author.id)}
-            isHighlighted={highlightCommentId === comment.id}
-            onTagClick={onTagClick}
-          />
+      {[...threads].map(([id, comment]) => (
+        <div key={id} className="space-y-2">
+          {comment ? renderItem(comment) : <p className="px-2 text-sm text-white/50">{t.feed.deletedComment}</p>}
           {/* 대댓글 */}
           <div className="pl-8 space-y-2 border-l-2 border-white/5 ml-2">
-            {getReplies(comment.id).map((reply) => (
-              <CommentItem
-                key={reply.id}
-                comment={reply}
-                currentUserId={currentUserId}
-                onReply={() => onReply(reply)}
-                onDelete={() => onDelete(reply.id)}
-                onAvatarClick={() => onAvatarClick(reply.author.id)}
-                isHighlighted={highlightCommentId === reply.id}
-                onTagClick={onTagClick}
-              />
-            ))}
+            {getReplies(id).map(renderItem)}
           </div>
         </div>
       ))}
