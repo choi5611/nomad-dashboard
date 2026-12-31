@@ -9,9 +9,9 @@ test('랭크 카드의 리더보드 창은 화면 가운데에 뜨고, Esc로 �
   const errors = collectPageErrors(page)
   await login(page, USERS.a.email)
   await page.getByRole('button', { name: USERS.a.username }).click()
-  const opener = page.getByRole('button', { name: '리더보드', exact: true })
+  const opener = page.locator('.group\\/rank').getByRole('button', { name: '랭킹', exact: true })
   await opener.click()
-  const dialog = page.getByRole('dialog', { name: '노마드 리더보드' })
+  const dialog = page.getByRole('dialog', { name: '노마드 랭킹' })
   await expect(dialog).toBeVisible()
   const box = (await dialog.boundingBox())!
   expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2)

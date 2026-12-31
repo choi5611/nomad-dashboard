@@ -40,7 +40,7 @@ const fail = (currency: string) =>
 
 let client: QueryClient
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-const show = (currency: string) => <ExchangeRateWidget targetCurrency={currency} />
+const show = (currency: string) => <ExchangeRateWidget targetCurrency={currency} home="USD" />
 
 beforeEach(() => {
   always = {}
@@ -204,5 +204,42 @@ describe('ExchangeRateWidget', () => {
 
     expect(screen.getByText('1400 KRW')).toBeInTheDocument()
     expect(screen.queryByText('정보 없음')).not.toBeInTheDocument()
+  })
+})
+
+describe('한국어 화면은 원 기준 (U9)', () => {
+  const krw = (currency: string) => <ExchangeRateWidget targetCurrency={currency} />
+  const text = (c: HTMLElement) => c.textContent?.replace(/\s+/g, ' ')
+  it.each([
+    ['JPY', 150, '100 JPY = 900 KRW'],
+    ['THB', 30, '1 THB = 45 KRW'],
+    ['IDR', 16875, '1000 IDR = 80 KRW'],
+  ])('%s: 읽기 쉬운 단위로', async (currency, rate, shown) => {
+    always.KRW = async () => ok({ KRW: 1350 })
+    always[currency] = async () => ok({ [currency]: rate })
+    const { container } = render(krw(currency), { wrapper })
+    await act(settle)
+    expect(text(container)).toContain(shown)
+    expect(text(container)).toContain('ECB 기준 환율 · 2026-12-21')
+  })
+
+  it('엣지: 달러 도시는 1 USD = 원, 원화 도시도 1 USD = 원 (1 KRW = 1 KRW 아님)', async () => {
+    always.KRW = async () => ok({ KRW: 1350 })
+    const { container, rerender } = render(krw('USD'), { wrapper })
+    await act(settle)
+    expect(text(container)).toMatch(/1 USD = 1350 KRW.*2026-12-21/)
+    rerender(krw('KRW'))
+    expect(text(container)).toContain('1 USD = 1350 KRW')
+    expect(callsFor('KRW')).toBe(1)
+  })
+
+  it('막혀야 함: 원 환율을 못 받거나 지원하지 않는 통화면 0이나 틀린 값 대신 정보 없음', async () => {
+    always.KRW = async () => ok({})
+    always.JPY = async () => ok({ JPY: 150 })
+    const { container, rerender } = render(krw('JPY'), { wrapper })
+    await act(settle)
+    expect(await screen.findByText('정보 없음')).toBeInTheDocument()
+    rerender(krw('VND'))
+    expect(text(container)).toContain('VND 정보 없음')
   })
 })

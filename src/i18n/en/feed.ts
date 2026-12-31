@@ -11,7 +11,7 @@ const feed: Dict['feed'] = {
 
   allCities: 'All cities',
   feedScope: 'Feed scope',
-  leaderboard: 'Leaderboard',
+  leaderboard: 'Ranking',
   newPost: 'New post',
   refresh: 'Refresh',
   liveChat: 'Live chat',
@@ -97,7 +97,7 @@ const feed: Dict['feed'] = {
   postComment: 'Post comment',
   offlineComment: "You're offline, so you can't send",
 
-  leaderboardTitle: 'Nomad leaderboard',
+  leaderboardTitle: 'Nomad ranking',
   rankingsLoadFailed: "Couldn't load the rankings.",
   anonymousNomad: 'Anonymous nomad',
   me: 'Me',

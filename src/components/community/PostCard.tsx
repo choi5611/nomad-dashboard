@@ -14,7 +14,7 @@ import ConfirmModal from "../ui/ConfirmModal"
 import { avatarSrc } from "@/utils/media"
 import UserProfileModal from "./UserProfileModal"
 import type { LucideIcon } from "lucide-react"
-import { formatDate } from "@/utils/formatDate"
+import { formatAgo } from "@/utils/formatDate"
 import { useT } from "@/store/useLocale"
 
 interface PostCardProps {
@@ -66,7 +66,7 @@ const PostCard = memo(function PostCard({
   const authorName = post.profiles?.username || t.feed.anonymous
   // 허용된 주소만 띄우고(N22), 사진이 없으면 다른 화면처럼 작성자 id로 만든 기본 그림 (예전엔 글 id라 글마다 얼굴이 바뀜, BUG-34)
   const avatarUrl = avatarSrc(post.profiles?.avatar_url, post.author_id)
-  const formattedDate = formatDate(post.created_at)
+  const formattedDate = formatAgo(post.created_at)
   const isAuthor = user?.id === post.author_id
 
   // 좋아요 훅 (좋아요 여부는 피드가 페이지마다 한 번에 받아 둔 값)

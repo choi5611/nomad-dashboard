@@ -42,7 +42,7 @@ describe('ProfileImageSection 리더보드 (피드 머리에서 랭크 카드로
   it('되어야 함: 랭크 카드의 리더보드를 누르면 리더보드 창이 열린다', async () => {
     renderSection()
     expect(screen.queryByText('리더보드 창')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: '리더보드' }))
+    await userEvent.click(screen.getByRole('button', { name: '랭킹' }))
     expect(screen.getByText('리더보드 창')).toBeInTheDocument()
   })
 })

@@ -10,3 +10,16 @@ export function formatDate(value: string | number | Date | null | undefined, loc
   const d = new Date(value)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale, { dateStyle: 'medium' })
 }
+
+const MIN = 60_000
+
+/** 글·댓글의 때: 일주일 안은 "3시간 전", 그보다 오래면 formatDate. 화면 언어로 (1분 안·기기 시계가 늦어 미래인 것은 "지금") */
+export function formatAgo(value: string | number | Date | null | undefined, now = Date.now()): string {
+  const ago = value == null || value === '' ? NaN : now - new Date(value).getTime()
+  if (!(ago < 7 * 24 * 60 * MIN)) return formatDate(value)
+  const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
+  if (ago < MIN) return rtf.format(0, 'second')
+  if (ago < 60 * MIN) return rtf.format(-Math.floor(ago / MIN), 'minute')
+  if (ago < 24 * 60 * MIN) return rtf.format(-Math.floor(ago / (60 * MIN)), 'hour')
+  return new Intl.RelativeTimeFormat(getLocale(), { numeric: 'always' }).format(-Math.floor(ago / (24 * 60 * MIN)), 'day')
+}

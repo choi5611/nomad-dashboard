@@ -12,7 +12,7 @@ export default {
   // 피드 머리·검색
   allCities: '모든 도시',
   feedScope: '피드 범위',
-  leaderboard: '리더보드',
+  leaderboard: '랭킹',
   newPost: '새 게시글 작성',
   refresh: '새로고침',
   liveChat: '실시간 채팅',
@@ -105,7 +105,7 @@ export default {
   offlineComment: '오프라인이라 보낼 수 없어요',
 
   // 리더보드
-  leaderboardTitle: '노마드 리더보드',
+  leaderboardTitle: '노마드 랭킹',
   rankingsLoadFailed: '순위를 불러오지 못했어요.',
   anonymousNomad: '익명 노마드',
   me: '나',

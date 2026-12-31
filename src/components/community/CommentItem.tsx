@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 import { Flag, Pencil, Reply, Trash2 } from "lucide-react"
 import type { Comment } from "@/types/comment"
 import { avatarSrc } from "@/utils/media"
-import { formatDate } from "@/utils/formatDate"
+import { formatAgo } from "@/utils/formatDate"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
 import { isMentionStart, MENTION_NAME, splitMention } from "@/utils/mention"
@@ -99,7 +99,7 @@ export default function CommentItem({
             {displayName}
           </button>
           <AuthorFlag code={comment.author.country_code} uncertain={comment.author.country_uncertain} />
-          <span className="text-xs text-white/60">{formatDate(comment.created_at)}{comment.edited_at && ` · ${t.feed.edited}`}</span>
+          <span className="text-xs text-white/60">{formatAgo(comment.created_at)}{comment.edited_at && ` · ${t.feed.edited}`}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">
           {translation.translated ?? formatContent(comment.content)}

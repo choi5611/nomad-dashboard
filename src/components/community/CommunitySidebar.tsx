@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
-import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw } from "lucide-react"
+import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
+import LeaderboardModal from "./LeaderboardModal"
 import { useAuth } from "@/store/useAuth"
 import { useInView } from "react-intersection-observer"
 import { useInfinitePosts, usePostById } from "@/hooks/useInfinitePosts"
@@ -27,6 +28,7 @@ export default function CommunitySidebar() {
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const closeSidebar = useStore((state) => state.closeSidebar)
   const [isWriting, setIsWriting] = useState(false)
+  const [isRanking, setIsRanking] = useState(false)
   const unpinned = useUnpinnedCity() // 핀이 없는 곳에는 글 대신 건의 창
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
@@ -241,8 +243,8 @@ export default function CommunitySidebar() {
       </div>
 
       {/* Search Bar */}
-      <div className="p-3 border-b border-white/5 bg-white/5">
-        <div className="relative group">
+      <div className="p-3 border-b border-white/5 bg-white/5 flex items-center gap-2">
+        <div className="relative group flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-cyan-400 transition-colors" />
           <input
             type="text"
@@ -271,6 +273,15 @@ export default function CommunitySidebar() {
             </button>
           )}
         </div>
+        {/* 로그인 전에도 순위를 볼 수 있게 (내 등급 옆 단추는 로그인해야 보임) */}
+        <button
+          type="button"
+          onClick={() => setIsRanking(true)}
+          className="shrink-0 flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold text-yellow-400 hover:bg-white/10 transition-colors"
+        >
+          <Trophy className="w-4 h-4" aria-hidden="true" />
+          {t.feed.leaderboard}
+        </button>
       </div>
 
       {/* Tag Badge */}
@@ -335,6 +346,7 @@ export default function CommunitySidebar() {
           )}
         </div>
       </PullToRefresh>
+      <LeaderboardModal isOpen={isRanking} onClose={() => setIsRanking(false)} />
       {isWriting && unpinned && <SuggestCityDialog city={unpinned} onClose={() => setIsWriting(false)} />}
       {isWriting && !unpinned && (
         <WritePostForm

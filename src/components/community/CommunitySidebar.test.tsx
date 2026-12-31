@@ -778,3 +778,11 @@ it('글쓰기 버튼: 로그인 전에는 로그인 창을 바로 열고 글쓰�
   expect(useStore.getState().isLoginModalOpen).toBe(true)
   useStore.setState({ isLoginModalOpen: false })
 })
+
+it('랭킹: 로그인 전에도 피드에서 바로 열고 닫는다 (U5)', async () => {
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: '랭킹' }))
+  const dialog = screen.getByRole('dialog')
+  fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
