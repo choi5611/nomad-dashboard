@@ -14,6 +14,10 @@ begin
     create or replace trigger trg_keep_suspension_on_delete before delete on auth.users
       for each row execute function private.keep_suspension_on_delete();
   end if;
+  if to_regprocedure('private.block_disposable_signup()') is not null then -- 일회용 이메일 (20270101040000)도 같음
+    create or replace trigger trg_block_disposable_signup before insert on auth.users
+      for each row execute function private.block_disposable_signup();
+  end if;
 end $$;
 
 -- 테스트 헬퍼 (pgTAP 없이). *.test.sql은 begin; ... rollback;이라 테스트 데이터는 남지 않음
