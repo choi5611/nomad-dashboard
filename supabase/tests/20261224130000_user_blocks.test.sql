@@ -99,9 +99,10 @@ select tests.expect_error(format('insert into likes (post_id, user_id) values (%
 -- 이전 대화는 읽힘, 글은 서버에서 숨기지 않음 (숨김은 alice 화면에서만)
 select tests.expect_rows($$select id from direct_messages where content in ('alice → bob 예전', 'bob → alice 예전')$$, 2);
 select tests.expect_rows(format('select id from posts where author_id = %L', tests.id('alice')), 1);
--- 다른 사람 글에는 됨. 그 댓글의 멘션·답글 알림은 alice에게 안 감, 다른 사람(dave)에게는 감
-select tests.expect_rows(format('insert into comments (post_id, author_id, content, parent_id) values (%L, %L, %L, %L)',
-  tests.id('cpost'), tests.id('bob'), '@alice @dave 답글', tests.id('acomment')), 1);
+-- 다른 사람 글에는 됨, 단 그 글의 alice 댓글에 답글은 안 됨(20270101070000). 멘션 알림은 alice에게 안 감, 다른 사람(dave)에게는 감
+select tests.expect_error(format('insert into comments (post_id, author_id, content, parent_id) values (%L, %L, %L, %L)',
+  tests.id('cpost'), tests.id('bob'), '답글', tests.id('acomment')), 'row-level security');
+select tests.expect_rows(format('insert into comments (post_id, author_id, content) values (%L, %L, %L)', tests.id('cpost'), tests.id('bob'), '@alice @dave 댓글'), 1);
 select tests.expect_rows(format('insert into likes (post_id, user_id) values (%L, %L)', tests.id('cpost'), tests.id('bob')), 1);
 -- 그룹방·라운지는 그대로
 select tests.expect_rows(format('insert into direct_messages (sender_id, room_id, content, is_anonymous, nickname) values (%L, %L, %L, false, null)', tests.id('bob'), tests.id('G'), 'bob 그룹 2'), 1);
@@ -109,7 +110,7 @@ select tests.expect_rows(format('insert into direct_messages (sender_id, room_id
 -- 새 방에 alice 초대 불가 (친구가 아님)
 select tests.expect_error(format('select public.create_group_room(%L, array[%L]::uuid[])', 'bob 새 방', tests.id('alice')), 'row-level security');
 select tests.logout();
-select tests.ok(pg_temp.n('alice', 'bob') = 0, 'bob → alice 알림(답글·멘션) 없음');
+select tests.ok(pg_temp.n('alice', 'bob') = 0, 'bob → alice 알림(멘션) 없음');
 select tests.ok(pg_temp.n('dave', 'bob') = 1 and pg_temp.n('carol', 'bob') = 2, 'dave 멘션, carol 댓글·좋아요 알림은 감');
 
 -- alice(차단한 사람)도 bob에게 DM·친구 요청, bob 글에 댓글·좋아요 불가. 이전 대화는 읽힘, 그룹 메시지는 읽힘(접기는 화면에서)
