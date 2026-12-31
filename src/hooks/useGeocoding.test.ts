@@ -58,7 +58,7 @@ async function search(result: { current: ReturnType<typeof useGeocoding> }, q: s
 }
 
 describe('useGeocoding', () => {
-  it('결과를 도시로 바꾸고 시간대는 응답 값, 통화는 같은 나라 도시에서 빌린다 (영어 검색은 en으로 한 번만 요청)', async () => {
+  it('결과를 도시로 바꾸고 시간대는 응답 값, 통화는 나라로 정한다 (영어 검색은 en으로 한 번만 요청)', async () => {
     const { result } = renderHook(() => useGeocoding())
 
     await search(result, 'Paris', found([PARIS, PARIS_TX]))
@@ -72,6 +72,12 @@ describe('useGeocoding', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(urlOf(0).host).toBe('geocoding-api.open-meteo.com')
     expect(urlOf(0).searchParams.get('language')).toBe('en')
+  })
+
+  it('회귀: 같은 나라 도시가 아직 없어도 그 나라 통화 (전에는 USD라 환율이 "1 USD = 1.00 USD")', async () => {
+    const { result } = renderHook(() => useGeocoding())
+    await search(result, 'Paris', found([{ ...PARIS, name: 'Warsaw', country: 'Poland', country_code: 'PL' }, { ...PARIS, name: 'Base', country: 'Antarctica', country_code: 'AQ' }]))
+    expect(result.current.results.map((c) => c.currencyCode)).toEqual(['PLN', 'USD']) // 자기 통화가 없는 남극만 USD
   })
 
   it('공항·산은 빼고 섬(발리)·나라는 남긴다, 국가 코드가 없으면 국가명으로 추정하지 않는다 (Germany → GE 문제)', async () => {
@@ -329,7 +335,7 @@ describe('findPlace (지도에서 누른 지명 → 그 장소)', () => {
 })
 
 describe('placeById (도시 사전에서 고른 장소 → 도시)', () => {
-  it('/get?id=…&language=en 한 번으로, Enter 검색 결과와 똑같은 도시 (이름·시간대·같은 나라에서 빌린 통화)', async () => {
+  it('/get?id=…&language=en 한 번으로, Enter 검색 결과와 똑같은 도시 (이름·시간대·통화)', async () => {
     const { result } = renderHook(() => useGeocoding())
     const viaSearch = await search(result, 'Paris', found([PARIS]))
     fetchMock.mockClear()

@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { useStore, type City } from "@/store/useStore"
 import { getT } from "@/store/useLocale"
+import { CURRENCY_BY_COUNTRY } from "@/constants/currencies"
 import { loadPlaces, nearestPlaces } from "@/utils/places"
 
 // Open-Meteo 도시 검색(GeoNames 기반) 결과에서 쓰는 부분만. 외부 데이터라 값마다 확인한다
@@ -51,7 +52,7 @@ function toCity(r: GeoResult): City | null {
   const uniqueHints = Array.from(new Set(hints)).join(', ')
   const displayName = uniqueHints ? `${name} (${uniqueHints})` : name
 
-  // 검색 API는 통화를 주지 않으므로 같은 나라의 기존 도시 값을 빌려 쓴다 (시간대도 없을 때만 빌림)
+  // 시간대가 없으면 같은 나라의 기존 도시 값을 빌려 쓴다
   const sameCountry = useStore.getState().cities.find(c => c.countryCode === countryCode)
 
   return {
@@ -60,7 +61,7 @@ function toCity(r: GeoResult): City | null {
     lng,
     timezone: validTimezone(r.timezone) ?? sameCountry?.timezone ?? "UTC",
     countryCode,
-    currencyCode: sameCountry?.currencyCode ?? "USD",
+    currencyCode: CURRENCY_BY_COUNTRY[countryCode] ?? "USD",
     priority: 3
   }
 }
