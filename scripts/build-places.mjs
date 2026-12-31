@@ -1,8 +1,9 @@
-// 도시 검색 자동완성용 사전(public/places.json)을 GeoNames 자료로 만든다. 받은 원본은 커밋하지 않음
+// 도시 검색 자동완성용 사전(public/places.json)과 글자별 추가 사전(public/places-*.json, 맨 아래)을 GeoNames 자료로 만든다. 받은 원본은 커밋하지 않음
 //   curl -O https://download.geonames.org/export/dump/cities15000.zip && unzip cities15000.zip
 //   curl -O https://download.geonames.org/export/dump/admin1CodesASCII.txt
 //   curl -O https://download.geonames.org/export/dump/KR.zip && unzip KR.zip KR.txt
-//   node scripts/build-places.mjs cities15000.txt admin1CodesASCII.txt KR.txt
+//   curl -O https://download.geonames.org/export/dump/cities500.zip && unzip cities500.zip
+//   node scripts/build-places.mjs cities15000.txt admin1CodesASCII.txt KR.txt cities500.txt
 // GeoNames(https://www.geonames.org/) CC BY 4.0 — 지도 ⓘ에 출처 표시
 //
 // 모양: 칸마다 배열 하나(같은 칸끼리 모아야 gzip이 잘 줄어듦), i번째 장소 = 각 배열의 i번째, 인구 많은 순
@@ -62,9 +63,9 @@ const NICKNAMES = [
   { id: 1841909, name: 'Gwacheon', cc: 'KR', lat: 37.42889, lng: 126.98917, pop: 85397, terms: ['과천', '과천시'] },
 ]
 
-const [citiesPath, admin1Path, koreaPath] = process.argv.slice(2)
-if (!citiesPath || !admin1Path || !koreaPath) {
-  console.error('사용법: node scripts/build-places.mjs <cities15000.txt> <admin1CodesASCII.txt> <KR.txt>')
+const [citiesPath, admin1Path, koreaPath, smallPath] = process.argv.slice(2)
+if (!citiesPath || !admin1Path || !koreaPath || !smallPath) {
+  console.error('사용법: node scripts/build-places.mjs <cities15000.txt> <admin1CodesASCII.txt> <KR.txt> <cities500.txt>')
   process.exit(1)
 }
 
@@ -106,20 +107,73 @@ for (const line of readFileSync(koreaPath, 'utf8').split('\n')) {
 }
 places.sort((a, b) => b.pop - a.pop || a.id - b.id)
 
+// 모양대로 파일에 씀. adminOf: 장소의 행정구역 글자
+function write(file, places, adminOf) {
+  const regions = []
+  const regionIndex = new Map()
+  const region = (p) => {
+    const key = `${p.cc}\t${adminOf(p)}`
+    if (!regionIndex.has(key)) regionIndex.set(key, regions.push(key.split('\t')) - 1)
+    return regionIndex.get(key)
+  }
+  const column = (f) => places.map(f)
+  const data = {
+    id: column((p) => p.id), name: column((p) => p.name), region: column(region),
+    lat: column((p) => Math.round(p.lat * 10)), lng: column((p) => Math.round(p.lng * 10)), terms: column((p) => p.terms),
+  }
+  const out = new URL(`../public/${file}`, import.meta.url)
+  writeFileSync(out, JSON.stringify({ regions, ...data }))
+  console.error(`${places.length} places → ${out.pathname}`)
+}
+
 const sameName = new Map()
 for (const p of places) sameName.set(`${p.cc}\t${p.name}`, (sameName.get(`${p.cc}\t${p.name}`) ?? 0) + 1)
-const regions = []
-const regionIndex = new Map()
-const region = (p) => {
-  const key = `${p.cc}\t${sameName.get(`${p.cc}\t${p.name}`) > 1 ? p.admin1 : ''}`
-  if (!regionIndex.has(key)) regionIndex.set(key, regions.push(key.split('\t')) - 1)
-  return regionIndex.get(key)
+write('places.json', places, (p) => (sameName.get(`${p.cc}\t${p.name}`) > 1 ? p.admin1 : ''))
+
+// ---- 글자별 추가 사전: 그 글자로 검색할 때만 받음 (utils/places SCRIPTS와 같은 이름). places.json에도 있는 곳은 그 글자의 주소·이름으로 바뀜 ----
+const known = new Map(places.map((p) => [p.id, p]))
+const pop = (a, b) => b.pop - a.pop || a.level - b.level || a.id - b.id
+
+// 한글: 한국의 시·군·구·읍·면·동·리 (마을 이름만 있는 곳·관공서는 뺌). 행정구역은 '경기도 > 성남시 > 중원구'
+const kr = readFileSync(koreaPath, 'utf8').split('\n').map((l) => l.split('\t')).filter((f) => f.length > 14)
+const hangul = (f) => f[3].split(',').filter((a) => /^[가-힣0-9]+$/.test(a))
+const fullName = (f, suffix) => hangul(f).filter((a) => suffix.test(a)).sort((a, b) => b.length - a.length)[0]
+const areas = new Map()
+for (const f of kr) {
+  const depth = /^ADM([123])$/.exec(f[7])?.[1]
+  const name = depth && fullName(f, /[도시군구읍면동]$/)
+  if (name) areas.set(f.slice(10, 10 + Number(depth)).join('.'), name)
 }
-const column = (f) => places.map(f)
-const data = {
-  id: column((p) => p.id), name: column((p) => p.name), region: column(region),
-  lat: column((p) => Math.round(p.lat * 10)), lng: column((p) => Math.round(p.lng * 10)), terms: column((p) => p.terms),
+const chain = (f) => [areas.get(f[10]), areas.get(`${f[10]}.${f[11]}`), areas.get(`${f[10]}.${f[11]}.${f[12]}`)]
+const korea = new Map()
+for (const f of kr) {
+  const p = known.get(Number(f[0]))
+  if (p) korea.set(p.id, { ...p, level: 0, admin1: [...new Set(chain(f).slice(0, 2))].filter((a) => a && !p.terms.some((t) => a === t || a.replace(/[시군]$/, '') === t)).join(' > ') })
 }
-const out = new URL('../public/places.json', import.meta.url)
-writeFileSync(out, JSON.stringify({ regions, ...data }))
-console.error(`${places.length} places (${places.filter((p) => p.terms.some((t) => /[가-힣]/.test(t))).length} with Korean) → ${out.pathname}`)
+for (const f of kr) {
+  if (!/^(ADM[1-4]|PPL[AX]?\d?)$/.test(f[7])) continue
+  const full = fullName(f, /[도시군구읍면동리]$/)
+  if (!full || full.length < 2 || (f[7].startsWith('PPL') && !/[구읍면동리]$/.test(full))) continue
+  const [id, lat, lng] = [Number(f[0]), Number(f[4]), Number(f[5])]
+  const short = /[시군구]$/.test(full) && full.length > 2 ? full.replace(/(특별자치|특별|광역)?[시군구]$/, '') : full
+  const near = (p) => p.cc === 'KR' && Math.abs(p.lat - lat) < 0.35 && Math.abs(p.lng - lng) < 0.35
+  if (known.has(id) || (/[시군]$/.test(full) && places.some((p) => near(p) && p.terms.some((t) => t.startsWith(short))))) continue
+  // 역삼동이 '강남구 > 역삼1동' 아래처럼 행정동에 든 것은 구까지만
+  const admin = chain(f).filter((a, i) => a && a !== full && !(i === 2 && /동$/.test(a)))
+  const key = `${full} ${admin.join(' > ')}`
+  const place = { id, name: f[1], cc: 'KR', admin1: [...new Set(admin)].join(' > '), lat, lng, pop: Number(f[14]), level: Number(/ADM(\d)/.exec(f[7])?.[1] ?? 5), terms: [...new Set([full, short, ...hangul(f)])] }
+  if (!korea.has(key) || pop(place, korea.get(key)) < 0) korea.set(key, place)
+}
+write('places-ko.json', [...korea.values()].sort(pop), (p) => p.admin1)
+
+// 그 밖의 글자: 인구 500명 이상인 곳 가운데 그 글자로 된 이름이 있는 곳. 받는 크기 때문에 큰 사전(2만 곳 넘음)은 5000명 이상만 (압축 뒤 1.0~2.0MB → 0.5~0.8MB)
+const OTHER_SCRIPTS = { han: 'Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana', thai: 'Script=Thai', cyrillic: 'Script=Cyrillic', arabic: 'Script=Arabic', greek: 'Script=Greek', hebrew: 'Script=Hebrew', devanagari: 'Script=Devanagari' }
+const small = readFileSync(smallPath, 'utf8').split('\n').map((l) => l.split('\t')).filter((f) => f.length > 14 && isPlace(f[7]))
+for (const [script, property] of Object.entries(OTHER_SCRIPTS)) {
+  const has = new RegExp(`[\\p{${property}}]`, 'u')
+  const list = small.flatMap((f) => {
+    const terms = [...new Set(f[3].split(',').filter((a) => has.test(a) && !a.includes(':')))].sort((a, b) => a.length - b.length)
+    return terms.length ? [{ id: Number(f[0]), name: f[1], cc: f[8], admin1: admin1.get(`${f[8]}.${f[10]}`) ?? '', lat: Number(f[4]), lng: Number(f[5]), pop: Number(f[14]), level: 0, terms }] : []
+  })
+  write(`places-${script}.json`, list.filter((p) => list.length <= 20000 || p.pop >= 5000).sort(pop), (p) => p.admin1)
+}

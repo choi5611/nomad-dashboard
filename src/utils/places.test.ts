@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { nearestPlaces, parsePlaces, suggestPlaces, type Place } from './places'
+import { nearestPlaces, parsePlaces, scriptOf, suggestPlaces, type Place } from './places'
 
 // scripts/build-places.mjs가 만드는 모양 (칸마다 배열, 인구 많은 순)
 const DATA = {
@@ -36,25 +36,32 @@ describe('suggestPlaces (도시 사전 자동완성)', () => {
 
   it('인구 많은 순(사전 순서) — 같은 이름이면 큰 도시가 먼저, 행정구역은 있는 것만', () => {
     const paris = suggestPlaces(places(), 'pa')
-    expect(ids(paris)).toEqual([2988507, 4717560])
-    expect(paris.map((s) => s.place.admin1)).toEqual(['', 'Texas'])
+    expect(ids(paris)).toEqual([2988507, 4717560, 3448439]) // São Paulo는 중간에 들어 뒤로
+    expect(paris.map((s) => s.place.admin1)).toEqual(['', 'Texas', ''])
   })
 
   it('별명(창구·짱구)으로도 찾는다', () => {
     expect(suggestPlaces(places(), '짱구')[0]).toMatchObject({ label: '짱구', place: { id: 7302529, name: 'Canggu' } })
   })
 
-  it('최대 8개', () => {
-    const many = parsePlaces({ ...DATA, regions: [['KR', '']], id: [...Array(20).keys()], name: Array(20).fill('Seoul'), region: Array(20).fill(0), lat: Array(20).fill(0), lng: Array(20).fill(0), terms: Array(20).fill([]) })
-    expect(suggestPlaces(many, 'seo')).toHaveLength(8)
+  it('최대 50개', () => {
+    const many = parsePlaces({ ...DATA, regions: [['KR', '']], id: [...Array(60).keys()], name: Array(60).fill('Seoul'), region: Array(60).fill(0), lat: Array(60).fill(0), lng: Array(60).fill(0), terms: Array(60).fill([]) })
+    expect(suggestPlaces(many, 'seo')).toHaveLength(50)
   })
 
-  it('skip이 true인 장소는 빼고 다음 것으로 8개를 채운다 (등록 도시와 겹치는 것)', () => {
-    expect(ids(suggestPlaces(places(), 'pa', (p) => p.id === 2988507))).toEqual([4717560])
+  it('skip이 true인 장소는 빼고 다음 것으로 채운다 (등록 도시와 겹치는 것)', () => {
+    expect(ids(suggestPlaces(places(), 'pa', (p) => p.id === 2988507))).toEqual([4717560, 3448439])
   })
 
-  it('막혀야 함: 중간 글자(aulo)·빈 검색어·기호만은 찾지 않는다', () => {
-    expect(suggestPlaces(places(), 'aulo')).toEqual([])
+  it('지도 앱처럼: 똑같은 이름, 검색어로 시작, 중간에 든 것 순 — 그 안에서는 큰 곳부터', () => {
+    const list = parsePlaces({ ...DATA, regions: [['KR', '']], id: [1, 2, 3, 4], name: ['a', 'b', 'c', 'd'], region: [0, 0, 0, 0], lat: [0, 0, 0, 0], lng: [0, 0, 0, 0], terms: [['남여수'], ['여수동'], ['여수면'], ['여수시', '여수']] })
+    expect(suggestPlaces(list, '여수').map((s) => s.label)).toEqual(['여수', '여수동', '여수면', '남여수'])
+    expect(suggestPlaces(list, '여수동').map((s) => s.label)).toEqual(['여수동'])
+    expect(ids(suggestPlaces(places(), 'aulo'))).toEqual([3448439])
+  })
+
+  it('막혀야 함: 없는 이름·빈 검색어·기호만은 찾지 않는다', () => {
+    expect(suggestPlaces(places(), 'zzz')).toEqual([])
     expect(suggestPlaces(places(), '')).toEqual([])
     expect(suggestPlaces(places(), ' -. ')).toEqual([])
   })
@@ -112,6 +119,34 @@ describe('loadPlaces (처음 검색창을 쓸 때 한 번만 받기)', () => {
   })
 })
 
+describe('글자별 추가 사전', () => {
+  it('검색어의 글자로 사전을 고른다, 로마자·숫자는 기본만', () => {
+    expect(['여수', 'ㅇ', '新宿', 'とうきょう', 'ปาย', 'Париж', 'دبي', 'Αθήνα', 'חיפה', 'दिल्ली', 'yeosu', '123', ''].map(scriptOf))
+      .toEqual(['ko', 'ko', 'han', 'han', 'thai', 'cyrillic', 'arabic', 'greek', 'hebrew', 'devanagari', undefined, undefined, undefined])
+  })
+
+  it('같은 곳은 추가 사전 것으로 한 번만, 새 곳은 뒤에. 추가 사전이 실패하면 기본만, 기본이 실패하면 던짐', async () => {
+    vi.resetModules()
+    const { loadPlacesFor } = await import('./places')
+    const extra = { regions: [['KR', '한글 주소'], ['KR', '경기도 > 성남시']], id: [1838524, 77], name: ['Busan', 'Yeosu-dong'], region: [0, 1], lat: [351, 374], lng: [1290, 1272], terms: [['부산'], ['여수동']] }
+    let broken = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: url === '/places.json' || !broken, status: 503, json: async () => (url === '/places.json' ? DATA : extra) })))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await loadPlacesFor('ko')).map((p) => p.id)).toEqual(DATA.id)
+    expect(log).toHaveBeenCalledTimes(1)
+    broken = false
+    const list = await loadPlacesFor('ko')
+    expect(list.map((p) => p.id)).toEqual([...DATA.id, 77])
+    expect(list.find((p) => p.id === 1838524)?.admin1).toBe('한글 주소')
+    expect(await loadPlacesFor()).toHaveLength(DATA.id.length)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    vi.resetModules()
+    await expect((await import('./places')).loadPlacesFor('ko')).rejects.toThrow('offline')
+    vi.unstubAllGlobals()
+    log.mockRestore()
+  })
+})
+
 // 커밋된 실제 사전 파일 (scripts/build-places.mjs 출력)
 const raw = import.meta.glob<string>('/public/places.json', { query: '?raw', import: 'default', eager: true })['/public/places.json']
 
@@ -151,7 +186,7 @@ describe('public/places.json (실제 사전)', () => {
   })
 
   it('같은 나라 같은 이름(Portland)은 행정구역으로 구분된다', () => {
-    const portland = suggestPlaces(real, 'portland').filter((s) => s.place.countryCode === 'US')
+    const portland = suggestPlaces(real, 'portland').filter((s) => s.place.countryCode === 'US' && s.label === 'Portland')
     expect(portland.length).toBeGreaterThan(1)
     expect(portland.every((s) => s.place.admin1 !== '')).toBe(true)
   })
@@ -169,5 +204,22 @@ describe('nearestPlaces (지구본 길게 누르기 — 근처 도시)', () => {
     const fiji = parsePlaces({ regions: [['FJ', '']], id: [1, 2], name: ['East', 'West'], region: [0, 0], lat: [-170, -170], lng: [1799, -1799], terms: [[], []] })
     expect(nearestPlaces(fiji, -17, 179.95, 5, 50).map(({ place }) => place.name)).toEqual(['East', 'West'])
     expect(nearestPlaces(places(), 0, -150, 5, 300)).toEqual([])
+  })
+})
+
+describe('public/places-*.json (실제 추가 사전)', () => {
+  const files = import.meta.glob<string>('/public/places-*.json', { query: '?raw', import: 'default', eager: true })
+  const read = (script: string) => parsePlaces(JSON.parse(files[`/public/places-${script}.json`]))
+  it('글자마다 파일이 있고 그 글자로 찾아진다', () => {
+    expect(Object.keys(files)).toHaveLength(8)
+    for (const q of ['東京', 'กรุงเทพ', 'Париж', 'دبي', 'Αθήνα', 'חיפה', 'दिल्ली']) expect(suggestPlaces(read(scriptOf(q)!), q).length, q).toBeGreaterThan(0)
+  })
+  it('여수 → 전남 여수가 먼저, 성남시 여수동도. 여수동 → 성남시 여수동. 주민센터 같은 관공서는 없음', () => {
+    const ko = read('ko')
+    const show = (q: string) => suggestPlaces(ko, q).map((s) => `${s.label} ${s.place.admin1}`)
+    expect(show('여수')).toEqual(['여수 전라남도', '여수동 경기도 > 성남시'])
+    expect(show('여수동')).toEqual(['여수동 경기도 > 성남시'])
+    expect(show('중동').length).toBeGreaterThan(10)
+    expect(ko.some((p) => p.names.some((n) => /사무소|주민센터/.test(n)))).toBe(false)
   })
 })

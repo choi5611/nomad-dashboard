@@ -1,11 +1,12 @@
 import { motion, AnimatePresence } from "framer-motion"
 import { Search, X, Globe as GlobeIcon, Loader2 } from "lucide-react"
 import { useStore, type City } from "@/store/useStore"
-import { useId, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react"
 import { useGeocoding } from "@/hooks/useGeocoding"
 import { useDebounce } from "@/hooks/useDebounce"
 import { cityLabel, cityMatches, norm } from "@/utils/cityNames"
-import { loadPlaces, suggestPlaces, type Place } from "@/utils/places"
+import { loadPlacesFor, scriptOf, suggestPlaces, type Place } from "@/utils/places"
+import { countryName } from "@/types/city-chat"
 import { cn } from "@/lib/utils"
 import { useNameLocale, useT } from "@/store/useLocale"
 
@@ -32,7 +33,7 @@ export default function CitySearch() {
   const { searchCity, placeById, loading: geoLoading, results: geoResults, setResults: setGeoResults } = useGeocoding()
   // 전 세계 검색이 성공했는데 아무것도 없던 검색어 (실패는 따로 안내됨)
   const [noMatchFor, setNoMatchFor] = useState<string | null>(null)
-  // 도시 사전: 검색창에 처음 들어갈 때 받음. 못 받으면 null 그대로 — 자동완성만 없고 Enter 검색은 그대로
+  // 도시 사전: 검색창에 처음 들어갈 때 받고, 한글·한자 등으로 찾으면 그 글자의 사전을 더 받음. 못 받으면 null 그대로 — 자동완성만 없고 Enter 검색은 그대로
   const [places, setPlaces] = useState<Place[] | null>(null)
   // ↑↓로 고른 후보 (검색어를 고치면 풀림)
   const [activeAt, setActiveAt] = useState<{ query: string; index: number } | null>(null)
@@ -40,15 +41,15 @@ export default function CitySearch() {
 
   const query = searchQuery.trim()
   const dbMatches = longEnough(query) ? (dbCities ?? []).filter((c) => cityMatches(c, query)) : []
-  // 입력을 0.15초 쉬면 사전 후보 (인구 많은 순 8개, 3만여 곳을 훑으므로 글자마다가 아니라 쉴 때만). 위에 보이는 등록 도시와 같은 자리면 빼서 한 번만.
-  // 전 세계 검색 결과가 오면 위 3개만 — 진짜 도시(여수)가 사라지지 않으면서 결과도 바로 보이게
+  // 입력을 0.15초 쉬면 사전 후보 (이름에 검색어가 든 곳 모두, 최대 50개, 수만 곳을 훑으므로 글자마다가 아니라 쉴 때만). 위에 보이는 등록 도시와 같은 자리면 빼서 한 번만.
+  // 전 세계 검색 결과는 그 아래에 붙고 첫 결과까지 스크롤
   const typed = useDebounce(query, 150)
   const geoShown = geoResults.length > 0
   const typedSuggestions = useMemo(() => {
     if (!places || !longEnough(typed)) return []
     const shown = (dbCities ?? []).filter((c) => cityMatches(c, typed))
-    return suggestPlaces(places, typed, (p) => shown.some((c) => sameSpot(c, p))).slice(0, geoShown ? 3 : undefined)
-  }, [places, typed, dbCities, geoShown])
+    return suggestPlaces(places, typed, (p) => shown.some((c) => sameSpot(c, p)))
+  }, [places, typed, dbCities])
   const suggestions = longEnough(query) ? typedSuggestions : []
   // 위에 이미 보이는 도시와 같은 곳은 한 번만
   const worldResults = geoResults.filter((r) => ![...dbMatches, ...suggestions.map((s) => s.place)].some((c) => sameSpot(r, c)))
@@ -61,9 +62,21 @@ export default function CitySearch() {
   const optionId = (i: number) => `${listId}-${i}`
   const option = (i: number) => ({ id: optionId(i), role: "option", "aria-selected": active === i, tabIndex: -1 })
 
-  const loadDictionary = () => {
-    if (!places) loadPlaces().then(setPlaces, (error) => console.error("City dictionary failed:", error))
-  }
+  const script = scriptOf(query)
+  useEffect(() => {
+    if (!isSearchOpen) return
+    let current = true // 늦게 온 앞 글자의 사전이 덮지 않게
+    const show = (list: Place[]) => { if (current) setPlaces(list) }
+    const failed = (error: unknown) => console.error("City dictionary failed:", error)
+    loadPlacesFor().then(show, failed) // 느린 망에서도 기본 사전 후보부터
+    if (script) loadPlacesFor(script).then(show, failed)
+    return () => { current = false }
+  }, [isSearchOpen, script])
+
+  const firstResultId = worldResults.length > 0 ? optionId(worldIndex + 1) : null
+  useEffect(() => {
+    if (firstResultId) document.getElementById(firstResultId)?.scrollIntoView?.({ block: "nearest" })
+  }, [firstResultId])
 
   const runGeoSearch = async () => {
     setActiveAt(null) // 결과가 오면 목록이 바뀜
@@ -127,10 +140,7 @@ export default function CitySearch() {
             placeholder={t.dashboard.searchPlaceholder}
             className="bg-transparent border-none focus:ring-0 text-sm text-white placeholder:text-white/50 w-full ml-2 outline-none"
             value={searchQuery}
-            onFocus={() => {
-              setIsSearchOpen(true)
-              loadDictionary()
-            }}
+            onFocus={() => setIsSearchOpen(true)}
             onChange={(e) => {
               setSearchQuery(e.target.value)
               setNoMatchFor(null)
@@ -185,8 +195,8 @@ export default function CitySearch() {
                 >
                   <div className="flex flex-col">
                     <span className="text-sm font-medium text-white/80 group-hover:text-cyan-300">{label}</span>
-                    <span className="text-[11px] text-white/50 uppercase">
-                      {label !== place.name && `${place.name} · `}{place.admin1 && `${place.admin1}, `}{place.countryCode} • {t.dashboard.discoveryCandidate}
+                    <span className="text-[11px] text-white/50">
+                      {label !== place.name && `${place.name} · `}{countryName(place.countryCode)}{place.admin1 && ` > ${place.admin1}`} • {t.dashboard.discoveryCandidate}
                     </span>
                   </div>
                   <div className="w-1.5 h-1.5 rounded-full bg-cyan-400/60" />

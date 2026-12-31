@@ -31,7 +31,7 @@ export const getFlagEmoji = (countryCode: string) => {
 
 // 나라 이름은 화면 언어로 (언어마다 한 번 만듦)
 const regionNames: Partial<Record<Locale, Intl.DisplayNames>> = {}
-const countryName = (countryCode: string) => {
+export const countryName = (countryCode: string) => {
   if (!/^[A-Za-z]{2}$/.test(countryCode)) return countryCode
   const locale = getLocale()
   return (regionNames[locale] ??= new Intl.DisplayNames([locale], { type: "region" })).of(countryCode.toUpperCase()) ?? countryCode

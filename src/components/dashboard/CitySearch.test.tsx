@@ -2,13 +2,13 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { toast } from 'sonner'
 import { useStore, type City } from '@/store/useStore'
-import { loadPlaces, parsePlaces } from '@/utils/places'
+import { loadPlacesFor, parsePlaces } from '@/utils/places'
 import CitySearch from './CitySearch'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 // 사전 파일 받기만 가짜로 (검색은 실제 코드). 테스트마다 사전 내용을 정함
-vi.mock('@/utils/places', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/utils/places')>()), loadPlaces: vi.fn() }))
+vi.mock('@/utils/places', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/utils/places')>()), loadPlaces: async () => [], loadPlacesFor: vi.fn() }))
 
 const city = (name: string, countryCode: string, names?: Record<string, string>, aliases?: string[]): City =>
   ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode, currencyCode: 'USD', names, aliases })
@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
   useStore.setState({ cities: [SEOUL, TOKYO, VIENNA], selectedCity: SEOUL, discoveredCity: null })
-  vi.mocked(loadPlaces).mockImplementation(async () => [])
+  vi.mocked(loadPlacesFor).mockImplementation(async () => [])
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -132,7 +132,7 @@ const optionNames = () => options().map((o) => o.textContent)
 
 describe('CitySearch 도시 사전 자동완성', () => {
   beforeEach(() => {
-    vi.mocked(loadPlaces).mockImplementation(async () => DICT)
+    vi.mocked(loadPlacesFor).mockImplementation(async () => DICT)
   })
 
   it('되어야 함: 입력하는 동안 Enter 없이 후보가 뜨고(한글 별명), 고르면 Open-Meteo 영어 이름으로 탐사 핀', async () => {
@@ -140,7 +140,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
     render(<CitySearch />)
     type('창구')
     expect(await screen.findByText('창구')).toBeInTheDocument()
-    expect(screen.getByText(/Canggu · ID/)).toBeInTheDocument()
+    expect(screen.getByText(/Canggu · 인도네시아/)).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled() // 고르기 전에는 네트워크 없음
     await act(async () => {
       fireEvent.click(screen.getByText('창구'))
@@ -201,7 +201,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
     // 운영 등록 발리(-8.4095, 115.1889)와 사전 발리(-8.3, 115.0, 섬 가운데): 15km 규칙만으론 두 번 보였음
     const BALI_DB = { ...city('Bali', 'ID', { ko: '발리' }), lat: -8.4095, lng: 115.1889, id: 'db-bali' }
     useStore.setState({ cities: [SEOUL, BALI_DB] })
-    vi.mocked(loadPlaces).mockImplementation(async () =>
+    vi.mocked(loadPlacesFor).mockImplementation(async () =>
       parsePlaces({
         regions: [['ID', ''], ['ID', 'Aceh']],
         id: [1650534, 9999001],
@@ -225,7 +225,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
     type('pa')
     await screen.findByText(/Texas/)
     const names = optionNames()
-    expect(names.findIndex((n) => /^Paris.*FR/.test(n ?? ''))).toBeLessThan(names.findIndex((n) => /^Paris.*Texas/i.test(n ?? '')))
+    expect(names.findIndex((n) => /^Paris.*프랑스/.test(n ?? ''))).toBeLessThan(names.findIndex((n) => /^Paris.*Texas/i.test(n ?? '')))
   })
 
   it('되어야 함: ↓↑로 후보를 옮기고(끝에서 처음으로) Enter로 고름, 화면 읽기 프로그램에 지금 후보를 알림', async () => {
@@ -313,7 +313,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
   })
 
   it('막혀야 함: 사전 파일을 못 받아도 검색은 그대로 — 알림 없이 기록만, Enter는 지금처럼 Open-Meteo 검색', async () => {
-    vi.mocked(loadPlaces).mockImplementation(async () => {
+    vi.mocked(loadPlacesFor).mockImplementation(async () => {
       throw new Error('places 404')
     })
     fetchMock.mockResolvedValue(geo([{ ...PARIS_OM, id: 1853909, name: 'Osaka', latitude: 34.69, longitude: 135.5, country_code: 'JP', country: 'Japan', admin1: 'Osaka' }]))
@@ -328,10 +328,40 @@ describe('CitySearch 도시 사전 자동완성', () => {
     expect(console.error).toHaveBeenCalled()
   })
 
+  it('되어야 함: 이름에 검색어가 든 곳이 모두 주소와 함께 (여수 → 여수, 여수동), 한글을 치면 한글 사전을 더 받음', async () => {
+    vi.mocked(loadPlacesFor).mockImplementation(async (script) =>
+      script !== 'ko' ? DICT : parsePlaces({ regions: [['KR', '경기도 > 성남시'], ['KR', '전라남도'], ['KR', '서울특별시']], id: [3, 1, 2], name: ['Yeosu-dong', 'Yeosu', 'Yeoksam-dong'], region: [0, 1, 2], lat: [374, 347, 375], lng: [1272, 1277, 1270], terms: [['여수동'], ['여수'], ['역삼동']] }),
+    )
+    render(<CitySearch />)
+    type('여수')
+    expect(await screen.findByText(/대한민국 > 경기도 > 성남시/)).toBeInTheDocument()
+    expect(optionNames().slice(0, 2)).toEqual([expect.stringMatching(/^여수Yeosu · 대한민국 > 전라남도/), expect.stringMatching(/^여수동/)])
+    expect(options()).toHaveLength(3) // 둘 + 전 세계 검색 버튼
+    expect(vi.mocked(loadPlacesFor).mock.calls).toEqual([[], [], ['ko']]) // 기본은 받아 둔 것을 다시 씀
+  })
+
+  it('되어야 함: 글자 사전을 받는 동안(느린 망)에도 기본 사전 후보가 보임', async () => {
+    vi.mocked(loadPlacesFor).mockImplementation((script) => (script ? new Promise(() => {}) : Promise.resolve(DICT)))
+    render(<CitySearch />)
+    type('창구')
+    expect(await screen.findByText('창구')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 늦게 온 앞 글자의 사전이 지금 글자의 사전을 덮지 않음', async () => {
+    let late: (v: typeof DICT) => void = () => {}
+    vi.mocked(loadPlacesFor).mockImplementation((script) => (script === 'han' ? new Promise((r) => { late = r }) : Promise.resolve(DICT)))
+    render(<CitySearch />)
+    type('東')
+    type('창구')
+    await screen.findByText('창구')
+    await act(async () => late([]))
+    expect(screen.getByText('창구')).toBeInTheDocument()
+  })
+
   it('사전은 검색창에 처음 들어갈 때 받는다 (화면을 열기만 해서는 받지 않음)', async () => {
     render(<CitySearch />)
-    expect(loadPlaces).not.toHaveBeenCalled()
+    expect(loadPlacesFor).not.toHaveBeenCalled()
     fireEvent.focus(input())
-    expect(loadPlaces).toHaveBeenCalledTimes(1)
+    expect(loadPlacesFor).toHaveBeenCalledTimes(1)
   })
 })
