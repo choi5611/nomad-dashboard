@@ -61,7 +61,7 @@ export default {
   // 배지 이름·설명 (constants/badges.ts, 키는 배지 id)
   badgeInfo: {
     first_step: { name: '첫 걸음', description: '노마드 대시보드에 첫 글을 썼어요.' },
-    pioneer: { name: '개척자', description: '새 도시에 처음으로 핀을 꽂았어요.' },
+    traveler: { name: '트래블러', description: '처음으로 도시 방문을 인증했어요.' },
     connector: { name: '커넥터', description: '채팅방을 열어 사람들을 모았어요.' },
     influencer: { name: '인플루언서', description: '글에 좋아요 50개를 받았어요.' },
     globe_trotter: { name: '지구여행자', description: '3개국 이상을 방문했어요.' },

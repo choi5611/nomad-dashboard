@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { X, User, Loader2, Download, ShieldAlert } from "lucide-react"
+import { X, User, Loader2, Download, MapPinPlus, ShieldAlert } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { useStore } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -22,6 +22,7 @@ import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "@/store/useLoc
 import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
 import SuspensionNotice from "./SuspensionNotice"
 import ReportQueueModal from "./ReportQueueModal"
+import CitySuggestionsModal from "./CitySuggestionsModal"
 import OpenReportBadge from "./OpenReportBadge"
 import { isAdmin } from "@/hooks/useModeration"
 
@@ -38,6 +39,7 @@ export default function SettingsSidebar() {
   const { exportMyData, exporting } = useExportMyData()
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isReportsOpen, setIsReportsOpen] = useState(false)
+  const [isCitiesOpen, setIsCitiesOpen] = useState(false)
 
   // 프로필 업데이트 훅
   const { username, setUsername, loading, handleUpdateProfile, handleUpdatePrivacy } = useProfileUpdate(
@@ -242,9 +244,21 @@ export default function SettingsSidebar() {
                       >
                         <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                         {t.settings.reportQueue}
-                        <OpenReportBadge />
+                        <OpenReportBadge of="reports" />
                       </button>
                     )}
+                    {isAdmin(user) && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCitiesOpen(true)}
+                        className="w-full py-3 rounded-xl text-sm font-bold text-white/70 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <MapPinPlus className="w-4 h-4" aria-hidden="true" />
+                        {t.settings.cityQueue}
+                        <OpenReportBadge of="cities" />
+                      </button>
+                    )}
+                    {isCitiesOpen && <CitySuggestionsModal onClose={() => setIsCitiesOpen(false)} />}
                     {isReportsOpen && <ReportQueueModal onClose={() => setIsReportsOpen(false)} />}
                     <button
                       type="button"

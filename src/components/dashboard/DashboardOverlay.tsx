@@ -1,8 +1,7 @@
 import ClockWidget from "./ClockWidget"
 import ExchangeRateWidget from "./ExchangeRateWidget"
 import WeatherWidget from "./WeatherWidget"
-import { MessageSquare, MapPin, CheckCircle2, Flag } from "lucide-react"
-import { ReportButton } from "@/components/community/ReportDialog"
+import { MessageSquare, MapPin, MapPinPlus, CheckCircle2 } from "lucide-react"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
@@ -17,6 +16,8 @@ import { useVisits, type Visit } from "@/hooks/useVisits"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { avatarSrc } from "@/utils/media"
 import { isAdmin } from "@/hooks/useModeration"
+import SuggestCityDialog from "./SuggestCityDialog"
+import { useUnpinnedCity } from "@/hooks/useCitySuggestions"
 import OpenReportBadge from "./OpenReportBadge"
 import { cityLabel, countryLabel } from "@/utils/cityNames"
 import { getT, useNameLocale, useT } from "@/store/useLocale"
@@ -42,6 +43,8 @@ export default function DashboardOverlay() {
   const { data: visits } = useVisits(user?.id ?? "")
   const hasVisited = !!visits?.some((v) => v.city_id === cityId)
   const [checkingIn, setCheckingIn] = useState(false)
+  const unpinned = useUnpinnedCity()
+  const [suggesting, setSuggesting] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
 
   // 오른쪽에 열린 창 너비(피드 384px + 채팅 400px)만큼 머리가 비킨다 — 채팅 창을 빼먹어 로그인·알림·채팅 버튼이 그 밑에 깔렸음
@@ -75,7 +78,7 @@ export default function DashboardOverlay() {
         }
       } else {
         markVisited()
-        // 발견 도시면 첫 방문 기록으로 지구본에 작은 핀이 생김 (useVisitedSpots)
+        // 작은 도시(priority 3)는 첫 방문 기록으로 지구본에 작은 핀이 생김 (useVisitedSpots)
         queryClient.invalidateQueries({ queryKey: ['visitedSpots'] })
         toast.success(getT().dashboard.checkInDone(cityLabel(selectedCity)))
         fetchProfile(userId) // XP 갱신
@@ -106,7 +109,18 @@ export default function DashboardOverlay() {
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-600 drop-shadow-sm truncate">
                 <span>{selectedCity ? cityLabel(selectedCity) : t.dashboard.noCityTitle}</span>
             </h1>
-            {user && selectedCity && (
+            {unpinned && (
+                <button
+                  type="button"
+                  onClick={() => setSuggesting(true)}
+                  className="flex items-center gap-1 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full border border-cyan-500/30 bg-cyan-500/20 hover:bg-cyan-500/40 text-[11px] font-bold text-cyan-300 transition-colors shrink-0"
+                >
+                  <MapPinPlus className="w-3 md:w-3.5 h-3 md:h-3.5" aria-hidden="true" />
+                  {t.dashboard.suggestTitle}
+                </button>
+            )}
+            {unpinned && suggesting && <SuggestCityDialog city={unpinned} onClose={() => setSuggesting(false)} />}
+            {user && selectedCity && !unpinned && (
                 hasVisited ? (
                     <div className="flex items-center gap-1.5 px-2 py-0.5 md:px-2.5 md:py-1 bg-green-500/10 border border-green-500/30 rounded-full shrink-0">
                         <CheckCircle2 className="w-3 md:w-3.5 h-3 md:h-3.5 text-green-400" />
@@ -128,17 +142,6 @@ export default function DashboardOverlay() {
                         </span>
                     </button>
                 )
-            )}
-            {/* 사용자가 발견한 도시 이름은 누구나 지구본에서 보므로 신고할 수 있게 (D-23, 내가 등록한 도시는 빼고) */}
-            {selectedCity?.id && selectedCity.priority === 3 && selectedCity.discovererId !== user?.id && (
-                <ReportButton
-                  targetType="city"
-                  targetId={selectedCity.id}
-                  aria-label={t.dashboard.reportCityName}
-                  className="p-1 rounded-full text-white/50 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
-                >
-                  <Flag className="w-3.5 h-3.5" aria-hidden="true" />
-                </ReportButton>
             )}
           </div>
           {/* 지도 위에 큰 상자를 두지 않으려고 도시 정보는 이름 아래 작은 글씨로만. 가로 배치에서는 칸보다 넓어도 검색창 아래로 펴짐(w-max) */}

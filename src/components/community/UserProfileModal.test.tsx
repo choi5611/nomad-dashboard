@@ -387,7 +387,7 @@ describe('UserProfileModal', () => {
       table === 'profiles' ? Promise.resolve({ data: { ...profileRow('a'), badges: ['first_step', 'influencer'] }, error: null }) : defaultRespond(table, calls)
     renderModal('a')
     expect((await screen.findByText('첫 걸음')).closest('[title]')).not.toHaveClass('grayscale')
-    for (const name of ['개척자', '커넥터', '지구여행자']) expect(screen.getByText(name).closest('[title]')).toHaveClass('grayscale')
+    for (const name of ['트래블러', '커넥터', '지구여행자']) expect(screen.getByText(name).closest('[title]')).toHaveClass('grayscale')
     expect(screen.queryByText('인플루언서')).toBeNull()
   })
 

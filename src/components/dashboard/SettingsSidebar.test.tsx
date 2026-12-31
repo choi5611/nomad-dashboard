@@ -26,7 +26,8 @@ vi.mock('@/components/community/MyActivityList', () => ({ default: () => null })
 vi.mock('@/components/community/BlockedUsersList', () => ({ default: () => null }))
 vi.mock('./SuspensionNotice', () => ({ default: () => null }))
 vi.mock('./ReportQueueModal', () => ({ default: () => <div>신고 처리 창</div> }))
-vi.mock('./OpenReportBadge', () => ({ default: () => <span data-testid="open-report-badge" /> }))
+vi.mock('./CitySuggestionsModal', () => ({ default: () => <div>도시 건의 창</div> }))
+vi.mock('./OpenReportBadge', () => ({ default: ({ of }: { of: string }) => <span data-testid={`badge-${of}`} /> }))
 
 const signInWith = (over: Partial<Profile>) =>
   act(() => useAuth.setState({ user: { id: 'u1' } as User, loading: false, profile: { id: 'u1', is_stealth_mode: false, is_private_log: false, ...over } as Profile }))
@@ -186,14 +187,23 @@ describe('SettingsSidebar 신고 처리 단추 (운영자만)', () => {
     signInAs({ app_metadata: { admin: true } })
     render(<SettingsSidebar />)
     expect(screen.queryByText('신고 처리 창')).toBeNull()
-    expect(screen.getByRole('button', { name: '신고 처리' })).toContainElement(screen.getByTestId('open-report-badge'))
+    expect(screen.getByRole('button', { name: '신고 처리' })).toContainElement(screen.getByTestId('badge-reports'))
     await userEvent.click(screen.getByRole('button', { name: '신고 처리' }))
     expect(screen.getByText('신고 처리 창')).toBeInTheDocument()
+  })
+
+  it('되어야 함: 운영자는 도시 건의 단추도 보이고 누르면 건의 창', async () => {
+    signInAs({ app_metadata: { admin: true } })
+    render(<SettingsSidebar />)
+    expect(screen.getByRole('button', { name: '도시 건의' })).toContainElement(screen.getByTestId('badge-cities'))
+    await userEvent.click(screen.getByRole('button', { name: '도시 건의' }))
+    expect(screen.getByText('도시 건의 창')).toBeInTheDocument()
   })
 
   it('막혀야 함: 일반 사용자·user_metadata.admin(본인이 바꿀 수 있는 칸)이면 단추가 없다', () => {
     signInAs({ user_metadata: { admin: true } })
     render(<SettingsSidebar />)
     expect(screen.queryByRole('button', { name: '신고 처리' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '도시 건의' })).toBeNull()
   })
 })

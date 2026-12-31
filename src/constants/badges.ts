@@ -27,7 +27,7 @@ const badge = (id: BadgeId, icon: string, color: string): Badge => ({
 
 export const BADGES: Record<string, Badge> = {
   FIRST_STEP: badge('first_step', '🌱', 'text-green-400'),
-  PIONEER: badge('pioneer', '🚩', 'text-amber-400'),
+  TRAVELER: badge('traveler', '🧳', 'text-amber-400'),
   CONNECTOR: badge('connector', '🤝', 'text-cyan-400'),
   // influencer(글 하나에 좋아요 50)는 지금 사용자 수로 아무도 못 받아 숨김, 서버도 지급하지 않음 (D-68). id·문구는 남겨 둠
   // shortcut: 숨긴 채로 둠, 사용자가 늘면 서버 지급 조건(private.award_badges)과 함께 다시 넣을 것

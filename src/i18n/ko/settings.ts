@@ -81,11 +81,22 @@ export default {
   suspendedHint: '읽기, 내 글 지우기, 신고, 차단, 탈퇴는 그대로 할 수 있어요. 이의가 있으면 메일로 알려 주세요:',
 
   // 신고 처리 (운영자만, ReportQueueModal)
+  // 운영자: 도시 건의
+  cityQueue: '도시 건의',
+  cityQueueEmpty: '기다리는 건의가 없어요',
+  cityQueueLoadFailed: '건의 목록을 불러오지 못했어요',
+  citySuggestCount: (n: number) => `${n}명 건의`,
+  cityNameKo: '한국어 이름',
+  cityNameEn: '영어 이름',
+  cityApprove: '핀 만들기',
+  cityReject: '거절',
+  cityPinned: (city: string) => `${city} 핀을 만들었어요`,
+  cityRejected: '건의를 거절했어요',
+  adminOpenCount: (n: number) => `처리할 일 ${n}건`,
   reportQueue: '신고 처리',
   reportQueueEmpty: '열린 신고가 없어요',
   reportQueueLoadFailed: '신고 목록을 불러오지 못했어요',
   reportCount: (n: number) => `${n}건`,
-  reportOpenCount: (n: number) => `열린 신고 ${n}건`,
   reportDismiss: '기각',
   reportRemove: '지우기',
   reportSuspend: (days: number | null) => (days ? `${days}일 정지` : '영구 정지'),

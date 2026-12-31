@@ -30,8 +30,6 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
   
   const user = useAuth((state) => state.user)
   const selectedCity = useStore((state) => state.selectedCity)
-  const discoveredCity = useStore((state) => state.discoveredCity)
-  const registerCity = useStore((state) => state.registerCity)
   const { images, previews, fileInputRef, checkingVideo, handleImageChange, removeImage, uploadImages } = usePostMedia()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,25 +49,10 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
       uploads = uploaded
       const imageUrls = uploads.map(u => supabase.storage.from(u.bucket).getPublicUrl(u.path).data.publicUrl)
 
-      // 2. 게시글 저장 전: 임시 탐사 상태인지 체크하여 공식 등록
-      let finalCityId = selectedCity?.name?.toLowerCase() || "unknown"
-      
-      if (discoveredCity && selectedCity?.name === discoveredCity.name) {
-        // 등록이 안 됐는데 그 이름으로 저장하면 지구본에 없는 도시의 글이 된다 (N21) → 올린 파일을 지우고 멈춤
-        const registered = await registerCity(discoveredCity)
-        if (registered !== 'ok') {
-          await removeUploads(uploads)
-          toast.error(registered === 'daily_limit' ? t.feed.cityDailyLimit : t.feed.cityRegisterFailed)
-          return
-        }
-        toast.success(t.feed.firstDiscoverer(cityLabel(discoveredCity)))
-        finalCityId = discoveredCity.name.toLowerCase()
-      }
-
-      // 3. 게시글 저장 (image_urls 배열 저장)
+      // 2. 게시글 저장 (image_urls 배열 저장)
       const { error } = await supabase.from("posts").insert({
         author_id: user.id,
-        city_id: finalCityId,
+        city_id: selectedCity?.name?.toLowerCase() || "unknown",
         category: categoryId,
         content: content.trim(),
         image_urls: imageUrls, // 배열로 저장

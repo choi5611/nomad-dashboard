@@ -46,6 +46,10 @@ const system: Dict['system'] = {
     unknown: 'Please try again in a moment',
     suspended: "Your account is suspended, so you can't do this now. See Me for how long",
     reportAlreadyHandled: 'This report was already handled',
+    cityExists: "There's already a city on the map near here",
+    alreadySuggested: "You've already suggested this place. We're reviewing it",
+    suggestionLimit: 'You can suggest up to 3 places a day. Please try again tomorrow',
+    suggestionHandled: 'This suggestion was already handled',
   },
   media: {
     videoTooBig: (name: string) => `${name}: Videos can be up to 50 MB.`,

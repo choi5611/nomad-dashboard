@@ -8,6 +8,8 @@ import { useInfinitePosts, usePostById } from "@/hooks/useInfinitePosts"
 import { toast } from "sonner"
 import PostCard from "./PostCard"
 import WritePostForm from "./WritePostForm"
+import SuggestCityDialog from "@/components/dashboard/SuggestCityDialog"
+import { useUnpinnedCity } from "@/hooks/useCitySuggestions"
 import UserSearchList from "./UserSearchList"
 import { useUserSearch } from "@/hooks/useUserSearch"
 import { useQueryClient } from "@tanstack/react-query"
@@ -25,6 +27,7 @@ export default function CommunitySidebar() {
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const closeSidebar = useStore((state) => state.closeSidebar)
   const [isWriting, setIsWriting] = useState(false)
+  const unpinned = useUnpinnedCity() // 핀이 없는 곳에는 글 대신 건의 창
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   // 검색 화면: 검색창에 들어오면 켜지고(글자를 치기 전엔 추천 게시물) X·Esc나 도시·범위·태그를 고르면 꺼짐
@@ -324,14 +327,15 @@ export default function CommunitySidebar() {
             <ErrorState message={t.feed.postsLoadFailed} onRetry={() => refetch()} />
           ) : query && people?.length ? null : ( // 사람은 찾았으면 '결과 없음'을 보이지 않음
             <div className="flex flex-col items-center justify-center h-40 text-white/50 text-center px-6">
-              <p className="text-sm">
-                {emptyMessage ?? <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>}
+              <p className="text-sm break-keep">
+                {emptyMessage ?? (unpinned && !showAll ? t.dashboard.suggestHint : <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>)}
               </p>
             </div>
           )}
         </div>
       </PullToRefresh>
-      {isWriting && (
+      {isWriting && unpinned && <SuggestCityDialog city={unpinned} onClose={() => setIsWriting(false)} />}
+      {isWriting && !unpinned && (
         <WritePostForm
           onClose={() => setIsWriting(false)}
           onPostCreate={() => queryClient.invalidateQueries({ queryKey: ["posts"] })}

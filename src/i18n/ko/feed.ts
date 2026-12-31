@@ -82,9 +82,6 @@ export default {
   publish: '게시물 올리기',
   published: '게시글을 올렸어요!',
   publishFailed: (reason: string) => `글을 올리지 못했어요. ${reason}`,
-  cityRegisterFailed: '새 도시를 등록하지 못해 글을 올리지 않았어요. 잠시 후 다시 시도해 주세요.',
-  cityDailyLimit: '새 도시는 24시간에 3곳까지 등록할 수 있어 글을 올리지 않았어요. 이미 있는 도시에는 계속 쓸 수 있어요.',
-  firstDiscoverer: (city: string) => `축하해요! ${city}의 최초 발견자가 됐어요! 🏆`,
 
   // 댓글
   commentsLoadFailed: '댓글을 불러오지 못했어요.',

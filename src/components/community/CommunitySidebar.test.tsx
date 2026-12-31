@@ -737,3 +737,23 @@ describe('CommunitySidebar 화면 언어 (D-56)', () => {
   })
 })
 
+describe('CommunitySidebar 핀이 없는 곳 (건의)', () => {
+  const NARA = { ...city('Nara (Nara, Japan)'), countryCode: 'JP' }
+  afterEach(() => act(() => useStore.setState({ discoveredCity: null, selectedCity: null })))
+  const write = () => fireEvent.click(screen.getByTitle('새 게시글 작성'))
+
+  it('막혀야 함: 지도에 없는 곳에서는 글쓰기 대신 건의 창이 열린다', async () => {
+    renderSidebar()
+    act(() => useStore.setState({ selectedCity: NARA, discoveredCity: NARA }))
+    write()
+    expect(await screen.findByRole('dialog', { name: '핀 건의하기' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '새 게시글 작성' })).toBeNull()
+  })
+
+  it('되어야 함: 핀이 있는 도시는 (다른 나라여도) 건의 창이 열리지 않는다', () => {
+    renderSidebar()
+    act(() => useStore.setState({ selectedCity: { ...city('Tokyo'), countryCode: 'JP' }, discoveredCity: NARA }))
+    write()
+    expect(screen.queryByRole('dialog', { name: '핀 건의하기' })).toBeNull()
+  })
+})

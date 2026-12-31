@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useStore, type City } from '@/store/useStore'
 import { useAuth } from '@/store/useAuth'
@@ -331,29 +331,38 @@ describe('DashboardOverlay 도시 제목 언어 (D-56)', () => {
   })
 })
 
-describe('DashboardOverlay 발견 도시 이름 신고 (D-23)', () => {
-  const SPOT: City = { ...city('Spot', 'KR'), priority: 3, id: 'c-spot', discovererId: 'u2' }
-  const reportButton = () => screen.queryByRole('button', { name: '도시 이름 신고 (사용자가 등록한 도시)' })
-
-  it('되어야 함: 로그인하면 남이 발견한 도시에 신고 버튼, 누르면 도시 신고 창', () => {
-    signIn('u1')
-    useStore.setState({ selectedCity: SPOT })
-    renderOverlay()
-    fireEvent.click(reportButton()!)
-    expect(screen.getByRole('dialog', { name: '도시 이름 신고' })).toBeInTheDocument()
+describe('DashboardOverlay 핀 건의 (지도에 없는 장소)', () => {
+  const NARA: City = { ...city('Nara (Nara, Japan)', 'JP'), names: { ko: '나라' } }
+  const suggest = () => screen.queryByRole('button', { name: '핀 건의하기' })
+  beforeEach(() => useLocale.setState({ locale: 'ko', explicit: true }))
+  afterEach(() => {
+    useStore.setState({ discoveredCity: null })
+    useLocale.setState({ explicit: false })
   })
 
-  it('막혀야 함: 내가 발견한 도시·운영 도시·id 없는(등록 전) 도시·로그아웃이면 버튼 없음', () => {
+  it('되어야 함: 방문 인증 대신 건의 버튼, 누르면 채워진 건의 창', () => {
     signIn('u1')
-    for (const c of [{ ...SPOT, discovererId: 'u1' }, { ...SPOT, priority: 2 }, { ...SPOT, id: undefined }]) {
-      useStore.setState({ selectedCity: c })
-      const r = renderOverlay()
-      expect(reportButton()).toBeNull()
-      r.unmount()
-    }
-    act(() => useAuth.setState({ user: null, profile: null }))
-    useStore.setState({ selectedCity: SPOT })
+    useStore.setState({ selectedCity: NARA, discoveredCity: NARA })
     renderOverlay()
-    expect(reportButton()).toBeNull()
+    expect(screen.queryByRole('button', { name: /방문 인증|인증 불가/ })).toBeNull()
+    fireEvent.click(suggest()!)
+    expect(screen.getByRole('dialog', { name: '핀 건의하기' })).toHaveTextContent('나라 · Nara (Nara, Japan)')
+  })
+
+  it('엣지: 보고 있는 동안 핀이 생기면 건의 버튼이 사라진다', () => {
+    signIn('u1')
+    useStore.setState({ selectedCity: NARA, discoveredCity: NARA, cities: [] })
+    renderOverlay()
+    expect(suggest()).not.toBeNull()
+    act(() => useStore.setState({ cities: [NARA] }))
+    expect(suggest()).toBeNull()
+    act(() => useStore.setState({ cities: [] }))
+  })
+
+  it('막혀야 함: 핀이 있는 도시를 고르면 건의 버튼 없음 (전에 찾아 둔 장소가 남아 있어도)', () => {
+    signIn('u1')
+    useStore.setState({ selectedCity: city('Seoul', 'KR'), discoveredCity: NARA })
+    renderOverlay()
+    expect(suggest()).toBeNull()
   })
 })

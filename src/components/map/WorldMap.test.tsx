@@ -121,8 +121,6 @@ vi.mock('./landmarks3d', () => ({
   },
 }))
 vi.mock('./NearbyCities', () => ({ default: () => null })) // 길게 누르기 목록은 NearbyCities.test에서
-const activity: Record<string, number> = {}
-vi.mock('@/hooks/useCityActivity', () => ({ useCityActivity: () => activity }))
 let visitedSpots = new Set<string>()
 vi.mock('@/hooks/useVisitedSpots', () => ({ useVisitedSpots: () => visitedSpots }))
 let mobile = false
@@ -183,7 +181,6 @@ beforeEach(() => {
   h.maps.length = 0
   h.markers.length = 0
   for (const k of Object.keys(boxes)) delete boxes[k]
-  for (const k of Object.keys(activity)) delete activity[k]
   visitedSpots = new Set()
   mobile = false
   reduced = false
@@ -389,12 +386,6 @@ describe('WorldMap 확대 단계별 핀', () => {
     expect(useStore.getState().isSidebarOpen).toBe(true)
   })
 
-  it('활동이 있는 도시는 핀이 빛난다', async () => {
-    activity.tokyo = 3
-    await setup()
-    expect(screen.getByRole('button', { name: 'Tokyo' }).querySelector('svg')).toHaveClass('text-cyan-300')
-    expect(screen.getByRole('button', { name: 'Seoul' }).querySelector('svg')).toHaveClass('text-red-500')
-  })
 })
 
 describe('WorldMap 도시로 이동', () => {
@@ -570,16 +561,6 @@ describe('WorldMap 이름표 겹침', () => {
     boxes.Busan = box(150)
     await settle()
     expect(pill('Busan')?.style.opacity).toBe('1')
-  })
-
-  it('priority가 같으면 활동이 많은 도시가 남는다', async () => {
-    activity.tokyo = 4
-    activity.seoul = 1
-    boxes.Seoul = box(0)
-    boxes.Tokyo = box(30)
-    const { settle } = await setup()
-    await settle()
-    expect([pill('Seoul')?.style.opacity, pill('Tokyo')?.style.opacity]).toEqual(['0', '1'])
   })
 
   it('핀이 새로 붙으면 지도가 멈춰 있어도 바로 계산한다 (render 이벤트가 안 와도)', async () => {

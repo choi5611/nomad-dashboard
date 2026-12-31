@@ -17,7 +17,6 @@ export interface City {
   names?: Record<string, string> // 언어별 표시 이름 (D-19, 화면 표시·검색에만)
   aliases?: string[] // 검색만 되는 다른 표기
   id?: string // DB에서 받은 도시만 (검색으로 찾고 아직 등록 안 한 도시는 없음)
-  discovererId?: string | null // 처음 등록한 사용자 (발견 도시 이름 신고에서 내 도시는 버튼을 숨김)
 }
 
 interface AppState {
@@ -74,8 +73,6 @@ interface AppState {
   // 검색·지도에서 새로 찾은 장소: 약 15km 안에 등록된 도시가 있으면 그 도시를, 없으면 탐사 도시로 고른다
   selectFoundCity: (city: City) => void
   nameCity: (name: string, names: Record<string, string>) => void // 화면에 보일 언어별 이름을 더함 (저장하지 않음)
-  // daily_limit: 24시간에 3곳까지(서버 guard_city_discovery, 20261101090005_xp_farming_guards.sql). 다시 시도해도 안 되므로 따로 알림
-  registerCity: (city: City) => Promise<'ok' | 'daily_limit' | 'failed'>
   // 참여 중인 채팅방 정보
   joinedRooms: ChatRoom[]
   fetchJoinedRooms: (userId: string) => Promise<void>
@@ -321,7 +318,6 @@ export const useStore = create<AppState>((set, get) => ({
       names: { ...(get().selectedCity?.name === c.display_name ? get().selectedCity?.names : {}), ...textRecord(c.names) },
       aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : [],
       id: c.id,
-      discovererId: c.discoverer_id,
     }))
     // 고른 도시가 처음 기본값(INITIAL_CITY)이나 예전 목록의 것이면 받은 것으로 바꿔 여러 언어 이름(names)·최신 값이 따라오게.
     // 내용이 같으면 그대로 둠 (다시 연결할 때 받아도 카메라가 그 도시로 되돌아가지 않게)
@@ -340,32 +336,6 @@ export const useStore = create<AppState>((set, get) => ({
     const existing = get().cities.find((db) => Math.abs(db.lat - city.lat) < 0.15 && Math.abs(db.lng - city.lng) < 0.15)
     set({ discoveredCity: existing ? null : city })
     get().setSelectedCity(existing ?? city)
-  },
-  registerCity: async (city) => {
-    try {
-      const { error } = await supabase.from('cities').insert({
-        name: city.name.toLowerCase().replace(/\s+/g, '-'), // URL-friendly name
-        display_name: city.name, // 보여질 이름
-        lat: city.lat,
-        lng: city.lng,
-        country_code: city.countryCode,
-        timezone: city.timezone || "UTC",
-        currency_code: city.currencyCode || "USD",
-        priority: 3
-      })
-
-      if (error) throw error
-      
-      // 🏆 최초 발견자 보너스(+100)는 cities INSERT 트리거(award_xp_on_city)가 서버에서 지급
-
-      // 상태 갱신
-      await useStore.getState().fetchCities()
-      set({ discoveredCity: null })
-      return 'ok'
-    } catch (e) {
-      console.error("Failed to register city:", e)
-      return (e as { message?: unknown })?.message === 'daily city discovery limit reached' ? 'daily_limit' : 'failed'
-    }
   },
   joinedRooms: [],
   fetchJoinedRooms: async (userId: string) => {

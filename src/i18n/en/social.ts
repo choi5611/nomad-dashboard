@@ -58,7 +58,7 @@ const social: Dict['social'] = {
 
   badgeInfo: {
     first_step: { name: 'First step', description: 'Wrote a first post on Nomad Dashboard.' },
-    pioneer: { name: 'Pioneer', description: 'Dropped the first pin in a new city.' },
+    traveler: { name: 'Traveler', description: 'Checked in to a city for the first time.' },
     connector: { name: 'Connector', description: 'Opened a chat room and brought people together.' },
     influencer: { name: 'Influencer', description: 'Got 50 likes on a post.' },
     globe_trotter: { name: 'Globetrotter', description: 'Visited 3 or more countries.' },

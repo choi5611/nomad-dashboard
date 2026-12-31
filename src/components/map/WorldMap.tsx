@@ -15,7 +15,6 @@ import {
 import { useStore, type City } from '@/store/useStore'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useVisitedSpots } from '@/hooks/useVisitedSpots'
-import { useCityActivity } from '@/hooks/useCityActivity'
 import { findPlace } from '@/hooks/useGeocoding'
 import { cityLabel, primaryNameLang, tileNames } from '@/utils/cityNames'
 import { getT, useNameLocale } from '@/store/useLocale'
@@ -110,7 +109,6 @@ export default function WorldMap() {
   const setSelectedCity = useStore((s) => s.setSelectedCity)
   const isSidebarOpen = useStore((s) => s.isSidebarOpen)
   const isChatOpen = useStore((s) => s.isChatOpen)
-  const activities = useCityActivity()
   const visitedSpots = useVisitedSpots()
 
   // 0: 멀리(priority 1만) / 1: priority 2까지 / 2: 방문한 발견 도시까지. 고른 도시는 늘 보임. 경계를 지날 때만 다시 렌더링
@@ -228,7 +226,7 @@ export default function WorldMap() {
     }
   }, [])
 
-  // 5. 이름표끼리 겹치면 앞 순서(priority 높은 것 → 활동 많은 것)만 남기고 뒤는 흐리게 숨김 (핀 아이콘은 남음)
+  // 5. 이름표끼리 겹치면 앞 순서(priority 높은 것)만 남기고 뒤는 흐리게 숨김 (핀 아이콘은 남음)
   const pills = useMemo(() => new Map<string, HTMLElement>(), [])
   // 도시마다 같은 ref 함수를 줌 (매 렌더마다 새 함수면 React가 다시 붙이며 이름표가 깜빡임)
   const pillRefs = useMemo(() => new Map(cities.map((c) => [c.name, (el: HTMLElement | null) => {
@@ -239,10 +237,10 @@ export default function WorldMap() {
     el.style.opacity = '0' // 다음 겹침 계산에서 보일지 정해짐 (새로 나타나는 이름표는 서서히 보임)
     pills.set(c.name, el)
   }])), [cities, pills])
-  const labelOrder = useMemo(() => {
-    const act = (name: string) => activities[name.toLowerCase()] || 0
-    return [...visibleCities].sort((a, b) => (a.priority || 3) - (b.priority || 3) || act(b.name) - act(a.name)).map((c) => c.name)
-  }, [visibleCities, activities])
+  const labelOrder = useMemo(
+    () => [...visibleCities].sort((a, b) => (a.priority || 3) - (b.priority || 3)).map((c) => c.name),
+    [visibleCities]
+  )
   useEffect(() => {
     if (!map) return
     let last = 0
@@ -463,7 +461,6 @@ export default function WorldMap() {
         return createPortal(
           <CityPin
             label={cityLabel(city)}
-            activityCount={activities[city.name.toLowerCase()] || 0}
             small={(city.priority || 3) === 3}
             onSelect={() => setSelectedCity(city)}
             pillRef={pillRefs.get(city.name)}

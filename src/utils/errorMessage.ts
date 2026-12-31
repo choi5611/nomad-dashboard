@@ -52,6 +52,11 @@ const RAISED = new Map<string, ErrorKey>([
   ['slow_mode', 'slowMode'], // 붐비는 도시 채팅 느린 모드 (20261228230000_city_chat_broadcast.sql)
   ['suspended', 'suspended'], // 이용 정지 중 쓰기 (20261230000000_account_suspension.sql)
   ['no_open_reports', 'reportAlreadyHandled'],
+  // 핀 건의 (20270101010000_city_suggestions.sql)
+  ['city_exists', 'cityExists'],
+  ['already_suggested', 'alreadySuggested'],
+  ['suggestion_limit', 'suggestionLimit'],
+  ['already_handled', 'suggestionHandled'],
 ])
 
 export function userErrorMessage(err: unknown, byCode?: Map<unknown, string>): string {

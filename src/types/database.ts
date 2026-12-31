@@ -889,6 +889,25 @@ export type Database = {
         Returns: undefined
       }
       admin_lift_suspension: { Args: { p_user_id: string }; Returns: undefined }
+      admin_city_suggestions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          country_code: string
+          currency_code: string
+          display_name: string
+          first_at: string
+          id: string
+          lat: number
+          lng: number
+          names: Json
+          suggest_count: number
+          timezone: string
+        }[]
+      }
+      admin_handle_city_suggestion: {
+        Args: { p_approve: boolean; p_id: string; p_name_en?: string; p_name_ko?: string }
+        Returns: undefined
+      }
       admin_open_reports: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1077,6 +1096,18 @@ export type Database = {
       }
       transfer_room_owner: {
         Args: { p_new_owner?: string; p_room_id: string }
+        Returns: undefined
+      }
+      suggest_city: {
+        Args: {
+          p_country_code: string
+          p_currency_code: string
+          p_lat: number
+          p_lng: number
+          p_name: string
+          p_names?: Json
+          p_timezone: string
+        }
         Returns: undefined
       }
       visited_discovered_cities: {
