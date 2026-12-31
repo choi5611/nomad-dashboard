@@ -360,15 +360,171 @@ const zurich = () => [
   box(0.1, 0.06, 0.08, 0.03, 0.03, 0.24, '#92400e'), pyramid(0.07, 0.05, 0.03, 0.09, 0.24, '#451a03'), ...ringOf(9, 0.35, (x, z) => (z > -0.1 ? pine(x, z, 0.03) : [])),
 ]
 
-/** 랜드마크가 있는 도시. 앞에 있을수록 먼저 보이고, far는 지구본에서도, mid는 나라 크기부터, near는 더 가까이서 보임 */
+/** 네모 지붕 (가운데가 한 점으로 모임): 폭·높이·깊이 */
+const hip = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) =>
+  paint(new ConeGeometry(w * Math.SQRT1_2, h, 4).rotateY(Math.PI / 4).scale(1, 1, d / w).translate(x, y + h / 2, z), color)
+const peak = (r: number, h: number, x: number, z: number, color: string, turn = 0) => [cone(r, h, x, 0.03, z, color, 6, turn), cone(r * 0.36, h * 0.36, x, 0.032 + h * 0.64, z, WHITE, 6, turn)]
+const boat = (x: number, z: number, color: string, turn = 0) => [box(0.12, 0.018, 0.034, x, 0.032, z, color, turn), box(0.045, 0.022, 0.026, x, 0.05, z, WHITE, turn)]
+const cross = (x: number, y: number, z: number, h: number, color: string) => [box(h * 0.16, h, h * 0.16, x, y, z, color), box(h * 0.62, h * 0.16, h * 0.16, x, y + h * 0.58, z, color)]
+
+const almaty = () => [
+  ...island(GRASS), ...peak(0.2, 0.5, 0, -0.19, '#64748b'), ...peak(0.15, 0.36, -0.22, -0.13, '#71809a', 0.5), ...peak(0.15, 0.4, 0.21, -0.12, '#71809a', 1),
+  box(0.32, 0.12, 0.13, 0, 0.03, 0.13, '#fbbf24'), box(0.13, 0.12, 0.2, 0, 0.03, 0.13, '#fde68a'), box(0.33, 0.014, 0.14, 0, 0.15, 0.13, '#15803d'),
+  tube(0.05, 0.055, 0.09, 0, 0.16, 0.13, '#fde68a', 8), ...onion(0.05, 0, 0.25, 0.13, '#16a34a'), ...[-0.12, 0.12].flatMap((x) => [tube(0.026, 0.028, 0.07, x, 0.16, 0.13, '#fde68a', 8), ...onion(0.028, x, 0.23, 0.13, '#2563eb')]),
+  ...ringOf(9, 0.36, (x, z) => (z > 0 ? pine(x, z, 0.03) : [])),
+]
+const bogota = () => [
+  ...island('#4d7c0f'), hill(0.32, 1.45, '#3f7d3a'), dome(0.17, 0.2, 0.03, 0.12, '#4d8a46', 1.3), box(0.2, 0.03, 0.12, 0, 0.475, 0, '#a8a29e'),
+  box(0.11, 0.09, 0.08, 0.03, 0.5, 0, WHITE), hip(0.13, 0.04, 0.1, 0.03, 0.59, 0, '#b4532a'), box(0.045, 0.18, 0.045, -0.055, 0.5, 0, WHITE), pyramid(0.027, 0.06, -0.055, 0.68, 0, '#b4532a'), ...cross(-0.055, 0.74, 0, 0.05, GOLD),
+  beam(new Vector3(-0.09, 0.56, 0.03), new Vector3(-0.34, 0.12, 0.17), 0.003, '#cbd5e1'), box(0.05, 0.04, 0.035, -0.22, 0.28, 0.105, '#dc2626'), box(0.07, 0.09, 0.07, -0.34, 0.03, 0.17, '#fde68a'), ...trees(8, '#166534', 0.37),
+]
+const hoChiMinh = () => [
+  ...island(GRASS), box(0.17, 0.2, 0.34, 0, 0.03, -0.1, '#c2562f'), hip(0.19, 0.09, 0.36, 0, 0.23, -0.1, '#7c2d12'), box(0.26, 0.24, 0.07, 0, 0.03, 0.09, '#cf6339'), box(0.07, 0.1, 0.075, 0, 0.03, 0.092, '#451a03'),
+  paint(new CylinderGeometry(0.036, 0.036, 0.01, 14).rotateX(Math.PI / 2).translate(0, 0.2, 0.128), '#fef3c7'),
+  ...[-0.11, 0.11].flatMap((x) => [...stack([[0.05, 0.36, '#cf6339'], [0.055, 0.015, '#fef3c7'], [0.042, 0.1, '#c2562f']], x, 0.09), pyramid(0.044, 0.24, x, 0.505, 0.09, '#94a3b8'), ...cross(x, 0.73, 0.09, 0.05, WHITE)]),
+  ...palms(6, 0.36),
+]
+const hongKong = () => {
+  const tri = (h: number, turn: number) => paint(new CylinderGeometry(0.095, 0.095, h, 3).scale(1, 1, 0.8).rotateY(turn).translate(Math.sin(turn) * 0.05, 0.03 + h / 2, -0.12 + Math.cos(turn) * 0.05), turn % Math.PI ? '#7fb3d0' : '#a5cfe3')
+  return [
+    ...island(SEA), box(0.62, 0.02, 0.22, 0, 0.03, -0.13, PLAZA), tri(0.8, 0), tri(0.62, Math.PI / 2), tri(0.48, Math.PI), tri(0.34, -Math.PI / 2), ...[-0.02, 0.03].map((x) => tube(0.003, 0.005, 0.16, x, 0.82, -0.07, WHITE, 6)),
+    ...[[-0.25, 0.4], [-0.17, 0.3], [0.19, 0.46], [0.27, 0.32]].map(([x, h], i) => box(0.065, h, 0.07, x, 0.05, -0.14, i % 2 ? '#94a3b8' : '#cbd5e1')),
+    box(0.26, 0.035, 0.07, 0, 0.032, 0.2, '#78350f'), ...[[-0.08, 0.2], [0.02, 0.27], [0.1, 0.16]].flatMap(([x, h]) => [box(0.006, h + 0.03, 0.006, x, 0.06, 0.2, '#451a03'), box(0.075, h * 0.8, 0.007, x + 0.01, 0.085, 0.2, '#dc2626')]),
+  ]
+}
+const lima = () => [
+  ...island(PLAZA), box(0.5, 0.03, 0.34, 0, 0.03, -0.05, '#d6c7a1'), box(0.3, 0.2, 0.26, 0, 0.06, -0.07, '#f5d98b'), box(0.13, 0.26, 0.03, 0, 0.06, 0.07, '#e7dcc3'), box(0.05, 0.11, 0.035, 0, 0.06, 0.072, '#78350f'),
+  ...[-0.18, 0.18].flatMap((x) => [...stack([[0.06, 0.26, '#f5d98b'], [0.066, 0.02, WHITE], [0.05, 0.13, '#f9e3a4'], [0.055, 0.016, WHITE], [0.036, 0.06, '#64748b']], x, 0.02, 0.06), spire(0.03, 0.14, x, 0.546, 0.02, '#475569')]),
+  tube(0.045, 0.055, 0.03, 0, 0.03, 0.25, '#94a3b8'), tube(0.008, 0.014, 0.09, 0, 0.06, 0.25, '#94a3b8', 8), tube(0.035, 0.012, 0.014, 0, 0.12, 0.25, '#7dd3fc'), ...palms(7, 0.37),
+]
+const madrid = () => [
+  ...island(GRASS), box(0.72, 0.02, 0.24, 0, 0.03, 0, '#cbd5e1'), ...[-0.3, -0.18, -0.065, 0.065, 0.18, 0.3].map((x) => box(0.055, 0.23, 0.11, x, 0.05, 0, '#e2e8f0')),
+  box(0.66, 0.06, 0.12, 0, 0.28, 0, '#e2e8f0'), box(0.7, 0.02, 0.14, 0, 0.34, 0, STONE), box(0.23, 0.11, 0.11, 0, 0.36, 0, '#e2e8f0'), hip(0.26, 0.05, 0.13, 0, 0.47, 0, STONE), ...cross(0, 0.5, 0, 0.055, '#94a3b8'),
+  ...[-0.24, -0.16, 0.16, 0.24].map((x) => ball(0.022, x, 0.378, 0, WHITE)), ...ringOf(16, 0.3, (x, z, i) => (Math.abs(z) > 0.17 ? [ball(0.017, x, 0.045, z, i % 2 ? '#dc2626' : '#facc15')] : [])), ...trees(6, '#4d7c0f', 0.37),
+]
+const male = () => {
+  const hut = (x: number, z: number) => [
+    ...[-1, 1].flatMap((a) => [-1, 1].map((b) => tube(0.005, 0.005, 0.07, x + a * 0.045, 0.02, z + b * 0.045, '#78350f', 5))), box(0.14, 0.012, 0.14, x, 0.085, z, '#a16207'), box(0.1, 0.07, 0.1, x, 0.095, z, '#fde8c4'), hip(0.16, 0.12, 0.16, x, 0.16, z, '#a3763d'),
+  ]
+  return [
+    ...island('#22b8cf'), dome(0.17, -0.17, 0.02, -0.12, '#f5e3b3', 0.28), box(0.5, 0.012, 0.035, 0.11, 0.085, 0.02, '#a16207'), ...hut(0.08, 0.16), ...hut(0.28, 0.14), ...hut(0.1, -0.13), ...hut(0.29, -0.12),
+    ...[[-0.21, -0.17, 0.3], [-0.12, -0.07, 0.24], [-0.24, -0.05, 0.2]].flatMap(([x, z, h]) => [tube(0.008, 0.013, h, x, 0.05, z, '#92400e', 6), cone(0.09, 0.05, x, 0.04 + h, z, '#16a34a', 7)]), ...boat(-0.16, 0.24, '#f97316', 0.5),
+  ]
+}
+const manila = () => [
+  ...island(GRASS), ...stack([[0.1, 0.03, STONE], [0.075, 0.05, '#a8a29e']], 0, -0.19), paint(new CylinderGeometry(0.016, 0.036, 0.42, 4).rotateY(Math.PI / 4).translate(0, 0.32, -0.19), '#d6d3d1'), ball(0.018, 0, 0.545, -0.19, GOLD),
+  box(0.42, 0.09, 0.15, 0.03, 0.09, 0.12, '#dc2626'), box(0.42, 0.025, 0.156, 0.03, 0.125, 0.12, GOLD), ...[-0.13, -0.05, 0.03, 0.11, 0.19].flatMap((x) => [0.05, 0.19].map((z) => box(0.012, 0.08, 0.01, x, 0.18, z, '#e2e8f0'))),
+  box(0.42, 0.025, 0.17, 0.03, 0.26, 0.12, '#2563eb'), box(0.3, 0.02, 0.12, 0.05, 0.285, 0.12, '#facc15'), box(0.11, 0.07, 0.12, -0.23, 0.09, 0.12, '#e2e8f0'), box(0.012, 0.05, 0.1, -0.29, 0.095, 0.12, '#64748b'),
+  ...[-0.22, 0.15].flatMap((x) => [0.05, 0.19].map((z) => paint(new CylinderGeometry(0.045, 0.045, 0.03, 14).rotateX(Math.PI / 2).translate(x, 0.075, z), '#1c1917'))), ...palms(6, 0.37),
+]
+const mumbai = () => [
+  ...island(SEA), box(0.6, 0.03, 0.34, 0, 0.03, 0, '#c9b283'), ...[-1, 1].flatMap((s) => [box(0.12, 0.29, 0.17, s * 0.115, 0.06, 0, '#d9b36c'), box(0.09, 0.22, 0.15, s * 0.22, 0.06, 0, '#cfa65b')]), box(0.36, 0.09, 0.17, 0, 0.33, 0, '#d9b36c'), box(0.38, 0.016, 0.19, 0, 0.42, 0, '#b98a4a'),
+  dome(0.1, 0, 0.43, 0, '#cfa65b', 0.5), ...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [tube(0.024, 0.026, 0.13, a * 0.155, 0.43, b * 0.07, '#e2c07f', 8), dome(0.028, a * 0.155, 0.56, b * 0.07, '#b98a4a', 1.1)])), ...boat(-0.2, 0.28, '#dc2626', 0.2), ...boat(0.16, 0.31, '#facc15', -0.3),
+]
+const nairobi = () => {
+  const acacia = (x: number, z: number, s: number) => [tube(0.007 * s, 0.011 * s, 0.13 * s, x, 0.03, z, '#78350f', 5), tube(0.05 * s, 0.09 * s, 0.03 * s, x, 0.03 + 0.12 * s, z, '#4d7c0f', 9)]
+  return [
+    ...island('#b7a24c'), tube(0.075, 0.075, 0.58, 0, 0.03, -0.06, '#d9a77a', 18), ...Array.from({ length: 9 }, (_, i) => tube(0.078, 0.078, 0.014, 0, 0.09 + i * 0.06, -0.06, '#8a5a3b', 18)),
+    tube(0.115, 0.075, 0.05, 0, 0.61, -0.06, '#c08457', 18), tube(0.1, 0.115, 0.03, 0, 0.66, -0.06, '#e7c9a5', 18), tube(0.004, 0.012, 0.15, 0, 0.69, -0.06, WHITE, 6), cone(0.12, 0.17, 0.2, 0.03, -0.05, '#c08457', 9), ...acacia(-0.26, 0.05, 1.4), ...acacia(0.26, 0.2, 1.1), ...acacia(-0.2, -0.25, 1),
+    ...[[-0.045, 0.2], [0.045, 0.2], [-0.045, 0.24], [0.045, 0.24]].map(([x, z]) => box(0.012, 0.12, 0.012, x, 0.03, z, '#eab308')), box(0.12, 0.055, 0.055, 0, 0.145, 0.22, '#eab308'), beam(new Vector3(0.05, 0.18, 0.22), new Vector3(0.1, 0.36, 0.22), 0.014, '#eab308'), box(0.055, 0.03, 0.03, 0.115, 0.35, 0.22, '#ca8a04'),
+  ]
+}
+const santiago = () => [
+  ...island(PLAZA), ...peak(0.18, 0.4, -0.18, -0.17, '#78716c'), ...peak(0.2, 0.5, 0.04, -0.21, '#6b7280', 0.4), ...peak(0.15, 0.36, 0.24, -0.14, '#78716c', 0.8),
+  paint(new CylinderGeometry(0.052, 0.085, 0.8, 4).rotateY(Math.PI / 4).translate(0, 0.43, 0.08), '#8fc1dc'), ...stack([[0.034, 0.03, '#e2e8f0'], [0.02, 0.05, '#cbd5e1']], 0, 0.08, 0.83), ...[0.2, 0.4, 0.6].map((y) => box(0.12 - y * 0.055, 0.012, 0.12 - y * 0.055, 0, y, 0.08, '#e0f2fe')),
+  ...ringOf(10, 0.3, (x, z, i) => (z > 0 ? [box(0.065, 0.1 + (i % 3) * 0.07, 0.065, x, 0.03, z, '#cbd5e1', i)] : [])), ...ringOf(9, 0.38, (x, z) => (z > 0 ? tree(x, z, 1, '#4d7c0f') : [])),
+]
+const saoPaulo = () => {
+  const legs = [-1, 1].map((s) => beam(new Vector3(s * 0.17, 0.03, 0), new Vector3(-s * 0.13, 0.76, 0), 0.02, '#cbd5e1'))
+  const cables = [-1, 1].flatMap((side) => Array.from({ length: 9 }, (_, i) => beam(new Vector3(-side * 0.05 - side * i * 0.009, 0.45 + i * 0.034, 0), new Vector3(side * 0.09, 0.19, side * (0.08 + i * 0.034)), 0.003, '#facc15')))
+  const back = [-1, 1].flatMap((side) => Array.from({ length: 9 }, (_, i) => beam(new Vector3(-side * 0.05 - side * i * 0.009, 0.45 + i * 0.034, 0), new Vector3(side * 0.09, 0.19, -side * (0.08 + i * 0.034)), 0.003, '#facc15')))
+  return [...island(PLAZA), box(0.13, 0.006, 0.78, 0, 0.029, 0, '#38bdf8', Math.PI / 2), ...legs, box(0.07, 0.022, 0.74, 0.085, 0.17, 0, '#e2e8f0'), box(0.07, 0.022, 0.74, -0.085, 0.17, 0, '#e2e8f0'), ...cables, ...back, ...ringOf(8, 0.32, (x, z, i) => (Math.abs(x) > 0.17 && Math.abs(z) > 0.1 ? [box(0.075, 0.16 + (i % 3) * 0.08, 0.075, x, 0.03, z, i % 2 ? '#94a3b8' : '#cbd5e1')] : []), 0.4)]
+}
+const stockholm = () => [
+  ...island(SEA), box(0.56, 0.03, 0.36, 0, 0.03, -0.04, '#a8a29e'), box(0.36, 0.15, 0.24, 0.05, 0.06, -0.06, '#a8432a'), box(0.38, 0.03, 0.26, 0.05, 0.21, -0.06, '#4d9078'), box(0.17, 0.02, 0.12, 0.05, 0.235, -0.06, '#a8a29e'),
+  ...stack([[0.062, 0.52, '#a8432a'], [0.066, 0.02, STONE], [0.044, 0.09, '#4d9078']], -0.19, 0.06, 0.06), dome(0.044, -0.19, 0.69, 0.06, '#4d9078', 1.2), tube(0.005, 0.008, 0.09, -0.19, 0.74, 0.06, GOLD, 6), ...[-0.028, 0, 0.028].map((x) => ball(0.014, -0.19 + x, 0.83 + (x ? 0 : 0.02), 0.06, GOLD)),
+  ...[0, 0.07, 0.14, 0.21].map((x) => box(0.022, 0.07, 0.01, x - 0.05, 0.1, 0.063, '#1e293b')), ...boat(0.08, 0.27, WHITE, 0.1), ...boat(0.24, 0.2, '#2563eb', 0.6),
+]
+const telAviv = () => [
+  ...island(SAND), tube(0.085, 0.085, 0.56, -0.15, 0.03, -0.05, '#a5c8dd', 24), paint(new CylinderGeometry(0.1, 0.1, 0.5, 3).translate(0.03, 0.28, -0.14), '#cfe4f0'), box(0.125, 0.44, 0.125, 0.17, 0.03, 0, '#8fb4cc'),
+  ...Array.from({ length: 7 }, (_, i) => tube(0.087, 0.087, 0.01, -0.15, 0.09 + i * 0.068, -0.05, WHITE, 24)), ...Array.from({ length: 5 }, (_, i) => box(0.129, 0.01, 0.129, 0.17, 0.09 + i * 0.074, 0, WHITE)), box(0.5, 0.05, 0.2, 0, 0.03, -0.05, '#e2e8f0'),
+  box(0.6, 0.006, 0.1, 0, 0.029, 0.3, '#38bdf8'), ...[-0.15, 0, 0.15].flatMap((x, i) => [tube(0.003, 0.003, 0.07, x, 0.03, 0.2, WHITE, 5), cone(0.045, 0.025, x, 0.09, 0.2, ['#ef4444', '#facc15', '#38bdf8'][i], 8)]), ...palms(5, 0.36),
+]
+const cebu = () => [
+  ...island(GRASS), tube(0.24, 0.26, 0.04, 0, 0.03, 0, '#d6d3d1', 8), ...ringOf(8, 0.19, (x, z) => [tube(0.016, 0.018, 0.21, x, 0.07, z, STONE, 8)], Math.PI / 8), tube(0.22, 0.22, 0.025, 0, 0.28, 0, STONE, 8), cone(0.27, 0.17, 0, 0.3, 0, '#b4532a', 8), tube(0.06, 0.07, 0.05, 0, 0.42, 0, STONE, 8), cone(0.08, 0.08, 0, 0.47, 0, '#b4532a', 8), ...cross(0, 0.54, 0, 0.08, WHITE),
+  ...cross(0, 0.07, 0, 0.19, '#78350f'), ...palms(8, 0.36),
+]
+const daNang = () => {
+  const spine = Array.from({ length: 25 }, (_, i) => new Vector3(-0.37 + i * 0.0295, 0.17 + Math.abs(Math.sin((i / 24) * Math.PI * 3)) * 0.17, 0))
+  const head = spine[24]
+  return [
+    ...island(SEA), box(0.8, 0.02, 0.15, 0, 0.13, 0, '#e2e8f0'), ...[-0.25, 0, 0.25].map((x) => box(0.035, 0.1, 0.12, x, 0.03, 0, '#94a3b8')), ...spine.slice(1).map((p, i) => beam(spine[i], p, 0.024, i % 2 ? '#f59e0b' : GOLD)), ...spine.filter((_, i) => i % 2).map((p) => cone(0.013, 0.045, p.x, p.y + 0.015, 0, '#ea580c', 4)),
+    box(0.07, 0.055, 0.06, head.x + 0.02, head.y + 0.04, 0, GOLD), box(0.045, 0.02, 0.045, head.x + 0.065, head.y + 0.045, 0, '#f59e0b'), beam(head, new Vector3(head.x + 0.02, head.y + 0.06, 0), 0.026, GOLD), ...[-1, 1].flatMap((z) => [beam(new Vector3(head.x + 0.01, head.y + 0.09, z * 0.02), new Vector3(head.x - 0.05, head.y + 0.16, z * 0.045), 0.007, '#fde68a'), ball(0.01, head.x + 0.045, head.y + 0.095, z * 0.026, '#dc2626')]),
+    ...boat(-0.12, 0.27, '#dc2626', 0.2), ...boat(0.15, 0.3, '#16a34a', -0.2),
+  ]
+}
+const LETTERS: Record<string, string> = { H: '101101111101101', O: '111101101101111', L: '100100100100111', Y: '101101010010010', W: '101101101111101', D: '110101101101110' }
+const losAngeles = () => [
+  ...island(SAND), paint(new SphereGeometry(0.36, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.05, 1, 0.62).translate(0, 0.03, -0.12), '#8a7a45'), paint(new SphereGeometry(0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.9, 0.8).translate(0.17, 0.03, -0.02), '#79703f'),
+  ...[...'HOLLYWOOD'].flatMap((ch, n) => [...LETTERS[ch]].flatMap((on, i) => (on === '1' ? [box(0.0205, 0.0245, 0.016, -0.355 + n * 0.0825 + (i % 3) * 0.02, 0.33 - Math.floor(i / 3) * 0.024 + (n % 2) * 0.012, 0.135, WHITE)] : []))),
+  ...Array.from({ length: 9 }, (_, n) => box(0.006, 0.2, 0.006, -0.335 + n * 0.0825, 0.05, 0.125, '#78716c')), ...ringOf(9, 0.36, (x, z) => (z > 0.12 ? [tube(0.005, 0.008, 0.15, x, 0.03, z, '#92400e', 5), cone(0.045, 0.025, x, 0.17, z, '#16a34a', 6)] : []), 0.2),
+]
+const melbourne = () => [
+  ...island(PLAZA), box(0.6, 0.15, 0.15, -0.02, 0.03, -0.08, '#e5b04c'), box(0.62, 0.018, 0.17, -0.02, 0.18, -0.08, '#fef3c7'), ...Array.from({ length: 9 }, (_, i) => box(0.028, 0.06, 0.156, -0.27 + i * 0.062, 0.09, -0.08, '#7c2d12')),
+  box(0.19, 0.24, 0.19, 0, 0.03, -0.05, '#eab95a'), box(0.09, 0.12, 0.2, 0, 0.03, -0.045, '#451a03'), box(0.2, 0.02, 0.2, 0, 0.27, -0.05, '#fef3c7'), tube(0.075, 0.08, 0.05, 0, 0.29, -0.05, '#e5b04c'), dome(0.085, 0, 0.34, -0.05, '#4d9078', 1.1), tube(0.018, 0.022, 0.05, 0, 0.425, -0.05, '#fef3c7', 8), spire(0.02, 0.06, 0, 0.475, -0.05, '#4d9078'),
+  ...stack([[0.045, 0.32, '#e5b04c'], [0.05, 0.015, '#fef3c7']], 0.27, -0.08), dome(0.045, 0.27, 0.365, -0.08, '#4d9078', 1.2), box(0.66, 0.004, 0.012, 0, 0.03, 0.17, '#cbd5e1'), box(0.24, 0.075, 0.065, -0.06, 0.04, 0.18, '#15803d'), box(0.23, 0.03, 0.068, -0.06, 0.075, 0.18, '#fef3c7'), box(0.24, 0.014, 0.07, -0.06, 0.115, 0.18, '#a3a3a3'), ...trees(5, '#4d7c0f', 0.37),
+]
+const miami = () => [
+  ...island(SAND), box(0.34, 0.3, 0.16, 0, 0.03, -0.1, '#f9a8d4'), box(0.22, 0.06, 0.15, 0, 0.33, -0.1, '#fbcfe8'), ...[0, 1, 2].flatMap((i) => [box(0.36, 0.014, 0.18, 0, 0.115 + i * 0.085, -0.1, WHITE), box(0.28, 0.035, 0.166, 0, 0.07 + i * 0.085, -0.1, '#0e7490')]),
+  box(0.045, 0.52, 0.045, 0, 0.03, -0.005, '#5eead4'), box(0.02, 0.44, 0.05, 0, 0.15, -0.002, WHITE), ball(0.022, 0, 0.57, -0.005, '#f472b6'), box(0.13, 0.16, 0.13, -0.26, 0.03, -0.07, '#a7f3d0'), box(0.13, 0.2, 0.13, 0.26, 0.03, -0.07, '#fde68a'),
+  box(0.6, 0.006, 0.09, 0, 0.029, 0.32, '#22b8cf'), box(0.09, 0.02, 0.09, 0.13, 0.075, 0.17, '#f97316'), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => tube(0.004, 0.004, 0.05, 0.13 + a * 0.035, 0.03, 0.17 + b * 0.035, WHITE, 5))), box(0.065, 0.055, 0.065, 0.13, 0.095, 0.17, '#facc15'), hip(0.095, 0.035, 0.095, 0.13, 0.15, 0.17, '#0ea5e9'),
+  ...[[-0.2, 0.14], [-0.08, 0.19], [0.27, 0.12]].flatMap(([x, z]) => [tube(0.006, 0.01, 0.2, x, 0.03, z, '#92400e', 5), cone(0.065, 0.035, x, 0.22, z, '#16a34a', 7)]),
+]
+const vancouver = () => [
+  ...island(SEA), ...peak(0.17, 0.4, -0.15, -0.21, '#475569'), ...peak(0.18, 0.46, 0.1, -0.22, '#52627a', 0.5), ...ringOf(16, 0.35, (x, z) => (z < -0.02 ? pine(x, z, 0.03) : [])), box(0.64, 0.06, 0.2, 0, 0.03, 0.07, '#cbd5e1'), box(0.65, 0.015, 0.21, 0, 0.09, 0.07, '#64748b'),
+  ...[-0.24, -0.12, 0, 0.12, 0.24].flatMap((x) => [cone(0.082, 0.21, x, 0.1, 0.07, WHITE, 4, Math.PI / 4), tube(0.003, 0.004, 0.06, x, 0.29, 0.07, '#94a3b8', 5)]), box(0.05, 0.03, 0.004, 0.33, 0.2, 0.12, '#dc2626'), tube(0.003, 0.003, 0.15, 0.305, 0.09, 0.12, WHITE, 5), ...boat(-0.05, 0.28, '#dc2626', 0.1),
+]
+const honolulu = () => [
+  ...island('#22b8cf'), dome(0.27, -0.06, 0.02, -0.1, '#f5e3b3', 0.12), paint(new CylinderGeometry(0.17, 0.27, 0.27, 11, 1, true).scale(1.15, 1, 0.75).translate(-0.04, 0.165, -0.13), '#6b8e4e'), paint(new CylinderGeometry(0.17, 0.05, 0.12, 11, 1, true).scale(1.15, 1, 0.75).translate(-0.04, 0.24, -0.13), '#8a9a5b'), cone(0.08, 0.13, 0.1, 0.24, -0.15, '#6b8e4e', 6),
+  ...[['#f97316', -0.12], ['#facc15', -0.03], ['#ec4899', 0.06]].map(([c, x]) => paint(new SphereGeometry(0.15, 9, 8).scale(0.24, 1, 0.07).translate(Number(x), 0.19, 0.17), String(c))),
+  ...[[0.2, 0.08, 0.3], [0.28, 0, 0.22], [-0.25, 0.1, 0.26]].flatMap(([x, z, h]) => [tube(0.007, 0.012, h, x, 0.03, z, '#92400e', 6), cone(0.08, 0.045, x, 0.02 + h, z, '#16a34a', 7)]), paint(new TorusGeometry(0.075, 0.022, 6, 14, Math.PI * 1.25).rotateY(0.5).translate(0.21, 0.06, 0.24), '#e0f7fa'),
+]
+const ibiza = () => [
+  ...island('#1497b8'), tube(0.27, 0.33, 0.13, 0, 0.03, 0, '#c9a878', 9), tube(0.285, 0.275, 0.02, 0, 0.16, 0, '#b08d57', 9),
+  ...ringOf(9, 0.2, (x, z, i) => [box(0.095, 0.09 + (i % 3) * 0.035, 0.085, x, 0.17, z, i % 4 === 3 ? '#fde8c4' : WHITE, i), box(0.02, 0.03, 0.09, x, 0.2, z, '#2563eb', i)]), tube(0.13, 0.17, 0.12, 0, 0.17, 0, '#c9a878', 9),
+  box(0.17, 0.1, 0.09, 0.02, 0.29, 0, '#efe0bf'), ...stack([[0.034, 0.24, '#efe0bf'], [0.038, 0.012, '#b08d57'], [0.024, 0.05, '#efe0bf']], -0.07, 0, 0.29), pyramid(0.026, 0.06, -0.07, 0.592, 0, '#b4532a'), ...boat(0.05, 0.37, WHITE, 0.1), ...ringOf(6, 0.36, (x, z) => (z < 0.2 ? tree(x, z, 1, '#166534') : [])),
+]
+const phuket = () => {
+  const karst = (x: number, z: number, h: number, r0: number) => [tube(r0 * 1.15, r0 * 0.62, h * 0.55, x, 0.02, z, '#a8a29e', 8), tube(r0 * 0.85, r0 * 1.15, h * 0.35, x, 0.02 + h * 0.55, z, '#8f8a83', 8), dome(r0 * 0.95, x, 0.02 + h * 0.86, z, '#3f7d3a', 0.8), ball(r0 * 0.45, x + r0 * 0.7, 0.02 + h * 0.62, z + r0 * 0.4, '#4d8a46')]
+  return [
+    ...island('#0fa3a3'), ...karst(0, -0.08, 0.6, 0.095), ...karst(-0.23, -0.12, 0.36, 0.09), ...karst(0.23, -0.1, 0.44, 0.085), box(0.32, 0.028, 0.055, 0, 0.032, 0.2, '#92400e'), beam(new Vector3(0.15, 0.045, 0.2), new Vector3(0.24, 0.17, 0.2), 0.012, '#92400e'), beam(new Vector3(-0.15, 0.045, 0.2), new Vector3(-0.2, 0.1, 0.2), 0.012, '#92400e'),
+    ...[['#ec4899', 0.2], ['#facc15', 0.212], ['#22c55e', 0.224]].map(([c, x], i) => box(0.026, 0.02, 0.03, Number(x), 0.1 + i * 0.018, 0.2, String(c))), box(0.15, 0.012, 0.07, -0.02, 0.13, 0.2, '#2563eb'), ...[-0.08, 0.04].flatMap((x) => [0.175, 0.225].map((z) => box(0.006, 0.08, 0.006, x, 0.055, z, '#fef3c7'))), dome(0.12, -0.2, 0.015, 0.1, '#f5e3b3', 0.2),
+  ]
+}
+const suwon = () => {
+  const roof = (w: number, y: number) => [box(w * 1.06, 0.014, w * 0.56, 0, y, -0.03, '#15803d'), hip(w * 1.16, 0.085, w * 0.62, 0, y + 0.012, -0.03, '#374151'), box(w * 0.5, 0.022, 0.022, 0, y + 0.06, -0.03, '#1f2937')]
+  return [
+    ...island(GRASS), ...archGate(0.4, 0.27, 0.22, '#a8a29e', '#d6d3d1').map((g) => g.translate(0, 0, -0.03)), box(0.34, 0.09, 0.15, 0, 0.32, -0.03, '#b91c1c'), ...roof(0.4, 0.4), box(0.25, 0.07, 0.11, 0, 0.47, -0.03, '#b91c1c'), ...roof(0.31, 0.535),
+    ...Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * Math.PI; return a > 1.3 && a < 1.85 ? [] : [box(0.075, 0.13, 0.035, Math.cos(a) * 0.21, 0.03, 0.08 + Math.sin(a) * 0.17, '#bfb8ae', Math.PI / 2 - a), box(0.03, 0.025, 0.036, Math.cos(a) * 0.21, 0.16, 0.08 + Math.sin(a) * 0.17, '#8f8a83', Math.PI / 2 - a)] }).flat(),
+    ...[-1, 1].map((s) => box(0.16, 0.13, 0.05, s * 0.28, 0.03, -0.05, '#bfb8ae')), ...[-0.12, 0.12].flatMap((x, i) => [tube(0.003, 0.003, 0.14, x, 0.18, 0.2, '#78350f', 5), box(0.045, 0.045, 0.004, x + 0.024, 0.27, 0.2, i ? '#2563eb' : '#facc15')]), ...ringOf(9, 0.36, (x, z) => (z < 0.1 && Math.abs(x) < 0.33 ? pine(x, z, 0.03) : [])),
+  ]
+}
+const tulum = () => [
+  ...island('#22b8cf'), paint(new CylinderGeometry(0.3, 0.33, 0.17, 9).scale(1.05, 1, 0.72).translate(0, 0.115, -0.09), '#b9ad93'), paint(new CylinderGeometry(0.298, 0.3, 0.014, 9).scale(1.05, 1, 0.72).translate(0, 0.205, -0.09), '#65a30d'),
+  ...stack([[0.13, 0.05, '#cfc4a5'], [0.11, 0.05, '#e0d6ba'], [0.09, 0.05, '#cfc4a5']], 0, -0.09, 0.21), box(0.15, 0.1, 0.11, 0, 0.36, -0.09, '#e0d6ba'), box(0.17, 0.02, 0.13, 0, 0.46, -0.09, '#cfc4a5'), ...[-0.045, 0, 0.045].map((x) => box(0.022, 0.06, 0.113, x, 0.36, -0.088, '#44403c')), paint(new BoxGeometry(0.075, 0.012, 0.24).rotateX(0.78).translate(0, 0.285, 0.06), '#f1e9d2'),
+  ...[-0.21, 0.21].flatMap((x) => [box(0.09, 0.07, 0.08, x, 0.21, -0.1, '#d6cbad'), box(0.1, 0.014, 0.09, x, 0.28, -0.1, '#cfc4a5')]), dome(0.2, 0.02, 0.015, 0.21, '#f5e3b3', 0.12), ...[[-0.17, 0.2, 0.17], [0.19, 0.19, 0.2]].flatMap(([x, z, h]) => [tube(0.006, 0.01, h, x, 0.03, z, '#92400e', 5), cone(0.065, 0.035, x, 0.02 + h, z, '#16a34a', 7)]),
+]
+
+/** 랜드마크가 있는 도시(처음부터 있던 도시 70곳 모두). 앞에 있을수록 먼저 보이고, far는 지구본에서도, mid는 나라 크기부터, near는 더 가까이서 보임 */
 const MODELS = {
   far: {
     paris, seoul, 'new york': newYork, cairo, tokyo, 'rio de janeiro': rio, sydney, dubai, moscow, 'cape town': capeTown, 'san francisco': sanFrancisco, delhi, singapore, 'mexico city': mexicoCity, london, beijing,
   },
   mid: {
     rome, istanbul, bangkok, barcelona, shanghai, taipei, 'kuala lumpur': kualaLumpur, athens, berlin, toronto, 'buenos aires': buenosAires, casablanca, reykjavik, bali, auckland, riyadh, chicago, seattle, amsterdam, cancun,
+    'hong kong': hongKong, mumbai, nairobi, 'los angeles': losAngeles, honolulu, 'sao paulo': saoPaulo, lima, bogota, santiago, madrid, stockholm, 'ho chi minh': hoChiMinh, manila, 'tel aviv': telAviv, almaty, male, miami, vancouver, melbourne,
   },
-  near: { kyoto, lisbon, venice, vienna, prague, zurich, santorini, 'chiang mai': chiangMai, jeju },
+  near: { kyoto, lisbon, venice, vienna, prague, zurich, santorini, 'chiang mai': chiangMai, jeju, 'da nang': daNang, cebu, phuket, suwon, tulum, ibiza },
 }
 const MIN_ZOOM = { far: 0, mid: 2.4, near: 4 }
 
@@ -385,5 +541,5 @@ export const LANDMARKS: LandmarkModel[] = (['far', 'mid', 'near'] as const).flat
     },
   }))
 )
-/** 도시 이름('Seoul, South Korea') → 랜드마크 열쇠 */
-export const landmarkKey = (cityName: string) => cityName.toLowerCase().split(',')[0].trim()
+/** 도시 이름('Seoul, South Korea', 'Suwon (팔달구, Gyeonggi)') → 랜드마크 열쇠 */
+export const landmarkKey = (cityName: string) => cityName.toLowerCase().split(/[,(]/)[0].trim()

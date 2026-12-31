@@ -28,6 +28,11 @@ describe('landmarkPx', () => {
 
 describe('랜드마크 모델', () => {
   it('도시마다 하나뿐이다', () => expect(new Set(LANDMARKS.map((l) => l.key)).size).toBe(LANDMARKS.length))
+  it('핀이 있는 도시 70곳(12-31 운영 목록)에 하나씩 있고, 남는 것도 없다', () => {
+    const cities = 'Almaty|Amsterdam|Athens|Auckland|Bali|Bangkok|Beijing|Berlin|Bogota|Buenos Aires|Cairo|Cape Town|Casablanca|Dubai|Ho Chi Minh|Hong Kong|Istanbul|Kuala Lumpur|Lima|Lisbon|London|Madrid|Male|Manila|Mexico City|Moscow|Mumbai|Nairobi|New York|Paris|Prague|Reykjavik|Riyadh|Rome|Santiago|Sao Paulo|Seoul|Singapore|Stockholm|Sydney|Taipei|Tel Aviv|Tokyo|Toronto|Vienna|Zurich|Barcelona|Cancun|Cebu|Chiang Mai|Chicago|Da Nang|Delhi|Kyoto|Los Angeles|Melbourne|Miami|Rio de Janeiro|San Francisco|Seattle|Shanghai|Vancouver|Venice|Honolulu|Ibiza|Jeju|Phuket|Santorini|Suwon (팔달구, Gyeonggi)|Tulum'.split('|')
+    expect(cities).toHaveLength(70)
+    expect(cities.map(landmarkKey).sort()).toEqual(LANDMARKS.map((l) => l.key).sort())
+  })
   it('도시 이름에서 나라를 떼고 찾는다', () => {
     expect(landmarkKey('New York, United States')).toBe('new york')
     expect(landmarkKey('Seoul')).toBe('seoul')
