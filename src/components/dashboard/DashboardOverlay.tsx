@@ -27,7 +27,7 @@ const HINT_KEY = "nomad-first-visit-hint"
 // 처음 온 사람에게 무엇을 하는 곳인지 한 번만 (이 기기에서 닫거나 다시 오면 안 보임)
 function FirstVisitHint() {
   const t = useT()
-  const isSidebarOpen = useStore((s) => s.isSidebarOpen) // 피드가 열리면 그 밑에 깔리지 않게
+  const isSidebarOpen = useStore((s) => s.isSidebarOpen)
   const [open, setOpen] = useState(() => {
     try {
       return !localStorage.getItem(HINT_KEY)
@@ -42,9 +42,10 @@ function FirstVisitHint() {
       // 위와 같음
     }
   }, [])
-  if (!open || isSidebarOpen) return null
+  if (!open) return null
   return (
-    <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-[calc(156px+env(safe-area-inset-bottom))] md:bottom-20 w-max max-w-[calc(100vw-2rem)] flex items-center gap-1 pl-4 pr-1 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-sm text-white shadow-xl">
+    // 컴퓨터는 피드(24rem)가 처음부터 열려 있어 숨기지 않고 남은 지도 쪽 가운데에 둠
+    <div className={`${isSidebarOpen ? "md:left-[calc(50vw-12rem)] md:max-w-[calc(100vw-26rem)]" : ""} pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-[calc(156px+env(safe-area-inset-bottom))] md:bottom-20 w-max max-w-[calc(100vw-2rem)] flex items-center gap-1 pl-4 pr-1 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-sm text-white shadow-xl`}>
       <p className="py-2.5">{t.dashboard.firstVisitHint}</p>
       <button type="button" aria-label={t.dashboard.closeHint} onClick={() => setOpen(false)} className="p-3 text-white/60 hover:text-white">
         <X className="w-4 h-4" aria-hidden="true" />

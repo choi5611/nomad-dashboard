@@ -418,12 +418,15 @@ describe('컴퓨터 위 막대의 설정 (U6)', () => {
     signIn('u1')
     expect(screen.queryByRole('button', { name: '설정' })).toBeNull()
   })
-  it('첫 방문 안내는 피드가 열려 있는 동안 숨는다', () => {
+  it('첫 방문 안내는 피드가 처음부터 열려 있어도(컴퓨터) 보이고, 피드 옆으로 비킨다', () => {
+    h.mobile = false
     localStorage.clear()
     useAuth.setState({ user: null, profile: null, loading: false })
+    useStore.setState({ isSidebarOpen: true })
     renderOverlay()
-    expect(screen.queryByText(/도시를 누르면/)).not.toBeNull()
-    act(() => useStore.setState({ isSidebarOpen: true }))
-    expect(screen.queryByText(/도시를 누르면/)).toBeNull()
+    const box = screen.getByText(/도시를 누르면/).closest('.absolute')
+    expect(box).toHaveClass('md:left-[calc(50vw-12rem)]')
+    act(() => useStore.setState({ isSidebarOpen: false }))
+    expect(box).not.toHaveClass('md:left-[calc(50vw-12rem)]')
   })
 })
