@@ -1,19 +1,25 @@
-import { Loader2, Award } from "lucide-react"
-import { motion } from "framer-motion"
-import { useVisits } from "@/hooks/useVisits"
-import { formatDate } from "@/utils/formatDate"
+import { useState } from "react"
+import { Loader2, Award, ChevronDown } from "lucide-react"
+import { AnimatePresence, motion } from "framer-motion"
+import CountryFlag from "@/components/common/CountryFlag"
+import { useVisits, type Visit } from "@/hooks/useVisits"
+import { useStore, type City } from "@/store/useStore"
 import { useT } from "@/store/useLocale"
+import { cityLabel, countryLabel } from "@/utils/cityNames"
+import { formatDate } from "@/utils/formatDate"
 
-interface MedalCollectionProps {
-  userId: string
+interface Medal {
+  visit: Visit
+  city?: City
 }
 
-export default function MedalCollection({ userId }: MedalCollectionProps) {
+export default function MedalCollection({ userId }: { userId: string }) {
   const t = useT()
   const { data: visits = [], isPending, isError } = useVisits(userId)
-  const loading = !!userId && isPending
+  const cities = useStore((s) => s.cities)
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
 
-  if (loading) {
+  if (!!userId && isPending) {
     return (
       <div className="flex justify-center py-8">
         <Loader2 className="w-5 h-5 text-cyan-500 animate-spin" />
@@ -23,71 +29,83 @@ export default function MedalCollection({ userId }: MedalCollectionProps) {
 
   if (isError) return <p className="py-8 text-center text-xs text-white/60">{t.dashboard.medalsLoadFailed}</p>
 
-  return (
-    <div className="grid grid-cols-4 gap-4" style={{ perspective: "1000px" }}>
-      {visits.length === 0 ? (
-        <div className="col-span-4 py-8 text-center border border-dashed border-white/5 rounded-2xl bg-white/5">
-          <p className="text-xs text-white/50 uppercase tracking-widest font-bold mb-1">{t.dashboard.noMedals}</p>
-          <p className="text-[11px] text-white/50">{t.dashboard.noMedalsHint}</p>
-        </div>
-      ) : (
-        visits.map((visit, index) => (
-          <motion.div
-            key={visit.id}
-            initial={{ scale: 0, opacity: 0, rotateY: 180 }}
-            animate={{ scale: 1, opacity: 1, rotateY: 0 }}
-            transition={{ 
-              type: "spring",
-              damping: 15,
-              stiffness: 150,
-              delay: index * 0.1 
-            }}
-            style={{ transformStyle: "preserve-3d" }}
-            className="group/medal relative flex flex-col items-center gap-1.5"
-          >
-            {/* Premium Medal Container */}
-            <div className="w-14 h-14 rounded-full relative flex items-center justify-center overflow-hidden border border-white/20 shadow-xl transition-all duration-500 group-hover/medal:border-cyan-400 group-hover/medal:scale-110 group-hover/medal:shadow-[0_0_20px_rgba(34,211,238,0.4)] bg-gradient-to-br from-slate-800 to-black">
-              
-              {/* Background Animated Glow */}
-              <div className="absolute inset-0 bg-[conic-gradient(from_0deg,transparent,rgba(34,211,238,0.3),transparent)] opacity-0 group-hover/medal:opacity-100 animate-[spin_3s_linear_infinite]" />
-              
-              {/* Internal Glass Filter */}
-              <div className="absolute inset-[1.5px] rounded-full bg-slate-900/90 backdrop-blur-md z-10 flex items-center justify-center">
-                <div className="relative z-20 flex flex-col items-center">
-                  <Award className="w-6 h-6 text-cyan-400 group-hover/medal:text-cyan-300 transition-colors" />
-                  {/* 모든 메달에 같은 도장 글자 — 장식이라 크기 예외 (A11Y-06). 스스로 누르는 방문 기록이라 CERTIFIED(인증됨)는 사실과 달라 VISITED */}
-                  <span aria-hidden="true" className="text-[7px] text-cyan-400/50 font-mono font-bold mt-0.5 tracking-tighter">VISITED</span>
-                </div>
-              </div>
-              
-              {/* Holographic Shine Effect */}
-              <div className="absolute inset-0 z-30 bg-gradient-to-tr from-transparent via-white/20 to-transparent translate-x-[-150%] group-hover/medal:translate-x-[150%] transition-transform duration-1000 ease-in-out pointer-events-none" />
-            </div>
+  if (visits.length === 0) {
+    return (
+      <div className="py-8 text-center border border-dashed border-white/5 rounded-2xl bg-white/5">
+        <p className="text-xs text-white/50 uppercase tracking-widest font-bold mb-1">{t.dashboard.noMedals}</p>
+        <p className="text-[11px] text-white/50">{t.dashboard.noMedalsHint}</p>
+      </div>
+    )
+  }
 
-            <div className="flex flex-col items-center gap-0.5 px-1 max-w-full">
-               <span className="text-[11px] font-bold text-white/60 group-hover/medal:text-cyan-400 uppercase tracking-widest truncate w-full text-center transition-colors">
-                 {visit.city_id}
-               </span>
-               <div className="h-0.5 w-4 bg-white/10 group-hover/medal:w-full group-hover/medal:bg-cyan-500/50 transition-all duration-300" />
-            </div>
-            
-            {/* Tooltip - Increased height to avoid overlapping */}
-            <div className="absolute bottom-[100%] left-1/2 -translate-x-1/2 mb-4 opacity-0 pointer-events-none z-[100] transform translate-y-2 group-hover/medal:opacity-100 group-hover/medal:translate-y-0 transition-all duration-300">
-              <div className="bg-slate-900 border border-cyan-500/30 px-3 py-1.5 rounded-lg shadow-[0_10px_30px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-                 <p className="text-[11px] text-cyan-400 font-mono uppercase tracking-tighter mb-0.5">{t.dashboard.medalTooltip}</p>
-                 <p className="text-[11px] text-white font-bold whitespace-nowrap">
-                   {t.dashboard.medalCity(visit.city_id.toUpperCase())}
-                 </p>
-                 <p className="text-[11px] text-white/60 font-mono mt-1">
-                   {t.dashboard.medalDate(formatDate(visit.created_at) || t.dashboard.unknownDate)}
-                 </p>
-              </div>
-              {/* Tooltip Arrow */}
-              <div className="w-2 h-2 bg-slate-900 border-r border-b border-cyan-500/30 rotate-45 mx-auto -mt-1" />
-            </div>
-          </motion.div>
-        ))
-      )}
-    </div>
+  // 나라별로 묶음: 최근에 간 나라가 위 (visits가 최근 순). 도시 목록에 없는 도시는 나라를 몰라 빈 코드로
+  const countries = new Map<string, Medal[]>()
+  for (const visit of visits) {
+    const city = cities.find((c) => c.name.toLowerCase() === visit.city_id)
+    const code = city?.countryCode ?? ""
+    countries.set(code, [...(countries.get(code) ?? []), { visit, city }])
+  }
+
+  return (
+    <ul className="space-y-2">
+      {[...countries].map(([code, medals], i) => {
+        const open = toggled[code] ?? i === 0 // 처음에는 맨 위 나라만 펼침
+        return (
+          <li key={code} className={`rounded-2xl border transition-colors ${open ? "border-cyan-500/30 bg-cyan-500/5" : "border-white/10 bg-white/5"}`}>
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setToggled((s) => ({ ...s, [code]: !open }))}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left hover:bg-white/5 transition-colors"
+            >
+              <motion.span aria-hidden="true" className="text-2xl leading-none" animate={open ? { rotate: [0, -12, 10, 0], scale: [1, 1.25, 1] } : { rotate: 0, scale: 1 }} transition={{ duration: 0.45 }}>
+                {code ? <CountryFlag code={code} /> : "🌐"}
+              </motion.span>
+              <span className="flex-1 min-w-0 truncate text-sm font-bold text-white">{code ? countryLabel(code) : t.dashboard.medalOtherCountry}</span>
+              <span className="text-xs text-white/60 shrink-0">{t.dashboard.medalCount(medals.length)}</span>
+              <ChevronDown aria-hidden="true" className={`w-4 h-4 text-white/60 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
+                  <ul className="grid grid-cols-3 gap-3 px-3 pt-2 pb-4">
+                    {medals.map((m, n) => (
+                      <motion.li key={m.visit.id} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", damping: 13, stiffness: 220, delay: Math.min(n, 8) * 0.05 }}>
+                        <CityMedal {...m} />
+                      </motion.li>
+                    ))}
+                  </ul>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// 누르면 동전처럼 뒤집혀 뒷면에 방문한 날짜
+function CityMedal({ visit, city }: Medal) {
+  const t = useT()
+  const [flipped, setFlipped] = useState(false)
+  const name = city ? cityLabel(city) : visit.city_id
+  const date = formatDate(visit.created_at) || t.dashboard.unknownDate
+  const face = "absolute inset-0 rounded-full border flex items-center justify-center [backface-visibility:hidden]"
+
+  return (
+    <button type="button" aria-pressed={flipped} onClick={() => setFlipped((f) => !f)} className="group w-full flex flex-col items-center gap-1.5 rounded-xl py-1">
+      <span className="block w-16 h-16 [perspective:600px]">
+        <motion.span className="block relative w-full h-full [transform-style:preserve-3d]" animate={{ rotateY: flipped ? 180 : 0 }} whileTap={{ scale: 0.9 }} transition={{ type: "spring", damping: 14, stiffness: 120 }}>
+          <span aria-hidden="true" className={`${face} border-amber-200/60 bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 shadow-lg shadow-amber-500/20 group-hover:shadow-amber-400/50 transition-shadow`}>
+            <Award className="w-7 h-7 text-amber-950" />
+          </span>
+          <span aria-hidden={!flipped} className={`${face} border-cyan-300/60 bg-slate-900 [transform:rotateY(180deg)] px-1 text-center text-balance text-[11px] leading-tight font-bold text-cyan-200`}>
+            {date}
+          </span>
+        </motion.span>
+      </span>
+      <span className="w-full truncate text-center text-xs font-bold text-white/80 group-hover:text-white">{name}</span>
+    </button>
   )
 }
