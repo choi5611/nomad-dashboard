@@ -28,6 +28,7 @@ export default {
   checkInFailed: (reason: string) => `방문 인증 실패: ${reason}`,
   myProfile: '내 프로필',
   chat: '채팅',
+  settings: '설정',
   citiesLoadFailed: '도시 목록을 불러오지 못했어요',
   globeUnavailable: '지도를 표시할 수 없어요',
   globeUnavailableHint: '위 검색창에서 도시를 찾으면 피드와 채팅은 그대로 쓸 수 있어요',

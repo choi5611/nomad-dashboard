@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, User, Loader2, Download, MapPinPlus, ShieldAlert } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
@@ -35,6 +35,15 @@ export default function SettingsSidebar() {
   const isMobile = useMediaQuery("(max-width: 767px)")
   const t = useT()
   const legalHash = useLocale((state) => state.locale) === 'en' ? '#en' : ''
+  // Esc로 닫기. 안에서 연 창(신고 처리 등)이 있으면 그 창만 — 창이 닫히기 전 상태를 보려고 먼저(capture) 들음
+  useEffect(() => {
+    if (!isSettingsOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.isComposing && useStore.getState().coveringDialogs === 0) closeSettings()
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [isSettingsOpen, closeSettings])
   const { deleteAccount } = useDeleteAccount()
   const { exportMyData, exporting } = useExportMyData()
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)

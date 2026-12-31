@@ -754,14 +754,14 @@ describe('CommunitySidebar 화면 언어 (D-56)', () => {
 describe('CommunitySidebar 핀이 없는 곳 (건의)', () => {
   const NARA = { ...city('Nara (Nara, Japan)'), countryCode: 'JP' }
   afterEach(() => act(() => useStore.setState({ discoveredCity: null, selectedCity: null })))
-  const write = () => fireEvent.click(screen.getByTitle('새 게시글 작성'))
+  const write = () => fireEvent.click(screen.getByRole('button', { name: '글쓰기' }))
 
   it('막혀야 함: 지도에 없는 곳에서는 글쓰기 대신 건의 창이 열린다', async () => {
     renderSidebar()
     act(() => useStore.setState({ selectedCity: NARA, discoveredCity: NARA }))
     write()
     expect(await screen.findByRole('dialog', { name: '핀 건의하기' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: '새 게시글 작성' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: '글쓰기' })).toBeNull()
   })
 
   it('되어야 함: 핀이 있는 도시는 (다른 나라여도) 건의 창이 열리지 않는다', () => {
@@ -774,7 +774,7 @@ describe('CommunitySidebar 핀이 없는 곳 (건의)', () => {
 
 it('글쓰기 버튼: 로그인 전에는 로그인 창을 바로 열고 글쓰기 창은 안 엶', async () => {
   await mount()
-  fireEvent.click(screen.getByRole('button', { name: '새 게시글 작성' }))
+  fireEvent.click(screen.getByRole('button', { name: '글쓰기' }))
   expect(useStore.getState().isLoginModalOpen).toBe(true)
   useStore.setState({ isLoginModalOpen: false })
 })

@@ -10,7 +10,7 @@ test('글과 댓글을 올리고 고치고 지우면 다른 사람에게도 그�
   await selectCity(page, 'Seoul', '서울')
 
   const body = `e2e 글 ${Date.now()}`
-  await page.getByTitle('새 게시글 작성').click()
+  await page.getByRole('button', { name: '글쓰기' }).click()
   await page.getByPlaceholder(/에서의 특별한 경험을 공유해 주세요/).fill(body)
   await page.getByRole('button', { name: '게시물 올리기' }).click()
   await expect(page.getByText('게시글을 올렸어요!')).toBeVisible()

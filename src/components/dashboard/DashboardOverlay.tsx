@@ -1,7 +1,7 @@
 import ClockWidget from "./ClockWidget"
 import ExchangeRateWidget from "./ExchangeRateWidget"
 import WeatherWidget from "./WeatherWidget"
-import { MessageSquare, MapPin, MapPinPlus, CheckCircle2, X } from "lucide-react"
+import { MessageSquare, MapPin, Settings, MapPinPlus, CheckCircle2, X } from "lucide-react"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
@@ -27,6 +27,7 @@ const HINT_KEY = "nomad-first-visit-hint"
 // 처음 온 사람에게 무엇을 하는 곳인지 한 번만 (이 기기에서 닫거나 다시 오면 안 보임)
 function FirstVisitHint() {
   const t = useT()
+  const isSidebarOpen = useStore((s) => s.isSidebarOpen) // 피드가 열리면 그 밑에 깔리지 않게
   const [open, setOpen] = useState(() => {
     try {
       return !localStorage.getItem(HINT_KEY)
@@ -41,7 +42,7 @@ function FirstVisitHint() {
       // 위와 같음
     }
   }, [])
-  if (!open) return null
+  if (!open || isSidebarOpen) return null
   return (
     <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-[calc(156px+env(safe-area-inset-bottom))] md:bottom-20 w-max max-w-[calc(100vw-2rem)] flex items-center gap-1 pl-4 pr-1 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-sm text-white shadow-xl">
       <p className="py-2.5">{t.dashboard.firstVisitHint}</p>
@@ -201,12 +202,19 @@ export default function DashboardOverlay() {
                 {isAdmin(user) && <OpenReportBadge className="absolute -top-1.5 -right-1.5" />}
               </button>
             ) : (
+              <>
+              {/* 로그인 전에도 언어·약관·처리방침을 볼 수 있게 (휴대폰은 아래 '내 정보' 탭) */}
+              <button type="button" onClick={() => openSettings()} aria-label={t.dashboard.settings} title={t.dashboard.settings} className="p-2.5 rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors shrink-0">
+                <Settings className="w-5 h-5" />
+              </button>
               <button onClick={openLoginModal} className="px-3 lg:px-4 py-1.5 lg:py-2 bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/30 rounded-xl text-cyan-400 text-xs lg:text-sm font-bold transition-all shrink-0">{t.common.login}</button>
+              </>
             )}
             <div className="shrink-0"><NotificationCenter /></div>
             <button
               onClick={toggleChat}
               aria-label={t.dashboard.chat}
+              title={t.dashboard.chat}
               className={`p-2.5 lg:p-3 rounded-xl border transition-all shadow-lg relative shrink-0 ${isChatOpen ? "bg-cyan-500 border-cyan-400 text-white" : "bg-white/5 border-white/10 text-white/50 hover:text-white"}`}
             >
               <MessageSquare className="w-4 h-4 lg:w-5 lg:h-5" />

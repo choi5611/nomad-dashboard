@@ -3,7 +3,7 @@ import { USERS } from './env'
 import { collectPageErrors, login, mockExternal, selectCity, setup } from './helpers'
 
 async function openChatTab(page: Page, tab: RegExp) {
-  await page.getByTitle('실시간 채팅').click()
+  await page.getByRole('button', { name: '채팅', exact: true }).click()
   await page.getByRole('button', { name: tab }).first().click()
 }
 

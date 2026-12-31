@@ -27,6 +27,7 @@ const dashboard: Dict['dashboard'] = {
   checkInFailed: (reason: string) => `Check-in failed: ${reason}`,
   myProfile: 'My profile',
   chat: 'Chat',
+  settings: 'Settings',
   citiesLoadFailed: "Couldn't load cities",
   globeUnavailable: "Can't show the map",
   globeUnavailableHint: 'Search for a city above to use the feed and chat',

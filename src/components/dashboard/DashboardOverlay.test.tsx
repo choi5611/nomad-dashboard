@@ -403,3 +403,27 @@ describe('처음 온 사람 (U1·U3)', () => {
     get.mockRestore()
   })
 })
+
+describe('컴퓨터 위 막대의 설정 (U6)', () => {
+  afterEach(() => {
+    h.mobile = true
+    useStore.setState({ isSettingsOpen: false, isSidebarOpen: false })
+  })
+  it('로그인 전에도 설정(언어·약관·처리방침)을 연다. 로그인하면 이름 버튼이 대신해서 없음', () => {
+    h.mobile = false
+    useAuth.setState({ user: null, profile: null })
+    renderOverlay()
+    fireEvent.click(screen.getByRole('button', { name: '설정' }))
+    expect(useStore.getState().isSettingsOpen).toBe(true)
+    signIn('u1')
+    expect(screen.queryByRole('button', { name: '설정' })).toBeNull()
+  })
+  it('첫 방문 안내는 피드가 열려 있는 동안 숨는다', () => {
+    localStorage.clear()
+    useAuth.setState({ user: null, profile: null, loading: false })
+    renderOverlay()
+    expect(screen.queryByText(/도시를 누르면/)).not.toBeNull()
+    act(() => useStore.setState({ isSidebarOpen: true }))
+    expect(screen.queryByText(/도시를 누르면/)).toBeNull()
+  })
+})

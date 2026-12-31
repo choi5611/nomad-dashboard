@@ -88,7 +88,7 @@ test.describe('desktop', () => {
   test('채팅 터미널이 열리고 로그인 전에는 입력창 대신 로그인 버튼이 있다', async ({ page }) => {
     await page.goto('/')
     await selectCity(page, 'Seoul', '서울')
-    await page.getByTitle('실시간 채팅').click()
+    await page.getByRole('button', { name: '채팅', exact: true }).click()
     await expect(page.getByRole('heading', { name: '채팅', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '도시', exact: true })).toBeVisible()
     await expect(page.getByPlaceholder('메시지를 입력하세요')).toHaveCount(0)

@@ -207,3 +207,16 @@ describe('SettingsSidebar 신고 처리 단추 (운영자만)', () => {
     expect(screen.queryByRole('button', { name: '도시 건의' })).toBeNull()
   })
 })
+
+describe('SettingsSidebar Esc', () => {
+  const esc = () => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+  it('Esc로 닫히고, 안에서 연 창이 있으면 그 창 몫이라 설정은 그대로', () => {
+    render(<SettingsSidebar />)
+    useStore.setState({ coveringDialogs: 1 })
+    esc()
+    expect(useStore.getState().isSettingsOpen).toBe(true)
+    useStore.setState({ coveringDialogs: 0 })
+    esc()
+    expect(useStore.getState().isSettingsOpen).toBe(false)
+  })
+})

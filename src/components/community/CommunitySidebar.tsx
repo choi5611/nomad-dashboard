@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { X, MapPin, Globe, Plus, Loader2, MessageSquare, Search, RefreshCw, Trophy } from "lucide-react"
+import { X, MapPin, Globe, Plus, Loader2, Search, RefreshCw, Trophy } from "lucide-react"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useStore } from "@/store/useStore"
 import LeaderboardModal from "./LeaderboardModal"
@@ -38,8 +38,6 @@ export default function CommunitySidebar() {
     setIsSearching(false)
     setSearchQuery("")
   }, [])
-  const isChatOpen = useStore((state) => state.isChatOpen)
-  const toggleChat = useStore((state) => state.toggleChat)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const queryClient = useQueryClient()
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -197,15 +195,14 @@ export default function CommunitySidebar() {
             <h2 className="text-lg font-bold text-white">{t.feed.allCities}</h2>
           </div>
         )}
-        {/* 컴퓨터는 새로고침까지 단추 4개라 도시 이름이 잘리지 않게 여백을 줄임. 리더보드는 프로필의 랭크 카드로 옮김 */}
+        {/* 도시 이름이 잘리지 않게 여백을 줄임. 채팅은 위 막대(컴퓨터)·아래 탭(휴대폰)에 늘 있어 여기엔 없음. 리더보드는 프로필의 랭크 카드로 옮김 */}
         <div className="flex shrink-0 items-center gap-1 md:[&>button]:p-1.5">
           <button 
             onClick={() => (userId || unpinned ? setIsWriting(true) : useStore.getState().openLoginModal())}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400"
-            title={t.feed.newPost}
-            aria-label={t.feed.newPost}
+            className="flex items-center gap-1 p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400 text-xs font-bold"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-5 h-5" aria-hidden="true" />
+            {t.feed.newPost}
           </button>
           
           {/* Desktop Refresh Button */}
@@ -223,15 +220,6 @@ export default function CommunitySidebar() {
               <RefreshCw className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
           )}
-          <button 
-            onClick={toggleChat} 
-            className={`p-2 rounded-lg transition-colors  ${
-              isChatOpen ? "bg-cyan-500/20 text-cyan-400 " : "hover:bg-white/10 text-cyan-400/80 hover:text-cyan-400 "
-            }`}
-            title={t.feed.liveChat}
-          >
-            <MessageSquare className="w-5 h-5 " />
-          </button>
         <button
           aria-label={t.common.close}
           onClick={closeSidebar}
