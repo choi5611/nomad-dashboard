@@ -399,6 +399,7 @@ export type Database = {
           id: string
           post_id: string
           user_id: string
+          xp_awarded: number
         }
         ComputedFields: never
         Insert: {
@@ -406,12 +407,14 @@ export type Database = {
           id?: string
           post_id: string
           user_id: string
+          xp_awarded?: number
         }
         Update: {
           created_at?: string | null
           id?: string
           post_id?: string
           user_id?: string
+          xp_awarded?: number
         }
         Relationships: [
           {
