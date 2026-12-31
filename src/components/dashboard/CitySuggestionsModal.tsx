@@ -58,8 +58,9 @@ function Suggestion({ s }: { s: CitySuggestion }) {
   const suggested = textRecord(s.names)
   const [en, setEn] = useState(suggested.en ?? s.display_name.replace(/ \(.*$/, "")) // "Nara (Nara, Japan)" → Nara
   const [ko, setKo] = useState(suggested.ko ?? "")
+  const [link, setLink] = useState(s.display_name)
 
-  const run = async (names?: { en: string; ko: string }) => {
+  const run = async (names?: { en: string; ko: string; link: string }) => {
     try {
       await mutateAsync({ id: s.id, names })
       toast.success(names ? t.settings.cityPinned(names.ko) : t.settings.cityRejected)
@@ -92,12 +93,12 @@ function Suggestion({ s }: { s: CitySuggestion }) {
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault()
-          run({ en: en.trim(), ko: ko.trim() })
+          run({ en: en.trim(), ko: ko.trim(), link: link.trim() })
         }}
       >
         <div className="grid grid-cols-2 gap-2">
-          {([[t.settings.cityNameKo, ko, setKo], [t.settings.cityNameEn, en, setEn]] as const).map(([label, value, set]) => (
-            <label key={label} className="text-xs text-white/50">
+          {([[t.settings.cityNameKo, ko, setKo], [t.settings.cityNameEn, en, setEn], [t.settings.cityLinkName, link, setLink]] as const).map(([label, value, set]) => (
+            <label key={label} className="text-xs text-white/50 last:col-span-2">
               {label}
               <input
                 value={value}
@@ -109,7 +110,7 @@ function Suggestion({ s }: { s: CitySuggestion }) {
           ))}
         </div>
         <div className="flex gap-1.5">
-          <button type="submit" disabled={isPending || !en.trim() || !ko.trim()} className={`${button} bg-cyan-600 hover:bg-cyan-500 text-white`}>
+          <button type="submit" disabled={isPending || !en.trim() || !ko.trim() || !link.trim()} className={`${button} bg-cyan-600 hover:bg-cyan-500 text-white`}>
             {t.settings.cityApprove}
           </button>
           <button type="button" onClick={() => run()} disabled={isPending} className={`${button} bg-white/10 hover:bg-white/20 text-white`}>

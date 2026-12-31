@@ -79,6 +79,7 @@ const settings: Dict['settings'] = {
   cityQueueEmpty: 'No suggestions waiting',
   cityQueueLoadFailed: "Couldn't load suggestions",
   citySuggestCount: (n: number) => (n === 1 ? '1 person' : `${n} people`),
+  cityLinkName: "Unique name (links posts and chats, can't be changed later)",
   cityNameKo: 'Korean name',
   cityNameEn: 'English name',
   cityApprove: 'Add pin',

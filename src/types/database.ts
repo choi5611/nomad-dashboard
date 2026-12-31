@@ -910,7 +910,7 @@ export type Database = {
         }[]
       }
       admin_handle_city_suggestion: {
-        Args: { p_approve: boolean; p_id: string; p_name_en?: string; p_name_ko?: string }
+        Args: { p_approve: boolean; p_id: string; p_link_name?: string; p_name_en?: string; p_name_ko?: string }
         Returns: undefined
       }
       admin_open_reports: {

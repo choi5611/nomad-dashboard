@@ -49,6 +49,7 @@ export default {
     unknown: '잠시 후 다시 시도해 주세요',
     suspended: '계정이 이용 정지돼 지금은 할 수 없어요. 기간은 내 정보에서 볼 수 있어요',
     reportAlreadyHandled: '이미 처리된 신고예요',
+    cityNameTaken: '이 이름을 쓰는 도시가 이미 있어요. 구분할 이름에 나라를 붙여 주세요',
     cityExists: '근처에 이미 지도에 있는 도시가 있어요',
     alreadySuggested: '이미 건의한 곳이에요. 운영자가 확인하고 있어요',
     suggestionLimit: '건의는 하루에 3곳까지 할 수 있어요. 내일 다시 건의해 주세요',

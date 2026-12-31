@@ -47,6 +47,7 @@ const system: Dict['system'] = {
     unknown: 'Please try again in a moment',
     suspended: "Your account is suspended, so you can't do this now. See Me for how long",
     reportAlreadyHandled: 'This report was already handled',
+    cityNameTaken: 'Another city already uses this name. Add the country to the unique name',
     cityExists: "There's already a city on the map near here",
     alreadySuggested: "You've already suggested this place. We're reviewing it",
     suggestionLimit: 'You can suggest up to 3 places a day. Please try again tomorrow',

@@ -55,6 +55,7 @@ const RAISED = new Map<string, ErrorKey>([
   ['no_open_reports', 'reportAlreadyHandled'],
   // 핀 건의 (20270101010000_city_suggestions.sql)
   ['city_exists', 'cityExists'],
+  ['city_name_taken', 'cityNameTaken'], // 20270101110000_same_name_city.sql
   ['already_suggested', 'alreadySuggested'],
   ['suggestion_limit', 'suggestionLimit'],
   ['already_handled', 'suggestionHandled'],

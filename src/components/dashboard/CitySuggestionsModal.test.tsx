@@ -60,10 +60,25 @@ describe('CitySuggestionsModal (운영자)', () => {
     await userEvent.clear(c.getByLabelText('한국어 이름'))
     await userEvent.type(c.getByLabelText('한국어 이름'), ' 나라시 ')
     await userEvent.click(c.getByRole('button', { name: '핀 만들기' }))
-    expect(h.handled).toHaveBeenCalledExactlyOnceWith({ p_id: 's1', p_approve: true, p_name_en: 'Nara', p_name_ko: '나라시' })
+    expect(h.handled).toHaveBeenCalledExactlyOnceWith({ p_id: 's1', p_approve: true, p_name_en: 'Nara', p_name_ko: '나라시', p_link_name: 'Nara (Nara, Japan)' })
     expect(fetchCities).toHaveBeenCalledTimes(1)
     expect(toast.success).toHaveBeenCalledWith('나라시 핀을 만들었어요')
     await waitFor(() => expect(h.lists).toBe(2))
+  })
+
+  it('같은 이름의 도시가 이미 있으면 까닭을 알리고, 구분할 이름을 고쳐 보낼 수 있다. 비우면 막힘 (R5)', async () => {
+    h.handleError = { code: 'P0001', message: 'city_name_taken' }
+    show()
+    const c = await card()
+    const link = c.getByLabelText(/^구분할 이름/)
+    expect(link).toHaveValue('Nara (Nara, Japan)')
+    await userEvent.click(c.getByRole('button', { name: '핀 만들기' }))
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('이 이름을 쓰는 도시가 이미 있어요'))
+    await userEvent.clear(link)
+    expect(c.getByRole('button', { name: '핀 만들기' })).toBeDisabled()
+    await userEvent.type(link, ' Nara (JP) ')
+    await userEvent.click(c.getByRole('button', { name: '핀 만들기' }))
+    expect(h.handled).toHaveBeenLastCalledWith({ p_id: 's1', p_approve: true, p_name_en: 'Nara', p_name_ko: '나라', p_link_name: 'Nara (JP)' })
   })
 
   it('막혀야 함: 이름이 비면(빈칸만도) 핀을 만들 수 없다. 거절은 됨', async () => {

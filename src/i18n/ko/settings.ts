@@ -86,6 +86,7 @@ export default {
   cityQueueEmpty: '기다리는 건의가 없어요',
   cityQueueLoadFailed: '건의 목록을 불러오지 못했어요',
   citySuggestCount: (n: number) => `${n}명 건의`,
+  cityLinkName: '구분할 이름 (글·채팅이 이어지는 이름, 만든 뒤에는 못 바꿈)',
   cityNameKo: '한국어 이름',
   cityNameEn: '영어 이름',
   cityApprove: '핀 만들기',

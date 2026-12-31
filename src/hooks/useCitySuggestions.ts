@@ -11,8 +11,8 @@ export type CitySuggestion = Database["public"]["Functions"]["admin_city_suggest
 export const useUnpinnedCity = (): City | null =>
   useStore((s) => {
     const city = s.selectedCity
-    // 보고 있는 동안 핀이 생기면(운영자가 승인) 바로 풀림
-    return city && s.discoveredCity?.name === city.name && !s.cities.some((c) => c.name === city.name) ? city : null
+    // 보고 있는 동안 핀이 생기면(운영자가 승인) 바로 풀림. 이름이 같은 다른 나라 도시는 이 곳의 핀이 아님
+    return city && s.discoveredCity?.name === city.name && !s.cities.some((c) => c.name === city.name && c.countryCode === city.countryCode) ? city : null
   })
 
 /** 핀 건의 (20270101010000_city_suggestions.sql, 하루 3곳) */
@@ -52,15 +52,15 @@ export function useOpenSuggestionCount() {
   return admin ? (data ?? 0) : 0
 }
 
-/** 운영자: 핀 만들기(보일 이름 두 가지) 또는 거절 */
+/** 운영자: 핀 만들기(보일 이름 두 가지, 글·채팅이 이어지는 이름) 또는 거절 */
 export function useHandleSuggestion() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, names }: { id: string; names?: { en: string; ko: string } }) => {
+    mutationFn: async ({ id, names }: { id: string; names?: { en: string; ko: string; link: string } }) => {
       const { error } = await supabase.rpc("admin_handle_city_suggestion", {
         p_id: id,
         p_approve: !!names,
-        ...(names && { p_name_en: names.en, p_name_ko: names.ko }),
+        ...(names && { p_name_en: names.en, p_name_ko: names.ko, p_link_name: names.link }),
       })
       if (error) throw error
       if (names) await useStore.getState().fetchCities() // 새 핀이 바로 보이게
