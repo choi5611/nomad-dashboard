@@ -17,7 +17,7 @@ export default {
   stealthMode: '접속 숨기기',
   stealthModeHint: '도시 채팅의 접속자 수에서 나를 빼요.',
   hideTravelLog: '여행 기록 숨기기',
-  hideTravelLogHint: '내 프로필에서 여행 기록을 숨겨요.',
+  hideTravelLogHint: '방문한 도시 목록과 방문 칭호(트래블러 등)를 숨겨요. 켜 둔 동안은 나에게도 칭호가 안 보여요. 접속 국가와 XP는 그대로 보여요.',
   blockedUsers: '차단한 사용자',
   myActivity: '내 활동',
   nicknameNote: '닉네임을 바꾸면 내가 쓴 모든 글과 댓글에 바로 반영돼요.',

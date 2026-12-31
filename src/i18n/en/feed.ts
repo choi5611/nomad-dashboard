@@ -49,7 +49,7 @@ const feed: Dict['feed'] = {
   editFailed: (reason: string) => `Couldn't save your changes. ${reason}`,
   deletePost: 'Delete post',
   reportPost: 'Report post',
-  deletePostConfirm: "Delete this post? This can't be undone, and the XP it earned (10 for the post, 2 per like) goes with it.",
+  deletePostConfirm: "Delete this post? Its comments are deleted too, and this can't be undone. The XP it earned (10 for the post, 2 per like) goes with it.",
   postDeleted: 'Post deleted.',
   postAlreadyDeleted: "This post was already deleted or can't be deleted.",
   noDeletePermission: "You can't delete this post.",

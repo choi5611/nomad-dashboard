@@ -17,7 +17,7 @@ const settings: Dict['settings'] = {
   stealthMode: 'Stealth mode',
   stealthModeHint: "Don't count me in city chat online counts.",
   hideTravelLog: 'Hide travel log',
-  hideTravelLogHint: 'Hide the travel log on my profile.',
+  hideTravelLogHint: 'Hides the cities you visited and your travel badges (such as Traveler). While this is on, you won\'t see those badges either. Your connection country and XP stay visible.',
   blockedUsers: 'Blocked users',
   myActivity: 'My activity',
   nicknameNote: 'A new nickname shows up right away on all your posts and comments.',

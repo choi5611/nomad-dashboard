@@ -47,7 +47,7 @@ describe('SettingsSidebar 공개 설정 토글 (A11Y-09)', () => {
     expect(stealth).toHaveAccessibleDescription('도시 채팅의 접속자 수에서 나를 빼요.')
     const hideLog = screen.getByRole('switch', { name: '여행 기록 숨기기' })
     expect(hideLog).toHaveAttribute('aria-checked', 'false')
-    expect(hideLog).toHaveAccessibleDescription('내 프로필에서 여행 기록을 숨겨요.')
+    expect(hideLog).toHaveAccessibleDescription('방문한 도시 목록과 방문 칭호(트래블러 등)를 숨겨요. 켜 둔 동안은 나에게도 칭호가 안 보여요. 접속 국가와 XP는 그대로 보여요.')
   })
 
   it('되어야 함: 누르면 그 설정만 반대 값으로 바꾼다 (키보드 Space 포함)', async () => {
