@@ -68,7 +68,9 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.8.0
-      # 러너의 Docker가 가끔 포트를 못 잡아 시작이 실패함(테스트 전 단계, 12-28 main 한 번) → 정리하고 한 번 더 시도
+      # 543xx는 리눅스가 바깥 연결에 아무 때나 내주는 번호(32768~60999)라, 이미 쓰이고 있으면 DB가 못 뜸(12-28 main, 12-31 dev) → 미리 예약
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      # 그래도 시작이 실패하면 정리하고 한 번 더 시도
       - run: supabase start --workdir e2e || { supabase stop --workdir e2e --no-backup; sleep 5; supabase start --workdir e2e; }
       - run: bash e2e/local/db.sh
       - id: pw
