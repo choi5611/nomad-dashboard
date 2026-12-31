@@ -12,7 +12,7 @@ import { useNameLocale, useT } from "@/store/useLocale"
 // 등록된 도시는 어느 언어 이름·다른 표기·나라 이름으로도 찾는다 (D-19). 한글·한자는 한 글자 이름(빈 등)이 있어 1자부터
 const longEnough = (q: string) => q.length >= (/^[\x20-\x7E]*$/.test(q) ? 2 : 1)
 // 등록 도시와 같은 곳: selectFoundCity와 같은 약 15km, 이름·나라가 같으면 약 100km까지 (사전 발리는 섬 가운데, 등록 발리는 우붓 근처라 약 20km)
-const sameSpot = (c: City, p: Place) => {
+const sameSpot = (c: City, p: Pick<Place, 'lat' | 'lng' | 'countryCode' | 'name'>) => {
   const d = Math.max(Math.abs(c.lat - p.lat), Math.abs(c.lng - p.lng))
   return d < 0.15 || (d < 1 && c.countryCode === p.countryCode && norm(c.name) === norm(p.name))
 }
@@ -41,19 +41,21 @@ export default function CitySearch() {
   const query = searchQuery.trim()
   const dbMatches = longEnough(query) ? (dbCities ?? []).filter((c) => cityMatches(c, query)) : []
   // 입력을 0.15초 쉬면 사전 후보 (인구 많은 순 8개, 3만여 곳을 훑으므로 글자마다가 아니라 쉴 때만). 위에 보이는 등록 도시와 같은 자리면 빼서 한 번만.
-  // 전 세계 검색 결과가 오면 숨김 — 후보 8개 아래로 결과가 밀려 안 보이지 않게 (검색어를 고치면 결과가 지워지고 다시 후보)
+  // 전 세계 검색 결과가 오면 위 3개만 — 진짜 도시(여수)가 사라지지 않으면서 결과도 바로 보이게
   const typed = useDebounce(query, 150)
   const geoShown = geoResults.length > 0
   const typedSuggestions = useMemo(() => {
-    if (!places || !longEnough(typed) || geoShown) return []
+    if (!places || !longEnough(typed)) return []
     const shown = (dbCities ?? []).filter((c) => cityMatches(c, typed))
-    return suggestPlaces(places, typed, (p) => shown.some((c) => sameSpot(c, p)))
+    return suggestPlaces(places, typed, (p) => shown.some((c) => sameSpot(c, p))).slice(0, geoShown ? 3 : undefined)
   }, [places, typed, dbCities, geoShown])
   const suggestions = longEnough(query) ? typedSuggestions : []
+  // 위에 이미 보이는 도시와 같은 곳은 한 번만
+  const worldResults = geoResults.filter((r) => ![...dbMatches, ...suggestions.map((s) => s.place)].some((c) => sameSpot(r, c)))
   const showList = isSearchOpen && (longEnough(query) || geoShown)
   // 목록 순서: 등록 도시, 사전 후보, 전 세계 검색 버튼, 전 세계 검색 결과
   const worldIndex = dbMatches.length + suggestions.length
-  const optionCount = worldIndex + 1 + geoResults.length
+  const optionCount = worldIndex + 1 + worldResults.length
   // 목록이 줄어 없는 번호가 되면 풀림 (Enter가 아무것도 안 하지 않게)
   const active = activeAt?.query === query && activeAt.index < optionCount ? activeAt.index : -1
   const optionId = (i: number) => `${listId}-${i}`
@@ -69,9 +71,10 @@ export default function CitySearch() {
     setNoMatchFor(found && found.length === 0 ? query : null)
   }
 
-  const pickPlace = async (place: Place) => {
+  const pickPlace = async (place: Place, label: string) => {
     const city = await placeById(place.id)
-    if (city) handleSelectCity(city, true)
+    // 한글로 찾았으면 그 이름으로 보여 줌 (Open-Meteo에 한글 이름이 없는 김제·영천 등)
+    if (city) handleSelectCity(/[가-힣]/.test(label) ? { ...city, names: { ko: label } } : city, true)
   }
 
   const closeSearch = () => {
@@ -177,7 +180,7 @@ export default function CitySearch() {
                 <button
                   key={`place-${place.id}`}
                   {...option(dbMatches.length + j)}
-                  onClick={() => pickPlace(place)}
+                  onClick={() => pickPlace(place, label)}
                   className={cn("w-full px-4 py-3 text-left hover:bg-white/5 border-b border-white/5 group flex items-center justify-between", active === dbMatches.length + j && "bg-white/10")}
                 >
                   <div className="flex flex-col">
@@ -201,7 +204,7 @@ export default function CitySearch() {
                   {t.dashboard.searchWorld}
                 </button>
               </div>
-              {geoResults.map((res, j) => (
+              {worldResults.map((res, j) => (
                 <button
                   key={`geo-${j}`}
                   {...option(worldIndex + 1 + j)}

@@ -159,7 +159,8 @@ describe('CitySearch 도시 사전 자동완성', () => {
     await act(async () => {
       fireEvent.keyDown(input(), { key: 'Enter' })
     })
-    const enterResult = await screen.findByText('Paris (Île-de-France Region, France)')
+    const enterResult = (await screen.findAllByText('Paris'))[0]
+    expect(screen.queryByText('Paris (Île-de-France Region, France)')).toBeNull() // 사전 후보와 같은 곳은 결과에 한 번 더 나오지 않음
     await act(async () => {
       fireEvent.click(enterResult)
     })
@@ -171,7 +172,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
       fireEvent.click(dictResult)
     })
     expect(viaEnter?.name).toBe('Paris (Île-de-France Region, France)')
-    expect(useStore.getState().selectedCity).toEqual(viaEnter)
+    expect(useStore.getState().selectedCity).toEqual({ ...viaEnter, names: { ko: '파리' } }) // 한글로 찾았으면 그 이름으로 보임
   })
 
   it('되어야 함: 이미 등록된 도시(이름 Paris)면 등록 도시로 — Enter 검색과 같은 규칙(약 15km)이라 방이 갈리지 않음', async () => {
@@ -267,18 +268,19 @@ describe('CitySearch 도시 사전 자동완성', () => {
     expect(input()).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('되어야 함: 전 세계 검색 결과가 오면 사전 후보를 숨겨 결과가 바로 보이고, 검색어를 고치면 결과는 지우고 후보를 다시', async () => {
-    fetchMock.mockResolvedValue(geo([CANGGU_OM]))
+  it('되어야 함: 전 세계 검색 결과가 오면 사전 후보는 위에 남고(같은 곳은 한 번만) 결과가 뒤에, 검색어를 고치면 결과는 지움', async () => {
+    fetchMock.mockResolvedValue(geo([CANGGU_OM, { ...CANGGU_OM, id: 1, name: 'Cancún', latitude: 21.17, longitude: -86.85, country_code: 'MX', country: 'Mexico', admin1: 'Quintana Roo', population: 542043 }]))
     render(<CitySearch />)
     type('can')
     await screen.findByText('Canggu')
     await act(async () => {
       fireEvent.keyDown(input(), { key: 'Enter' })
     })
-    expect(await screen.findByText('Canggu (Bali, Indonesia)')).toBeInTheDocument()
-    expect(screen.queryByText('Canggu')).toBeNull()
-    type('cang')
+    expect(await screen.findByText('Cancún (Quintana Roo, Mexico)')).toBeInTheDocument()
+    expect(screen.getByText('Canggu')).toBeInTheDocument()
     expect(screen.queryByText('Canggu (Bali, Indonesia)')).toBeNull()
+    type('cang')
+    expect(screen.queryByText('Cancún (Quintana Roo, Mexico)')).toBeNull()
     expect(await screen.findByText('Canggu')).toBeInTheDocument()
   })
 

@@ -162,6 +162,32 @@ describe('useGeocoding', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
   })
 
+  describe('이름만 같은 작은 마을 (여수로 찾으면 평택의 마을 Yeosu가 나오던 것)', () => {
+    const village = (over: Record<string, unknown>) => place({ id: 6575528, name: 'Yeosu', latitude: 37.02, longitude: 126.96, feature_code: 'PPL', country_code: 'KR', country: 'South Korea', admin1: 'Gyeonggi-do', ...over })
+    const yeosu = { id: 1884138, name: 'Yeosu', countryCode: 'KR', admin1: '', lat: 34.8, lng: 127.7, names: ['Yeosu', '여수'], keys: ['yeosu', '여수'] } satisfies Place
+
+    it('사전에 그 이름의 도시가 있으면 뺀다', async () => {
+      vi.mocked(loadPlaces).mockResolvedValueOnce([yeosu])
+      const { result } = renderHook(() => useGeocoding())
+      expect(await search(result, 'Yeosu', found([village({}), village({ id: 2, feature_code: 'PPLL' })]))).toEqual([])
+    })
+    it('등록 도시나 결과 안에 그 이름의 도시가 있어도 뺀다, 인구가 있는 곳은 남긴다', async () => {
+      const { result } = renderHook(() => useGeocoding())
+      expect(names((await search(result, 'paris', found([village({ name: 'Paris' }), PARIS_TX])))!)).toEqual(['Paris (Texas, United States)'])
+      useStore.setState({ cities: [] })
+      expect(names((await search(result, 'Yeosu', found([village({}), village({ id: 3, feature_code: 'PPLA2', admin1: 'Jeollanam-do' }), village({ id: 4, name: 'Yeosu-ri', population: 900 })])))!))
+        .toEqual(['Yeosu (Jeollanam-do, South Korea)', 'Yeosu-ri (Gyeonggi-do, South Korea)'])
+    })
+    it('막혀야 함: 그 이름의 도시가 없거나 사전을 못 받으면 마을도 그대로 (작은 곳도 찾을 수 있게)', async () => {
+      const { result } = renderHook(() => useGeocoding())
+      vi.mocked(loadPlaces).mockResolvedValueOnce([{ ...yeosu, keys: ['yeosudong'] }])
+      expect(await search(result, 'Yeosu', found([village({})]))).toHaveLength(1)
+      vi.mocked(loadPlaces).mockRejectedValueOnce(new Error('404'))
+      expect(await search(result, 'Yeosu', found([village({})]))).toHaveLength(1)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+  })
+
   it('이름이 똑같은 결과(같은 이름 마을 여러 곳)는 첫 번째만', async () => {
     const { result } = renderHook(() => useGeocoding())
     const canggu = (id: number, latitude: number) => place({ id, name: 'Canggu', latitude, feature_code: 'PPL', country_code: 'ID', country: 'Indonesia', admin1: 'Bali' })

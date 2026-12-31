@@ -72,6 +72,7 @@ vi.mock('maplibre-gl', () => {
     getLayer(id: string) { return this.opts.style.layers.find((l) => l.id === id) }
     getCanvas() { return this.canvas }
     getContainer() { return this.opts.container }
+    project({ 0: x, 1: y, lng = x, lat = y }: { 0: number; 1: number; lng?: number; lat?: number }) { return { x: lng * 100, y: -lat * 100 } }
     style = {}
     addLayer = vi.fn((l: { id: string }) => { this.opts.style.layers.push(l as never) })
     removeLayer = vi.fn((id: string) => { this.opts.style.layers = this.opts.style.layers.filter((l) => l.id !== id) })
@@ -818,6 +819,21 @@ describe('WorldMap 3D 랜드마크', () => {
     lm.shown.clear()
     act(() => map.fire('zoom'))
     expect(offsets()).toEqual([false, false, false])
+  })
+
+  it('고른 도시의 랜드마크에 겹치는 이웃 핀만 받침 옆으로 비키고, 고르지 않으면 제자리 (수원을 고르면 서울 핀이 겹치던 것)', async () => {
+    const near = { ...TOKYO, name: 'Near', lng: TOKYO.lng + 0.1, lat: TOKYO.lat + 0.3 } // 가짜 화면: 1도 = 100px → 오른쪽 10px, 위 30px
+    const { map } = await ready()
+    await act(async () => { useStore.setState({ cities: [...useStore.getState().cities, near], selectedCity: TOKYO }); map.setZoom(3) })
+    const pin = (lng: number) => (h.markers as unknown as { removed: boolean; lngLat: { lng: number }; offset: { x: number; y: number } }[]).find((m) => !m.removed && m.lngLat.lng === lng)!.offset
+    lm.shown.add('Tokyo')
+    act(() => lm.onChange())
+    expect(pin(near.lng)).toEqual({ x: 64, y: 0 }) // 받침 옆 74px 자리
+    expect(pin(TOKYO.lng)).toEqual({ x: 0, y: 46 })
+    expect(pin(SEOUL.lng).x).toBe(0) // 먼 도시는 그대로
+    act(() => useStore.setState({ selectedCity: null }))
+    act(() => map.fire('moveend'))
+    expect(pin(near.lng)).toEqual({ x: 0, y: 0 })
   })
 
   it('랜드마크를 누르면 돌면서 그 도시가 열리고, 뒤에 있는 지명은 찾지 않는다', async () => {

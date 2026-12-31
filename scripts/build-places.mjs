@@ -1,7 +1,8 @@
 // 도시 검색 자동완성용 사전(public/places.json)을 GeoNames 자료로 만든다. 받은 원본은 커밋하지 않음
 //   curl -O https://download.geonames.org/export/dump/cities15000.zip && unzip cities15000.zip
 //   curl -O https://download.geonames.org/export/dump/admin1CodesASCII.txt
-//   node scripts/build-places.mjs cities15000.txt admin1CodesASCII.txt
+//   curl -O https://download.geonames.org/export/dump/KR.zip && unzip KR.zip KR.txt
+//   node scripts/build-places.mjs cities15000.txt admin1CodesASCII.txt KR.txt
 // GeoNames(https://www.geonames.org/) CC BY 4.0 — 지도 ⓘ에 출처 표시
 //
 // 모양: 칸마다 배열 하나(같은 칸끼리 모아야 gzip이 잘 줄어듦), i번째 장소 = 각 배열의 i번째, 인구 많은 순
@@ -48,11 +49,22 @@ const NICKNAMES = [
   { id: 3674962, terms: ['메데진'] },
   { id: 3515040, terms: ['툴룸'] },
   { id: 3201047, terms: ['두브로브니크'] },
+  // 한국 도시인데 한글 이름이 없거나 cities15000에 없던 곳 (지도에서 눌러 여는 곳과 같은 id). 나머지 시·군은 아래에서 KR.txt로 채움
+  { id: 6621166, terms: ['서귀포', '서귀포시'] },
+  { id: 1840379, terms: ['남원', '남원시'] },
+  { id: 1845020, terms: ['통영', '통영시'] },
+  { id: 1840982, terms: ['무안', '무안군'] },
+  { id: 1838722, terms: ['부안', '부안군'] },
+  { id: 10914977, name: 'Yongin-si', cc: 'KR', lat: 37.3, lng: 127.08, pop: 1076369, terms: ['용인', '용인시'] },
+  { id: 1897155, name: 'Pocheon-si', cc: 'KR', lat: 37.89444, lng: 127.19917, pop: 141825, terms: ['포천', '포천시'] },
+  { id: 1846278, name: 'Jecheon', cc: 'KR', lat: 37.13611, lng: 128.21194, pop: 137147, terms: ['제천', '제천시'] },
+  { id: 1834309, name: 'Dongducheon-si', cc: 'KR', lat: 37.911, lng: 127.0568, pop: 87099, terms: ['동두천', '동두천시'] },
+  { id: 1841909, name: 'Gwacheon', cc: 'KR', lat: 37.42889, lng: 126.98917, pop: 85397, terms: ['과천', '과천시'] },
 ]
 
-const [citiesPath, admin1Path] = process.argv.slice(2)
-if (!citiesPath || !admin1Path) {
-  console.error('사용법: node scripts/build-places.mjs <cities15000.txt> <admin1CodesASCII.txt>')
+const [citiesPath, admin1Path, koreaPath] = process.argv.slice(2)
+if (!citiesPath || !admin1Path || !koreaPath) {
+  console.error('사용법: node scripts/build-places.mjs <cities15000.txt> <admin1CodesASCII.txt> <KR.txt>')
   process.exit(1)
 }
 
@@ -80,6 +92,17 @@ for (const n of NICKNAMES) {
   if (found) found.terms.push(...n.terms.filter((t) => !found.terms.includes(t)))
   else if (n.name) places.push({ admin1: '', ...n })
   else throw new Error(`별명 대상 ${n.id}가 cities15000에 없음 — 행 값을 적어 넣을 것`)
+}
+// 한국 시·군(ADM2) 중 한글로 못 찾는 곳: 사천·김제·영천처럼 cities15000에 없거나 일본식 이름(Eisen)만 있음 (2026-12-31, Open-Meteo /get이 모두 받음을 확인)
+for (const line of readFileSync(koreaPath, 'utf8').split('\n')) {
+  const f = line.split('\t')
+  if (f[7] !== 'ADM2') continue
+  const full = f[3].split(',').find((a) => /^[가-힣]+[시군]$/.test(a))
+  if (!full) continue
+  const [short, lat, lng] = [full.slice(0, -1), Number(f[4]), Number(f[5])]
+  const near = (p) => p.cc === 'KR' && Math.abs(p.lat - lat) < 0.35 && Math.abs(p.lng - lng) < 0.35
+  if (places.some((p) => near(p) && p.terms.some((t) => t.startsWith(short)))) continue
+  places.push({ id: Number(f[0]), name: f[1], cc: 'KR', admin1: '', lat, lng, pop: Number(f[14]), terms: [short, full] })
 }
 places.sort((a, b) => b.pop - a.pop || a.id - b.id)
 

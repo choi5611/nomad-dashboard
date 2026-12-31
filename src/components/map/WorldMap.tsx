@@ -286,10 +286,23 @@ export default function WorldMap() {
     import('./landmarks3d').then(({ createLandmarkLayer, landmarkPx }) => {
       if (cancelled) return
       place = () => {
-        const down = 22 + landmarkPx(map.getZoom(), map.getCanvas().clientHeight) * 0.24
+        const size = landmarkPx(map.getZoom(), map.getCanvas().clientHeight)
+        const down = 22 + size * 0.24
+        // 고른 도시의 큰 랜드마크에 겹치는 이웃 도시 핀(수원의 서울)은 받침 옆으로 비켜 세움: 둘 다 보이고 눌리게
+        const picked = useStore.getState().selectedCity
+        const base = picked && landmarks.current?.isShown(picked.name) ? map.project([picked.lng, picked.lat]) : null
+        const side = size * 0.46 + 28 // 받침 반지름 + 이름표 절반
         for (const [name, marker] of markers.current) {
-          const y = landmarks.current?.isShown(name) ? down : 0
-          if (marker.getOffset().y !== y) marker.setOffset([0, y])
+          const shown = landmarks.current?.isShown(name)
+          let x = 0
+          if (base && !shown) {
+            const p = map.project(marker.getLngLat())
+            const dx = p.x - base.x
+            if (Math.abs(dx) < side && p.y > base.y - size && p.y < base.y + down + 40) x = Math.round((dx < 0 ? -side : side) - dx)
+          }
+          const y = shown ? down : 0
+          const now = marker.getOffset()
+          if (now.x !== x || now.y !== y) marker.setOffset([x, y])
         }
       }
       layer = createLandmarkLayer(reducedMotion, place)
@@ -297,6 +310,7 @@ export default function WorldMap() {
       landmarks.current = layer
       map.addLayer(layer)
       map.on('zoom', place)
+      map.on('moveend', place)
       setLandmarksReady(true)
     }).catch((error) => console.error('Landmarks failed:', error))
     return () => {
@@ -304,6 +318,7 @@ export default function WorldMap() {
       landmarks.current = null
       setLandmarksReady(false)
       map.off('zoom', place)
+      map.off('moveend', place)
       if (layer && map.style && map.getLayer(layer.id)) map.removeLayer(layer.id)
     }
   }, [map, styleReady, reducedMotion, renderer])

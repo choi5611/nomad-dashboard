@@ -3,7 +3,8 @@ import { toast } from "sonner"
 import { useStore, type City } from "@/store/useStore"
 import { getT } from "@/store/useLocale"
 import { CURRENCY_BY_COUNTRY } from "@/constants/currencies"
-import { loadPlaces, nearestPlaces } from "@/utils/places"
+import { norm } from "@/utils/cityNames"
+import { loadPlaces, nearestPlaces, type Place } from "@/utils/places"
 
 // Open-Meteo 도시 검색(GeoNames 기반) 결과에서 쓰는 부분만. 외부 데이터라 값마다 확인한다
 // (Photon 공개 API가 2026-12-28부터 연결을 거부해 교체. 날씨도 같은 업체)
@@ -18,6 +19,7 @@ interface GeoResult {
   country_code?: unknown
   country?: unknown
   admin1?: unknown
+  population?: unknown
   timezone?: unknown
 }
 
@@ -25,6 +27,9 @@ const text = (v: unknown) => (typeof v === "string" && v ? v : undefined)
 const HANGUL = /[\u3131-\u318E\uAC00-\uD7A3]/
 // 마을·도시(PPL*), 섬(ISL*: 발리·코팡안), 행정구역(ADM*), 나라(PCL*)만. 공항(AIRP)·산(MT) 등은 뺀다
 const isPlace = (r: GeoResult) => /^(PPL|ISL|ADM|PCL)/.test(text(r.feature_code) ?? "")
+
+// 인구 자료가 없는 작은 마을
+const isHamlet = (r: GeoResult) => /^PPL[LX]?$/.test(text(r.feature_code) ?? "") && !(Number(r.population) > 0)
 
 // 시계가 Intl에 그대로 넘기므로 브라우저가 모르는 시간대면 쓰지 않는다(RangeError로 화면이 깨짐)
 function validTimezone(v: unknown) {
@@ -122,12 +127,21 @@ export function useGeocoding() {
     setLoading(true)
     try {
       const korean = HANGUL.test(query)
-      const res = await fetch(`${API}/search?name=${encodeURIComponent(query)}&count=10&language=${korean ? "ko" : "en"}&format=json`)
+      const [res, dictionary] = await Promise.all([
+        fetch(`${API}/search?name=${encodeURIComponent(query)}&count=10&language=${korean ? "ko" : "en"}&format=json`),
+        loadPlaces().catch((): Place[] => []), // 사전을 못 받아도 검색은 그대로
+      ])
       if (!res.ok) throw new Error(`geocoding ${res.status}`)
       const data = await res.json()
       // 못 찾으면 results 칸 자체가 없다
-      const found: GeoResult[] = Array.isArray(data?.results) ? data.results : []
-      const places = korean ? await Promise.all(found.filter((r) => isPlace(r) && typeof r.id === "number").map(inEnglish)) : found
+      const all: GeoResult[] = Array.isArray(data?.results) ? data.results.filter(isPlace) : []
+      // 그 이름의 도시가 있으면 이름만 같은 작은 마을은 뺀다 (여수 → 평택의 마을 Yeosu, 전주 → 북한 마을). Open-Meteo는 "여수"로 여수시를 못 찾음
+      const q = norm(query)
+      const isKnown = dictionary.some((p) => p.keys.includes(q))
+        || useStore.getState().cities.some((c) => [c.name, ...Object.values(c.names ?? {}), ...(c.aliases ?? [])].some((n) => norm(n) === q))
+        || all.some((r) => !isHamlet(r) && norm(text(r.name) ?? "") === q)
+      const found = isKnown ? all.filter((r) => !isHamlet(r)) : all
+      const places = korean ? await Promise.all(found.filter((r) => typeof r.id === "number").map(inEnglish)) : found
       const cities = places.map(toCity).filter((c): c is City => c !== null)
       // 같은 이름의 마을이 여럿이면(Canggu 6곳 등) 화면에서 구분이 안 되므로 첫 번째만
       const mappedResults = cities.filter((c, i) => cities.findIndex((d) => d.name === c.name) === i)
