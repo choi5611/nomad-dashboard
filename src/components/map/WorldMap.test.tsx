@@ -216,6 +216,25 @@ describe('WorldMap WebGL2가 없는 기기 (UX-20)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('그래픽카드 없이 그리는 기기면 처음부터 가벼운 지도로 만든다', async () => {
+    webgl2 = {
+      getExtension: (name: string) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 1 } : name === 'WEBGL_lose_context' ? { loseContext } : null),
+      getParameter: () => 'ANGLE (Google, SwiftShader driver)',
+    }
+    const { map } = await setup()
+    expect(map.opts.style.layers.map((l) => l.id)).not.toContain('hills')
+    expect(map.opts).toMatchObject({ pixelRatio: 1 })
+    expect(map.handlerCount('render')).toBe(1) // 이름표 겹침 계산만, 느린지 보는 것은 필요 없음
+  })
+
+  it('보통 기기는 산 그림자를 그대로 두고 느려지는지 지켜보다가, 화면에서 사라지면 그만 본다', async () => {
+    const { map, unmount } = await setup()
+    expect(map.opts.style.layers.map((l) => l.id)).toContain('hills')
+    expect(map.handlerCount('render')).toBe(2)
+    unmount()
+    expect(map.handlerCount('render')).toBe(0)
+  })
+
   it('있으면 그대로 그리고, 확인용 컨텍스트는 바로 놓는다', async () => {
     await setup()
     expect(loseContext).toHaveBeenCalledTimes(1)

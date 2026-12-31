@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import CityPin from './CityPin'
 import NearbyCities from './NearbyCities'
 import { angularDistance, hiddenByOverlap } from './visibility'
+import { isWeakDevice, lightStyle, mapPixelRatio, watchSlowFrames } from './lightMode'
 import {
   BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, PLACE_LAYER, STRAY_CLICK_MS,
   buildStyle, fitZoom, isClickablePlace, labelField, withoutOurCities,
@@ -36,10 +37,14 @@ const PANEL_PX = { community: 384, chat: 400 }
 
 // MapLibre 6은 WebGL2만 씀. 없으면 지도를 만들다 비동기로 실패해 ErrorBoundary가 못 잡으므로 미리 확인해 그릴 때 던짐
 // (App의 ErrorBoundary가 안내를 보임). 확인용 컨텍스트는 바로 놓음 (동시에 열 수 있는 수가 정해져 있음)
-function hasWebGL2() {
+// 돌려주는 값은 그래픽카드 이름(약한 기기인지 보는 데 씀, 이름을 안 알려 주는 브라우저면 빈 글자), WebGL2가 없으면 null
+function webgl2Renderer(): string | null {
   const gl = document.createElement('canvas').getContext('webgl2')
-  gl?.getExtension('WEBGL_lose_context')?.loseContext()
-  return !!gl
+  if (!gl) return null
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) ?? '') : ''
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  return name
 }
 
 async function loadStyle(lang: string): Promise<StyleSpecification> {
@@ -80,8 +85,8 @@ function useMapPaused(isMobile: boolean) {
 }
 
 export default function WorldMap() {
-  const [webgl2] = useState(hasWebGL2)
-  if (!webgl2) throw new Error('WebGL2 unavailable')
+  const [renderer] = useState(webgl2Renderer)
+  if (renderer === null) throw new Error('WebGL2 unavailable')
 
   const containerRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
@@ -119,8 +124,11 @@ export default function WorldMap() {
     if (!container) return
     let cancelled = false
     let created: MapLibreMap | null = null
-    loadStyle(primaryNameLang()).then((style) => {
+    let unwatch = () => {}
+    const light = isWeakDevice(renderer)
+    loadStyle(primaryNameLang()).then((full) => {
       if (cancelled) return
+      const style = light ? lightStyle(full) : full
       styleLayers.current = {
         labels: style.layers.filter((l) => l.type === 'symbol' && LABEL_LAYER.test(l.id) && l.layout?.['text-field']).map((l) => l.id),
         places: new Map(style.layers.filter((l) => PLACE_LAYER.test(l.id)).map((l) => [l.id, 'filter' in l ? l.filter : undefined])),
@@ -132,17 +140,20 @@ export default function WorldMap() {
         style,
         center: [127, 25],
         zoom: fitZoom(width, height),
+        pixelRatio: mapPixelRatio(light),
         // 접힌 (i) 단추로: 펼친 긴 줄은 아래 위젯·패널과 겹침 (처음엔 펼쳐져 있다가 지도를 움직이면 접힘)
         attributionControl: { compact: true, customAttribution: OPEN_METEO_ATTRIBUTION },
       })
       created.once('style.load', () => setStyleReady(true))
+      if (!light) unwatch = watchSlowFrames(created)
       setMap(created)
     })
     return () => {
       cancelled = true
+      unwatch()
       created?.remove()
     }
-  }, [])
+  }, [renderer])
 
   // 2. 확대 단계 (보일 도시 목록)
   useEffect(() => {
