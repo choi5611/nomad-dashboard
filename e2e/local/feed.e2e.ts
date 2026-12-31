@@ -4,7 +4,7 @@ import { collectPageErrors, login, mockExternal, selectCity, setup } from './hel
 
 test.beforeEach(async ({ context }) => setup(context))
 
-test('로그인해서 글을 올리고 댓글을 달면, 다른 사람에게도 보인다', async ({ page, browser }) => {
+test('글을 올리고 댓글을 달면 다른 사람에게도 보이고, 고치고 지우면 그대로 반영된다', async ({ page, browser }) => {
   const errors = collectPageErrors(page)
   await login(page, USERS.a.email)
   await selectCity(page, 'Seoul', '서울')
@@ -35,5 +35,34 @@ test('로그인해서 글을 올리고 댓글을 달면, 다른 사람에게도 
   await expect(postB).toBeVisible()
   await postB.getByRole('button', { name: '댓글 1' }).click()
   await expect(postB.getByText(comment)).toBeVisible()
+  await expect(postB.getByRole('button', { name: '게시글 수정' })).toHaveCount(0) // 남의 글은 못 고침
+
+  // 글쓴이가 고치면 '수정됨'이 붙고, 새로고침한 B에게도 보임
+  const edited = `${body} 고침`
+  await post.hover()
+  await post.getByRole('button', { name: '게시글 수정' }).click()
+  await page.getByRole('dialog').getByLabel('내용').fill(edited)
+  await page.getByRole('dialog').getByRole('button', { name: '카페' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '저장' }).click()
+  await expect(page.getByText('게시글을 수정했어요.')).toBeVisible()
+  await expect(post.getByText(edited)).toBeVisible()
+  await expect(post.getByText(/· 수정됨/)).toBeVisible()
+  await expect(post.getByText('카페', { exact: true })).toBeVisible()
+  await pageB.reload()
+  await selectCity(pageB, 'Seoul', '서울')
+  await expect(postB.getByText(edited)).toBeVisible()
+  await expect(postB.getByText(/· 수정됨/)).toBeVisible()
+
+  // 지우면 둘 다에게서 사라짐
+  await post.hover()
+  await post.getByRole('button', { name: '게시글 삭제' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '확인' }).click()
+  await expect(page.getByText('게시글을 삭제했어요.')).toBeVisible()
+  await expect(post).toHaveCount(0)
+  await pageB.reload()
+  await selectCity(pageB, 'Seoul', '서울')
+  await expect(pageB.getByText('아직 게시글이 없어요.')).toBeVisible() // 피드를 다 불러온 뒤에 없는지 봄
+  await expect(postB).toHaveCount(0)
+  expect(errors).toEqual([])
   await other.close()
 })

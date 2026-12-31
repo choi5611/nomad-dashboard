@@ -12,7 +12,7 @@ import { usePostMedia, removeUploads, type Upload } from "@/hooks/usePostMedia"
 
 import { userErrorMessage } from "@/utils/errorMessage"
 import { useT } from "@/store/useLocale"
-import { POST_CATEGORY_IDS, postCategory } from "@/constants/categories"
+import CategoryPicker from "./CategoryPicker"
 import { cityLabel } from "@/utils/cityNames"
 
 interface WritePostFormProps {
@@ -111,24 +111,7 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
         {/* 카테고리 선택 */}
         <div>
           <label className="block text-sm font-medium text-white/50 mb-3">{t.feed.categoryLabel}</label>
-          <div className="flex flex-wrap gap-2">
-            {/* 예전엔 피드 탭 목록을 그대로 써서 '노마드'(사용자 검색 탭)를 고를 수 있었고 '카페'는 없었음 (BUG-02) */}
-            {POST_CATEGORY_IDS.map(id => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setCategoryId(id)}
-                aria-pressed={categoryId === id}
-                className={`px-4 py-2 rounded-xl border text-sm transition-all ${
-                  categoryId === id 
-                    ? "bg-cyan-500 border-cyan-500 text-white shadow-lg shadow-cyan-900/20" 
-                    : "bg-white/5 border-white/10 text-white/60 hover:bg-white/10"
-                }`}
-              >
-                {postCategory(id).label}
-              </button>
-            ))}
-          </div>
+          <CategoryPicker value={categoryId} onChange={setCategoryId} />
         </div>
 
         {/* 내용 입력 */}

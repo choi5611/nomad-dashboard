@@ -1,4 +1,4 @@
-import { Flag, MapPin, Trash2, type LucideIcon } from "lucide-react"
+import { Flag, MapPin, Pencil, Trash2, type LucideIcon } from "lucide-react"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
 
@@ -12,7 +12,9 @@ interface PostHeaderProps {
   typeIcon: LucideIcon
   typeLabel: string
   onProfileClick?: () => void
+  onEdit: () => void
   onDelete: () => void
+  edited?: boolean
 }
 
 export default function PostHeader({
@@ -25,7 +27,9 @@ export default function PostHeader({
   typeIcon: TypeIcon,
   typeLabel,
   onProfileClick,
-  onDelete
+  onEdit,
+  onDelete,
+  edited = false,
 }: PostHeaderProps) {
   const t = useT()
   return (
@@ -54,13 +58,22 @@ export default function PostHeader({
           </div>
           {/* 마우스를 올려야 보이는 것은 마우스가 있는 기기에서만 (터치 기기·키보드 포커스 때는 늘 보임, UX-04) */}
           {isAuthor && (
-            <button
-              aria-label={t.feed.deletePost}
-              onClick={onDelete}
-              className="p-1.5 text-white/50 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <div className="flex shrink-0">
+              <button
+                aria-label={t.feed.editPost}
+                onClick={onEdit}
+                className="p-1.5 text-white/50 hover:text-cyan-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
+              >
+                <Pencil className="w-4 h-4" />
+              </button>
+              <button
+                aria-label={t.feed.deletePost}
+                onClick={onDelete}
+                className="p-1.5 text-white/50 hover:text-red-400 hover:bg-white/5 rounded-lg transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
           )}
           {!isAuthor && (
             <ReportButton
@@ -81,7 +94,7 @@ export default function PostHeader({
               <span aria-hidden>·</span>
             </>
           )}
-          <span className="shrink-0">{formattedDate}</span>
+          <span className="shrink-0">{formattedDate}{edited && ` · ${t.feed.edited}`}</span>
         </span>
       </div>
     </div>

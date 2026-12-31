@@ -560,6 +560,7 @@ export type Database = {
           city_id: string
           content: string
           created_at: string | null
+          edited_at: string | null
           id: string
           image_urls: string[] | null
         }
@@ -570,6 +571,7 @@ export type Database = {
           city_id: string
           content: string
           created_at?: string | null
+          edited_at?: string | null
           id?: string
           image_urls?: string[] | null
         }
@@ -579,6 +581,7 @@ export type Database = {
           city_id?: string
           content?: string
           created_at?: string | null
+          edited_at?: string | null
           id?: string
           image_urls?: string[] | null
         }
@@ -868,6 +871,7 @@ export type Database = {
           comments_count: number | null
           content: string | null
           created_at: string | null
+          edited_at: string | null
           id: string | null
           image_urls: string[] | null
           likes_count: number | null
@@ -972,6 +976,7 @@ export type Database = {
           comments_count: number
           content: string
           created_at: string
+          edited_at: string
           id: string
           image_urls: string[]
           likes_count: number

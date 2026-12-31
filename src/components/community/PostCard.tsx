@@ -5,6 +5,7 @@ import { usePostLike } from "@/hooks/usePostLike"
 import { useImageCarousel } from "@/hooks/useImageCarousel"
 import { usePostDelete } from "@/hooks/usePostDelete"
 import PostHeader from "./PostHeader"
+import EditPostDialog from "./EditPostDialog"
 import PostContent from "./PostContent"
 import ImageCarousel from "./ImageCarousel"
 import PostActions from "./PostActions"
@@ -22,6 +23,7 @@ interface PostCardProps {
     content: string
     category: string
     created_at: string
+    edited_at?: string | null
     author_id: string
     image_urls?: string[] | null
     profiles: {
@@ -56,6 +58,7 @@ const PostCard = memo(function PostCard({
   const [showComments, setShowComments] = useState(navigationTarget?.postId === post.id)
   const [commentCount, setCommentCount] = useState(post.comments_count || 0)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
 
   const authorName = post.profiles?.username || t.feed.anonymous
@@ -133,6 +136,8 @@ const PostCard = memo(function PostCard({
         typeIcon={typeIcon}
         typeLabel={typeLabel}
         onProfileClick={disableProfileClick ? undefined : () => setIsProfileOpen(true)}
+        edited={!!post.edited_at}
+        onEdit={() => setIsEditing(true)}
         onDelete={() => setIsDeleteModalOpen(true)}
       />
 
@@ -170,6 +175,8 @@ const PostCard = memo(function PostCard({
           onTagClick={onTagClick}
         />
       )}
+
+      {isEditing && <EditPostDialog post={post} onClose={() => setIsEditing(false)} />}
 
       {/* Confirm Modal */}
       <ConfirmModal

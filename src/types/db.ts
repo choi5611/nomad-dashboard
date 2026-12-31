@@ -11,4 +11,5 @@ export interface SearchablePost {
   comments_count: number
   city_id: string | null
   search_blob: string | null
+  edited_at: string | null // 고친 적이 없으면 null
 }

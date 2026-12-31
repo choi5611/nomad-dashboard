@@ -9,6 +9,7 @@ import PostHeader from './PostHeader'
 
 function renderHeader(isAuthor: boolean, onProfileClick?: () => void) {
   const onDelete = vi.fn()
+  const onEdit = vi.fn()
   render(
     <PostHeader
       postId="p1"
@@ -18,11 +19,12 @@ function renderHeader(isAuthor: boolean, onProfileClick?: () => void) {
       isAuthor={isAuthor}
       typeIcon={Building2}
       typeLabel="경험담"
+      onEdit={onEdit}
       onDelete={onDelete}
       onProfileClick={onProfileClick}
     />,
   )
-  return { onDelete }
+  return { onDelete, onEdit }
 }
 
 describe('PostHeader 글 삭제 버튼 (UX-04)', () => {
@@ -34,8 +36,17 @@ describe('PostHeader 글 삭제 버튼 (UX-04)', () => {
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
-  it('막혀야 함: 남의 글에는 삭제 버튼이 없다', () => {
+  it('되어야 함: 내 글의 수정 버튼도 늘 보이고 누를 수 있다', () => {
+    const { onEdit } = renderHeader(true)
+    const button = screen.getByRole('button', { name: '게시글 수정' })
+    expectVisibleWithoutHover(button)
+    fireEvent.click(button)
+    expect(onEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it('막혀야 함: 남의 글에는 수정·삭제 버튼이 없다', () => {
     renderHeader(false)
+    expect(screen.queryByRole('button', { name: '게시글 수정' })).toBeNull()
     expect(screen.queryByRole('button', { name: '게시글 삭제' })).toBeNull()
   })
 })

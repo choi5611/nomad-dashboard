@@ -22,7 +22,7 @@ const POSTS_PER_PAGE = 10
 
 // 카드에 그리는 컬럼만 받는다 (search_blob은 본문+모든 댓글을 합친 검색용 긴 글이라 내려받지 않음)
 const POST_COLUMNS =
-  "id, content, category, created_at, author_id, author_username, author_avatar_url, image_urls, likes_count, comments_count, city_id"
+  "id, content, category, created_at, author_id, author_username, author_avatar_url, image_urls, likes_count, comments_count, city_id, edited_at"
 type PostRow = Omit<SearchablePost, "search_blob">
 // 추천순 페이지 커서: 첫 페이지의 기준 시각(as_of)을 끝까지 넘겨 페이지마다 점수가 흔들리지 않게
 type FeedCursor = { asOf: string; score: number; id: string }
