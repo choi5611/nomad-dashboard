@@ -47,7 +47,9 @@ export function useInfiniteComments(postId: string) {
           author:profiles!author_id (
             id,
             username,
-            avatar_url
+            avatar_url,
+            country_code,
+            country_uncertain
           )
         `, { count: pageParam === 0 ? "exact" : undefined }) // 전체 개수는 첫 페이지에서만 센다 (페이지마다 세면 매번 전체를 훑음)
         .eq("post_id", postId)

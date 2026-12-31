@@ -6,6 +6,8 @@ export interface SearchablePost {
   author_id: string
   author_username: string | null
   author_avatar_url: string | null
+  author_country_code: string | null // 지금 접속 국가
+  author_country_uncertain: boolean | null
   image_urls: string[] | null
   likes_count: number
   comments_count: number

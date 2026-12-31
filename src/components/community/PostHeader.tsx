@@ -1,4 +1,5 @@
 import { Flag, MapPin, Pencil, Trash2, type LucideIcon } from "lucide-react"
+import AuthorFlag from "@/components/common/AuthorFlag"
 import { ReportButton } from "./ReportDialog"
 import { useT } from "@/store/useLocale"
 
@@ -6,6 +7,8 @@ interface PostHeaderProps {
   postId: string
   authorName: string
   avatarUrl: string
+  countryCode?: string | null
+  countryUncertain?: boolean | null
   formattedDate: string
   cityName?: string
   isAuthor: boolean
@@ -21,6 +24,8 @@ export default function PostHeader({
   postId,
   authorName,
   avatarUrl,
+  countryCode,
+  countryUncertain,
   formattedDate,
   cityName,
   isAuthor,
@@ -51,6 +56,7 @@ export default function PostHeader({
             ) : (
               <span className="font-medium text-white">{authorName}</span>
             )}
+            <AuthorFlag code={countryCode} uncertain={countryUncertain} />
             <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400">
               <TypeIcon className="w-3 h-3" />
               <span>{typeLabel}</span>

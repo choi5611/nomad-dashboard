@@ -29,6 +29,8 @@ interface PostCardProps {
     profiles: {
       username: string | null
       avatar_url: string | null
+      country_code?: string | null
+      country_uncertain?: boolean | null
     } | null
     likes_count?: number
     comments_count?: number
@@ -130,6 +132,8 @@ const PostCard = memo(function PostCard({
         postId={post.id}
         authorName={authorName}
         avatarUrl={avatarUrl}
+        countryCode={post.profiles?.country_code}
+        countryUncertain={post.profiles?.country_uncertain}
         formattedDate={formattedDate}
         cityName={cityName}
         isAuthor={isAuthor}

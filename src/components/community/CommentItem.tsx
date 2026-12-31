@@ -1,3 +1,4 @@
+import AuthorFlag from "@/components/common/AuthorFlag"
 import { useEffect, useRef } from "react"
 import { Flag, Pencil, Reply, Trash2 } from "lucide-react"
 import type { Comment } from "@/types/comment"
@@ -97,6 +98,7 @@ export default function CommentItem({
           <button type="button" onClick={onAvatarClick} className="text-sm font-medium text-white hover:text-cyan-400 transition-colors">
             {displayName}
           </button>
+          <AuthorFlag code={comment.author.country_code} uncertain={comment.author.country_uncertain} />
           <span className="text-xs text-white/60">{formatDate(comment.created_at)}{comment.edited_at && ` · ${t.feed.edited}`}</span>
         </div>
         <div className="text-sm text-white/80 leading-relaxed break-words">

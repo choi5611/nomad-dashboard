@@ -8,5 +8,7 @@ export interface Comment {
     id: string
     username: string | null
     avatar_url: string | null
+    country_code?: string | null
+    country_uncertain?: boolean | null
   }
 }

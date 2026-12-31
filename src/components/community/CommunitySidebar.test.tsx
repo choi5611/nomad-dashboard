@@ -478,6 +478,20 @@ describe('CommunitySidebar 글 작성자 아바타 (BUG-34·N22)', () => {
   })
 })
 
+describe('CommunitySidebar 글쓴이 국기', () => {
+  it('되어야 함: 다른 나라 도시의 글에도 이름 옆에 글쓴이의 접속 국가 국기, 불확실하면 설명에, 모르면 없음', async () => {
+    h.feed = [
+      { ...post('s0', 'seoul', 20), author_country_code: 'JP', author_country_uncertain: false },
+      { ...post('s1', 'seoul', 19), author_country_code: 'VN', author_country_uncertain: true },
+      { ...post('s2', 'seoul', 18), author_country_code: null, author_country_uncertain: null },
+    ]
+    await mount()
+    expect(within(card('s0')).getByRole('img', { name: '접속 국가: 일본' })).toHaveTextContent('🇯🇵')
+    expect(within(card('s1')).getByRole('img', { name: /^접속 국가: 베트남 · .*정확하지 않을 수 있/ })).toBeInTheDocument()
+    expect(within(card('s2')).queryByRole('img', { name: /접속 국가/ })).toBeNull()
+  })
+})
+
 describe('CommunitySidebar 검색 (맞는 글·비슷한 글·사람·추천)', () => {
   const scope = (name: string, pressed: boolean) => screen.getByRole('button', { name, pressed })
   const headings = () => screen.queryAllByRole('heading', { level: 3 }).map((el) => el.textContent)

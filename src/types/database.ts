@@ -853,6 +853,8 @@ export type Database = {
       searchable_posts: {
         Row: {
           author_avatar_url: string | null
+          author_country_code: string | null
+          author_country_uncertain: boolean | null
           author_id: string | null
           author_username: string | null
           category: string | null
@@ -977,6 +979,8 @@ export type Database = {
         Returns: {
           as_of: string
           author_avatar_url: string
+          author_country_code: string
+          author_country_uncertain: boolean
           author_id: string
           author_username: string
           category: string

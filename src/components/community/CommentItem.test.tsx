@@ -335,3 +335,27 @@ describe('CommentItem 수정', () => {
     expect(screen.queryByText(/수정됨/)).toBeNull()
   })
 })
+
+describe('CommentItem 글쓴이 국기', () => {
+  const show = (author: { country_code?: string | null; country_uncertain?: boolean | null }) =>
+    render(
+      <CommentItem
+        comment={{ id: 'c1', content: 'hi', created_at: '2026-12-22T00:00:00Z', parent_id: null, author: { id: 'a', username: 'alice', avatar_url: null, ...author } }}
+        onReply={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onAvatarClick={vi.fn()}
+      />,
+    )
+  it('되어야 함: 이름 옆에 접속 국가 국기, 불확실하면 설명에 적는다', () => {
+    show({ country_code: 'TH' })
+    expect(screen.getByRole('img', { name: '접속 국가: 태국' })).toHaveTextContent('🇹🇭')
+    cleanup()
+    show({ country_code: 'TH', country_uncertain: true })
+    expect(screen.getByRole('img', { name: /정확하지 않을 수 있/ })).toBeInTheDocument()
+  })
+  it('엣지: 나라를 모르거나 이상한 값이면 아무것도 안 그린다', () => {
+    for (const code of [null, undefined, '', 'KOR', '1']) {
+      show({ country_code: code })
+      expect(screen.queryByRole('img', { name: /접속 국가/ })).toBeNull()
+      cleanup()
+    }
+  })
+})
