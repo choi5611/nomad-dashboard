@@ -1,5 +1,5 @@
 -- 20261221223100_comment_xp_reclaim_own_only: 댓글 삭제 시 -5 환수는 작성자 본인이 직접 지울 때만
---   (글·부모 댓글 삭제의 cascade로 지워지는 남의 댓글은 환수하지 않음, 0 아래로 내려가지 않음)
+--   (글 삭제의 cascade로 지워지는 남의 댓글은 환수하지 않음, 0 아래로 내려가지 않음)
 -- 운영 트리거 기준 XP: 글 작성 +10 / 글 삭제 -10(작성자) / 댓글 작성 +5 / 본인 댓글 삭제 -5, 모두 0 미만 없음
 begin;
 
@@ -48,13 +48,13 @@ select tests.expect_rows($$delete from comments where id = tests.id('p2-bob-alon
 select tests.logout();
 select tests.ok(pg_temp.xp('bob') = 95, '본인 댓글 삭제 -5');
 
--- 본인 부모 댓글 삭제: 본인만 -5, cascade로 지워진 carol 답글의 XP는 그대로
+-- 본인 부모 댓글 삭제: 본인만 -5, carol 답글은 남고(20261231070000) XP도 그대로
 select tests.login(tests.id('bob'));
 select tests.expect_rows($$delete from comments where id = tests.id('p2-bob-parent')$$, 1);
 select tests.logout();
-select tests.ok(not exists (select 1 from comments where id = tests.id('p2-carol-reply')), '부모 댓글 삭제로 답글도 지워짐');
+select tests.ok(exists (select 1 from comments where id = tests.id('p2-carol-reply')), '부모 댓글을 지워도 답글은 남음');
 select tests.ok(pg_temp.xp('bob') = 90, '부모 댓글 작성자 -5');
-select tests.ok(pg_temp.xp('carol') = 100, '딸려 지워진 남의 답글 작성자 XP 그대로');
+select tests.ok(pg_temp.xp('carol') = 100, '남의 답글 작성자 XP 그대로');
 
 -- 글 작성자가 글 삭제: 글 -10만 (자기 글 댓글은 받은 XP가 0), 다른 사람 댓글·답글 작성자 XP 그대로
 select tests.login(tests.id('alice'));

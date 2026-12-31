@@ -1,5 +1,5 @@
 -- 20261221214457_restrict_update_columns: UPDATE는 앱이 바꾸는 컬럼만
---   friendships.status(받은 요청 수락), room_members.custom_name(본인 방 이름). comments는 UPDATE 없음, posts는 내용·카테고리만(20261231060000)
+--   friendships.status(받은 요청 수락), room_members.custom_name(본인 방 이름). posts는 내용·카테고리만(20261231060000), comments는 내용만(20261231070000)
 begin;
 
 -- 준비 (postgres)
@@ -51,11 +51,10 @@ select tests.ok((select custom_name from room_members where room_id = tests.id('
 select tests.ok((select custom_name from room_members where room_id = tests.id('room') and user_id = tests.id('alice')) is null, '남의 custom_name 그대로');
 select tests.ok((select count(*) from room_members where room_id = tests.id('room2')) = 0, '다른 방으로 옮겨지지 않음');
 
--- posts(내용·카테고리 말고)·comments: 작성자 본인도 UPDATE는 권한 오류 (created_at 조작으로 속도 제한·정렬 우회 차단)
+-- posts(내용·카테고리 말고)·comments(내용 말고): 작성자 본인도 UPDATE는 권한 오류 (created_at 조작으로 속도 제한·정렬 우회 차단)
 select tests.login(tests.id('alice'));
 select tests.expect_error($$update posts set created_at = now() + interval '1 day' where id = tests.id('post')$$, 'permission denied for table posts');
 select tests.expect_error($$update posts set author_id = tests.id('bob') where id = tests.id('post')$$, 'permission denied for table posts');
-select tests.expect_error($$update comments set content = '수정' where id = tests.id('comment')$$, 'permission denied for table comments');
 select tests.expect_error($$update comments set created_at = now() - interval '1 day' where id = tests.id('comment')$$, 'permission denied for table comments');
 select tests.expect_error($$update comments set post_id = tests.id('post') where id = tests.id('comment')$$, 'permission denied for table comments');
 select tests.logout();

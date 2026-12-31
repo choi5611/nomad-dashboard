@@ -22,16 +22,16 @@ select tests.expect_error($$insert into comments (post_id, author_id, content, p
   values (tests.id('post2'), tests.id('alice'), '다른 글 답글', tests.id('c1'))$$, '23503');
 select tests.expect_error($$insert into comments (post_id, author_id, content, parent_id)
   values (tests.id('post1'), tests.id('alice'), '없는 부모', gen_random_uuid())$$, '23503');
--- 서비스 키·대시보드로 넣어도 막힘 (제약이라 RLS와 상관없음)
+-- 서비스 키·대시보드로 넣어도 막힘 (제약·트리거라 RLS와 상관없음)
 select tests.logout();
 select tests.expect_error($$insert into comments (post_id, author_id, content, parent_id)
   values (tests.id('post2'), tests.id('bob'), '다른 글 답글', tests.id('c1'))$$, '23503');
 select tests.ok((select count(*) from comments where post_id = tests.id('post2')) = 1, '글2에는 부모 없는 댓글만');
 
--- 엣지: 부모를 지우면 답글도 같이 지워짐 (기존 cascade 그대로), 글을 지우면 답글 사슬이 모두 지워짐
+-- 엣지: 부모를 지워도 답글은 남음 (20261231070000), 글을 지우면 답글 사슬이 모두 지워짐
 select tests.login(tests.id('bob'));
 select tests.expect_rows($$delete from comments where id = tests.id('c1')$$, 1);
-select tests.ok(not exists (select 1 from comments where content in ('답글', '답글의 답글')), '부모 삭제 → 답글·답글의 답글 삭제');
+select tests.ok((select count(*) from comments where content in ('답글', '답글의 답글')) = 2, '부모 삭제 → 답글·답글의 답글은 남음');
 select tests.logout();
 insert into comments (id, post_id, author_id, content) values (tests.id('c3'), tests.id('post1'), tests.id('bob'), '다시 댓글');
 insert into comments (post_id, author_id, content, parent_id) values (tests.id('post1'), tests.id('alice'), '다시 답글', tests.id('c3'));
