@@ -1,5 +1,6 @@
 import { useLeaderboard } from "@/hooks/useLeaderboard"
 import { useAuth } from "@/store/useAuth"
+import { useBlocks } from "@/hooks/useBlocks"
 import { X, Trophy, Medal, Crown } from "lucide-react"
 import { avatarSrc } from "@/utils/media"
 import { countryLabel } from "@/types/city-chat"
@@ -15,6 +16,7 @@ interface LeaderboardModalProps {
 export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalProps) {
   const t = useT()
   const { data: rankings, isLoading, isError, isFetching, refetch } = useLeaderboard(isOpen)
+  const { blockedIds } = useBlocks()
   const user = useAuth((state) => state.user)
   const myProfile = useAuth((state) => state.profile)
 
@@ -61,6 +63,7 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
           </div>
         ) : (
           rankings?.map((profile, index) => {
+            if (blockedIds.has(profile.id)) return null // 내가 차단한 사람은 뺌. 순위 숫자는 모두에게 같게 그대로
             const rank = index + 1
             const isMe = profile.id === user?.id
             

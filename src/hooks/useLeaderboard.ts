@@ -9,12 +9,8 @@ export function useLeaderboard(enabled: boolean) {
   return useQuery({
     queryKey: ["leaderboard"],
     queryFn: async () => {
-      // 화면에 쓰는 칸만 (설정 값 같은 다른 프로필 칸은 받지 않음). QA 테스트 계정은 서버가 뺀 목록 (D-82)
-      const { data, error } = await supabase
-        .from("listed_profiles")
-        .select("id, username, avatar_url, country_code, xp")
-        .order("xp", { ascending: false })
-        .limit(100)
+      // 화면에 쓰는 칸만. QA 테스트 계정(D-82)과 이용 정지 중인 사람은 서버가 뺌 (20270101030000_suspension_table.sql)
+      const { data, error } = await supabase.rpc("get_leaderboard")
 
       if (error) throw error
       

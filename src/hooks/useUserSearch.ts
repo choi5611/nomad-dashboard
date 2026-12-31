@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
+import { useBlocks } from "./useBlocks"
 import { sanitizeSearchQuery, escapeLikePattern } from "@/utils/sanitize"
 
 export function useUserSearch(query: string) {
+  const { blockedIds } = useBlocks()
   return useQuery({
     queryKey: ["users", "search", query],
     queryFn: async () => {
@@ -23,5 +25,6 @@ export function useUserSearch(query: string) {
       return (data || []).sort((a, b) => later(a) - later(b))
     },
     enabled: query.length >= 2,
+    select: (users) => users.filter((u) => !u.id || !blockedIds.has(u.id)), // 내가 차단한 사람은 피드·댓글처럼 뺌
   })
 }

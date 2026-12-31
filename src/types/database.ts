@@ -996,6 +996,16 @@ export type Database = {
           similar_post: boolean
         }[]
       }
+      get_leaderboard: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string | null
+          country_code: string | null
+          id: string
+          username: string | null
+          xp: number | null
+        }[]
+      }
       get_my_profile: {
         Args: Record<PropertyKey, never>
         Returns: {
