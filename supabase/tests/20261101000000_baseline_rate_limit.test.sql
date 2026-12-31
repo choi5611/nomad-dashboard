@@ -136,21 +136,8 @@ select tests.logout();
 select tests.ok(not exists (select 1 from chat_rooms where name in ('bob 6번째', 'carol 21번째')), '거부된 방은 안 남음');
 
 -------------------------------------------------------------------------------
--- 도시 발견 하루 3개 (useStore.ts 모양)
+-- 공식 도시는 제한 없음 (사용자는 못 넣고 건의만, 20270101010000)
 -------------------------------------------------------------------------------
-update profiles set country_code = 'KR' where id in (tests.id('bob'), tests.id('carol')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
-select tests.login(tests.id('bob'));
-select tests.expect_rows(format($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values (%L, %L, %s, 20, 'KR', 'UTC', 'KRW', 3)$$, 'bobcity' || i, 'Bobcity' || i, 20 + i), 1)
-  from generate_series(1, 3) i;
-select tests.expect_error($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('bobcity4', 'Bobcity4', 24, 20, 'KR', 'UTC', 'KRW', 3)$$, 'daily city discovery limit');
--- carol: 1초 모자란 1개는 세고 정확히 하루 전 2개는 안 셈 → 2개 더
-select tests.login(tests.id('carol'));
-select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('carolcity1', 'Carolcity1', 30, 30, 'KR', 'UTC', 'KRW', 3)$$, 1);
-select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('carolcity2', 'Carolcity2', 31, 30, 'KR', 'UTC', 'KRW', 3)$$, 1);
-select tests.expect_error($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('carolcity3', 'Carolcity3', 32, 30, 'KR', 'UTC', 'KRW', 3)$$, 'daily city discovery limit');
-select tests.logout();
-select tests.ok(not exists (select 1 from cities where name in ('bobcity4', 'carolcity3')), '거부된 도시는 안 남음');
--- 서비스 키로 넣는 공식 도시는 제한 없음
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code)
   select 'official' || i, 'Official' || i, i, i, 'UTC', 'KR', 'KRW' from generate_series(1, 5) i;
 select tests.ok((select count(*) from cities where is_official) = 6, '공식 도시 5개 추가됨');

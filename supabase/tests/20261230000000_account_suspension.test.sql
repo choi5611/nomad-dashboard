@@ -149,7 +149,6 @@ select tests.ok((select bool_and(resolution = 'suspended') from reports where ta
 -------------------------------------------------------------------------------
 -- 정지된 bob: 쓰기는 막힘
 -------------------------------------------------------------------------------
-update profiles set country_code = 'KR' where id in (tests.id('bob')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 select tests.login(tests.id('bob'));
 select tests.ok((select reason = 'hate' and ends_at > now() + interval '6 days' from my_suspension()), '내 정지: 사유·끝나는 때');
 select tests.expect_error(format($$insert into posts (author_id, city_id, category, content) values (%L, 'seoul', 'tip', '또')$$, tests.id('bob')), '^suspended$');
@@ -158,7 +157,6 @@ select tests.expect_error(format($$insert into messages (author_id, city_id, con
 select tests.expect_error(format($$insert into direct_messages (sender_id, receiver_id, content, is_anonymous) values (%L, %L, '또', false)$$, tests.id('bob'), tests.id('alice')), '^suspended$');
 select tests.expect_error(format($$insert into likes (user_id, post_id) values (%L, %L)$$, tests.id('bob'), tests.id('apost')), '^suspended$');
 select tests.expect_error(format($$insert into friendships (user_id, friend_id) values (%L, %L)$$, tests.id('bob'), tests.id('carol')), '^suspended$');
-select tests.expect_error($$insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code, priority) values ('again', 'Again', 11, 11, 'UTC', 'KR', 'KRW', 3)$$, '^suspended$');
 select tests.expect_error(format($$insert into visits (user_id, city_id) values (%L, 'seoul')$$, tests.id('bob')), '^suspended$');
 select tests.expect_error(format($$insert into chat_rooms (name, created_by, is_open, is_anonymous) values ('새 방', %L, false, false)$$, tests.id('bob')), '^suspended$');
 select tests.expect_error(format($$update profiles set bio = '광고' where id = %L$$, tests.id('bob')), '^suspended$');

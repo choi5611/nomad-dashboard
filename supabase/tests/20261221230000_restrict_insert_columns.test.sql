@@ -37,8 +37,6 @@ select tests.expect_rows($$insert into likes (post_id, user_id) values (tests.id
 select tests.expect_rows($$insert into friendships (user_id, friend_id) values (tests.id('alice'), tests.id('carol'))$$, 1);
 -- DashboardOverlay.tsx
 select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.id('alice'), 'seoul')$$, 1);
--- useStore.ts 도시 발견
-select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('tbilisi', 'Tbilisi', 41.7, 44.8, 'KR', 'Asia/Tbilisi', 'GEL', 3)$$, 1);
 select tests.logout();
 
 -- 기본값은 서버가 채움
@@ -51,7 +49,6 @@ select tests.ok((select bool_and(id is not null and created_at is not null) from
 select tests.ok((select id is not null and created_at is not null from likes), 'likes id·created_at');
 select tests.ok((select status = 'pending' and created_at is not null from friendships where friend_id = tests.id('carol')), 'friendships status pending');
 select tests.ok((select id is not null and visited_at is not null and created_at is not null from visits), 'visits id·visited_at·created_at');
-select tests.ok((select priority = 3 and is_official = false and discoverer_id = tests.id('alice') and created_at is not null from cities where name = 'tbilisi'), 'cities 발견자·비공식은 서버가 정함');
 
 -- 서버 기본값 컬럼을 직접 넣으면 권한 오류 (속도 제한·목록 정렬·친구 상태를 클라이언트가 정하지 못하게)
 select tests.login(tests.id('alice'));

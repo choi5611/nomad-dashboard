@@ -62,23 +62,22 @@ insert into posts (author_id, city_id, category, content) values (tests.id('eve'
 select tests.logout();
 select tests.ok((select badges from profiles where id = tests.id('eve')) = '["first_step"]', 'badges가 null이어도 받음');
 
--- 4. pioneer: 도시 발견 한 번, 두 번째 도시로 중복 없음, 공식 도시(발견자 없음)는 아무도 안 받음, 도시가 지워져도 유지
-update profiles set country_code = 'KR' where id in (tests.id('bob'), tests.id('eve')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
+-- 4. traveler: 첫 방문 인증 한 번, 두 번째 방문으로 중복 없음, 방문이 지워져도 유지 (개척자는 없어짐, 20270101010000)
+insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('Badgeville', 'Badgeville', 1, 1, 'UTC', 'KR', 'KRW'), ('Badgeville2', 'Badgeville2', 1, 1, 'UTC', 'KR', 'KRW');
+update profiles set country_code = 'KR' where id in (tests.id('bob'), tests.id('eve'));
 select tests.login(tests.id('bob'));
-insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('Badgeville', 'Badgeville', 1, 1, 'UTC', 'KR', 'KRW');
-select tests.ok(pg_temp.badges('bob') = '["pioneer"]', '도시 발견 → pioneer');
-insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('Badgeville2', 'Badgeville2', 1, 1, 'UTC', 'KR', 'KRW');
-select tests.ok(pg_temp.badges('bob') = '["pioneer"]', '두 번째 도시로 중복 없음');
+insert into visits (user_id, city_id) values (tests.id('bob'), 'badgeville');
+select tests.ok(pg_temp.badges('bob') = '["traveler"]', '첫 방문 인증 → traveler');
+insert into visits (user_id, city_id) values (tests.id('bob'), 'badgeville2');
+select tests.ok(pg_temp.badges('bob') = '["traveler"]', '두 번째 방문으로 중복 없음');
 select tests.logout();
-insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('Officialville', 'Officialville', 1, 1, 'UTC', 'KR', 'KRW');
-select tests.ok((select count(*) from profiles where badges ? 'pioneer') = 1, '대시보드가 넣은 공식 도시로는 아무도 안 받음');
-delete from cities where discoverer_id = tests.id('bob');
-select tests.ok(pg_temp.badges('bob') = '["pioneer"]', '발견한 도시가 지워져도 유지');
--- 글이 남아 있는 eve가 도시를 발견: 새 뱃지만 붙고 이미 있는 first_step은 다시 붙지 않음
+delete from visits where user_id = tests.id('bob');
+select tests.ok(pg_temp.badges('bob') = '["traveler"]', '방문이 지워져도 유지');
+-- 글이 남아 있는 eve가 방문: 새 뱃지만 붙고 이미 있는 first_step은 다시 붙지 않음
 select tests.login(tests.id('eve'));
-insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('Eveville', 'Eveville', 1, 1, 'UTC', 'KR', 'KRW');
+insert into visits (user_id, city_id) values (tests.id('eve'), 'badgeville');
 select tests.logout();
-select tests.ok(pg_temp.badges('eve') = '["first_step", "pioneer"]', '새 뱃지만 덧붙음 (있던 뱃지 중복 없음)');
+select tests.ok(pg_temp.badges('eve') = '["first_step", "traveler"]', '새 뱃지만 덧붙음 (있던 뱃지 중복 없음)');
 
 -- 5. connector: 방만 열면 아직, 다른 사람이 들어오면 방장이 받음(들어온 사람은 아님), 중복 없음, 방을 지워도 유지
 select tests.login(tests.id('carol'));
@@ -89,7 +88,7 @@ select tests.login(tests.id('bob'));
 insert into room_members (room_id, user_id) values (tests.room('carol 라운지'), tests.id('bob'));
 select tests.logout();
 select tests.ok(pg_temp.badges('carol') = '["connector"]', '다른 사람이 들어오면 방장이 connector');
-select tests.ok(pg_temp.badges('bob') = '["pioneer"]', '들어온 사람은 connector를 받지 않음');
+select tests.ok(pg_temp.badges('bob') = '["traveler"]', '들어온 사람은 connector를 받지 않음');
 select tests.login(tests.id('alice'));
 insert into room_members (room_id, user_id) values (tests.room('carol 라운지'), tests.id('alice'));
 select tests.logout();
@@ -124,20 +123,19 @@ update profiles set country_code = 'VN' where id = tests.id('alice');
 select tests.login(tests.id('alice'));
 insert into visits (user_id, city_id) values (tests.id('alice'), 'trot vn');
 select tests.logout();
-select tests.ok(pg_temp.badges('alice') = '["first_step", "globe_trotter"]', '확인된 3개국 → globe_trotter (기존 뱃지 유지)');
+select tests.ok(pg_temp.badges('alice') = '["first_step", "traveler", "globe_trotter"]', '확인된 3개국 → globe_trotter (기존 뱃지 유지)');
 delete from visits where user_id = tests.id('alice');
-select tests.ok(pg_temp.badges('alice') = '["first_step", "globe_trotter"]', '방문 기록이 지워져도 유지');
+select tests.ok(pg_temp.badges('alice') = '["first_step", "traveler", "globe_trotter"]', '방문 기록이 지워져도 유지');
 
 -- 7. 소급: 마이그레이션 전부터 조건을 채운 사람처럼 뱃지를 비우고 다시 돌림 → 일반 사용자만, QA 계정 제외, 이미 있는 뱃지는 중복 없음
 insert into posts (author_id, city_id, category, content) values (tests.id('dave'), 'seoul', 'tip', 'dave 글'), (pg_temp.qa(), 'seoul', 'tip', 'qa 글');
-insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code, discoverer_id) values
-  ('Daveville', 'Daveville', 1, 1, 'UTC', 'KR', 'KRW', tests.id('dave')), ('Qaville', 'Qaville', 1, 1, 'UTC', 'KR', 'KRW', pg_temp.qa());
+insert into visits (user_id, city_id) values (tests.id('dave'), 'badgeville'), (pg_temp.qa(), 'badgeville');
 update profiles set badges = '[]' where id in (tests.id('dave'), pg_temp.qa());
 insert into posts (author_id, city_id, category, content) values (tests.id('alice'), 'seoul', 'tip', 'alice 소급 전 글');
 select private.backfill_badges();
-select tests.ok(pg_temp.badges('dave') @> '["first_step", "pioneer"]' and jsonb_array_length(pg_temp.badges('dave')) = 2, '소급: 조건을 채운 일반 사용자는 받음');
+select tests.ok(pg_temp.badges('dave') @> '["first_step", "traveler"]' and jsonb_array_length(pg_temp.badges('dave')) = 2, '소급: 조건을 채운 일반 사용자는 받음');
 select tests.ok((select badges from profiles where id = pg_temp.qa()) = '[]', '소급: QA 계정은 받지 않음');
-select tests.ok(pg_temp.badges('alice') = '["first_step", "globe_trotter"]', '소급: 이미 있는 뱃지는 중복 없음 (지워진 방문의 뱃지도 유지)');
+select tests.ok(pg_temp.badges('alice') = '["first_step", "traveler", "globe_trotter"]', '소급: 이미 있는 뱃지는 중복 없음 (지워진 방문의 뱃지도 유지)');
 select tests.ok(pg_temp.badges('qa9') = '[]', '소급: 조건이 없는 사람은 그대로');
 
 -- 8. QA 계정도 앞으로의 활동으로는 받음 (지급을 실제로 확인하는 데 씀)

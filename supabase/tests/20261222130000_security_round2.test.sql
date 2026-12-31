@@ -164,14 +164,12 @@ select tests.ok(not exists (select lower(username) from profiles group by 1 havi
 -- 4. 사용자가 발견한 도시
 -------------------------------------------------------------------------------
 select tests.create_user('c1'), tests.create_user('c2'), tests.create_user('c3');
-update profiles set country_code = 'KR' where id in (tests.id('c1'), tests.id('c2'), tests.id('c3')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
--- 앱(useStore.ts registerCity)과 같은 모양
+-- 도시는 운영자만 넣음 (사용자는 건의, 20270101010000) → 제약은 postgres로 확인
 create function pg_temp.city(dname text, lat float8 default 1, lng float8 default 1, slug text default null) returns text language sql as $$
   select format('insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values (%L, %L, %L, %L, %L, %L, %L, 3)',
     coalesce(slug, lower(regexp_replace(dname, '\s+', '-', 'g'))), dname, lat, lng, 'KR', 'Asia/Seoul', 'KRW')
 $$;
-select tests.login(tests.id('c1'));
--- 막혀야 함 (실패한 시도는 하루 3개에 안 들어감)
+-- 막혀야 함
 select tests.expect_error(pg_temp.city(repeat('b', 61), 1, 1, 'long'), 'cities_display_name_check');   -- 61자
 select tests.expect_error(pg_temp.city('', 1, 1, 'empty'), 'cities_display_name_check');  -- 빈 이름
 select tests.expect_error(pg_temp.city('   ', 1, 1, 'blank'), 'cities_display_name_check'); -- 공백만
@@ -187,14 +185,11 @@ select tests.expect_error(pg_temp.city('Inf', 0, 'Infinity'::float8), 'cities_co
 select tests.expect_rows(pg_temp.city('New City'), 1);
 select tests.expect_rows(pg_temp.city(repeat('a', 60)), 1);                         -- 60자
 select tests.expect_rows(pg_temp.city(repeat('가', 60), -90, 180), 1);              -- 한글 60자, 좌표 끝값
--- 하루 3개 제한은 그대로
-select tests.expect_error(pg_temp.city('Fourth'), 'daily city discovery limit');
-select tests.logout();
--- 발견자·우선순위는 서버가 정함 (트리거가 실행 권한 회수 뒤에도 돎)
-select tests.ok((select bool_and(discoverer_id = tests.id('c1') and not is_official and priority = 3) from cities where name = 'new-city'), '발견자 c1, 비공식, priority 3');
+update cities set discoverer_id = tests.id('c1'), is_official = false where name = 'new-city' or char_length(name) = 60;
 
 -- 막혀야 함: 발견자도 수정·삭제 불가 (공식 도시로 바꾸기 등)
 select tests.login(tests.id('c1'));
+select tests.expect_error(pg_temp.city('User City'), 'permission denied');
 select tests.expect_error(format('update cities set is_official = true where discoverer_id = %L', tests.id('c1')), 'permission denied');
 select tests.expect_error(format('update cities set display_name = %L where name = %L', 'Spam', 'new-city'), 'permission denied');
 select tests.expect_error(format('delete from cities where discoverer_id = %L', tests.id('c1')), 'permission denied');
@@ -237,10 +232,10 @@ select tests.logout();
 -------------------------------------------------------------------------------
 select tests.ok(not exists (
   select 1 from pg_proc p, unnest(array['anon', 'authenticated']) r
-  where p.oid in ('public.enforce_rate_limit()'::regprocedure, 'public.guard_city_discovery()'::regprocedure,
+  where p.oid in ('public.enforce_rate_limit()'::regprocedure,
                   'public.enforce_username_cooldown()'::regprocedure, 'public.block_system_prefix()'::regprocedure,
                   'public.check_visit_city()'::regprocedure)
-    and has_function_privilege(r, p.oid, 'execute')), '트리거 전용 함수 5개: anon·authenticated 실행 권한 없음');
+    and has_function_privilege(r, p.oid, 'execute')), '트리거 전용 함수 4개: anon·authenticated 실행 권한 없음');
 -- security definer 함수는 모두 search_path가 고정됨
 select tests.ok(not exists (
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
