@@ -1,6 +1,6 @@
 -- 20261230000000_account_suspension: 계정 정지 + 신고 처리
 --   운영자 = app_metadata.admin(사용자가 바꿀 수 있는 user_metadata는 안 됨), 운영자만 신고 목록·처리·정지·풀기
---   정지 = 쓰기만 막음(글·댓글·채팅·DM·좋아요·친구 요청·도시·방문·방, 프로필 이름·소개·사진, 방 이름), 읽기·지우기·신고·차단·언어 바꾸기는 됨
+--   정지 = 쓰기만 막음(글·댓글·채팅·DM·좋아요·친구 요청·수락·도시·방, 프로필 이름·소개·사진, 방 이름), 읽기·지우기·신고·차단·언어 바꾸기·방문 인증은 됨 (전체 표: 20270101030000)
 --   기간이 끝나면 저절로 풀림, 영구는 풀기 전까지, 대시보드(auth.uid() 없음)는 안 막힘
 begin;
 
@@ -61,7 +61,7 @@ select tests.ok(not has_function_privilege('authenticated', f, 'execute'), 'auth
 select tests.ok((select bool_and(prosecdef and proconfig = array['search_path=""']) from pg_proc
   where proname in ('is_admin', 'is_suspended', 'guard_suspended', 'admin_remove_target', 'my_suspension', 'admin_open_reports',
     'admin_handle_report', 'admin_suspensions', 'admin_lift_suspension')), '함수 모두 security definer · search_path ''''');
-select tests.ok((select count(*) from pg_trigger where tgname = 'trg_guard_suspended') = 11, '정지 트리거 11개');
+select tests.ok((select count(*) from pg_trigger where tgname = 'trg_guard_suspended') = 10, '정지 트리거 10개');
 
 -------------------------------------------------------------------------------
 -- 운영자만: 일반 사용자·user_metadata에 admin을 넣은 사람·비로그인은 막힘
@@ -157,7 +157,6 @@ select tests.expect_error(format($$insert into messages (author_id, city_id, con
 select tests.expect_error(format($$insert into direct_messages (sender_id, receiver_id, content, is_anonymous) values (%L, %L, '또', false)$$, tests.id('bob'), tests.id('alice')), '^suspended$');
 select tests.expect_error(format($$insert into likes (user_id, post_id) values (%L, %L)$$, tests.id('bob'), tests.id('apost')), '^suspended$');
 select tests.expect_error(format($$insert into friendships (user_id, friend_id) values (%L, %L)$$, tests.id('bob'), tests.id('carol')), '^suspended$');
-select tests.expect_error(format($$insert into visits (user_id, city_id) values (%L, 'seoul')$$, tests.id('bob')), '^suspended$');
 select tests.expect_error(format($$insert into chat_rooms (name, created_by, is_open, is_anonymous) values ('새 방', %L, false, false)$$, tests.id('bob')), '^suspended$');
 select tests.expect_error(format($$update profiles set bio = '광고' where id = %L$$, tests.id('bob')), '^suspended$');
 select tests.expect_error(format($$update profiles set username = 'newbob' where id = %L$$, tests.id('bob')), '^suspended$');
