@@ -9,7 +9,7 @@ const REAL_M = 330 // 아주 가까이 가면 이 높이로 (멀리선 화면 �
 const FAR_ZOOM = 2.5 // 이보다 멀면 지구본 위에 작게
 const FULL_ZOOM = 6
 const VIEW_DEG = 54 // 지도를 바로 위에서 볼 때도 이만큼 비스듬히 보이게 모델을 화면 위쪽으로 눕힘
-const HIDE_DEG = 62 // 지구본 가장자리·뒤편은 안 그림
+const HIDE_DEG = 62 // 멀리서 볼 때 지구본 가장자리는 안 그림 (지평선 너머는 beyondHorizon)
 const MAX_SHOWN = 8 // 한 화면에 그리는 수
 const MAX_SHOWN_LIGHT = 3 // 약한 기기에서
 const PICK_MS = 200 // 무엇을 보일지 다시 고르는 간격 (이름표 겹침 판정과 같음)
@@ -48,6 +48,11 @@ function placeMatrix(lng: number, lat: number, globe: boolean) {
   return new Matrix4().makeBasis(east, up, south).scale(new Vector3(s, s, s)).setPosition(up)
 }
 
+/** 바닥이 지평선 너머(지구 뒤편)인지. 확대하거나 눕히면 보이는 땅이 훨씬 좁아져 각도(HIDE_DEG)로는 모름. plane은 지도가 주는 지평선 평면, 평면 지도에서는 모두 0 */
+export function beyondHorizon(ground: { x: number; y: number; z: number }, plane: ArrayLike<number>) {
+  return ground.x * plane[0] + ground.y * plane[1] + ground.z * plane[2] + plane[3] < 0
+}
+
 // 화면에서 누를 자리를 정하는 점: 받침 네 귀퉁이와 꼭대기
 const CORNERS = [[-0.4, 0, -0.4], [0.4, 0, -0.4], [-0.4, 0, 0.4], [0.4, 0, 0.4], [0, 1, 0]]
 
@@ -69,6 +74,7 @@ interface Item {
   city: string
   lng: number
   lat: number
+  ground: Vector3 // 지구본(반지름 1) 위의 자리
   globe: Matrix4
   flat: Matrix4
   geometry: BufferGeometry | null
@@ -131,8 +137,9 @@ export function createLandmarkLayer(reducedMotion: boolean, onChange: () => void
         const kept = old.get(model.key)
         if (kept && kept.city === c.name && kept.lng === c.lng && kept.lat === c.lat) return [kept]
         kept?.geometry?.dispose()
+        const globe = placeMatrix(c.lng, c.lat, true)
         return [{
-          model, city: c.name, lng: c.lng, lat: c.lat, globe: placeMatrix(c.lng, c.lat, true), flat: placeMatrix(c.lng, c.lat, false),
+          model, city: c.name, lng: c.lng, lat: c.lat, ground: new Vector3().setFromMatrixPosition(globe), globe, flat: placeMatrix(c.lng, c.lat, false),
           geometry: null, shown: false, grown: 0, spunAt: -Infinity, rect: { left: 0, top: 0, right: 0, bottom: 0 },
         }]
       })
@@ -155,6 +162,7 @@ export function createLandmarkLayer(reducedMotion: boolean, onChange: () => void
       const center = map.getCenter()
       const { clientWidth: w, clientHeight: h } = map.getCanvas()
       const globe = input.shaderData.variantName.includes('globe')
+      const horizon = input.defaultProjectionData.clippingPlane
       const px = landmarkPx(zoom, h)
       const bearing = (map.getBearing() * Math.PI) / 180
       view.fromArray(input.defaultProjectionData.mainMatrix as unknown as number[])
@@ -183,7 +191,7 @@ export function createLandmarkLayer(reducedMotion: boolean, onChange: () => void
 
       if (now - pickedAt > PICK_MS) {
         pickedAt = now
-        const candidates = items.filter((i) => (zoom >= i.model.minZoom || i.city === selected) && angularDistance(center, i) < HIDE_DEG)
+        const candidates = items.filter((i) => (zoom >= i.model.minZoom || i.city === selected) && angularDistance(center, i) < HIDE_DEG && !beyondHorizon(i.ground, horizon))
         candidates.sort((a, b) => Number(b.city === selected) - Number(a.city === selected)) // 나머지는 목록 순서 그대로
         candidates.forEach(project)
         const picked = new Set(pickLandmarks(candidates.map((i) => i.rect), w, h, max).map((n) => candidates[n]))
@@ -209,6 +217,7 @@ export function createLandmarkLayer(reducedMotion: boolean, onChange: () => void
           built = true
         }
         i.grown = Math.min(Math.max(i.grown + (i.shown ? step : -step * 2), 0), 1)
+        if (beyondHorizon(i.ground, horizon)) i.grown = 0 // 지도를 돌려 막 넘어간 것도 작아지는 동안 비치지 않게 바로
         if (!i.geometry || i.grown === 0) continue
         const turn = reducedMotion ? 1 : Math.min((now - i.spunAt) / SPIN_MS, 1)
         moving ||= i.grown < 1 || turn < 1

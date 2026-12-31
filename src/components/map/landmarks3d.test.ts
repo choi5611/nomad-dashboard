@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { LANDMARKS, landmarkKey } from './landmarkModels'
-import { landmarkPx, pickLandmarks } from './landmarks3d'
+import { beyondHorizon, landmarkPx, pickLandmarks } from './landmarks3d'
 
 const box = (left: number, top = 100, size = 50) => ({ left, top, right: left + size, bottom: top + size })
 
@@ -16,6 +16,19 @@ describe('pickLandmarks', () => {
     expect(pickLandmarks([box(0), box(60), box(120)], 800, 600, 2)).toEqual([0, 1])
   })
   it('후보가 없으면 빈 목록', () => expect(pickLandmarks([], 800, 600)).toEqual([]))
+})
+
+describe('beyondHorizon', () => {
+  // 경도 0·위도 0 바로 위, 지구 반지름의 1.25배 높이에서 볼 때 (지평선까지 acos(1 / 1.25) = 36.9도)
+  const plane = [0, 0, 1, -1 / 1.25]
+  const at = (deg: number) => ({ x: Math.sin((deg * Math.PI) / 180), y: 0, z: Math.cos((deg * Math.PI) / 180) })
+  it('지평선 앞은 보이고 너머는 가린다 (62도 안쪽이라도)', () => {
+    expect([0, 36, -36].map((d) => beyondHorizon(at(d), plane))).toEqual([false, false, false])
+    expect([38, -38, 60, 180].map((d) => beyondHorizon(at(d), plane))).toEqual([true, true, true, true])
+  })
+  it('평면 지도(평면이 모두 0)에서는 아무것도 가리지 않는다', () => {
+    expect([0, 60, 180].map((d) => beyondHorizon(at(d), [0, 0, 0, 0]))).toEqual([false, false, false])
+  })
 })
 
 describe('landmarkPx', () => {
