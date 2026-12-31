@@ -13,14 +13,12 @@ import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
-import { useGlobalPresence } from "@/hooks/useGlobalPresence"
-import AnimatedNumber from "@/components/ui/AnimatedNumber"
 import { useVisits, type Visit } from "@/hooks/useVisits"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { avatarSrc } from "@/utils/media"
 import { isAdmin } from "@/hooks/useModeration"
 import OpenReportBadge from "./OpenReportBadge"
-import { cityLabel } from "@/utils/cityNames"
+import { cityLabel, countryLabel } from "@/utils/cityNames"
 import { getT, useNameLocale, useT } from "@/store/useLocale"
 
 export default function DashboardOverlay() {
@@ -46,7 +44,7 @@ export default function DashboardOverlay() {
   const [checkingIn, setCheckingIn] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
 
-  // 오른쪽에 열린 창 너비(피드 384px + 채팅 400px)만큼 머리·바닥이 비킨다 — 채팅 창을 빼먹어 로그인·알림·채팅 버튼이 그 밑에 깔렸음
+  // 오른쪽에 열린 창 너비(피드 384px + 채팅 400px)만큼 머리가 비킨다 — 채팅 창을 빼먹어 로그인·알림·채팅 버튼이 그 밑에 깔렸음
   const panelsWidth = isMobile ? 0 : (isSidebarOpen ? 384 : 0) + (isChatOpen ? 400 : 0)
   // 머리가 한 줄에 들어가려면 남은 폭이 900px쯤 필요: 창이 없으면 md, 하나면 xl(1280), 둘이면 1680px부터 (Tailwind가 찾게 클래스는 통째로)
   const tier = panelsWidth === 0 ? 0 : panelsWidth <= 400 ? 1 : 2
@@ -89,17 +87,17 @@ export default function DashboardOverlay() {
     }
   }, [user, selectedCity, checkingIn, fetchProfile, queryClient])
 
-  const globalOnlineCount = useGlobalPresence()
-
   // 지금 있는 나라(프로필 국가, 서버가 요청 IP로 정함)의 도시만 인증할 수 있다 (서버도 같은 조건으로 막음)
   const canVerifyLocation = profile?.country_code === selectedCity?.countryCode
 
+  const country = selectedCity && countryLabel(selectedCity.countryCode) // 홍콩·싱가포르처럼 도시 이름과 같으면 두 번 쓰지 않음
+
   return (
-    <div className={`absolute inset-0 z-10 pointer-events-none p-4 md:p-6 flex flex-col justify-between ${isMobile ? 'pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}>
+    <div className={`absolute inset-0 z-10 pointer-events-none p-4 md:p-6 ${isMobile ? 'pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}>
       {/* Top Header Section - Style margin/padding to dodge sidebars */}
-      {/* 오른쪽 창을 연 채로 좁으면 한 줄에 다 안 들어가 위아래로 쌓고(tier), 시계는 넓은 화면에서만 — 제목이 0px로 줄던 것 */}
+      {/* 오른쪽 창을 연 채로 좁으면 한 줄에 다 안 들어가 위아래로 쌓음(tier) — 제목이 0px로 줄던 것 */}
       <header 
-        className={`flex flex-col ${['md:flex-row', 'xl:flex-row', 'min-[1680px]:flex-row'][tier]} items-center justify-between gap-4 w-full transition-all duration-300 ease-out`}
+        className={`flex flex-col ${['md:flex-row md:items-start', 'xl:flex-row xl:items-start', 'min-[1680px]:flex-row min-[1680px]:items-start'][tier]} items-center justify-between gap-4 w-full transition-all duration-300 ease-out`}
         style={{ paddingRight: `${panelsWidth}px` }}
       >
         {/* Left: City Info */}
@@ -143,18 +141,19 @@ export default function DashboardOverlay() {
                 </ReportButton>
             )}
           </div>
-          {/* 자리가 모자라면 온라인 배지를 다음 줄로, 그래도 모자라면 부제를 두 줄로 (영어 부제가 피드 연 1280px에서 "GLOBAL COMMAND CE…"로 잘리던 것) */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-            <p className="max-w-full text-blue-200/80 text-xs md:text-sm break-words uppercase tracking-wide md:tracking-widest font-mono">
-              <span>{selectedCity ? t.dashboard.commandCenter(selectedCity.countryCode) : t.dashboard.pickCity}</span>
-            </p>
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white/5 rounded-md border border-white/5">
-              <div className="w-1 h-1 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs md:text-[11px] font-bold text-white/60 uppercase tracking-tighter whitespace-nowrap">
-                <AnimatedNumber value={globalOnlineCount} suffix={t.dashboard.onlineSuffix(globalOnlineCount)} />
-              </span>
+          {/* 지도 위에 큰 상자를 두지 않으려고 도시 정보는 이름 아래 작은 글씨로만. 가로 배치에서는 칸보다 넓어도 검색창 아래로 펴짐(w-max) */}
+          {selectedCity ? (
+            <div className="mt-2 w-max max-w-[calc(100vw-2rem)] px-3 py-1.5 rounded-xl bg-black/60 text-white text-xs md:text-sm">
+              {country !== cityLabel(selectedCity) && <p className="text-white/70">{country}</p>}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                <WeatherWidget lat={selectedCity.lat} lng={selectedCity.lng} />
+                <ClockWidget timezone={selectedCity.timezone} />
+                <ExchangeRateWidget targetCurrency={selectedCity.currencyCode} />
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="mt-0.5 text-blue-200/80 text-xs md:text-sm">{t.dashboard.pickCity}</p>
+          )}
         </div>
 
         {/* Central Search */}
@@ -163,7 +162,6 @@ export default function DashboardOverlay() {
         {/* Right Section: Widgets */}
         {!isMobile && (
           <div className="flex-1 basis-0 flex justify-end gap-3 lg:gap-4 pointer-events-auto items-center">
-            {selectedCity && <div className={["hidden lg:block", "hidden 2xl:block", "hidden min-[1920px]:block"][tier]}><ClockWidget timezone={selectedCity.timezone} /></div>}
             {user ? (
               <button onClick={() => openSettings()} className="relative flex items-center gap-2 p-1.5 pr-3 lg:pr-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full transition-all group shrink-0">
                 <img src={avatarSrc(profile?.avatar_url, user.id)} alt={t.dashboard.myProfile} className="w-7 h-7 lg:w-8 lg:h-8 rounded-full border border-cyan-500/30" />
@@ -190,15 +188,6 @@ export default function DashboardOverlay() {
         )}
         {isMobile && <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-4 pointer-events-auto"><NotificationCenter /></div>}
       </header>
-
-      {/* Footer: 모바일은 두 카드를 반씩 (w-64 두 개가 375px 화면을 넘쳐 잘리던 것, UX-05). 컴퓨터에서 창 둘을 열어 좁으면 위아래로 쌓음 */}
-      <footer
-        className="grid grid-cols-2 gap-3 md:flex md:flex-wrap md:gap-4 md:[&>*]:max-w-full items-end pointer-events-auto transition-all duration-300 ease-out"
-        style={{ paddingRight: `${panelsWidth}px` }}
-      >
-        {selectedCity && <WeatherWidget lat={selectedCity.lat} lng={selectedCity.lng} />}
-        {selectedCity && <ExchangeRateWidget targetCurrency={selectedCity.currencyCode} />}
-      </footer>
     </div>
   )
 }

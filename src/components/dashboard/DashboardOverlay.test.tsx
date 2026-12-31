@@ -39,11 +39,10 @@ vi.mock('@/lib/supabase', () => ({
 }))
 vi.mock('sonner', () => ({ toast: h.toast }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => h.mobile }))
-vi.mock('@/hooks/useGlobalPresence', () => ({ useGlobalPresence: () => 0 }))
 vi.mock('@/components/community/NotificationCenter', () => ({ default: () => null }))
-vi.mock('./WeatherWidget', () => ({ default: () => null }))
-vi.mock('./ExchangeRateWidget', () => ({ default: () => null }))
-vi.mock('./ClockWidget', () => ({ default: () => null }))
+vi.mock('./WeatherWidget', () => ({ default: () => <i data-testid="weather" /> }))
+vi.mock('./ExchangeRateWidget', () => ({ default: () => <i data-testid="rate" /> }))
+vi.mock('./ClockWidget', () => ({ default: () => <i data-testid="clock" /> }))
 vi.mock('./OpenReportBadge', () => ({ default: () => <span data-testid="open-report-badge" /> }))
 
 const city = (name: string, countryCode: string): City => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode, currencyCode: 'USD' })
@@ -279,22 +278,20 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
     expect(header().className).toContain('md:flex-row')
     expect(header().className).not.toContain('xl:flex-row')
   })
-  it('채팅 창을 열면 머리·바닥이 그 너비(400px)만큼 비켜 로그인·알림·채팅 버튼이 창 밑에 깔리지 않음 (전엔 0px)', () => {
+  it('채팅 창을 열면 머리가 그 너비(400px)만큼 비켜 로그인·알림·채팅 버튼이 창 밑에 깔리지 않음 (전엔 0px)', () => {
     h.mobile = false
     useStore.setState({ isChatOpen: true })
     renderOverlay()
     expect(header().style.paddingRight).toBe('400px')
-    expect(document.querySelector('footer')!.style.paddingRight).toBe('400px')
     expect(header().className).toContain('xl:flex-row')
   })
-  it('피드와 채팅을 둘 다 열면 784px 비키고, 남은 폭이 좁아 1680px부터 가로·바닥 카드는 모자라면 위아래로', () => {
+  it('피드와 채팅을 둘 다 열면 784px 비키고, 남은 폭이 좁아 1680px부터 가로', () => {
     h.mobile = false
     useStore.setState({ isChatOpen: true, isSidebarOpen: true })
     renderOverlay()
     expect(header().style.paddingRight).toBe('784px')
     expect(header().className).toContain('min-[1680px]:flex-row')
     expect(header().className).not.toMatch(/(^| )(md|xl):flex-row/)
-    expect(document.querySelector('footer')!.className).toContain('md:flex-wrap')
   })
   it('휴대폰은 창이 화면 전체를 덮어서 비키지 않음', () => {
     h.mobile = true
@@ -302,11 +299,22 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
     renderOverlay()
     expect(header().style.paddingRight).toBe('0px')
   })
-  it('부제 줄은 자리가 모자라면 배지를 다음 줄로 (부제가 몇 글자로 잘리지 않게)', () => {
+  it('도시 이름 아래에 나라 이름과 날씨·시각·환율, 관제 센터·전체 접속자 수는 없음', () => {
+    useLocale.setState({ locale: 'ko', explicit: true })
+    useStore.setState({ selectedCity: { name: 'Seoul', lat: 37.5, lng: 127, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' } })
     renderOverlay()
-    const row = screen.getByText(/글로벌 관제 센터/).closest('p')!.parentElement!
-    expect(row.className).toContain('flex-wrap')
-    expect(screen.getByText(/글로벌 관제 센터/).closest('p')!.className).toContain('max-w-full')
+    const info = screen.getByText('대한민국').parentElement!
+    for (const id of ['weather', 'clock', 'rate']) expect(info).toContainElement(screen.getByTestId(id))
+    expect(document.body.textContent).not.toMatch(/관제|접속 중/)
+    act(() => useStore.setState({ selectedCity: { name: 'Singapore', names: { ko: '싱가포르' }, lat: 1.3, lng: 103.8, timezone: 'Asia/Singapore', countryCode: 'SG', currencyCode: 'SGD' } }))
+    expect(screen.getAllByText('싱가포르')).toHaveLength(1) // 도시와 나라 이름이 같으면 한 번만
+    useLocale.setState({ explicit: false })
+  })
+  it('고른 도시가 없으면 날씨·시각·환율 대신 안내', () => {
+    useStore.setState({ selectedCity: null })
+    renderOverlay()
+    expect(screen.getByText('도시를 골라 시작하세요')).toBeInTheDocument()
+    expect(screen.queryByTestId('weather')).not.toBeInTheDocument()
   })
 })
 

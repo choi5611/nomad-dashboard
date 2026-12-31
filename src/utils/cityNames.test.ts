@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { useLocale } from '@/store/useLocale'
-import { cityLabel, cityMatches, primaryNameLang, textRecord, tileNames } from './cityNames'
+import { cityLabel, cityMatches, countryLabel, primaryNameLang, textRecord, tileNames } from './cityNames'
 
 const TOKYO = {
   name: 'Tokyo', countryCode: 'JP',
@@ -116,5 +116,15 @@ describe('tileNames (지도 이름표의 여러 언어 이름)', () => {
       .toEqual({ ko: '성남시', ja: '城南市', 'zh-Hant': '城南市', zh: '城南', 'zh-Hans': '城南' })
     expect(tileNames({ 'name:zh': '首爾', 'name:zh-Hans': '首尔' })['zh-Hans']).toBe('首尔')
     expect(tileNames({ name: '성남시' })).toEqual({})
+  })
+})
+
+describe('countryLabel', () => {
+  it('화면 언어의 나라 이름, 소문자 코드도 되고, 모르는·잘못된 코드는 그대로', () => {
+    useLocale.setState({ locale: 'ko', explicit: true })
+    expect([countryLabel('KR'), countryLabel('jp')]).toEqual(['대한민국', '일본'])
+    useLocale.setState({ locale: 'en', explicit: true })
+    expect(countryLabel('KR')).toBe('South Korea')
+    expect([countryLabel('ZZZZ'), countryLabel('')]).toEqual(['ZZZZ', ''])
   })
 })

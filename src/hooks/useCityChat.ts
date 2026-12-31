@@ -145,7 +145,7 @@ export function useCityChat(
     userIdRef.current = user?.id
   }, [user?.id])
 
-  // 스텔스 모드면 도시 접속자 수에서도 빠진다 (전역 접속자 수와 같은 규칙)
+  // 스텔스 모드면 도시 접속자 수에서도 빠진다
   const isStealth = !!user && !!profile?.is_stealth_mode
   const isStealthRef = useRef(isStealth)
   const channelRef = useRef<RealtimeChannel | null>(null)

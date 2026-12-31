@@ -89,15 +89,14 @@ describe('ExchangeRateWidget', () => {
     expect(screen.queryByText('1400 JPY')).not.toBeInTheDocument()
   })
 
-  it('원화 로딩 중 USD 도시로 바꾸면 로딩이 끝나고 늦은 원화 응답이 덮어쓰지 않는다', async () => {
-    const { rerender } = render(show('KRW'), { wrapper })
+  it('원화 로딩 중 USD 도시로 바꾸면 환율을 숨기고(1 USD = 1 USD) 늦은 원화 응답도 안 보인다', async () => {
+    const { rerender, container } = render(show('KRW'), { wrapper })
     rerender(show('USD'))
 
     expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument()
     await respond('KRW', { KRW: 1400 })
 
-    expect(screen.getByText('1 USD')).toBeInTheDocument()
-    expect(screen.getByText('기준 통화')).toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
     expect(callsFor('USD')).toBe(0)
   })
 

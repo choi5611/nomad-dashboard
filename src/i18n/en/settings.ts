@@ -15,7 +15,7 @@ const settings: Dict['settings'] = {
   loginNow: 'Log in now',
   privacy: 'Privacy',
   stealthMode: 'Stealth mode',
-  stealthModeHint: "Don't count me in the live online count.",
+  stealthModeHint: "Don't count me in city chat online counts.",
   hideTravelLog: 'Hide travel log',
   hideTravelLogHint: 'Hide the travel log on my profile.',
   blockedUsers: 'Blocked users',

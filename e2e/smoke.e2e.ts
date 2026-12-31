@@ -40,7 +40,7 @@ test.describe('desktop', () => {
     await page.goto('/')
     await expect(page).toHaveTitle(/Nomad Dashboard/)
     await expect(page.locator('canvas').first()).toBeVisible()
-    await expect(page.getByText(/명 접속 중/)).toBeVisible()
+    await expect(page.locator('header').getByText(/^\d{2}:\d{2}$/)).toBeVisible() // 도시 이름 아래 현지 시각
     await expect(page.getByText('EQUATOR/MERIDIAN')).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -157,7 +157,7 @@ test.describe('배포 뒤 옛 페이지', () => {
 
   test('탭으로 돌아왔을 때 새 배포가 있으면 새로고침 안내를 띄운다', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/명 접속 중/)).toBeVisible()
+    await expect(page.locator('header').getByText(/^\d{2}:\d{2}$/)).toBeVisible() // 도시 이름 아래 현지 시각
     const notice = page.locator('[data-sonner-toast]', { hasText: '새 버전이 있어요' })
     const backToTab = async () => {
       const checked = page.waitForResponse((r) => new URL(r.url()).pathname === '/' && r.request().resourceType() === 'fetch')

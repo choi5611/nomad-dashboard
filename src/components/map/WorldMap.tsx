@@ -146,7 +146,7 @@ export default function WorldMap() {
         center: [127, 25],
         zoom: fitZoom(width, height),
         pixelRatio: mapPixelRatio(weak),
-        // 접힌 (i) 단추로: 펼친 긴 줄은 아래 위젯·패널과 겹침 (처음엔 펼쳐져 있다가 지도를 움직이면 접힘)
+        // 접힌 (i) 단추로: 펼친 긴 줄은 지도를 가림 (처음엔 펼쳐져 있다가 지도를 끌거나 5초가 지나면 접힘)
         attributionControl: { compact: true, customAttribution: OPEN_METEO_ATTRIBUTION },
       })
       created.once('style.load', () => setStyleReady(true))
@@ -162,6 +162,15 @@ export default function WorldMap() {
       created?.remove()
     }
   }, [weak])
+
+  // 출처는 5초 보여 준 뒤 접음 (OpenStreetMap 안내가 허용하는 방식). MapLibre는 끌었을 때만 접어서, 도시를 골라 날아가면 펼친 채였음
+  useEffect(() => {
+    if (!map || !styleReady) return
+    const timer = setTimeout(() => {
+      map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [map, styleReady])
 
   // 2. 확대 단계 (보일 도시 목록)
   useEffect(() => {

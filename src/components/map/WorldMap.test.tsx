@@ -71,6 +71,7 @@ vi.mock('maplibre-gl', () => {
     isStyleLoaded() { return false } // 타일을 받는 중 (실제 지도는 이 동안 false)
     getLayer(id: string) { return this.opts.style.layers.find((l) => l.id === id) }
     getCanvas() { return this.canvas }
+    getContainer() { return this.opts.container }
     style = {}
     addLayer = vi.fn((l: { id: string }) => { this.opts.style.layers.push(l as never) })
     removeLayer = vi.fn((id: string) => { this.opts.style.layers = this.opts.style.layers.filter((l) => l.id !== id) })
@@ -306,6 +307,25 @@ describe('WorldMap 지도 만들기', () => {
     unmount()
     expect(map.remove).toHaveBeenCalledTimes(1)
     expect(h.markers.every((m) => m.removed)).toBe(true)
+  })
+})
+
+describe('WorldMap 출처 표시', () => {
+  it('처음엔 펼쳐 보여 주고 5초 뒤 (i) 단추로 접는다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await setup()
+      const attrib = document.createElement('details')
+      attrib.className = 'maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show'
+      h.maps[0].opts.container.append(attrib)
+      act(() => vi.advanceTimersByTime(4000))
+      expect(attrib).toHaveClass('maplibregl-compact-show')
+      act(() => vi.advanceTimersByTime(1100))
+      expect(attrib).not.toHaveClass('maplibregl-compact-show')
+      expect(attrib).toHaveClass('maplibregl-compact')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

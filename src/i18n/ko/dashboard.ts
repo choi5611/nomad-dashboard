@@ -5,9 +5,6 @@ export default {
   // 머리
   noCityTitle: '노마드 대시보드',
   pickCity: '도시를 골라 시작하세요',
-  commandCenter: (country: string) => `글로벌 관제 센터 • ${country}`,
-  // 숫자가 올라가는 애니메이션 뒤에 붙는 말 (영어는 복수형 때문에 숫자를 받음)
-  onlineSuffix: (_n: number) => '명 접속 중',
   visited: '방문 완료',
   checkIn: '방문 인증',
   checkingIn: '인증 중',
@@ -43,7 +40,6 @@ export default {
   localTime: '현지 시각',
   notAvailable: '정보 없음',
   ecbRate: (date: string) => `ECB 기준 환율 · ${date}`,
-  baseCurrency: '기준 통화',
   // 날씨 코드(WMO) 설명
   weatherLabels: {
     clear: '맑음',

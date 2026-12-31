@@ -13,7 +13,6 @@ vi.mock('@/store/useAuth', () => {
   return { useAuth: (select?: (s: typeof state) => unknown) => (select ? select(state) : state) }
 })
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
-vi.mock('@/hooks/useGlobalPresence', () => ({ useGlobalPresence: () => 0 }))
 vi.mock('@/hooks/useCityChat', () => ({
   useCityChat: () => ({ messages: [], onlineCount: 0, handleSendMessage: vi.fn(), loading: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn() }),
 }))

@@ -15,7 +15,7 @@ export default {
   loginNow: '지금 로그인하기',
   privacy: '공개 설정',
   stealthMode: '접속 숨기기',
-  stealthModeHint: '실시간 접속자 수에서 나를 빼요.',
+  stealthModeHint: '도시 채팅의 접속자 수에서 나를 빼요.',
   hideTravelLog: '여행 기록 숨기기',
   hideTravelLogHint: '내 프로필에서 여행 기록을 숨겨요.',
   blockedUsers: '차단한 사용자',

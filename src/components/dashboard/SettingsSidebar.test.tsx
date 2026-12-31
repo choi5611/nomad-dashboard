@@ -43,7 +43,7 @@ describe('SettingsSidebar 공개 설정 토글 (A11Y-09)', () => {
 
     const stealth = screen.getByRole('switch', { name: '접속 숨기기' })
     expect(stealth).toHaveAttribute('aria-checked', 'true')
-    expect(stealth).toHaveAccessibleDescription('실시간 접속자 수에서 나를 빼요.')
+    expect(stealth).toHaveAccessibleDescription('도시 채팅의 접속자 수에서 나를 빼요.')
     const hideLog = screen.getByRole('switch', { name: '여행 기록 숨기기' })
     expect(hideLog).toHaveAttribute('aria-checked', 'false')
     expect(hideLog).toHaveAccessibleDescription('내 프로필에서 여행 기록을 숨겨요.')
@@ -153,7 +153,7 @@ describe('SettingsSidebar 화면 언어 (D-56)', () => {
     signInWith({})
     render(<SettingsSidebar />)
     await act(() => useLocale.getState().setLocale('en'))
-    expect(screen.getByRole('switch', { name: 'Stealth mode' })).toHaveAccessibleDescription("Don't count me in the live online count.")
+    expect(screen.getByRole('switch', { name: 'Stealth mode' })).toHaveAccessibleDescription("Don't count me in city chat online counts.")
     expect(screen.getByRole('switch', { name: 'Hide travel log' })).toBeInTheDocument()
   })
 })

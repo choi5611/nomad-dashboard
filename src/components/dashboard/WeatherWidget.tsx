@@ -1,5 +1,4 @@
-import { GlassCard, CardHeader, CardTitle, CardContent } from "@/components/dashboard/GlassCard"
-import { CloudSun, Loader2, AlertCircle } from "lucide-react"
+import { CloudOff, Loader2 } from "lucide-react"
 import { useWeather, getWeatherIcon, getWeatherLabel, fetchWeather } from "@/hooks/useWeather"
 import AnimatedNumber from "@/components/ui/AnimatedNumber"
 import { useStore } from "@/store/useStore"
@@ -20,33 +19,19 @@ export default function WeatherWidget({ lat, lng }: WeatherWidgetProps) {
   const t = useT()
 
   return (
-    <GlassCard className="min-w-0 md:w-64 transition-all hover:bg-white/5">
-      <CardHeader className="p-4 pb-2">
-        <CardTitle className="text-sm font-medium text-blue-200 flex items-center gap-2">
-          <CloudSun className="w-4 h-4" /> <span>{t.dashboard.weather}</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="p-4 pt-2">
-        {error ? (
-          <div className="text-xs text-yellow-400 flex items-center gap-1">
-            <AlertCircle className="w-3 h-3" /> <span>{t.dashboard.notAvailable}</span>
-          </div>
-        ) : !weather ? (
-           <div className="flex items-center gap-2 text-white/50">
-             <Loader2 className="w-4 h-4 animate-spin" /> <span>{t.common.loading}</span>
-           </div>
-        ) : (
-          <div className="flex items-center gap-4">
-            <span className="text-4xl drop-shadow-md">{getWeatherIcon(weather.weathercode)}</span>
-            <div>
-              <div className="text-2xl font-bold">
-                <AnimatedNumber value={weather.temperature} suffix="°C" />
-              </div>
-              <div className="text-xs text-white/60"><span>{getWeatherLabel(weather.weathercode)}</span></div>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </GlassCard>
+    <span className="flex items-center gap-1">
+      <span className="sr-only">{t.dashboard.weather}</span>
+      {error ? (
+        <><CloudOff className="w-3.5 h-3.5 text-white/50" aria-hidden="true" /> <span className="text-white/50">{t.dashboard.notAvailable}</span></>
+      ) : !weather ? (
+        <><Loader2 className="w-3.5 h-3.5 animate-spin text-white/50" aria-hidden="true" /> <span className="sr-only">{t.common.loading}</span></>
+      ) : (
+        <>
+          <span aria-hidden="true">{getWeatherIcon(weather.weathercode)}</span>
+          <AnimatedNumber value={weather.temperature} suffix="°C" />
+          <span className="text-white/60">{getWeatherLabel(weather.weathercode)}</span>
+        </>
+      )}
+    </span>
   )
 }

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react"
-import { GlassCard, CardHeader, CardTitle, CardContent } from "@/components/dashboard/GlassCard"
 import { Clock } from "lucide-react"
 import { useT } from "@/store/useLocale"
 
@@ -36,22 +35,15 @@ export default function ClockWidget({ timezone }: ClockWidgetProps) {
 
   const timeZone = validTimeZone(timezone)
 
+  // sv-SE 날짜 형식이 yyyy-MM-dd
+  const date = `${time.toLocaleDateString("sv-SE", { timeZone })} (${timeZone.split("/").pop()?.replace(/_/g, " ")})`
+
   return (
-    <GlassCard className="w-48">
-      <CardHeader className="p-3 pb-1">
-        <CardTitle className="text-sm font-medium text-blue-200 flex items-center gap-2">
-          <Clock className="w-4 h-4" /> <span>{t.dashboard.localTime}</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="p-3 pt-1">
-        <div className="text-2xl font-bold font-mono">
-          <span>{time.toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" })}</span>
-        </div>
-        <div className="text-xs text-white/60">
-          {/* sv-SE 날짜 형식이 yyyy-MM-dd */}
-          <span>{time.toLocaleDateString("sv-SE", { timeZone })} ({timeZone.split("/").pop()?.replace(/_/g, " ")})</span>
-        </div>
-      </CardContent>
-    </GlassCard>
+    <span className="flex items-center gap-1" title={date}>
+      <span className="sr-only">{t.dashboard.localTime}</span>
+      <Clock className="w-3.5 h-3.5 text-white/60" aria-hidden="true" />
+      <span className="tabular-nums">{time.toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" })}</span>
+      <span className="sr-only">{date}</span>
+    </span>
   )
 }

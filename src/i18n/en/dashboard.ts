@@ -4,8 +4,6 @@ const dashboard: Dict['dashboard'] = {
   tabTitle: (city: string) => `${city} · Nomad Dashboard`,
   noCityTitle: 'Nomad Dashboard',
   pickCity: 'Select a city to begin',
-  commandCenter: (country: string) => `Global Command Center • ${country}`,
-  onlineSuffix: (n: number) => (n === 1 ? ' nomad online' : ' nomads online'),
   visited: 'Visited',
   checkIn: 'Check in',
   checkingIn: 'Checking…',
@@ -37,7 +35,6 @@ const dashboard: Dict['dashboard'] = {
   localTime: 'Local time',
   notAvailable: 'Not available',
   ecbRate: (date: string) => `ECB rate · ${date}`,
-  baseCurrency: 'Base currency',
   weatherLabels: {
     clear: 'Clear',
     partlyCloudy: 'Partly cloudy',

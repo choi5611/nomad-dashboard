@@ -63,6 +63,9 @@ function countryName(code: string, lang: string): string | undefined {
   }
 }
 
+/** 화면에 보일 나라 이름 (도시 이름과 같은 언어). 모르는 코드는 코드 그대로 */
+export const countryLabel = (code: string): string => countryName(code.toUpperCase(), userLangs()[0] || 'en') ?? code
+
 /** 검색어가 도시 이름(모든 언어·다른 표기) 또는 나라 이름(브라우저 언어·영어)에 들어 있으면 true */
 export function cityMatches(city: Pick<City, 'name' | 'names' | 'aliases' | 'countryCode'>, query: string, langs: readonly string[] = userLangs()): boolean {
   const q = norm(query)
