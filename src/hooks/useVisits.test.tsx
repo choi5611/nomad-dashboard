@@ -42,7 +42,8 @@ describe('메달·여행 기록의 방문 조회 (PERF-16)', () => {
   it('되어야 함: 한 화면에 둘이 함께 떠도 visits 요청은 하나, 도시 목록은 다시 받지 않는다', async () => {
     renderBoth()
 
-    expect(await screen.findAllByText('Chiang Mai')).toHaveLength(2) // 여행 기록과 메달
+    expect(await screen.findByText('Chiang Mai')).toBeInTheDocument() // 여행 기록
+    expect(screen.getByRole('button', { name: /도시 1곳/ })).toBeInTheDocument() // 메달
     expect(screen.getByText('TH • 방문')).toBeInTheDocument()
     expect(h.tables).toEqual(['visits'])
   })
