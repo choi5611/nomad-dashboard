@@ -299,12 +299,12 @@ describe('DashboardOverlay 머리 배치 (피드를 연 채로 제목이 0px로 
     renderOverlay()
     expect(header().style.paddingRight).toBe('0px')
   })
-  it('도시 이름 아래에 나라 이름과 날씨·시각·환율, 관제 센터·전체 접속자 수는 없음', () => {
+  it('도시 이름 아래 한 줄에 나라 이름과 날씨·시각·환율(이 순서), 관제 센터·전체 접속자 수는 없음', () => {
     useLocale.setState({ locale: 'ko', explicit: true })
     useStore.setState({ selectedCity: { name: 'Seoul', lat: 37.5, lng: 127, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' } })
     renderOverlay()
     const info = screen.getByText('대한민국').parentElement!
-    for (const id of ['weather', 'clock', 'rate']) expect(info).toContainElement(screen.getByTestId(id))
+    expect(Array.from(info.children)).toEqual([screen.getByText('대한민국'), ...['weather', 'clock', 'rate'].map((id) => screen.getByTestId(id))])
     expect(document.body.textContent).not.toMatch(/관제|접속 중/)
     act(() => useStore.setState({ selectedCity: { name: 'Singapore', names: { ko: '싱가포르' }, lat: 1.3, lng: 103.8, timezone: 'Asia/Singapore', countryCode: 'SG', currencyCode: 'SGD' } }))
     expect(screen.getAllByText('싱가포르')).toHaveLength(1) // 도시와 나라 이름이 같으면 한 번만

@@ -143,13 +143,12 @@ export default function DashboardOverlay() {
           </div>
           {/* 지도 위에 큰 상자를 두지 않으려고 도시 정보는 이름 아래 작은 글씨로만. 가로 배치에서는 칸보다 넓어도 검색창 아래로 펴짐(w-max) */}
           {selectedCity ? (
-            <div className="mt-2 w-max max-w-[calc(100vw-2rem)] px-3 py-1.5 rounded-xl bg-black/60 text-white text-xs md:text-sm">
-              {country !== cityLabel(selectedCity) && <p className="text-white/70">{country}</p>}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                <WeatherWidget lat={selectedCity.lat} lng={selectedCity.lng} />
-                <ClockWidget timezone={selectedCity.timezone} />
-                <ExchangeRateWidget targetCurrency={selectedCity.currencyCode} />
-              </div>
+            // 한 줄로, 좁으면 맨 끝의 환율부터 아랫줄로
+            <div className="mt-2 w-max max-w-[calc(100vw-2rem)] px-3 py-1.5 rounded-xl bg-black/60 text-white text-xs md:text-sm flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              {country !== cityLabel(selectedCity) && <span className="text-white/70">{country}</span>}
+              <WeatherWidget lat={selectedCity.lat} lng={selectedCity.lng} />
+              <ClockWidget timezone={selectedCity.timezone} />
+              <ExchangeRateWidget targetCurrency={selectedCity.currencyCode} />
             </div>
           ) : (
             <p className="mt-0.5 text-blue-200/80 text-xs md:text-sm">{t.dashboard.pickCity}</p>
