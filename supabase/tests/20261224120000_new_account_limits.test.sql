@@ -2,6 +2,7 @@
 --   글 하루 5개, DM·방 메시지 1분 10개(보통 30), 라운지 하루 1개(보통 5), 실명 그룹 하루 5개(보통 20). 댓글·도시 채팅은 그대로
 --   가입 창은 created_at > now() - 기간 (정확히 기간 전 가입은 새 계정 아님). 이 트랜잭션 안에서는 now()가 하나
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 -- 가입 방식·가입 시각 정하기 (postgres)
 create function pg_temp.signup(name text, provider text, age interval) returns void language sql as $$

@@ -3,6 +3,7 @@
 --   정지 = 쓰기만 막음(글·댓글·채팅·DM·좋아요·친구 요청·수락·도시·방, 프로필 이름·소개·사진, 방 이름), 읽기·지우기·신고·차단·언어 바꾸기·방문 인증은 됨 (전체 표: 20270101030000)
 --   기간이 끝나면 저절로 풀림, 영구는 풀기 전까지, 대시보드(auth.uid() 없음)는 안 막힘
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 create function pg_temp.err(sql text) returns text language plpgsql as $$
 begin

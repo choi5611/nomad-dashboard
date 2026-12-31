@@ -4,6 +4,7 @@
 --   길이: 글 5000, 댓글 1000, 도시 채팅 1000, DM 2000자. DM은 '[SYSTEM]'으로 시작 못 함(공지 위장)
 --   비로그인 INSERT 거부·서버 기본값 컬럼은 20261221230000 테스트에 있음
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 create function pg_temp.blocked(sql text) returns void language plpgsql as $$
 declare n int;

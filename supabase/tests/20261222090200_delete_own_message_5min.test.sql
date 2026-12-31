@@ -1,6 +1,7 @@
 -- 20261222090200_delete_own_message_5min: 보낸 지 5분 안의 본인 메시지만 모두에게서 삭제 (delete_own_message)
 --   DM·실명 그룹·익명 라운지(direct_messages)와 도시 채팅(messages). 원문은 '삭제된 메시지입니다'로 바뀌고 deleted_at이 채워짐
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 -- 준비 (postgres): alice·bob은 친구, carol은 라운지에만 있음
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol');

@@ -2,6 +2,7 @@
 --   댓글 하나의 멘션 알림 5명까지, 같은 사람의 친구 요청 알림은 24시간에 1번. 서비스 키(auth.uid() 없음)는 제한 없음
 --   이 트랜잭션 안에서는 now()가 하나라 지난 행은 postgres로 created_at을 옮겨 창을 시험함
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 -- 로그인한 사람이 앱처럼 한 줄씩 n번 (useMessages.ts 모양: 1:1은 receiver_id, 방은 room_id + 라운지면 is_anonymous·nickname)
 create function pg_temp.dm(n int, receiver text, tag text) returns void language plpgsql as $$

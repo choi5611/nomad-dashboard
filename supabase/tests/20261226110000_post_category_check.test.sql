@@ -1,5 +1,6 @@
 -- 20261226110000_post_category_check: 글 카테고리는 경험담·맛집·카페·팁만
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 select tests.create_user('alice');
 select tests.login(tests.id('alice'));

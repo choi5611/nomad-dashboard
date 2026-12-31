@@ -4,6 +4,7 @@
 --   글·댓글·좋아요·방문·친구·알림·차단·푸시 토큰은 지워지고, 내 좋아요가 지워져도 남의 XP는 그대로
 --   내가 등록한 도시는 남고(등록자만 비움), 신고 기록은 남음(신고자 칸만 비움)
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 create function pg_temp.xp(u text) returns int language sql as $$ select xp from public.profiles where id = tests.id(u) $$;
 create function pg_temp.dm_count(u text) returns int language sql as $$

@@ -3,6 +3,7 @@
 --   2. 아바타: 이 프로젝트 Storage avatars/<본인 id>/<파일>, 본인 기본 그림, null만 (API로 직접 써도)
 --   3. 글 첨부: post-images·post-videos/<작성자 id>/<파일>만, 12개까지
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 create function pg_temp.storage(path text) returns text language sql as $$
   select 'https://yoqfswdtfhnrdktgndvk.supabase.co/storage/v1/object/public/' || path

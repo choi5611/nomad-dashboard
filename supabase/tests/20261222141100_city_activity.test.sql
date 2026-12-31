@@ -4,8 +4,7 @@ begin;
 
 select tests.create_user('alice'), tests.create_user('bob');
 
--- 앱처럼 로그인한 사용자가 글·채팅을 남김 (도시 id는 대소문자가 섞일 수 있음)
-select tests.login(tests.id('alice'));
+-- 도시 id에 대소문자가 섞인 옛 행까지 (사용자는 이제 있는 도시의 소문자만 넣을 수 있어 postgres로 넣음, 20270101050000)
 insert into posts (author_id, city_id, category, content) values
   (tests.id('alice'), 'Zz-Seoul', 'tip', '글'),
   (tests.id('alice'), 'zz-tokyo', 'tip', '오래된 글');
@@ -15,9 +14,7 @@ insert into messages (content, author_id, city_id) values
   ('29분 59초', tests.id('alice'), 'zz-osaka'),
   ('30분 정각', tests.id('alice'), 'zz-osaka'),
   ('빈 도시', tests.id('alice'), '');
-select tests.login(tests.id('bob'));
 insert into messages (content, author_id, city_id) values ('bob 채팅', tests.id('bob'), 'ZZ-SEOUL');
-select tests.logout();
 
 -- 시각 조정 (now()는 트랜잭션 시작 시각으로 고정이라 경계가 정확함)
 update posts set created_at = now() - interval '31 minutes' where content = '오래된 글' and author_id = tests.id('alice');

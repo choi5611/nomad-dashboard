@@ -1,5 +1,6 @@
 -- 20261228190000_searchable_posts_drop_rank: 글 검색 뷰에서 author_xp·author_rank만 빠지고, 나머지 칸·읽는 사람 RLS·권한은 그대로
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 select tests.ok(not exists (select 1 from information_schema.columns
   where table_schema = 'public' and table_name = 'searchable_posts' and column_name in ('author_xp', 'author_rank')), 'author_xp·author_rank 칸 없음');

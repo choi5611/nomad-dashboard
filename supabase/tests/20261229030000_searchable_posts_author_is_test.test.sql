@@ -1,5 +1,6 @@
 -- 20261229030000_searchable_posts_author_is_test: 글 검색 뷰 끝에 작성자 QA 표시 칸, 나머지 칸·읽는 사람 RLS·권한은 그대로
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'), ('tokyo', 'Tokyo', 35.68, 139.69, 'Asia/Tokyo', 'JP', 'JPY'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 select tests.ok((select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'searchable_posts'
   and column_name in ('id', 'content', 'category', 'created_at', 'author_id', 'author_username', 'author_avatar_url',

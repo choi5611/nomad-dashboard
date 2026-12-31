@@ -1,5 +1,6 @@
 -- 20261228230000_city_chat_broadcast: 도시 채팅 메시지를 방(도시·채널) 비공개 Broadcast 토픽으로, 'city:' 토픽 읽기 정책, 붐비는 방 느린 모드
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'), ('new-york', 'New York', 40.71, -74.0, 'America/New_York', 'US', 'USD'), ('tokyo', 'Tokyo', 35.68, 139.69, 'Asia/Tokyo', 'JP', 'JPY'), ('busan', 'Busan', 35.18, 129.08, 'Asia/Seoul', 'KR', 'KRW'), ('osaka', 'Osaka', 34.69, 135.5, 'Asia/Tokyo', 'JP', 'JPY'), ('kyoto', 'Kyoto', 35.01, 135.77, 'Asia/Tokyo', 'JP', 'JPY'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 select tests.create_user('alice'), tests.create_user('bob'), tests.create_user('carol');
 -- 토픽별 보낸 것 (postgres로 읽음, RLS 무시)

@@ -1,5 +1,6 @@
 -- 20261228180000_city_chat_channels: 도시 채팅 채널 (기본 1, 1~50, 본인이 고른 채널로 쓰기, 바꾸기 막힘)
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 select tests.create_user('alice'), tests.create_user('bob');
 -- 마이그레이션 전부터 있던 메시지 (postgres로 넣음)는 1번 채널

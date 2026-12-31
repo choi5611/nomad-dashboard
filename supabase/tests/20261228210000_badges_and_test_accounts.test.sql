@@ -1,6 +1,7 @@
 -- 20261228210000_badges_and_test_accounts: QA 계정 표시(is_test)는 서버만, 검색·리더보드 목록(listed_profiles)에서 뺌 (todo2 D-82)
 -- 뱃지는 서버 트리거만 지급, 중복 없음, 지워도 유지, 소급은 QA 계정 제외 (todo2 D-68)
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 create function pg_temp.badges(name text) returns jsonb language sql as $$ select coalesce(badges, '[]') from public.profiles where id = tests.id(name) $$;
 create function pg_temp.qa() returns uuid language sql immutable as $$ select 'aaaaaaaa-0000-4000-8000-000000000001'::uuid $$;

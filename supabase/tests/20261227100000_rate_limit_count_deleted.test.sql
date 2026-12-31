@@ -2,6 +2,7 @@
 --   기록은 만든 시각이 하루 안인 것만, 하루 지난 기록은 새로 기록할 때 지움, 탈퇴하면 지움
 --   이 트랜잭션 안에서는 now()가 하나라 창은 postgres로 기록·행의 created_at을 옮겨 시험함
 begin;
+insert into public.cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('seoul', 'Seoul', 37.5665, 126.978, 'Asia/Seoul', 'KR', 'KRW'); -- 글·채팅은 있는 도시에만 (20270101050000)
 
 create function pg_temp.gone(who text, kind text) returns int language sql as $$
   select count(*)::int from private.rate_limit_gone where user_id = tests.id(who) and rate_limit_gone.kind = gone.kind
