@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import CityPin from './CityPin'
 import NearbyCities from './NearbyCities'
 import { angularDistance, hiddenByOverlap } from './visibility'
-import { isWeakDevice, lightStyle, mapPixelRatio, watchSlowFrames } from './lightMode'
+import { isSoftwareRenderer, isWeakDevice, lightStyle, mapPixelRatio, watchSlowFrames } from './lightMode'
 import {
   BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, PLACE_LAYER, STRAY_CLICK_MS,
   buildStyle, fitZoom, isClickablePlace, labelField, withoutOurCities,
@@ -19,6 +19,7 @@ import { useCityActivity } from '@/hooks/useCityActivity'
 import { findPlace } from '@/hooks/useGeocoding'
 import { cityLabel, primaryNameLang, tileNames } from '@/utils/cityNames'
 import { getT, useNameLocale } from '@/store/useLocale'
+import type { LandmarkLayer } from './landmarks3d'
 
 // 지도 작업자(worker) 파일: MapLibre는 자기 위치에서 이름을 조립해 찾으므로 Vite가 빌드에 넣지 않는다 → 주소를 직접 알려 줌
 setWorkerUrl(workerUrl)
@@ -88,6 +89,10 @@ export default function WorldMap() {
   const [renderer] = useState(webgl2Renderer)
   if (renderer === null) throw new Error('WebGL2 unavailable')
 
+  // 약한 기기(처음부터, 또는 쓰다가 느려짐): 랜드마크를 덜 그리고 지도를 눕히지 않음 (눕히면 멀리까지 그려 더 느림)
+  const [weak] = useState(() => isWeakDevice(renderer))
+  const light = useRef(weak)
+  const landmarks = useRef<LandmarkLayer | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   // 스타일(층 목록)을 다 읽었는지. isStyleLoaded()는 타일을 받는 동안에도 false라 그것만 보면 지명 바꾸기를 놓침
@@ -125,10 +130,9 @@ export default function WorldMap() {
     let cancelled = false
     let created: MapLibreMap | null = null
     let unwatch = () => {}
-    const light = isWeakDevice(renderer)
     loadStyle(primaryNameLang()).then((full) => {
       if (cancelled) return
-      const style = light ? lightStyle(full) : full
+      const style = weak ? lightStyle(full) : full
       styleLayers.current = {
         labels: style.layers.filter((l) => l.type === 'symbol' && LABEL_LAYER.test(l.id) && l.layout?.['text-field']).map((l) => l.id),
         places: new Map(style.layers.filter((l) => PLACE_LAYER.test(l.id)).map((l) => [l.id, 'filter' in l ? l.filter : undefined])),
@@ -140,12 +144,15 @@ export default function WorldMap() {
         style,
         center: [127, 25],
         zoom: fitZoom(width, height),
-        pixelRatio: mapPixelRatio(light),
+        pixelRatio: mapPixelRatio(weak),
         // 접힌 (i) 단추로: 펼친 긴 줄은 아래 위젯·패널과 겹침 (처음엔 펼쳐져 있다가 지도를 움직이면 접힘)
         attributionControl: { compact: true, customAttribution: OPEN_METEO_ATTRIBUTION },
       })
       created.once('style.load', () => setStyleReady(true))
-      if (!light) unwatch = watchSlowFrames(created)
+      if (!weak) unwatch = watchSlowFrames(created, () => {
+        light.current = true
+        landmarks.current?.setLight(true)
+      })
       setMap(created)
     })
     return () => {
@@ -153,7 +160,7 @@ export default function WorldMap() {
       unwatch()
       created?.remove()
     }
-  }, [renderer])
+  }, [weak])
 
   // 2. 확대 단계 (보일 도시 목록)
   useEffect(() => {
@@ -258,6 +265,41 @@ export default function WorldMap() {
     }
   }, [map, labelOrder, pills, pinElements])
 
+  // 3D 랜드마크 (three.js는 지도가 준비된 뒤 따로 받음). 보이는 동안 그 도시의 핀·이름표는 받침 아래로
+  const [landmarksReady, setLandmarksReady] = useState(false)
+  useEffect(() => {
+    // 그래픽카드가 없으면 3D 층이 있는 것만으로 끌기가 10~20% 느려져 아예 받지 않음 (12-31 측정)
+    if (!map || !styleReady || isSoftwareRenderer(renderer)) return
+    let layer: LandmarkLayer | null = null
+    let place = () => {}
+    let cancelled = false
+    import('./landmarks3d').then(({ createLandmarkLayer, landmarkPx }) => {
+      if (cancelled) return
+      place = () => {
+        const down = 22 + landmarkPx(map.getZoom(), map.getCanvas().clientHeight) * 0.24
+        for (const [name, marker] of markers.current) {
+          const y = landmarks.current?.isShown(name) ? down : 0
+          if (marker.getOffset().y !== y) marker.setOffset([0, y])
+        }
+      }
+      layer = createLandmarkLayer(reducedMotion, place)
+      layer.setLight(light.current)
+      landmarks.current = layer
+      map.addLayer(layer)
+      map.on('zoom', place)
+      setLandmarksReady(true)
+    }).catch((error) => console.error('Landmarks failed:', error))
+    return () => {
+      cancelled = true
+      landmarks.current = null
+      setLandmarksReady(false)
+      map.off('zoom', place)
+      if (layer && map.style && map.getLayer(layer.id)) map.removeLayer(layer.id)
+    }
+  }, [map, styleReady, reducedMotion, renderer])
+  useEffect(() => { landmarks.current?.setCities(visibleCities) }, [landmarksReady, visibleCities])
+  useEffect(() => { landmarks.current?.setSelected(selectedCity?.name ?? null) }, [landmarksReady, selectedCity])
+
   // 6. 바탕 지도의 도시 이름(점이 붙은 것)을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시는 탐사 도시로)
   useEffect(() => {
     if (!map) return
@@ -273,6 +315,13 @@ export default function WorldMap() {
     const onPress = () => { pressedAt = Date.now() }
     const onClick = async (e: MapMouseEvent) => {
       if (Date.now() - pressedAt < STRAY_CLICK_MS) return
+      const landmark = landmarks.current?.at(e.point)
+      if (landmark) {
+        landmarks.current?.spin(landmark)
+        const city = useStore.getState().cities.find((c) => c.name === landmark)
+        if (city) setSelectedCity(city)
+        return
+      }
       const feature = placeAt(e)
       if (!feature || feature.geometry.type !== 'Point') return
       const props = feature.properties
@@ -290,7 +339,7 @@ export default function WorldMap() {
         if (id === latest) toast.error(getT().dashboard.searchFailed)
       }
     }
-    const onMove = (e: MapMouseEvent) => { map.getCanvas().style.cursor = placeAt(e) ? 'pointer' : '' }
+    const onMove = (e: MapMouseEvent) => { map.getCanvas().style.cursor = landmarks.current?.at(e.point) || placeAt(e) ? 'pointer' : '' }
     map.on('contextmenu', onPress)
     map.on('click', onClick)
     map.on('mousemove', onMove)
@@ -299,11 +348,13 @@ export default function WorldMap() {
       map.off('click', onClick)
       map.off('mousemove', onMove)
     }
-  }, [map])
+  }, [map, setSelectedCity])
 
   // 7. 도시를 고르면 그 도시로 이동. 사용자가 고른 것은 지역이 보이게 확대, 처음 위치 잡기는 지구본만 돌림 (zoomToSelected).
   // 같은 도시에서 패널만 열리고 닫히면 가운데만 다시 맞춤
   const lastCityName = useRef<string | null>(null)
+  const zoomedIn = useRef(false) // 처음 위치로 골라진 도시를 사용자가 직접 누르면 그때 날아가게
+  const zoomToSelected = useStore((s) => s.zoomToSelected)
   // 날아가는 중의 목표 확대 값. 날아가는 곡선은 멀어졌다 다가가므로, 도중에 패널이 열리고 닫혀 이동을 새로 하면 지금(중간) 확대 값이 아니라 이 값으로
   const flightZoom = useRef<number | null>(null)
   useEffect(() => {
@@ -319,21 +370,24 @@ export default function WorldMap() {
     const center: [number, number] = [selectedCity.lng, selectedCity.lat]
     const zoomNow = flightZoom.current ?? map.getZoom()
     const fly = (zoom: number) => {
-      if (reducedMotion) return map.jumpTo({ center, padding, zoom })
-      map.flyTo({ center, padding, zoom, duration: 2000, essential: true })
+      // 랜드마크가 있는 도시는 비스듬히 봐야 입체로 보임
+      const tilt = !light.current && zoom >= 4 && landmarks.current?.has(selectedCity.name) ? { pitch: 58, bearing: -20 } : { pitch: 0, bearing: 0 }
+      if (reducedMotion) return map.jumpTo({ center, padding, zoom, ...tilt })
+      map.flyTo({ center, padding, zoom, ...tilt, duration: 2000, essential: true })
       flightZoom.current = zoom
     }
-    if (lastCityName.current !== selectedCity.name) {
+    if (lastCityName.current !== selectedCity.name || (zoomToSelected && !zoomedIn.current)) {
       lastCityName.current = selectedCity.name
+      zoomedIn.current = zoomToSelected
       // 이미 더 가까이 보고 있으면(지도에서 옆 동네를 누름) 멀어지지 않게
-      fly(useStore.getState().zoomToSelected ? Math.max(CITY_ZOOM, zoomNow) : zoomNow)
+      fly(zoomToSelected ? Math.max(CITY_ZOOM, zoomNow) : zoomNow)
       useStore.getState().pauseRotation()
     } else if (flightZoom.current !== null) {
       fly(flightZoom.current)
     } else {
       map.easeTo({ center, padding, duration: reducedMotion ? 0 : 300 })
     }
-  }, [map, selectedCity, isSidebarOpen, isChatOpen, isMobile, reducedMotion])
+  }, [map, selectedCity, zoomToSelected, isSidebarOpen, isChatOpen, isMobile, reducedMotion])
 
   // 8. 멀리서 보고 있으면 천천히 돌기. 사용자가 손대면 멈추고(pauseRotation이 몇 초 뒤 다시 켬), 덮여 있거나 '동작 줄이기'면 안 돎
   useEffect(() => {

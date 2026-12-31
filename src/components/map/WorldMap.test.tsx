@@ -71,6 +71,9 @@ vi.mock('maplibre-gl', () => {
     isStyleLoaded() { return false } // 타일을 받는 중 (실제 지도는 이 동안 false)
     getLayer(id: string) { return this.opts.style.layers.find((l) => l.id === id) }
     getCanvas() { return this.canvas }
+    style = {}
+    addLayer = vi.fn((l: { id: string }) => { this.opts.style.layers.push(l as never) })
+    removeLayer = vi.fn((id: string) => { this.opts.style.layers = this.opts.style.layers.filter((l) => l.id !== id) })
   }
   class Marker {
     el: HTMLElement
@@ -89,6 +92,9 @@ vi.mock('maplibre-gl', () => {
       return this
     }
     getElement() { return this.el }
+    offset = { x: 0, y: 0 }
+    getOffset() { return this.offset }
+    setOffset([x, y]: [number, number]) { this.offset = { x, y }; return this }
     remove() { this.el.remove(); this.removed = true; return this }
   }
   return { Map: FakeMap, Marker, setWorkerUrl: vi.fn() }
@@ -98,6 +104,20 @@ vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({ default: '/mapli
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 vi.mock('@/hooks/useGeocoding', () => ({ findPlace: vi.fn() }))
+// 3D 랜드마크 층 대신: 무엇을 보일지는 테스트가 정함 (그리기는 WebGL이라 jsdom에 없음, 고르는 규칙은 landmarks3d.test에서)
+const lm = vi.hoisted(() => ({ shown: new Set<string>(), known: new Set<string>(), hit: null as string | null, onChange: () => {}, setCities: vi.fn(), setSelected: vi.fn(), setLight: vi.fn(), spin: vi.fn() }))
+const slow = vi.hoisted(() => ({ now: () => {} }))
+vi.mock('./lightMode', async (original) => {
+  const real = await original<typeof import('./lightMode')>()
+  return { ...real, watchSlowFrames: (map: Parameters<typeof real.watchSlowFrames>[0], onSlow: () => void) => { slow.now = onSlow; return real.watchSlowFrames(map, onSlow) } }
+})
+vi.mock('./landmarks3d', () => ({
+  landmarkPx: () => 100,
+  createLandmarkLayer: (_reduced: boolean, onChange: () => void) => {
+    lm.onChange = onChange
+    return { id: 'landmarks-3d', type: 'custom', setCities: lm.setCities, setSelected: lm.setSelected, setLight: lm.setLight, spin: lm.spin, has: (n: string) => lm.known.has(n), isShown: (n: string) => lm.shown.has(n), at: () => lm.hit }
+  },
+}))
 vi.mock('./NearbyCities', () => ({ default: () => null })) // 길게 누르기 목록은 NearbyCities.test에서
 const activity: Record<string, number> = {}
 vi.mock('@/hooks/useCityActivity', () => ({ useCityActivity: () => activity }))
@@ -180,6 +200,10 @@ beforeEach(() => {
   fetchMock.mockResolvedValue({ ok: true, json: async () => baseStyle() } as Response)
   vi.stubGlobal('fetch', fetchMock)
   vi.mocked(findPlace).mockReset()
+  lm.shown.clear()
+  lm.known.clear()
+  lm.hit = null
+  for (const f of [lm.setCities, lm.setSelected, lm.spin]) f.mockClear()
   vi.mocked(toast).mockClear()
   vi.mocked(toast.error).mockClear()
   useLocale.setState({ locale: 'ko', explicit: false })
@@ -730,5 +754,106 @@ describe('WorldMap 지도 지명 언어와 겹치는 이름', () => {
     const { map } = await setup()
     await act(async () => useLocale.setState({ locale: 'ko', explicit: true }))
     expect(map.setLayoutProperty).toHaveBeenLastCalledWith('water_name', 'text-field', placeName('ko'))
+  })
+})
+
+describe('WorldMap 3D 랜드마크', () => {
+  // three.js 조각을 받은 뒤
+  const ready = async () => {
+    const r = await setup()
+    await waitFor(() => expect(lm.setCities).toHaveBeenCalled())
+    return r
+  }
+
+  it('핀이 보이는 도시와 고른 도시를 층에 알려 준다', async () => {
+    const { map } = await ready()
+    await act(async () => map.setZoom(1))
+    expect(lm.setCities.mock.lastCall![0].map((c: City) => c.name)).toEqual(['Seoul', 'Tokyo', 'Seattle'])
+    await act(async () => map.setZoom(3))
+    expect(lm.setCities.mock.lastCall![0].map((c: City) => c.name)).toContain('Busan')
+    await act(async () => useStore.getState().setSelectedCity(TOKYO))
+    expect(lm.setSelected).toHaveBeenLastCalledWith('Tokyo')
+  })
+
+  it('랜드마크가 보이는 도시만 핀을 받침 아래로 내리고, 사라지면 제자리로', async () => {
+    const { map } = await ready()
+    await act(async () => map.setZoom(1))
+    const offsets = () => (h.markers.filter((m) => !m.removed) as unknown as { offset: { y: number } }[]).map((m) => m.offset.y > 0)
+    lm.shown.add('Tokyo')
+    act(() => lm.onChange())
+    expect(offsets()).toEqual([false, true, false])
+    lm.shown.clear()
+    act(() => map.fire('zoom'))
+    expect(offsets()).toEqual([false, false, false])
+  })
+
+  it('랜드마크를 누르면 돌면서 그 도시가 열리고, 뒤에 있는 지명은 찾지 않는다', async () => {
+    const { map } = await ready()
+    lm.hit = 'Tokyo'
+    map.queryRenderedFeatures.mockReturnValue([{ geometry: { type: 'Point', coordinates: [139, 35] }, properties: { name: 'Chiba' } }])
+    await act(async () => map.fire('click', { point: { x: 1, y: 1 } }))
+    expect(lm.spin).toHaveBeenCalledWith('Tokyo')
+    expect(useStore.getState().selectedCity?.name).toBe('Tokyo')
+    expect(findPlace).not.toHaveBeenCalled()
+  })
+
+  it('랜드마크가 있는 도시로는 비스듬히, 없는 도시로는 바로 위에서 보며 날아간다', async () => {
+    const { map } = await ready()
+    lm.known.add('Tokyo')
+    await act(async () => useStore.getState().setSelectedCity(TOKYO))
+    expect(map.flyTo.mock.lastCall![0]).toMatchObject({ pitch: 58 })
+    await act(async () => useStore.getState().setSelectedCity(SEATTLE))
+    expect(map.flyTo.mock.lastCall![0]).toMatchObject({ pitch: 0, bearing: 0 })
+  })
+
+  it('쓰다가 느려지면 랜드마크를 덜 그리고, 그 뒤로는 눕히지 않는다 (지도를 갑자기 움직이지는 않음)', async () => {
+    const { map } = await ready()
+    lm.known.add('Tokyo')
+    expect(lm.setLight).toHaveBeenLastCalledWith(false)
+    map.flyTo.mockClear()
+    act(() => slow.now())
+    expect(lm.setLight).toHaveBeenLastCalledWith(true)
+    expect(map.flyTo).not.toHaveBeenCalled()
+    await act(async () => useStore.getState().setSelectedCity(TOKYO))
+    expect(map.flyTo.mock.lastCall![0]).toMatchObject({ pitch: 0, bearing: 0 })
+  })
+
+  it('메모리가 적은 기기면 처음부터 덜 그리고 눕히지 않는다', async () => {
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: 4 })
+    try {
+      const { map } = await ready()
+      lm.known.add('Tokyo')
+      expect(lm.setLight).toHaveBeenLastCalledWith(true)
+      await act(async () => useStore.getState().setSelectedCity(TOKYO))
+      expect(map.flyTo.mock.lastCall![0]).toMatchObject({ pitch: 0 })
+    } finally {
+      Reflect.deleteProperty(navigator, 'deviceMemory')
+    }
+  })
+
+  it('막혀야 함: 그래픽카드 없이 그리는 기기면 3D를 받지 않고, 도시로 날아가는 것은 그대로', async () => {
+    webgl2 = {
+      getExtension: (name: string) => (name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 1 } : name === 'WEBGL_lose_context' ? { loseContext } : null),
+      getParameter: () => 'SwiftShader',
+    }
+    const { map } = await setup()
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(lm.setCities).not.toHaveBeenCalled()
+    await act(async () => useStore.getState().setSelectedCity(TOKYO))
+    expect(map.flyTo.mock.lastCall![0]).toMatchObject({ zoom: 6.5, pitch: 0 })
+  })
+
+  it('회귀: 처음 위치로 골라진 도시를 직접 누르면 그때 날아간다', async () => {
+    const { map } = await ready()
+    await act(async () => useStore.getState().setSelectedCity(SEOUL, false))
+    map.flyTo.mockClear()
+    await act(async () => useStore.getState().setSelectedCity(SEOUL))
+    expect(map.flyTo.mock.lastCall![0]).toMatchObject({ center: [126.98, 37.57], zoom: 6.5 })
+  })
+
+  it('화면에서 사라지면 층의 이벤트를 남기지 않는다', async () => {
+    const { map, unmount } = await ready()
+    unmount()
+    expect(map.handlerCount('zoom')).toBe(0)
   })
 })

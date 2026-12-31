@@ -49,6 +49,7 @@ describe('watchSlowFrames', () => {
   let now = 0
   let render: (() => void) | null = null
   let moving = true
+  const onSlow = vi.fn()
   const map = {
     on: vi.fn((_: string, f: () => void) => { render = f }), off: vi.fn(() => { render = null }), isMoving: () => moving,
     getLayer: vi.fn((id: string) => id === 'hills' || id === 'relief'), removeLayer: vi.fn(), setPixelRatio: vi.fn(),
@@ -60,7 +61,8 @@ describe('watchSlowFrames', () => {
     vi.clearAllMocks()
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     vi.stubGlobal('devicePixelRatio', 2)
-    watchSlowFrames(map as unknown as MapLibreMap)
+    onSlow.mockClear()
+    watchSlowFrames(map as unknown as MapLibreMap, onSlow)
   })
 
   it('움직이는 동안 계속 느리면 한 번만 가볍게 바꾸고 그만 본다', () => {
@@ -68,10 +70,12 @@ describe('watchSlowFrames', () => {
     expect(map.removeLayer.mock.calls).toEqual([['relief'], ['hills']])
     expect(map.setPixelRatio).toHaveBeenCalledExactlyOnceWith(1.5)
     expect(map.off).toHaveBeenCalledTimes(1)
+    expect(onSlow).toHaveBeenCalledTimes(1)
   })
   it('부드러우면 그대로 둔다', () => {
     draw(17, 500)
     expect(map.removeLayer).not.toHaveBeenCalled()
+    expect(onSlow).not.toHaveBeenCalled()
   })
   it('회귀: 가끔 크게 멈추는 것으로는 바꾸지 않는다 (평균으로 보면 50ms를 넘음)', () => {
     for (let i = 0; i < 30; i++) { draw(17, 24); draw(990, 1) } // 25장마다 한 번 — 24장 묶음의 어느 자리에든 옴
