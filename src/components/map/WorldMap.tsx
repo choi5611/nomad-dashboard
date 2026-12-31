@@ -113,14 +113,15 @@ export default function WorldMap() {
   const activities = useCityActivity()
   const visitedSpots = useVisitedSpots()
 
-  // 0: 멀리(priority 1만) / 1: priority 2까지 / 2: 방문한 발견 도시까지. 경계를 지날 때만 다시 렌더링
+  // 0: 멀리(priority 1만) / 1: priority 2까지 / 2: 방문한 발견 도시까지. 고른 도시는 늘 보임. 경계를 지날 때만 다시 렌더링
   const [band, setBand] = useState(0)
+  const selectedName = selectedCity?.name
   const visibleCities = useMemo(
     () => cities.filter((c) => {
       const p = c.priority || 3
-      return p === 1 || (p === 2 && band >= 1) || (band >= 2 && visitedSpots.has(c.name))
+      return p === 1 || (p === 2 && band >= 1) || (band >= 2 && visitedSpots.has(c.name)) || c.name === selectedName
     }),
-    [cities, band, visitedSpots]
+    [cities, band, visitedSpots, selectedName]
   )
 
   // 1. 지도 만들기 (한 번). 바탕 지도를 못 받아도 FALLBACK_STYLE로 그려 핀은 보이고 눌림

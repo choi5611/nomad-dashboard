@@ -329,6 +329,17 @@ describe('WorldMap 확대 단계별 핀', () => {
     expect(pinLabels()).not.toContain('Ubud')
   })
 
+  it('회귀: 고른 도시는 방문 기록이 없어도, 멀리서도 핀이 있고, 다른 도시를 고르면 다시 숨는다', async () => {
+    const { zoomTo } = await setup()
+    const choose = (name: string) => act(() => useStore.setState({ selectedCity: useStore.getState().cities.find((c) => c.name === name)! }))
+    choose('Ubud')
+    await zoomTo(1)
+    expect(pinLabels()).toEqual(['Seattle', 'Seoul', 'Tokyo', 'Ubud'])
+    choose('Tokyo')
+    await zoomTo(1)
+    expect(pinLabels()).toEqual(['Seattle', 'Seoul', 'Tokyo'])
+  })
+
   it('발견 도시 핀은 작게, 공식 도시는 보통 크기', async () => {
     visitedSpots = new Set(['Ubud'])
     const { zoomTo } = await setup()
@@ -773,6 +784,8 @@ describe('WorldMap 3D 랜드마크', () => {
     expect(lm.setCities.mock.lastCall![0].map((c: City) => c.name)).toContain('Busan')
     await act(async () => useStore.getState().setSelectedCity(TOKYO))
     expect(lm.setSelected).toHaveBeenLastCalledWith('Tokyo')
+    act(() => useStore.setState({ selectedCity: useStore.getState().cities.find((c) => c.name === 'Ubud')! }))
+    expect(lm.setCities.mock.lastCall![0].map((c: City) => c.name)).toContain('Ubud') // 방문 안 한 도시도 고르면 랜드마크
   })
 
   it('랜드마크가 보이는 도시만 핀을 받침 아래로 내리고, 사라지면 제자리로', async () => {
