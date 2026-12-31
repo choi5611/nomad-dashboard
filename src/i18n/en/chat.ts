@@ -40,6 +40,10 @@ const chat: Dict['chat'] = {
   sending: 'Sending…',
   deleted: 'This message was deleted',
   reportMessage: 'Report message',
+  hideNickname: "Hide this person's messages",
+  showNickname: 'Unhide',
+  hiddenMessage: 'Message from someone you hid',
+  nicknameHidden: "Their messages in this lounge will be folded. Open one to unhide them",
   deleteMessage: 'Delete message',
   deleteMessageConfirm: 'Delete this message for everyone?',
 

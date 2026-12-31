@@ -41,6 +41,10 @@ export default {
   sending: '보내는 중…',
   deleted: '삭제된 메시지입니다', // DB가 원문 대신 넣는 문구와 같게
   reportMessage: '메시지 신고',
+  hideNickname: '이 사람 글 숨기기',
+  showNickname: '숨김 풀기',
+  hiddenMessage: '숨긴 사람의 메시지',
+  nicknameHidden: '이 라운지에서 이 사람의 글을 접어 둘게요. 펼쳐서 다시 풀 수 있어요',
   deleteMessage: '메시지 삭제',
   deleteMessageConfirm: '모든 사람에게서 이 메시지를 삭제할까요?',
 

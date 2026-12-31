@@ -7,6 +7,7 @@ import { dayBreakLabel } from "@/utils/chatDate"
 import { useT } from "@/store/useLocale"
 import type { Dict } from "@/i18n/types"
 import { loungeNickname } from "@/utils/nicknameUtils"
+import { nicknameKey } from "@/hooks/useHiddenNicknames"
 import type { DMMessage } from "@/types/message"
 import type { RefObject } from "react"
 
@@ -24,6 +25,8 @@ interface MessageListProps {
   isFetchingNextPage: boolean
   onDeleteMessage: (id: string) => void
   blockedIds?: ReadonlySet<string> // 그룹방에서만: 내가 차단한 사람의 메시지는 접는다 (익명 라운지는 숨기지 않음)
+  hiddenNicknames?: ReadonlySet<string> // 익명 라운지에서만: 내가 이 방에서 숨긴 닉네임
+  onToggleNickname?: (nickname: string) => void
 }
 
 const senderName = (m: DMMessage, t: Dict) => (m.is_anonymous ? loungeNickname(m.nickname_code, m.nickname, t) : m.sender?.username || m.nickname)
@@ -41,14 +44,17 @@ export default function MessageList({
   sentinelRef,
   isFetchingNextPage,
   onDeleteMessage,
-  blockedIds
+  blockedIds,
+  hiddenNicknames,
+  onToggleNickname
 }: MessageListProps) {
   const t = useT()
   // 목록을 연 뒤에 온 메시지만 등장 애니메이션·스크린리더 안내 (기록·위로 불러온 옛 메시지는 조용히)
   const [openedAt] = useState(() => Date.now())
   const isNew = (m: DMMessage) => new Date(m.created_at).getTime() > openedAt
   const isBlocked = (m: DMMessage) => !!blockedIds && blockedIds.has(m.sender_id || m.user_id || "")
-  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m) && !isBlocked(m))
+  const isHidden = (m: DMMessage) => !isOwn(m) && !!hiddenNicknames?.has(nicknameKey(m) ?? "")
+  const lastIncoming = [...messages].reverse().find((m) => !isOwn(m) && !isBlocked(m) && !isHidden(m))
   const announce = lastIncoming && isNew(lastIncoming) && !lastIncoming.deleted_at
     ? lastIncoming.content.startsWith('[SYSTEM]')
       ? lastIncoming.content.replace('[SYSTEM]', '').trim()
@@ -88,6 +94,7 @@ export default function MessageList({
 
             {messages.map((msg, i) => {
               const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)
+              const hidden = isHidden(msg)
               const item = (
                 <MessageItem
                   message={msg}
@@ -95,12 +102,14 @@ export default function MessageList({
                   isThemeAmber={isThemeAmber}
                   onDelete={onDeleteMessage}
                   animate={isNew(msg)}
+                  hidden={hidden}
+                  onToggleNickname={onToggleNickname}
                 />
               )
               return (
                 <Fragment key={msg.clientKey ?? msg.id}>
                   {day && <DayDivider label={day} />}
-                  {isBlocked(msg) ? <BlockedFold>{item}</BlockedFold> : item}
+                  {isBlocked(msg) || hidden ? <BlockedFold label={hidden ? t.chat.hiddenMessage : undefined}>{item}</BlockedFold> : item}
                 </Fragment>
               )
             })}

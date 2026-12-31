@@ -69,7 +69,13 @@ vi.mock('react-intersection-observer', () => ({ useInView: () => ({ ref: vi.fn()
 // 헤더(ChatHeader)만 실제로 그린다
 // 목록은 접을 사람(blockedIds)만, 입력창은 있는지만 보인다
 vi.mock('./MessageList', () => ({
-  default: ({ blockedIds }: { blockedIds?: Set<string> }) => <div>fold:{blockedIds ? [...blockedIds].join(',') : 'none'}</div>,
+  default: ({ blockedIds, hiddenNicknames, onToggleNickname }: { blockedIds?: Set<string>; hiddenNicknames?: Set<string>; onToggleNickname?: (n: string) => void }) => (
+    <>
+      <div>fold:{blockedIds ? [...blockedIds].join(',') : 'none'}</div>
+      <div>hidden:{hiddenNicknames ? [...hiddenNicknames].join(',') : 'none'}</div>
+      {onToggleNickname && <button onClick={() => onToggleNickname('0.0')}>toggle-nickname</button>}
+    </>
+  ),
 }))
 vi.mock('./MessageInput', () => ({ default: () => <div>message-input</div> }))
 vi.mock('./CreateChatModal', () => ({ default: () => null }))
@@ -158,6 +164,22 @@ describe('DirectMessageView 초대 버튼', () => {
   it('실명 그룹(group)에는 초대 버튼이 있다', async () => {
     await renderView(groupChat)
     expect(screen.getByTitle('친구 초대')).toBeInTheDocument()
+  })
+
+  it('닉네임 숨기기는 라운지에서만: 숨길 때만 안내하고, 다시 누르면 풀린다 (R3)', async () => {
+    localStorage.clear()
+    const group = await renderView(groupChat)
+    expect(screen.getByText('hidden:none')).toBeInTheDocument()
+    expect(screen.queryByText('toggle-nickname')).toBeNull()
+    group.unmount()
+    vi.mocked(toast.info).mockClear()
+    await renderView({ type: 'open', id: 'l1', name: 'Lounge' })
+    await userEvent.click(screen.getByText('toggle-nickname'))
+    expect(screen.getByText('hidden:0.0')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('toggle-nickname'))
+    expect(screen.getByText('hidden:')).toBeInTheDocument()
+    expect(toast.info).toHaveBeenCalledTimes(1)
+    localStorage.clear()
   })
 
   it('라운지(open)에는 초대 버튼이 없다 (동의 없이 익명 방에 넣지 않음)', async () => {

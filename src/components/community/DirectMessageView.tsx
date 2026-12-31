@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
 import { useStore } from "@/store/useStore"
@@ -18,6 +18,7 @@ import { userErrorMessage } from "@/utils/errorMessage"
 import { useFriends } from "@/hooks/useFriends"
 import { useRoomInfo } from "@/hooks/useRoomInfo"
 import { useBlocks } from "@/hooks/useBlocks"
+import { useHiddenNicknames } from "@/hooks/useHiddenNicknames"
 import { supabase } from "@/lib/supabase"
 import { useT } from "@/store/useLocale"
 import type { ChatInfo, DMMessage } from "@/types/message"
@@ -44,6 +45,11 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   // 1:1은 친구에게만 보낼 수 있다 (서버도 막음). 친구를 끊었거나 차단한 사이면 지난 대화만 읽기 — 친구 목록을 받은 뒤에만 판단
   const isReadOnly = chat.type === 'dm' && !friendsLoading && !friendsError && !acceptedFriends.some((f) => f.id === chat.id)
   const { blockedIds } = useBlocks()
+  const { hidden: hiddenNicknames, toggle: toggleNickname } = useHiddenNicknames(chat.id)
+  const handleToggleNickname = useCallback((nickname: string) => {
+    if (!hiddenNicknames.has(nickname)) toast.info(t.chat.nicknameHidden)
+    toggleNickname(nickname)
+  }, [hiddenNicknames, toggleNickname, t])
 
   // 방장 = 실시간 갱신되는 내 방 목록 기준 (넘겨받으면 바로 메뉴가 보이게). chat_rooms.created_by는 못 읽어 목록이 서버(my_room_owners)에서 받아 둠
   const isOwner = !!user && joinedRoom?.created_by === user.id
@@ -158,6 +164,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         isFetchingNextPage={isFetchingNextPage}
         onDeleteMessage={handleDeleteMessage}
         blockedIds={chat.type === 'group' ? blockedIds : undefined}
+        hiddenNicknames={chat.type === 'open' ? hiddenNicknames : undefined}
+        onToggleNickname={chat.type === 'open' ? handleToggleNickname : undefined}
       />
 
       {isReadOnly ? (

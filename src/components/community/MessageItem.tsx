@@ -1,5 +1,5 @@
 import { memo } from "react"
-import { Flag, LogOut } from "lucide-react"
+import { Eye, EyeOff, Flag, LogOut } from "lucide-react"
 import type { DMMessage } from "@/types/message"
 import DeletableBubble from "./DeletableBubble"
 import MessageText from "./MessageText"
@@ -8,6 +8,7 @@ import { countryLabel } from "@/types/city-chat"
 import { ReportButton } from "./ReportDialog"
 import { getLocale, useT } from "@/store/useLocale"
 import { loungeNickname } from "@/utils/nicknameUtils"
+import { nicknameKey } from "@/hooks/useHiddenNicknames"
 
 interface MessageItemProps {
   message: DMMessage
@@ -15,10 +16,12 @@ interface MessageItemProps {
   isThemeAmber: boolean
   onDelete: (id: string) => void
   animate?: boolean // 목록을 연 뒤에 온 메시지만 등장 애니메이션 (PERF-10)
+  hidden?: boolean // 익명 라운지에서 내가 숨긴 닉네임 (펼쳐 본 상태)
+  onToggleNickname?: (nickname: string) => void // 익명 라운지에서만
 }
 
 // 목록이 다시 그려져도 바뀐 메시지만 다시 그린다 (PERF-10)
-export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelete, animate = false }: MessageItemProps) {
+export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelete, animate = false, hidden = false, onToggleNickname }: MessageItemProps) {
   const t = useT()
   // [SYSTEM] 메시지 처리 (DB가 저장한 문구라 번역하지 않음)
   if (message.content.startsWith('[SYSTEM]')) {
@@ -40,6 +43,7 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
   const avatarUrl = senderProfile?.avatar_url
   const countryCode = senderProfile?.country_code
   // 보내는 중(저장 전)인 메시지는 지울 수 없다 — 아직 서버 id가 없음
+  const nickname = nicknameKey(message)
   const canDelete = isOwn && !message.deleted_at && !message.pending
 
   return (
@@ -71,6 +75,17 @@ export default memo(function MessageItem({ message, isOwn, isThemeAmber, onDelet
             >
               <Flag className="w-3.5 h-3.5" />
             </ReportButton>
+          )}
+          {onToggleNickname && nickname && (
+            <button
+              type="button"
+              aria-label={hidden ? t.chat.showNickname : t.chat.hideNickname}
+              title={hidden ? t.chat.showNickname : t.chat.hideNickname}
+              onClick={() => onToggleNickname(nickname)}
+              className="p-1 text-white/50 hover:text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 focus-visible:opacity-100"
+            >
+              {hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            </button>
           )}
         </div>
       )}
