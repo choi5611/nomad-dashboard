@@ -3,7 +3,7 @@ export default {
   // 채팅 창
   title: '채팅',
   closeChat: '채팅 닫기',
-  cityTag: (city: string) => `${city} TERMINAL`, // 장식용 부제
+  cityTag: (city: string) => `지금 보는 도시: ${city}`,
   tabCity: '도시',
   tabFriends: '친구',
   tabLounges: '라운지',

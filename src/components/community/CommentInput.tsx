@@ -1,8 +1,9 @@
-import { Send, Loader2, X } from "lucide-react"
+import { Send, Loader2, LogIn, X } from "lucide-react"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import type { User } from "@supabase/supabase-js"
 import type { Comment } from "@/types/comment"
 import { useT } from "@/store/useLocale"
+import { useStore } from "@/store/useStore"
 import CharCount from "@/components/ui/CharCount"
 import { TEXT_LIMITS } from "@/constants/limits"
 
@@ -29,6 +30,19 @@ export default function CommentInput({
 }: CommentInputProps) {
   const t = useT()
   const isOnline = useOnlineStatus()
+  const openLoginModal = useStore((s) => s.openLoginModal)
+  if (!user) {
+    return (
+      <button
+        type="button"
+        onClick={openLoginModal}
+        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 text-sm font-bold transition-colors"
+      >
+        <LogIn className="w-4 h-4" aria-hidden="true" />
+        {t.feed.loginToComment}
+      </button>
+    )
+  }
   return (
     <form onSubmit={onSubmit} className="relative">
       {replyTo && (
@@ -46,8 +60,8 @@ export default function CommentInput({
           value={content}
           maxLength={TEXT_LIMITS.comment}
           onChange={(e) => setContent(e.target.value)}
-          placeholder={user ? t.feed.commentPlaceholder : t.feed.loginRequired}
-          disabled={!user || submitting}
+          placeholder={t.feed.commentPlaceholder}
+          disabled={submitting}
           className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 focus:border-cyan-500/50 disabled:opacity-50"
         />
         <button

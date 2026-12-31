@@ -6,6 +6,7 @@ import type { User } from "@supabase/supabase-js"
 import { updateCachedPost } from "./useInfinitePosts"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { getT } from "@/store/useLocale"
+import { useStore } from "@/store/useStore"
 
 interface LikeablePost {
   id: string
@@ -24,7 +25,7 @@ export function usePostLike(post: LikeablePost, user: User | null) {
 
   const toggleLike = useCallback(async () => {
     if (!user) {
-      toast.error(getT().feed.loginRequired)
+      useStore.getState().openLoginModal()
       return
     }
     // 요청 중 연타는 무시: 앞 요청이 끝나기 전에 반대 요청을 보내면 도착 순서에 따라 화면과 DB가 어긋남

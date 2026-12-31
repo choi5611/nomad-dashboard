@@ -60,6 +60,7 @@ export default {
   deleteFailed: (reason: string) => `삭제하지 못했어요. ${reason}`,
   likeFailed: (reason: string) => `좋아요를 처리하지 못했어요. ${reason}`,
   loginRequired: '로그인이 필요해요.',
+  loginToComment: '로그인하고 댓글 쓰기',
 
   // 사진·동영상
   photoAlt: (index: number, total: number) => `게시글 사진 ${index}/${total}`,

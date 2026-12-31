@@ -43,7 +43,7 @@ describe('CitySearch 여러 언어 (D-19)', () => {
     render(<CitySearch />)
     type('동경')
     expect(screen.getByText('도쿄')).toBeInTheDocument()
-    expect(screen.getByText(/Tokyo · JP/)).toBeInTheDocument()
+    expect(screen.getByText(/Tokyo · 일본/)).toBeInTheDocument()
     expect(screen.queryByText('서울')).toBeNull()
     fireEvent.click(screen.getByText('도쿄'))
     expect(useStore.getState().selectedCity?.name).toBe('Tokyo') // 저장·비교는 영어 이름 그대로
@@ -60,7 +60,7 @@ describe('CitySearch 여러 언어 (D-19)', () => {
   it('엣지: 한글 한 글자 이름(빈)은 1자부터, 영문 한 글자는 목록을 열지 않음', () => {
     render(<CitySearch />)
     type('v') // (닫히는 애니메이션이 jsdom에 남아 열린 뒤가 아니라 처음에 확인)
-    expect(screen.queryByText('전 세계 데이터베이스 검색하기')).toBeNull()
+    expect(screen.queryByText('다른 곳 더 찾기')).toBeNull()
     type('빈')
     expect(screen.getByText('빈')).toBeInTheDocument()
   })
@@ -83,7 +83,7 @@ describe('CitySearch 여러 언어 (D-19)', () => {
     render(<CitySearch />)
     type('오사카')
     await act(async () => {
-      fireEvent.click(screen.getByText('전 세계 데이터베이스 검색하기'))
+      fireEvent.click(screen.getByText('다른 곳 더 찾기'))
     })
     expect(screen.getByText(/영어나 현지 이름으로 찾아 보세요/)).toBeInTheDocument()
     type('Osaka')
@@ -94,7 +94,7 @@ describe('CitySearch 여러 언어 (D-19)', () => {
     render(<CitySearch />)
     type('빈')
     await act(async () => {
-      fireEvent.click(screen.getByText('전 세계 데이터베이스 검색하기'))
+      fireEvent.click(screen.getByText('다른 곳 더 찾기'))
     })
     expect(fetchMock).not.toHaveBeenCalled()
     expect(screen.getByText('빈')).toBeInTheDocument()
@@ -106,7 +106,7 @@ describe('CitySearch 여러 언어 (D-19)', () => {
     render(<CitySearch />)
     type('오사카')
     await act(async () => {
-      fireEvent.click(screen.getByText('전 세계 데이터베이스 검색하기'))
+      fireEvent.click(screen.getByText('다른 곳 더 찾기'))
     })
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(/영어나 현지 이름으로 찾아 보세요/)).toBeNull()
@@ -192,7 +192,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
   it('되어야 함: 등록 도시와 같은 자리의 사전 후보는 숨겨 목록에 한 번만', async () => {
     render(<CitySearch />)
     type('도쿄') // 등록 도시 Tokyo(0, 0)와 사전 Tokyo(0, 0)
-    await screen.findByRole('option', { name: /Tokyo · JP/ })
+    await screen.findByRole('option', { name: /Tokyo · 일본/ })
     await new Promise((r) => setTimeout(r, 300)) // 자동완성(0.15초 뒤)이 돈 다음에 확인
     expect(screen.getAllByText('도쿄')).toHaveLength(1)
   })
@@ -214,7 +214,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
     )
     render(<CitySearch />)
     type('발리')
-    await screen.findByRole('option', { name: /Bali · ID/ })
+    await screen.findByRole('option', { name: /Bali · 인도네시아/ })
     await new Promise((r) => setTimeout(r, 300)) // 자동완성(0.15초 뒤)이 돈 다음에 확인
     expect(optionNames().filter((n) => /발리/.test(n ?? ''))).toHaveLength(2) // 등록 발리 + 먼 곳(아체) 발리
     expect(optionNames().some((n) => /Aceh/.test(n ?? ''))).toBe(true)
@@ -241,7 +241,7 @@ describe('CitySearch 도시 사전 자동완성', () => {
     expect(input()).toHaveAttribute('aria-activedescendant', first.id)
     fireEvent.keyDown(input(), { key: 'ArrowUp' }) // 처음에서 위 → 마지막(전 세계 검색)
     expect(options().at(-1)).toHaveAttribute('aria-selected', 'true')
-    expect(options().at(-1)).toHaveTextContent('전 세계 데이터베이스 검색하기')
+    expect(options().at(-1)).toHaveTextContent('다른 곳 더 찾기')
     fireEvent.keyDown(input(), { key: 'ArrowDown' }) // 마지막에서 아래 → 처음
     expect(options()[0]).toHaveAttribute('aria-selected', 'true')
     fetchMock.mockResolvedValue(ok({ ...CANGGU_OM, id: 1622846, name: 'Ubud', latitude: -8.5098, longitude: 115.2654 }))

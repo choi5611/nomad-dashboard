@@ -28,7 +28,7 @@ function collectPageErrors(page: Page) {
 // e2e는 한국어 브라우저로 고정(D-56)이라 검색 결과·피드 제목은 한국어 이름 (D-19)
 async function selectCity(page: Page, query: string, label: string) {
   await page.getByPlaceholder(/어디로 떠날까요/).fill(query)
-  await page.getByRole('option', { name: new RegExp(`^${label} .*등록된 도시`) }).click()
+  await page.getByRole('option', { name: new RegExp(`^${label} .*핀 있는 도시`) }).click()
   await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible()
 }
 

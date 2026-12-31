@@ -198,9 +198,10 @@ export default function CommunitySidebar() {
         {/* 컴퓨터는 새로고침까지 단추 4개라 도시 이름이 잘리지 않게 여백을 줄임. 리더보드는 프로필의 랭크 카드로 옮김 */}
         <div className="flex shrink-0 items-center gap-1 md:[&>button]:p-1.5">
           <button 
-            onClick={() => setIsWriting(true)} 
+            onClick={() => (userId || unpinned ? setIsWriting(true) : useStore.getState().openLoginModal())}
             className="p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400"
             title={t.feed.newPost}
+            aria-label={t.feed.newPost}
           >
             <Plus className="w-5 h-5" />
           </button>

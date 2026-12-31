@@ -56,6 +56,7 @@ const feed: Dict['feed'] = {
   deleteFailed: (reason: string) => `Couldn't delete. ${reason}`,
   likeFailed: (reason: string) => `Couldn't update the like. ${reason}`,
   loginRequired: 'Please log in first.',
+  loginToComment: 'Log in to comment',
 
   photoAlt: (index: number, total: number) => `Post photo ${index}/${total}`,
   photoViewer: 'Post photo viewer',

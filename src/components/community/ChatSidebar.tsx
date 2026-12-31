@@ -130,7 +130,7 @@ export default function ChatSidebar() {
               onTabChange={handleTabChange}
             />
             <p className="text-[11px] text-cyan-400/80 font-mono tracking-tighter truncate">
-              {selectedCity && t.chat.cityTag(selectedCity.name.toUpperCase())}
+              {selectedCity && t.chat.cityTag(cityLabel(selectedCity))}
             </p>
           </div>
 

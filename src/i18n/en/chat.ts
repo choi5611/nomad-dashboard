@@ -5,7 +5,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 const chat: Dict['chat'] = {
   title: 'Chat',
   closeChat: 'Close chat',
-  cityTag: (city) => `${city} TERMINAL`,
+  cityTag: (city) => `Viewing: ${city}`,
   tabCity: 'City',
   tabFriends: 'Friends',
   tabLounges: 'Lounges',

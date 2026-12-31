@@ -2,10 +2,12 @@ import { render, screen, act, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import { useAuth } from '@/store/useAuth'
+import { useStore } from '@/store/useStore'
 import CommentSection, { NAV_HIGHLIGHT_MS } from './CommentSection'
 
 // 댓글 페이지(오래된 순 10개씩)를 테스트가 정한다
 const h = vi.hoisted(() => ({
+  reply: vi.fn(),
   pages: [] as { comments: unknown[]; totalCount: number }[],
   hasNextPage: false,
   isFetchingNextPage: false,
@@ -37,7 +39,7 @@ vi.mock('@/hooks/useCommentDelete', () => ({
   useCommentDelete: () => ({ isDeleteModalOpen: false, setIsDeleteModalOpen: vi.fn(), handleDelete: vi.fn(), openDeleteModal: vi.fn() }),
 }))
 vi.mock('@/hooks/useCommentEdit', () => ({ useCommentEdit: () => h.edit }))
-vi.mock('@/hooks/useReplyState', () => ({ useReplyState: () => ({ replyTo: null, inputRef: h.inputRef, handleReplyClick: vi.fn(), clearReply: vi.fn() }) }))
+vi.mock('@/hooks/useReplyState', () => ({ useReplyState: () => ({ replyTo: null, inputRef: h.inputRef, handleReplyClick: h.reply, clearReply: vi.fn() }) }))
 vi.mock('./CommentInput', () => ({ default: () => null }))
 vi.mock('./UserProfileModal', () => ({ default: () => null }))
 
@@ -59,6 +61,7 @@ beforeEach(() => {
   h.fetchNextPage.mockClear()
   h.refetch.mockClear()
   h.edit.mockClear()
+  h.reply.mockClear()
   h.inputRef.current = null
   useAuth.setState({ user: null })
 })
@@ -239,5 +242,21 @@ describe('CommentSection 부모가 지워진 답글', () => {
     render(<CommentSection postId="p1" />)
     expect(screen.getByText('답글 2')).toBeInTheDocument()
     expect(screen.queryByText('첫 번째 댓글을 남겨보세요!')).toBeNull()
+  })
+})
+
+describe('CommentSection 답글', () => {
+  const reply = () => fireEvent.click(screen.getAllByRole('button', { name: '답글' })[0])
+  afterEach(() => useStore.setState({ isLoginModalOpen: false }))
+  it('로그인 전에는 로그인 창을 바로 열고, 로그인했으면 답글 쓰기', () => {
+    render(<CommentSection postId="p1" />)
+    reply()
+    expect(useStore.getState().isLoginModalOpen).toBe(true)
+    expect(h.reply).not.toHaveBeenCalled()
+    act(() => useStore.setState({ isLoginModalOpen: false }))
+    act(() => useAuth.setState({ user: { id: 'me' } as User }))
+    reply()
+    expect(h.reply).toHaveBeenCalledTimes(1)
+    expect(useStore.getState().isLoginModalOpen).toBe(false)
   })
 })

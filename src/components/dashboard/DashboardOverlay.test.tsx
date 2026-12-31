@@ -82,7 +82,8 @@ beforeEach(() => {
   h.mobile = true
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   useStore.setState({ selectedCity: SEOUL, cities: [], isChatOpen: false, isSidebarOpen: false })
-  useAuth.setState({ user: null, profile: null })
+  useAuth.setState({ user: null, profile: null, loading: false })
+  localStorage.clear()
 })
 
 describe('DashboardOverlay 방문 인증', () => {
@@ -364,5 +365,41 @@ describe('DashboardOverlay 핀 건의 (지도에 없는 장소)', () => {
     useStore.setState({ selectedCity: city('Seoul', 'KR'), discoveredCity: NARA })
     renderOverlay()
     expect(suggest()).toBeNull()
+  })
+})
+
+describe('처음 온 사람 (U1·U3)', () => {
+  const hint = () => screen.queryByText(/도시를 누르면/)
+  const login = () => screen.queryByRole('button', { name: '로그인' })
+  it('되어야 함: 휴대폰 첫 화면에도 로그인 버튼, 누르면 로그인 창', () => {
+    renderOverlay()
+    fireEvent.click(login()!)
+    expect(useStore.getState().isLoginModalOpen).toBe(true)
+    useStore.setState({ isLoginModalOpen: false })
+  })
+
+  it('막혀야 함: 로그인했거나 확인 중이면 로그인 버튼도 안내도 없음', () => {
+    useAuth.setState({ loading: true })
+    renderOverlay()
+    expect([login(), hint()]).toEqual([null, null])
+    act(() => useAuth.setState({ loading: false }))
+    expect(hint()).not.toBeNull()
+    signIn('u1')
+    expect([login(), hint()]).toEqual([null, null])
+  })
+
+  it('안내는 닫을 수 있고, 다시 오면 안 보인다. 저장이 막힌 브라우저에서도 화면은 그대로', () => {
+    renderOverlay()
+    fireEvent.click(screen.getByRole('button', { name: '안내 닫기' }))
+    expect(hint()).toBeNull()
+    cleanup()
+    renderOverlay()
+    expect(hint()).toBeNull()
+    cleanup()
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('막힘') })
+    renderOverlay()
+    expect(hint()).toBeNull()
+    expect(login()).not.toBeNull()
+    get.mockRestore()
   })
 })

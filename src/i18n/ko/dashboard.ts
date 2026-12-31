@@ -5,6 +5,8 @@ export default {
   // 머리
   noCityTitle: '노마드 대시보드',
   pickCity: '도시를 골라 시작하세요',
+  firstVisitHint: '도시를 누르면 날씨·글·채팅이 보여요',
+  closeHint: '안내 닫기',
   visited: '방문 완료',
   checkIn: '방문 인증',
   checkingIn: '인증 중',
@@ -33,9 +35,9 @@ export default {
   // 도시 검색
   searchPlaceholder: '어디로 떠날까요? (도시·나라 이름)',
   closeSearch: '검색 닫기',
-  activated: '등록된 도시',
-  discoveryCandidate: '새 탐사 후보',
-  searchWorld: '전 세계 데이터베이스 검색하기',
+  activated: '핀 있는 도시',
+  discoveryCandidate: '핀 없는 곳',
+  searchWorld: '다른 곳 더 찾기',
   noMatch: '찾는 곳이 없어요. 영어나 현지 이름으로 찾아 보세요 (예: Tokyo, 東京)',
   searchFailed: '도시 검색에 실패했어요. 잠시 후 다시 시도해 주세요.',
   // 지도에서 누른 지명을 도시 검색으로 찾지 못함 (바다 이름·작은 마을 등)

@@ -771,3 +771,10 @@ describe('CommunitySidebar 핀이 없는 곳 (건의)', () => {
     expect(screen.queryByRole('dialog', { name: '핀 건의하기' })).toBeNull()
   })
 })
+
+it('글쓰기 버튼: 로그인 전에는 로그인 창을 바로 열고 글쓰기 창은 안 엶', async () => {
+  await mount()
+  fireEvent.click(screen.getByRole('button', { name: '새 게시글 작성' }))
+  expect(useStore.getState().isLoginModalOpen).toBe(true)
+  useStore.setState({ isLoginModalOpen: false })
+})

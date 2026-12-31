@@ -6,6 +6,7 @@ import { useCommentSubmit } from "@/hooks/useCommentSubmit"
 import { useCommentDelete } from "@/hooks/useCommentDelete"
 import { useCommentEdit } from "@/hooks/useCommentEdit"
 import { useReplyState } from "@/hooks/useReplyState"
+import { useStore } from "@/store/useStore"
 import CommentList from "./CommentList"
 import CommentInput from "./CommentInput"
 import EditTextDialog from "./EditTextDialog"
@@ -110,7 +111,7 @@ export default function CommentSection({ postId, onCommentCountChange, highlight
             comments={allComments}
             isLoading={isLoading}
             currentUserId={user?.id}
-            onReply={(comment) => handleReplyClick(comment, setContent)}
+            onReply={(comment) => (user ? handleReplyClick(comment, setContent) : useStore.getState().openLoginModal())}
             onEdit={setEditing}
             onDelete={openDeleteModal}
             onAvatarClick={openProfile}

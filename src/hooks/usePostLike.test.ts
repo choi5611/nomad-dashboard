@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, InfiniteQueryObserver, type InfiniteD
 import type { User } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import type { FeedPost } from './useInfinitePosts'
+import { useStore } from '@/store/useStore'
 import { usePostLike } from './usePostLike'
 
 // likes insert/delete 응답을 테스트가 직접 끝낸다 (요청 중 연타 재현)
@@ -113,13 +114,15 @@ describe('usePostLike', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  it('막혀야 함: 로그아웃이면 요청 없이 로그인 안내, 캐시 그대로', async () => {
+  it('막혀야 함: 로그아웃이면 요청 없이 로그인 창을 바로 엶, 캐시 그대로', async () => {
     const { result, cached } = setup(null)
     await act(() => result.current.toggleLike())
 
     expect(h.inserts).toBe(0)
     expect(cached()).toEqual([false, 3, false, 3])
-    expect(toast.error).toHaveBeenCalledWith('로그인이 필요해요.')
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(useStore.getState().isLoginModalOpen).toBe(true)
+    useStore.setState({ isLoginModalOpen: false })
   })
 })
 

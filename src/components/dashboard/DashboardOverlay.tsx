@@ -1,13 +1,13 @@
 import ClockWidget from "./ClockWidget"
 import ExchangeRateWidget from "./ExchangeRateWidget"
 import WeatherWidget from "./WeatherWidget"
-import { MessageSquare, MapPin, MapPinPlus, CheckCircle2 } from "lucide-react"
+import { MessageSquare, MapPin, MapPinPlus, CheckCircle2, X } from "lucide-react"
 import { useStore, selectUnreadCounts } from "@/store/useStore"
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
 import NotificationCenter from "../community/NotificationCenter"
 import CitySearch from "./CitySearch"
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
@@ -22,6 +22,36 @@ import OpenReportBadge from "./OpenReportBadge"
 import { cityLabel, countryLabel } from "@/utils/cityNames"
 import { getT, useNameLocale, useT } from "@/store/useLocale"
 
+const HINT_KEY = "nomad-first-visit-hint"
+
+// 처음 온 사람에게 무엇을 하는 곳인지 한 번만 (이 기기에서 닫거나 다시 오면 안 보임)
+function FirstVisitHint() {
+  const t = useT()
+  const [open, setOpen] = useState(() => {
+    try {
+      return !localStorage.getItem(HINT_KEY)
+    } catch {
+      return false // 저장이 막힌 브라우저: 올 때마다 나오지 않게
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(HINT_KEY, "1")
+    } catch {
+      // 위와 같음
+    }
+  }, [])
+  if (!open) return null
+  return (
+    <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-[calc(156px+env(safe-area-inset-bottom))] md:bottom-20 w-max max-w-[calc(100vw-2rem)] flex items-center gap-1 pl-4 pr-1 rounded-2xl bg-slate-900/95 border border-cyan-500/30 text-sm text-white shadow-xl">
+      <p className="py-2.5">{t.dashboard.firstVisitHint}</p>
+      <button type="button" aria-label={t.dashboard.closeHint} onClick={() => setOpen(false)} className="p-3 text-white/60 hover:text-white">
+        <X className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 export default function DashboardOverlay() {
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
   const t = useT()
@@ -35,7 +65,7 @@ export default function DashboardOverlay() {
   const isSidebarOpen = useStore((state) => state.isSidebarOpen)
   const unreadTotal = useStore((state) => selectUnreadCounts(state).total)
 
-  const { user, profile, fetchProfile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile, fetchProfile: s.fetchProfile })))
+  const { user, profile, loading: authLoading, fetchProfile } = useAuth(useShallow((s) => ({ user: s.user, profile: s.profile, loading: s.loading, fetchProfile: s.fetchProfile })))
   const queryClient = useQueryClient()
   // 방문 기록은 메달·여행 기록과 같은 캐시(['visits', 사용자])를 한 번 받아 도시마다 찾는다.
   // 사용자별 키라 계정을 바꾼 직후 앞사람 값이 보이지 않고, 도시를 바꿔도 다시 요청하지 않는다
@@ -188,8 +218,16 @@ export default function DashboardOverlay() {
             </button>
           </div>
         )}
-        {isMobile && <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-4 pointer-events-auto"><NotificationCenter /></div>}
+        {isMobile && (
+          <div className="absolute top-[calc(0.5rem+env(safe-area-inset-top))] right-4 pointer-events-auto flex items-center gap-1">
+            {!user && !authLoading && (
+              <button type="button" onClick={openLoginModal} className="min-h-9 px-3.5 bg-cyan-600/20 border border-cyan-500/30 rounded-xl text-cyan-300 text-xs font-bold">{t.common.login}</button>
+            )}
+            <NotificationCenter />
+          </div>
+        )}
       </header>
+      {!user && !authLoading && <FirstVisitHint />}
     </div>
   )
 }

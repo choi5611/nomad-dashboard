@@ -179,8 +179,8 @@ export default function CitySearch() {
                 >
                   <div className="flex flex-col">
                     <span className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors">{cityLabel(city)}</span>
-                    <span className="text-[11px] text-white/60 uppercase">
-                      {cityLabel(city) !== city.name && `${city.name} · `}{city.countryCode} • {t.dashboard.activated}
+                    <span className="text-[11px] text-white/60">
+                      {cityLabel(city) !== city.name && `${city.name} · `}{countryName(city.countryCode)} • {t.dashboard.activated}
                     </span>
                   </div>
                   <GlobeIcon className="w-4 h-4 text-cyan-500/50 group-hover:text-cyan-400" />
