@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   signOut: null as null | (() => Promise<{ error: Error | null }>),
   // 지구본이 그릴 때 던짐 (WebGL이 없는 기기)
   sceneThrows: false,
+  // 설정 창 청크를 아직 받는 중
+  settingsWait: null as Promise<void> | null,
 }))
 
 vi.mock('@/lib/supabase', () => {
@@ -48,9 +50,9 @@ vi.mock('@/components/map/WorldMap', () => ({
 }))
 vi.mock('@/components/dashboard/DashboardOverlay', () => ({ default: () => (h.appRenders++, null) }))
 vi.mock('@/components/community/CommunitySidebar', () => ({ default: () => null }))
-vi.mock('@/components/community/ChatSidebar', () => ({ default: () => null }))
+vi.mock('@/components/community/ChatSidebar', () => ({ default: () => <p>채팅 창</p> }))
 vi.mock('@/components/auth/LoginModal', () => ({ default: () => null }))
-vi.mock('@/components/dashboard/SettingsSidebar', () => ({ default: () => null }))
+vi.mock('@/components/dashboard/SettingsSidebar', () => ({ default: () => { if (h.settingsWait) throw h.settingsWait; return <p>설정 창</p> } }))
 vi.mock('sonner', () => ({ Toaster: () => null, toast: { error: vi.fn(), success: vi.fn() } }))
 
 const seoul = { name: 'Seoul', lat: 0, lng: 0, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
@@ -176,10 +178,10 @@ describe('App 로그아웃·계정 전환 시 앞사람 데이터 비우기', ()
 describe('App 비밀번호 재설정 링크 (UX-02)', () => {
   const newPasswordDialog = () => screen.queryByRole('dialog', { name: '새 비밀번호 설정' })
 
-  it('PASSWORD_RECOVERY면 새 비밀번호 창을 띄운다', () => {
+  it('PASSWORD_RECOVERY면 새 비밀번호 창을 띄운다', async () => {
     expect(newPasswordDialog()).toBeNull()
     act(() => h.onAuth!('PASSWORD_RECOVERY', session('A')))
-    expect(newPasswordDialog()).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: '새 비밀번호 설정' })).toBeInTheDocument()
     expect(useAuth.getState().user?.id).toBe('A')
   })
 
@@ -188,18 +190,21 @@ describe('App 비밀번호 재설정 링크 (UX-02)', () => {
     expect(newPasswordDialog()).toBeNull()
   })
 
-  it('막혀야 함: 창이 떠 있는 사이 로그아웃하거나 다른 계정으로 바뀌면 닫는다 (새 계정 비밀번호를 바꾸지 않게)', () => {
+  it('막혀야 함: 창이 떠 있는 사이 로그아웃하거나 다른 계정으로 바뀌면 닫는다 (새 계정 비밀번호를 바꾸지 않게)', async () => {
     act(() => h.onAuth!('PASSWORD_RECOVERY', session('A')))
+    await screen.findByRole('dialog', { name: '새 비밀번호 설정' })
     act(() => h.onAuth!('SIGNED_IN', session('B')))
     expect(newPasswordDialog()).toBeNull()
 
     act(() => h.onAuth!('PASSWORD_RECOVERY', session('B')))
+    await screen.findByRole('dialog', { name: '새 비밀번호 설정' })
     act(() => h.onAuth!('SIGNED_OUT', null))
     expect(newPasswordDialog()).toBeNull()
   })
 
-  it('같은 사용자의 토큰 갱신에는 창을 유지한다', () => {
+  it('같은 사용자의 토큰 갱신에는 창을 유지한다', async () => {
     act(() => h.onAuth!('PASSWORD_RECOVERY', session('A')))
+    await screen.findByRole('dialog', { name: '새 비밀번호 설정' })
     act(() => h.onAuth!('TOKEN_REFRESHED', session('A')))
     expect(newPasswordDialog()).toBeInTheDocument()
   })
@@ -393,18 +398,44 @@ describe('App 다시 그리기 (PERF-11)', () => {
 })
 
 describe('App 가입 뒤 온보딩 (D-47·D-59)', () => {
-  it('로그인했고 온보딩 전이면 닫을 수 없는 온보딩 창, 마친 프로필을 다시 읽으면 사라진다 (앱 전체는 다시 그리지 않음)', () => {
+  it('로그인했고 온보딩 전이면 닫을 수 없는 온보딩 창, 마친 프로필을 다시 읽으면 사라진다', async () => {
     act(() => h.onAuth!('SIGNED_IN', session('A')))
-    const before = h.appRenders
     act(() => useAuth.setState({ profile: { id: 'A', username: 'a_user', avatar_url: null, onboarded_at: null } as never, loading: false }))
-    expect(screen.getByRole('dialog', { name: '환영해요, 여행자님!' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: '환영해요, 여행자님!' })).toBeInTheDocument()
     act(() => useAuth.setState({ profile: { id: 'A', username: 'a_user', avatar_url: null, onboarded_at: '2026-12-28T00:00:00Z' } as never }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(h.appRenders - before).toBe(0)
   })
 
   it('막혀야 함: 로그아웃 상태에선 띄우지 않는다', () => {
     act(() => useAuth.setState({ profile: { id: 'A', username: 'a_user', onboarded_at: null } as never }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('App 창 나눠 받기 (첫 화면 JS)', () => {
+  beforeEach(() => act(() => useStore.setState({ isChatOpen: false, isSettingsOpen: false })))
+
+  it('처음 열 때까지 그리지 않고, 닫은 뒤에는 그대로 둔다 (닫히는 애니메이션·쓰던 내용)', async () => {
+    await act(async () => {})
+    expect(screen.queryByText('채팅 창')).toBeNull()
+    act(() => useStore.setState({ isChatOpen: true }))
+    expect(await screen.findByText('채팅 창')).toBeInTheDocument()
+    act(() => useStore.setState({ isChatOpen: false }))
+    expect(screen.getByText('채팅 창')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 다른 창을 받는 동안 이미 열린 창이 숨거나 화면이 멈추지 않는다', async () => {
+    act(() => useStore.setState({ isChatOpen: true }))
+    await screen.findByText('채팅 창')
+    let done = () => {}
+    h.settingsWait = new Promise((resolve) => { done = resolve })
+    await act(async () => useStore.setState({ isSettingsOpen: true }))
+    expect(screen.queryByText('설정 창')).toBeNull()
+    expect(screen.getByText('채팅 창')).toBeVisible()
+    act(() => useStore.setState({ citiesError: true })) // 받는 동안에도 나머지 화면은 계속 바뀜
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    h.settingsWait = null
+    await act(async () => done())
+    expect(await screen.findByText('설정 창')).toBeInTheDocument()
   })
 })

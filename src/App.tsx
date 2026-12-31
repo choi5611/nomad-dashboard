@@ -1,12 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import DashboardOverlay from "@/components/dashboard/DashboardOverlay"
 import CommunitySidebar from "@/components/community/CommunitySidebar"
-import ChatSidebar from "@/components/community/ChatSidebar"
-import LoginModal from "@/components/auth/LoginModal"
-import NewPasswordModal from "@/components/auth/NewPasswordModal"
-import OnboardingDialog from "@/components/auth/OnboardingDialog"
-import SettingsSidebar from "@/components/dashboard/SettingsSidebar"
 import { supabase } from "@/lib/supabase"
 import { isAuthImplicitGrantRedirectError } from "@supabase/supabase-js"
 import { useAuth } from "@/store/useAuth"
@@ -28,6 +23,24 @@ import ErrorState from "@/components/common/ErrorState"
 // 지도(MapLibre)를 별도 청크로 분리: 헤더·피드·채팅이 지도 라이브러리 다운로드를 기다리지 않고 먼저 뜸
 const WorldMap = lazy(() => import("@/components/map/WorldMap"))
 
+// 처음엔 닫혀 있는 창들도 별도 청크로: 첫 화면이 받는 JS를 줄임. 첫 화면이 뜬 뒤 미리 받아 두어 누르면 바로 열림
+const loadChat = () => import("@/components/community/ChatSidebar")
+const loadLogin = () => import("@/components/auth/LoginModal")
+const loadSettings = () => import("@/components/dashboard/SettingsSidebar")
+const ChatSidebar = lazy(loadChat)
+const LoginModal = lazy(loadLogin)
+const SettingsSidebar = lazy(loadSettings)
+const NewPasswordModal = lazy(() => import("@/components/auth/NewPasswordModal"))
+const OnboardingDialog = lazy(() => import("@/components/auth/OnboardingDialog"))
+const PRELOAD_DELAY_MS = 2000
+
+/** 처음 열릴 때 그리기 시작하고, 닫혀도 그대로 둔다 (닫히는 애니메이션·쓰던 내용 유지). 창마다 따로 기다려 이미 열린 창을 가리지 않음 */
+function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) {
+  const [opened, setOpened] = useState(open)
+  if (open && !opened) setOpened(true)
+  return opened ? <Suspense fallback={null}>{children}</Suspense> : null
+}
+
 function App() {
   const t = useT()
   const setSession = useAuth((state) => state.setSession)
@@ -41,6 +54,14 @@ function App() {
   const [isRecovering, setRecovering] = useState(false)
 
   const isOnline = useOnlineStatus()
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      // 오프라인이면 받지 않음: 실패하면 appUpdate가 새로고침함. 여기서 실패해도 창을 열 때 다시 받음
+      if (navigator.onLine) for (const load of [loadChat, loadLogin, loadSettings]) load().catch(() => {})
+    }, PRELOAD_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
   // 1. 초기 도시 데이터 로드
   useEffect(() => {
@@ -135,6 +156,9 @@ function App() {
 
   const isLoginModalOpen = useStore((state) => state.isLoginModalOpen)
   const closeLoginModal = useStore((state) => state.closeLoginModal)
+  const isChatOpen = useStore((state) => state.isChatOpen)
+  const isSettingsOpen = useStore((state) => state.isSettingsOpen)
+  const needsOnboarding = useAuth((state) => !!state.user && state.profile?.onboarded_at === null)
 
   return (
     // h-dvh: 100vh(h-screen)는 iOS 사파리 주소창까지 포함한 높이라 아래가 잘림. dvh를 모르는 옛 브라우저는 h-screen 그대로. 하단 탭 자리는 아이폰 홈 표시줄(안전 영역)만큼 더
@@ -170,12 +194,12 @@ function App() {
       )}
       <DashboardOverlay />
       <CommunitySidebar />
-      <ChatSidebar />
-      <LoginModal isOpen={isLoginModalOpen} onClose={closeLoginModal} />
-      {isRecovering && <NewPasswordModal onClose={() => setRecovering(false)} />}
+      <OnceOpened open={isChatOpen}><ChatSidebar /></OnceOpened>
+      <OnceOpened open={isLoginModalOpen}><LoginModal isOpen={isLoginModalOpen} onClose={closeLoginModal} /></OnceOpened>
+      {isRecovering && <Suspense fallback={null}><NewPasswordModal onClose={() => setRecovering(false)} /></Suspense>}
       {/* 로그인했는데 온보딩(닉네임·약관 동의·만 14세 확인) 전이면 닫을 수 없는 창 (스스로 판단) */}
-      <OnboardingDialog />
-      <SettingsSidebar />
+      <OnceOpened open={needsOnboarding}><OnboardingDialog /></OnceOpened>
+      <OnceOpened open={isSettingsOpen}><SettingsSidebar /></OnceOpened>
       {isMobile && <MobileNav />}
       {/* 알림 영역은 늘 두고 글만 바꿔야 스크린리더가 읽음 */}
       <div role="status" className="fixed inset-x-0 top-0 z-[110] flex justify-center pointer-events-none pt-[env(safe-area-inset-top)]">
