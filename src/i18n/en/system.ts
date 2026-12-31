@@ -12,6 +12,7 @@ const system: Dict['system'] = {
     newAccountGroups: 'For the first 3 days (7 days for email sign-ups), new accounts can create up to 5 groups a day',
     postsPerHour: 'You can write up to 10 posts an hour. Please try again later',
     commentTooFast: "You're commenting too fast. Please wait a moment and try again",
+    editsPerDay: 'You can edit the same post or comment up to 10 times a day. Please try again tomorrow',
     reportsPerDay: 'You can report up to 20 times a day',
     newAccountReports: 'For the first 3 days (7 days for email sign-ups), new accounts can report up to 5 times a day',
     tooOften: "You're trying too often. Please wait a moment and try again",
