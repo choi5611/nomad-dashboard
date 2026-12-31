@@ -16,6 +16,7 @@ select tests.ok((select names->>'ko' = '도쿄' and aliases = array['동경'] an
 select tests.logout();
 
 -- 사용자가 도시를 등록하면 빈 값으로 들어감 (화면은 영어 이름으로 대신 보여 줌)
+update profiles set country_code = 'KR' where id in (tests.id('alice')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('alicecity', 'Alicecity', 10, 10, 'KR', 'UTC', 'KRW', 3)$$, 1);
 select tests.ok((select names = '{}'::jsonb and aliases = '{}' and wikidata_id is null from cities where name = 'alicecity'), '등록한 도시: 빈 이름 칸');

@@ -63,6 +63,7 @@ select tests.logout();
 select tests.ok((select badges from profiles where id = tests.id('eve')) = '["first_step"]', 'badges가 null이어도 받음');
 
 -- 4. pioneer: 도시 발견 한 번, 두 번째 도시로 중복 없음, 공식 도시(발견자 없음)는 아무도 안 받음, 도시가 지워져도 유지
+update profiles set country_code = 'KR' where id in (tests.id('bob'), tests.id('eve')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 select tests.login(tests.id('bob'));
 insert into cities (name, display_name, lat, lng, timezone, country_code, currency_code) values ('Badgeville', 'Badgeville', 1, 1, 'UTC', 'KR', 'KRW');
 select tests.ok(pg_temp.badges('bob') = '["pioneer"]', '도시 발견 → pioneer');

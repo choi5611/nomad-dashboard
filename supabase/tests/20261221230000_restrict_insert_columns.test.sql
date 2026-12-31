@@ -38,7 +38,7 @@ select tests.expect_rows($$insert into friendships (user_id, friend_id) values (
 -- DashboardOverlay.tsx
 select tests.expect_rows($$insert into visits (user_id, city_id) values (tests.id('alice'), 'seoul')$$, 1);
 -- useStore.ts 도시 발견
-select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('tbilisi', 'Tbilisi', 41.7, 44.8, 'GE', 'Asia/Tbilisi', 'GEL', 3)$$, 1);
+select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('tbilisi', 'Tbilisi', 41.7, 44.8, 'KR', 'Asia/Tbilisi', 'GEL', 3)$$, 1);
 select tests.logout();
 
 -- 기본값은 서버가 채움

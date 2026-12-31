@@ -149,6 +149,7 @@ select tests.ok((select bool_and(resolution = 'suspended') from reports where ta
 -------------------------------------------------------------------------------
 -- 정지된 bob: 쓰기는 막힘
 -------------------------------------------------------------------------------
+update profiles set country_code = 'KR' where id in (tests.id('bob')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 select tests.login(tests.id('bob'));
 select tests.ok((select reason = 'hate' and ends_at > now() + interval '6 days' from my_suspension()), '내 정지: 사유·끝나는 때');
 select tests.expect_error(format($$insert into posts (author_id, city_id, category, content) values (%L, 'seoul', 'tip', '또')$$, tests.id('bob')), '^suspended$');

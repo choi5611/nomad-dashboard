@@ -138,6 +138,7 @@ select tests.ok(not exists (select 1 from chat_rooms where name in ('bob 6번째
 -------------------------------------------------------------------------------
 -- 도시 발견 하루 3개 (useStore.ts 모양)
 -------------------------------------------------------------------------------
+update profiles set country_code = 'KR' where id in (tests.id('bob'), tests.id('carol')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 select tests.login(tests.id('bob'));
 select tests.expect_rows(format($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values (%L, %L, %s, 20, 'KR', 'UTC', 'KRW', 3)$$, 'bobcity' || i, 'Bobcity' || i, 20 + i), 1)
   from generate_series(1, 3) i;

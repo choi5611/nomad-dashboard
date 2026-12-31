@@ -167,6 +167,8 @@ select tests.login_anon();
 select tests.expect_rows($$select id from cities$$, 2);
 select pg_temp.blocked($$update cities set display_name = 'Hacked'$$);
 select pg_temp.blocked($$delete from cities$$);
+select tests.logout();
+update profiles set country_code = 'GE' where id in (tests.id('alice')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 select tests.login(tests.id('alice'));
 select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('tbilisi', 'Tbilisi', 41.7151, 44.8271, 'GE', 'Asia/Tbilisi', 'GEL', 3)$$, 1);
 -- 내가 발견한 도시도 못 고침 (공식으로 바꾸기, 좌표 옮기기)

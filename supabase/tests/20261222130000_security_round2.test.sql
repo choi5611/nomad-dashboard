@@ -164,6 +164,7 @@ select tests.ok(not exists (select lower(username) from profiles group by 1 havi
 -- 4. 사용자가 발견한 도시
 -------------------------------------------------------------------------------
 select tests.create_user('c1'), tests.create_user('c2'), tests.create_user('c3');
+update profiles set country_code = 'KR' where id in (tests.id('c1'), tests.id('c2'), tests.id('c3')); -- 새 도시는 그 나라에 있을 때만 (20270101000000)
 -- 앱(useStore.ts registerCity)과 같은 모양
 create function pg_temp.city(dname text, lat float8 default 1, lng float8 default 1, slug text default null) returns text language sql as $$
   select format('insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values (%L, %L, %L, %L, %L, %L, %L, 3)',

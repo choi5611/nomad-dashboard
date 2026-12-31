@@ -70,7 +70,7 @@ select tests.ok(pg_temp.xp('alice') = 64, '방문 인증 +50');
 
 -- 도시 발견 +100 (useStore.ts 모양)
 select tests.login(tests.id('alice'));
-select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('tbilisi', 'Tbilisi', 41.7151, 44.8271, 'GE', 'Asia/Tbilisi', 'GEL', 3)$$, 1);
+select tests.expect_rows($$insert into cities (name, display_name, lat, lng, country_code, timezone, currency_code, priority) values ('tbilisi', 'Tbilisi', 41.7151, 44.8271, 'KR', 'Asia/Tbilisi', 'GEL', 3)$$, 1);
 select tests.logout();
 select tests.ok(pg_temp.xp('alice') = 164, '도시 발견 +100');
 
