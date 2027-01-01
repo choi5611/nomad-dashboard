@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, User, Loader2, Download, MapPinPlus, ShieldAlert } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
@@ -44,6 +44,18 @@ export default function SettingsSidebar() {
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
   }, [isSettingsOpen, closeSettings])
+  // 열면 창으로 포커스, 닫으면 연 버튼으로 (Dialog와 같음). 가두지는 않음: 휴대폰은 하단 탭 화면이라 탭으로 나갈 수 있어야 함
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isSettingsOpen) return
+    const opener = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
+    panel?.focus({ preventScroll: true })
+    return () => {
+      // 그사이 다른 곳으로 옮긴 포커스는 그대로
+      if (document.activeElement === document.body || panel?.contains(document.activeElement)) opener?.focus({ preventScroll: true })
+    }
+  }, [isSettingsOpen])
   const { deleteAccount } = useDeleteAccount()
   const { exportMyData, exporting } = useExportMyData()
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
@@ -103,11 +115,13 @@ export default function SettingsSidebar() {
 
           {/* Sidebar */}
           <motion.div
+            ref={panelRef}
+            tabIndex={-1}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className={`fixed right-0 top-0 h-dvh w-full md:max-w-sm bg-slate-900 border-l border-white/10 z-[90] flex flex-col shadow-2xl pt-[env(safe-area-inset-top)] ${isMobile ? 'pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}
+            className={`outline-none fixed right-0 top-0 h-dvh w-full md:max-w-sm bg-slate-900 border-l border-white/10 z-[90] flex flex-col shadow-2xl pt-[env(safe-area-inset-top)] ${isMobile ? 'pb-[calc(80px+env(safe-area-inset-bottom))]' : ''}`}
           >
             {/* Header */}
             <div className="p-6 border-b border-white/10 flex items-center justify-between bg-slate-900/50 backdrop-blur-md sticky top-0 z-10">

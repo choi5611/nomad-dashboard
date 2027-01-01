@@ -221,3 +221,30 @@ describe('SettingsSidebar Esc', () => {
     expect(useStore.getState().isSettingsOpen).toBe(false)
   })
 })
+
+describe('SettingsSidebar 포커스 (8.10)', () => {
+  const open = (v: boolean) => act(() => useStore.setState({ isSettingsOpen: v }))
+  const setup = () => {
+    open(false)
+    render(<><button>연 버튼</button><button>다른 버튼</button><SettingsSidebar /></>)
+    screen.getByText('연 버튼').focus()
+    open(true)
+  }
+
+  it('되어야 함: 열면 포커스가 설정 안으로(가려진 뒤 화면 버튼을 지나지 않게), 닫으면 연 버튼으로', () => {
+    setup()
+    const close = screen.getByRole('button', { name: '설정 닫기' })
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(close)
+    close.focus()
+    open(false)
+    expect(screen.getByText('연 버튼')).toHaveFocus()
+  })
+
+  it('엣지: 다른 곳으로 포커스를 옮긴 뒤 닫히면 뺏지 않음', () => {
+    setup()
+    screen.getByText('다른 버튼').focus()
+    open(false)
+    expect(screen.getByText('다른 버튼')).toHaveFocus()
+  })
+})
