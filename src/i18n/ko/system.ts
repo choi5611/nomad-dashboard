@@ -37,6 +37,7 @@ export default {
     loungeOwnerAuto: '라운지 방장은 가장 오래 있던 참여자에게 넘어가요',
     usernameCooldown: '닉네임은 30일에 한 번만 바꿀 수 있어요',
     visitCountryMismatch: '지금 접속한 나라의 도시만 방문 인증할 수 있어요',
+    visitCountryUnknown: '지금 어느 나라에서 접속했는지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
     reportSelf: '자기 자신이나 내 글은 신고할 수 없어요',
     usernameMismatch: '닉네임이 맞지 않아요',
     alreadyReported: '이미 신고한 대상이에요',

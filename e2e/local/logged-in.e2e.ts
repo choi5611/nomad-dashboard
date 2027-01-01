@@ -11,9 +11,10 @@ async function openFriendsTab(page: Page) {
   await page.getByRole('button', { name: /^친구/ }).first().click()
 }
 
+const admin = createClient(LOCAL.url, LOCAL.serviceKey, { auth: { persistSession: false } })
+
 // 서비스 키로 b → a 친구 관계를 바로 넣음 (요청·수락 화면은 friends-dm.e2e.ts)
 async function addFriendship(status: 'pending' | 'accepted') {
-  const admin = createClient(LOCAL.url, LOCAL.serviceKey, { auth: { persistSession: false } })
   const { data, error } = await admin.from('profiles').select('id, username')
   if (error) throw error
   const id = (name: string) => data.find((p) => p.username === name)!.id
@@ -55,6 +56,9 @@ test('친구 줄은 이름이 아닌 빈 곳을 눌러도 대화가 열린다', 
 
 test('지금 접속한 나라가 아닌 도시는 "인증 불가"를 누르면 까닭을 알려 준다', async ({ page }) => {
   const errors = collectPageErrors(page)
+  // 로컬에는 접속 국가를 정해 주는 곳이 없어 비어 있음 (비면 "확인하지 못했어요")
+  const { error } = await admin.from('profiles').update({ country_code: 'KR' }).eq('username', USERS.a.username)
+  if (error) throw error
   await login(page, USERS.a.email)
   await selectCity(page, 'Tokyo', '도쿄')
   await page.getByRole('button', { name: '인증 불가' }).click()

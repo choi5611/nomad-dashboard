@@ -124,6 +124,12 @@ export default function DashboardOverlay() {
 
   // 지금 있는 나라(프로필 국가, 서버가 요청 IP로 정함)의 도시만 인증할 수 있다 (서버도 같은 조건으로 막음)
   const canVerifyLocation = profile?.country_code === selectedCity?.countryCode
+  const explainLocked = () => {
+    if (profile?.country_code) return toast.info(t.system.errors.visitCountryMismatch)
+    // 프로필을 못 받았거나 서버가 나라를 모름: 다른 나라라고 하지 않고 다시 받아 봄
+    toast.info(t.system.errors.visitCountryUnknown)
+    if (user) fetchProfile(user.id, true)
+  }
 
   const country = selectedCity && countryLabel(selectedCity.countryCode) // 홍콩·싱가포르처럼 도시 이름과 같으면 두 번 쓰지 않음
 
@@ -161,7 +167,7 @@ export default function DashboardOverlay() {
                 ) : (
                     <button 
                         // 막힌 까닭은 눌러야 앎 (disabled면 눌러도 아무 말이 없음)
-                        onClick={canVerifyLocation ? handleCheckIn : () => toast.info(t.system.errors.visitCountryMismatch)}
+                        onClick={canVerifyLocation ? handleCheckIn : explainLocked}
                         disabled={checkingIn}
                         className={`flex items-center gap-1 px-2 py-0.5 md:px-2.5 md:py-1 border rounded-full transition-all group shrink-0 ${
                             canVerifyLocation 

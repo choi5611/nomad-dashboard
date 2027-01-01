@@ -109,6 +109,21 @@ describe('DashboardOverlay 방문 인증', () => {
     expect(h.inserts).toHaveLength(0)
   })
 
+  it.each([['프로필을 못 받음', null], ['서버가 나라를 모름', { id: 'u1', country_code: null } as Profile]])(
+    '막혀야 함: %s → 다른 나라라고 하지 않고, 확인하지 못했다고 알리며 프로필을 다시 받는다',
+    async (_name, profile) => {
+      signIn('u1')
+      act(() => useAuth.setState({ profile }))
+      h.toast.info.mockClear()
+      renderOverlay()
+      await answer([])
+      fireEvent.click(screen.getByText('인증 불가'))
+      expect(h.toast.info).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('확인하지 못했어요'))
+      expect(useAuth.getState().fetchProfile).toHaveBeenCalledExactlyOnceWith('u1', true)
+      expect(h.inserts).toHaveLength(0)
+    },
+  )
+
   it('도시를 바꿔도 방문 기록을 다시 요청하지 않는다 (사용자당 한 번, 메달·여행 기록과 같은 캐시)', async () => {
     signIn('u1')
     renderOverlay()

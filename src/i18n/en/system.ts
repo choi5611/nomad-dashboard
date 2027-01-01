@@ -35,6 +35,7 @@ const system: Dict['system'] = {
     loungeOwnerAuto: 'Lounge ownership goes to the member who has been there longest',
     usernameCooldown: 'You can change your nickname once every 30 days',
     visitCountryMismatch: "You can only check in to cities in the country you're connecting from",
+    visitCountryUnknown: "We couldn't tell which country you're connecting from. Please try again in a moment.",
     reportSelf: "You can't report yourself or your own posts",
     usernameMismatch: "The nickname doesn't match",
     alreadyReported: "You've already reported this",
