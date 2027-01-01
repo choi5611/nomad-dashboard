@@ -881,6 +881,28 @@ describe('WorldMap 3D 랜드마크', () => {
     expect(map.flyTo.mock.lastCall![0]).toMatchObject({ center: [126.98, 37.57], zoom: 6.5 })
   })
 
+  it('회귀: 그래픽 메모리를 잃었다 되찾으면(스타일을 다시 읽음) 랜드마크를 다시 넣고 도시·고른 도시를 알려 준다', async () => {
+    const { map } = await ready()
+    const added = () => (map as unknown as { addLayer: ReturnType<typeof vi.fn> }).addLayer.mock.calls.length
+    expect(added()).toBe(1)
+    lm.setCities.mockClear()
+    lm.setSelected.mockClear()
+    map.opts.style.layers = map.opts.style.layers.filter((l) => l.id !== 'landmarks-3d') // MapLibre는 직접 만든 층만 안 돌려줌
+    await act(async () => map.fire('style.load'))
+    await waitFor(() => expect(added()).toBe(2))
+    await waitFor(() => expect(lm.setCities).toHaveBeenCalled())
+    expect(lm.setSelected).toHaveBeenLastCalledWith('Seoul')
+  })
+
+  it('엣지: 그래픽 메모리를 잃은 사이(map.style 없음) 마우스를 움직이거나 눌러도 오류가 없다', async () => {
+    const { map } = await ready()
+    const getLayer = vi.spyOn(map as unknown as { getLayer: () => unknown }, 'getLayer').mockImplementation(() => { throw new TypeError('style is null') })
+    ;(map as unknown as { style: unknown }).style = null
+    expect(() => act(() => map.fire('mousemove', { point: { x: 1, y: 1 } }))).not.toThrow()
+    await act(async () => map.fire('click', { point: { x: 1, y: 1 } }))
+    expect(getLayer).not.toHaveBeenCalled()
+  })
+
   it('화면에서 사라지면 층의 이벤트를 남기지 않는다', async () => {
     const { map, unmount } = await ready()
     unmount()

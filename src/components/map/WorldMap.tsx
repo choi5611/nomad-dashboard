@@ -95,7 +95,8 @@ export default function WorldMap() {
   const containerRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   // 스타일(층 목록)을 다 읽었는지. isStyleLoaded()는 타일을 받는 동안에도 false라 그것만 보면 지명 바꾸기를 놓침
-  const [styleReady, setStyleReady] = useState(false)
+  // 읽은 횟수(0이면 아직): 휴대폰이 그래픽 메모리를 거둬 가면 MapLibre가 스타일을 다시 읽는데, 직접 만든 층(랜드마크)은 안 돌려줘서 그때 다시 넣음
+  const [styleReady, setStyleReady] = useState(0)
   // 만들 때 받은 스타일의 지명 층 (언어 바꾸기·우리 도시 이름 숨기기에 씀)
   const styleLayers = useRef<{ labels: string[]; places: Map<string, FilterSpecification | undefined> }>({ labels: [], places: new Map() })
   const isMobile = useMediaQuery('(max-width: 767px)')
@@ -147,7 +148,7 @@ export default function WorldMap() {
         // 접힌 (i) 단추로: 펼친 긴 줄은 지도를 가림 (처음엔 펼쳐져 있다가 지도를 끌거나 5초가 지나면 접힘)
         attributionControl: { compact: true, customAttribution: OPEN_METEO_ATTRIBUTION },
       })
-      created.once('style.load', () => setStyleReady(true))
+      created.on('style.load', () => setStyleReady((n) => n + 1))
       if (!weak) unwatch = watchSlowFrames(created, () => {
         light.current = true
         landmarks.current?.setLight(true)
@@ -326,7 +327,8 @@ export default function WorldMap() {
   // 6. 바탕 지도의 도시 이름(점이 붙은 것)을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시는 탐사 도시로)
   useEffect(() => {
     if (!map) return
-    const layers = () => [...styleLayers.current.places.keys()].filter((id) => CLICKABLE_PLACE_LAYER.test(id) && map.getLayer(id))
+    // 그래픽 메모리를 잃고 되찾는 사이에는 map.style이 없어 getLayer가 던짐
+    const layers = () => (map.style ? [...styleLayers.current.places.keys()].filter((id) => CLICKABLE_PLACE_LAYER.test(id) && map.getLayer(id)) : [])
     // 손가락으로도 누르기 쉽게 누른 곳 주변 8px까지
     const placeAt = ({ point: p }: MapMouseEvent) => {
       const ids = layers()
