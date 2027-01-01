@@ -94,6 +94,7 @@ vi.mock('./CommentSection', () => ({
   default: ({ highlightCommentId, onHighlightDone }: { highlightCommentId?: string; onHighlightDone?: () => void }) => (
     <div data-testid="comments">
       {highlightCommentId ?? ''}
+      <input aria-label="쓰던 댓글" />
       {onHighlightDone && <button onClick={onHighlightDone}>댓글 강조 끝</button>}
     </div>
   ),
@@ -377,7 +378,7 @@ describe('CommunitySidebar 알림 이동은 한 번만 (N4)', () => {
     navigate('s3', 'c-30')
     await advance(200)
     fireEvent.click(within(card('s3')).getByRole('button', { name: '댓글 0' }))
-    expect(within(card('s3')).queryByTestId('comments')).toBeNull()
+    expect(within(card('s3')).queryByTestId('comments')).not.toBeVisible()
 
     await advance(NAV_HIGHLIGHT_MS)
     expect(target()).toBeNull()
@@ -800,12 +801,17 @@ it('랭킹: 로그인 전에도 피드에서 바로 열고 닫는다 (U5)', asyn
 
 describe('글을 누르면 댓글 펼치기 (U14)', () => {
   const comments = () => screen.queryAllByTestId('comments').length
-  it('글 내용을 누르면 펼쳐지고 다시 누르면 접힘', async () => {
+  it('글 내용을 누르면 펼쳐지고 다시 누르면 접힘, 쓰던 댓글은 다시 펼쳐도 남아 있음', async () => {
     await mount()
+    expect(comments()).toBe(0) // 펼친 적 없는 글은 댓글을 받지도 않음
     fireEvent.click(await screen.findByText('s0 내용'))
-    expect(comments()).toBe(1)
+    expect(screen.getByTestId('comments')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('쓰던 댓글'), { target: { value: '반쯤 쓴 댓글' } })
     fireEvent.click(screen.getByText('s0 내용'))
-    expect(comments()).toBe(0)
+    expect(screen.getByTestId('comments')).not.toBeVisible()
+    fireEvent.click(screen.getByText('s0 내용'))
+    expect(screen.getByLabelText('쓰던 댓글')).toBeVisible()
+    expect(screen.getByLabelText('쓰던 댓글')).toHaveValue('반쯤 쓴 댓글')
   })
   it('막혀야 함: 글자를 끌어 고르는 중에는 펼치지 않음', async () => {
     await mount()

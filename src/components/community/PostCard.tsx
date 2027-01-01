@@ -58,6 +58,9 @@ const PostCard = memo(function PostCard({
   const navigationTarget = useStore((state) => state.navigationTarget)
   // 알림 이동 뒤에 그려진 카드(다른 도시 목록·위에 붙인 글)도 댓글을 펼친 채 시작
   const [showComments, setShowComments] = useState(navigationTarget?.postId === post.id)
+  // 한 번 펼친 댓글은 접어도 숨기기만: 쓰던 댓글이 지워지지 않게
+  const [hasOpenedComments, setHasOpenedComments] = useState(showComments)
+  if (showComments && !hasOpenedComments) setHasOpenedComments(true)
   const [commentCount, setCommentCount] = useState(post.comments_count || 0)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -170,14 +173,16 @@ const PostCard = memo(function PostCard({
       />
 
       {/* Comment Section */}
-      {showComments && (
-        <CommentSection
-          postId={post.id}
-          onCommentCountChange={setCommentCount}
-          highlightCommentId={navigationTarget?.postId === post.id ? navigationTarget.commentId : undefined}
-          onHighlightDone={navigationTarget?.postId === post.id ? finishNavigation : undefined}
-          onTagClick={onTagClick}
-        />
+      {hasOpenedComments && (
+        <div hidden={!showComments}>
+          <CommentSection
+            postId={post.id}
+            onCommentCountChange={setCommentCount}
+            highlightCommentId={navigationTarget?.postId === post.id ? navigationTarget.commentId : undefined}
+            onHighlightDone={navigationTarget?.postId === post.id ? finishNavigation : undefined}
+            onTagClick={onTagClick}
+          />
+        </div>
       )}
 
       {isEditing && <EditPostDialog post={post} onClose={() => setIsEditing(false)} />}
