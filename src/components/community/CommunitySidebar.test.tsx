@@ -752,36 +752,16 @@ describe('CommunitySidebar 화면 언어 (D-56)', () => {
   })
 })
 
-describe('CommunitySidebar 핀이 없는 곳 (건의)', () => {
-  const NARA = { ...city('Nara (Nara, Japan)'), countryCode: 'JP' }
-  afterEach(() => act(() => useStore.setState({ discoveredCity: null, selectedCity: null })))
-  const write = () => fireEvent.click(screen.getByRole('button', { name: '글쓰기' }))
-
-  it('막혀야 함: 지도에 없는 곳에서는 글쓰기 대신 건의 창이 열린다', async () => {
-    renderSidebar()
-    act(() => useStore.setState({ selectedCity: NARA, discoveredCity: NARA }))
-    write()
-    expect(await screen.findByRole('dialog', { name: '핀 건의하기' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: '글쓰기' })).toBeNull()
-  })
-
-  it('빈 피드의 안내 아래 버튼으로도 건의 창이 열리고, 핀이 있는 도시의 빈 피드에는 그 버튼이 없다', async () => {
-    renderSidebar()
-    act(() => useStore.setState({ selectedCity: NARA, discoveredCity: NARA }))
-    fireEvent.click(await screen.findByRole('button', { name: '핀 건의하기' }))
-    expect(await screen.findByRole('dialog', { name: '핀 건의하기' })).toBeInTheDocument()
-
-    act(() => useStore.setState({ selectedCity: city('Tokyo'), discoveredCity: null }))
-    expect(await screen.findByText(/아직 게시글이 없어요/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '핀 건의하기' })).toBeNull()
-  })
-
-  it('되어야 함: 핀이 있는 도시는 (다른 나라여도) 건의 창이 열리지 않는다', () => {
-    renderSidebar()
-    act(() => useStore.setState({ selectedCity: { ...city('Tokyo'), countryCode: 'JP' }, discoveredCity: NARA }))
-    write()
-    expect(screen.queryByRole('dialog', { name: '핀 건의하기' })).toBeNull()
-  })
+it('핀이 없는 도시도 글쓰기 창이 열리고 빈 피드는 보통 안내다 (건의로 보내지 않음, 강릉)', async () => {
+  useAuth.setState({ user: { id: 'u1' } as User })
+  renderSidebar()
+  act(() => useStore.setState({ selectedCity: city('Gangneung (Gangwon-do, South Korea)') }))
+  expect(await screen.findByText(/아직 게시글이 없어요/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '핀 건의하기' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '글쓰기' }))
+  expect(screen.queryByRole('dialog', { name: '핀 건의하기' })).toBeNull()
+  expect(await screen.findByRole('button', { name: /게시물 올리기/ })).toBeInTheDocument()
+  act(() => useStore.setState({ selectedCity: null }))
 })
 
 it('글쓰기 버튼: 로그인 전에는 로그인 창을 바로 열고 글쓰기 창은 안 엶', async () => {

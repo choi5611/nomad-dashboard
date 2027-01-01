@@ -10,11 +10,9 @@ import FriendsList from "./FriendsList"
 import DirectMessageView from "./DirectMessageView"
 import ChatTabSwitcher from "./ChatTabSwitcher"
 import CityChat from "./CityChat"
-import SuggestCityDialog from "@/components/dashboard/SuggestCityDialog"
 import OpenChatRoomList from "./OpenChatRoomList"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useBlocks } from "@/hooks/useBlocks"
-import { useUnpinnedCity } from "@/hooks/useCitySuggestions"
 import { useNameLocale, useT } from "@/store/useLocale"
 import { cityLabel } from "@/utils/cityNames"
 
@@ -41,8 +39,6 @@ export default function ChatSidebar() {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { blockedIds } = useBlocks()
-  const unpinned = useUnpinnedCity() // 핀이 없는 곳의 채팅은 서버가 받지 않음 → 채팅 대신 건의
-  const [isSuggesting, setIsSuggesting] = useState(false)
   const t = useT()
   useNameLocale() // 화면 언어를 바꾸면 도시 이름을 다시 그림
 
@@ -65,7 +61,7 @@ export default function ChatSidebar() {
     loadOlderFailed,
     fetchNextPage 
   } = useCityChat(
-    isChatOpen && activeTab === 'city' && !activeChat && !unpinned ? selectedCity?.name : undefined,
+    isChatOpen && activeTab === 'city' && !activeChat ? selectedCity?.name : undefined,
     user,
     profile
   )
@@ -149,18 +145,6 @@ export default function ChatSidebar() {
                 chat={activeChat}
                 onBack={() => setActiveChat(null)}
               />
-            ) : activeTab === 'city' && unpinned ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center">
-                <p className="text-sm text-white/60 break-keep">{t.dashboard.suggestHint}</p>
-                <button
-                  type="button"
-                  onClick={() => setIsSuggesting(true)}
-                  className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold transition-colors"
-                >
-                  {t.dashboard.suggestTitle}
-                </button>
-                {isSuggesting && <SuggestCityDialog city={unpinned} onClose={() => setIsSuggesting(false)} />}
-              </div>
             ) : activeTab === 'city' ? (
               <CityChat
                 // 도시·채널을 바꾸면 스크롤·새 메시지 표시를 새로

@@ -7,6 +7,10 @@ export async function resetLocalDb() {
   if (!LOCAL.url.startsWith('http://127.0.0.1:')) throw new Error('로컬 Supabase에서만 실행')
   const admin = createClient(LOCAL.url, LOCAL.serviceKey, { auth: { persistSession: false } })
 
+  // 테스트가 첫 글로 등록한 도시부터 지움 (등록한 계정을 먼저 지우면 외래 키에 걸림)
+  const { error: de } = await admin.from('cities').delete().not('name', 'in', '(Seoul,Tokyo)')
+  if (de) throw de
+
   const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 })
   if (error) throw error
   for (const u of data.users) {

@@ -120,6 +120,7 @@ vi.mock('./landmarks3d', () => ({
     return { id: 'landmarks-3d', type: 'custom', setCities: lm.setCities, setSelected: lm.setSelected, setLight: lm.setLight, spin: lm.spin, has: (n: string) => lm.known.has(n), isShown: (n: string) => lm.shown.has(n), at: () => lm.hit }
   },
 }))
+vi.mock('@/components/dashboard/SuggestCityDialog', () => ({ default: ({ city }: { city: { name: string } }) => <div role="dialog" aria-label="핀 건의하기">{city.name}</div> }))
 vi.mock('./NearbyCities', () => ({ default: () => null })) // 길게 누르기 목록은 NearbyCities.test에서
 let visitedSpots = new Set<string>()
 vi.mock('@/hooks/useVisitedSpots', () => ({ useVisitedSpots: () => visitedSpots }))
@@ -208,7 +209,7 @@ beforeEach(() => {
   useLocale.setState({ locale: 'ko', explicit: false })
   useStore.setState({
     cities: [SEOUL, TOKYO, SEATTLE, BUSAN, UBUD, NO_PRIORITY],
-    selectedCity: SEOUL, zoomToSelected: false, discoveredCity: null, isAutoRotating: true,
+    selectedCity: SEOUL, zoomToSelected: false, isAutoRotating: true,
     isSidebarOpen: false, isChatOpen: false, isSettingsOpen: false, isLoginModalOpen: false, coveringDialogs: 0,
   })
 })
@@ -617,18 +618,18 @@ describe('WorldMap 지구본 가장자리 핀', () => {
 
 describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤니티', () => {
   const GYEONGJU: City = { ...city('Gyeongju', 35.84, 129.21), countryCode: 'KR' }
-  const feature = (properties: Record<string, string>, type = 'Point') => ({ geometry: { type, coordinates: [129.21, 35.84] }, properties })
+  const feature = (properties: Record<string, string>, type = 'Point', layer = 'place_city') => ({ layer: { id: layer }, geometry: { type, coordinates: [129.21, 35.84] }, properties })
   const click = (map: FakeMapLike) => act(async () => { map.fire('click', { point: { x: 100, y: 50 } }) })
 
-  it('누른 곳 주변 8px의 도시 이름을 (마을 층은 안 찾음) 영어 이름과 좌표로 찾아 그 도시를 연다 (처음 보는 도시는 탐사 도시로)', async () => {
+  it('누른 곳 주변 8px의 이름을 (바다·나라 층은 안 찾음) 영어 이름과 좌표로 찾아 그 도시를 연다 (핀이 없는 도시도, 건의 창이 아님)', async () => {
     const { map } = await setup()
     map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gyeongju', name_en: 'Gyeongju-si', name: '경주시', 'name:ko': '경주시', 'name:ja': '慶州市' })])
     vi.mocked(findPlace).mockResolvedValue(GYEONGJU)
     await click(map)
-    expect(map.queryRenderedFeatures).toHaveBeenCalledWith([[92, 42], [108, 58]], { layers: ['place_city', 'place_town'] })
+    expect(map.queryRenderedFeatures).toHaveBeenCalledWith([[92, 42], [108, 58]], { layers: ['place_city', 'place_town', 'place_village'] })
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(findPlace).toHaveBeenCalledWith('Gyeongju', 35.84, 129.21)
     expect(useStore.getState().selectedCity?.name).toBe('Gyeongju')
-    expect(useStore.getState().discoveredCity?.name).toBe('Gyeongju')
     expect(useStore.getState().selectedCity?.names).toMatchObject({ ko: '경주시', ja: '慶州市' }) // 제목이 화면 언어로
     expect(useStore.getState().isSidebarOpen).toBe(true)
   })
@@ -648,17 +649,32 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
     expect(findPlace).toHaveBeenCalledWith('Gyeongju', 35.84, 129.21)
   })
 
-  it('막혀야 함: 읍·면은 열지 않고 손가락 커서도 안 나옴, 옆에 시가 같이 걸리면 시를 연다', async () => {
+  it.each([['읍', '가평읍', 'place_town'], ['마을', '장터마을', 'place_village']])('회색 작은 이름(%s)은 커뮤니티 대신 핀 건의 창', async (_kind, name, layer) => {
+    const { map } = await setup()
+    vi.mocked(findPlace).mockResolvedValue({ ...GYEONGJU, name: 'Gapyeong (South Korea)' })
+    map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gapyeong', name }, 'Point', layer)])
+    await click(map)
+    expect(screen.getByRole('dialog', { name: '핀 건의하기' })).toHaveTextContent('Gapyeong (South Korea)')
+    expect(useStore.getState().selectedCity?.name).toBe('Seoul')
+    expect(useStore.getState().isSidebarOpen).toBe(false)
+  })
+
+  it('회색 작은 이름 15km 안에 등록된 도시가 있으면 건의(서버가 거절함) 대신 그 도시', async () => {
+    const { map } = await setup()
+    vi.mocked(findPlace).mockResolvedValue({ ...BUSAN, name: 'Gijang', lat: 35.24, lng: 129.1 })
+    map.queryRenderedFeatures.mockReturnValue([feature({ name: '기장읍' }, 'Point', 'place_town')])
+    await click(map)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(useStore.getState().selectedCity).toBe(BUSAN)
+  })
+
+  it('작은 이름과 도시가 같이 걸리면 도시를 연다', async () => {
     const { map } = await setup()
     vi.mocked(findPlace).mockResolvedValue(GYEONGJU)
-    map.queryRenderedFeatures.mockReturnValue([feature({ 'name:en': 'Gapyeong', name: '가평읍' })])
-    await click(map)
-    act(() => map.fire('mousemove', { point: { x: 100, y: 50 } }))
-    expect(findPlace).not.toHaveBeenCalled()
-    expect(map.canvas.style.cursor).toBe('')
-    map.queryRenderedFeatures.mockReturnValue([feature({ name: '진위면' }), feature({ 'name:en': 'Osan', name: '오산시' })])
+    map.queryRenderedFeatures.mockReturnValue([feature({ name: '진위면' }), feature({ name: '어느 마을' }, 'Point', 'place_village'), feature({ 'name:en': 'Osan', name: '오산시' })])
     await click(map)
     expect(findPlace).toHaveBeenCalledWith('Osan', 35.84, 129.21)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('영어 이름이 없으면 name_en → 로마자 → 현지 이름 순서로 찾는다', async () => {
@@ -681,7 +697,6 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
     vi.mocked(findPlace).mockResolvedValue({ ...BUSAN, name: 'Busan-si', lat: 35.2, lng: 129.1 })
     await click(map)
     expect(useStore.getState().selectedCity).toBe(BUSAN)
-    expect(useStore.getState().discoveredCity).toBeNull()
   })
 
   it('찾지 못하면 그 이름(화면 언어)으로 알리고, 검색이 실패하면 실패를 알린다 (조용히 아무 일도 안 일어나지 않게)', async () => {
@@ -741,7 +756,7 @@ describe('WorldMap 바탕 지도의 도시 이름을 누르면 그 도시 커뮤
 })
 
 describe('WorldMap 지도 지명 언어와 겹치는 이름', () => {
-  const names = () => [SEOUL, TOKYO, SEATTLE, BUSAN, UBUD, NO_PRIORITY].map((c) => c.name)
+  const names = () => [SEOUL, TOKYO, SEATTLE, BUSAN].map((c) => c.name)
 
   it('스타일을 읽으면 지명 층을 화면 언어로 바꾸고, 앱 핀이 있는 도시의 지도 쪽 이름은 숨긴다', async () => {
     const { map } = await setup({ styleLoaded: false })
@@ -761,6 +776,14 @@ describe('WorldMap 지도 지명 언어와 겹치는 이름', () => {
     const kyoto = { ...city('Kyoto', 35.01, 135.77, 2), names: { ko: '교토' } }
     await set({ cities: [...useStore.getState().cities, kyoto] })
     expect(map.setFilter).toHaveBeenCalledWith('place_city', withoutOurCities(placeFilter as never, [...names(), 'Kyoto', '교토']))
+  })
+
+  it('핀이 안 보이는 작은 도시(priority 3)는 지도 이름을 남겨 누를 수 있게, 방문 기록이 생기거나 고르면 숨긴다', async () => {
+    visitedSpots = new Set()
+    const { map } = await setup()
+    expect(map.setFilter).toHaveBeenLastCalledWith('place_village', withoutOurCities(undefined, names()))
+    await set({ selectedCity: UBUD })
+    expect(map.setFilter).toHaveBeenLastCalledWith('place_village', withoutOurCities(undefined, [SEOUL, TOKYO, SEATTLE, BUSAN, UBUD].map((c) => c.name)))
   })
 
   it('화면 언어를 직접 바꾸면 지도 지명도 그 언어로', async () => {

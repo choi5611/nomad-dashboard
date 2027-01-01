@@ -7,14 +7,6 @@ import { isAdmin } from "./useModeration"
 
 export type CitySuggestion = Database["public"]["Functions"]["admin_city_suggestions"]["Returns"][number]
 
-/** 고른 곳이 아직 지도에 핀이 없는 장소인가 (검색·바탕 지명으로 연 곳). 핀은 운영자만 만들어서 글 대신 건의를 받음 */
-export const useUnpinnedCity = (): City | null =>
-  useStore((s) => {
-    const city = s.selectedCity
-    // 보고 있는 동안 핀이 생기면(운영자가 승인) 바로 풀림. 이름이 같은 다른 나라 도시는 이 곳의 핀이 아님
-    return city && s.discoveredCity?.name === city.name && !s.cities.some((c) => c.name === city.name && c.countryCode === city.countryCode) ? city : null
-  })
-
 /** 핀 건의 (20270101010000_city_suggestions.sql, 하루 3곳) */
 export function useSuggestCity() {
   return useMutation({

@@ -32,27 +32,61 @@ describe('selectFoundCity (검색·지도에서 새로 찾은 장소)', () => {
   const SEOUL = at('Seoul', 37.5665, 126.978)
 
   it('약 15km(0.15도) 안에 등록된 도시가 있으면 그 도시를 고르고 탐사 핀은 지운다 (같은 곳에 방이 두 개 생기지 않게)', () => {
-    useStore.setState({ cities: [SEOUL], discoveredCity: at('Old', 1, 1) })
+    useStore.setState({ cities: [SEOUL] })
     useStore.getState().selectFoundCity(at('Jung-gu (Seoul, South Korea)', 37.56, 126.99))
     expect(useStore.getState().selectedCity).toBe(SEOUL)
-    expect(useStore.getState().discoveredCity).toBeNull()
     expect(useStore.getState().isSidebarOpen).toBe(true)
   })
 
   it('없으면 그 장소를 탐사 도시로 고른다', () => {
-    useStore.setState({ cities: [SEOUL], discoveredCity: null })
+    useStore.setState({ cities: [SEOUL] })
     const incheon = at('Incheon (South Korea)', 37.4563, 126.7052)
     useStore.getState().selectFoundCity(incheon)
     expect(useStore.getState().selectedCity).toBe(incheon)
-    expect(useStore.getState().discoveredCity).toBe(incheon)
   })
 
   it('엣지: 경계(정확히 0.15도)는 다른 도시, 경도만 가까워도 다른 도시', () => {
-    useStore.setState({ cities: [at('A', 0, 0)], discoveredCity: null })
+    useStore.setState({ cities: [at('A', 0, 0)] })
     useStore.getState().selectFoundCity(at('B', 0.15, 0))
     expect(useStore.getState().selectedCity?.name).toBe('B')
     useStore.getState().selectFoundCity(at('C', 5, 0.01))
     expect(useStore.getState().selectedCity?.name).toBe('C')
+  })
+})
+
+describe('registerCity (첫 글·채팅 직전 등록)', () => {
+  const NEW: City = { ...city('Gangneung (Gangwon-do, South Korea)'), lat: 37.75, lng: 128.9, countryCode: 'KR' }
+  const rows = [{ display_name: NEW.name, lat: 37.75, lng: 128.9, timezone: 'UTC', country_code: 'KR', currency_code: 'KRW', priority: 3, discoverer_id: 'me' }]
+  const mock = (error: unknown) => {
+    const rpc = vi.fn(async () => ({ data: null, error }))
+    const from = vi.fn(() => ({ select: () => ({ order: async () => ({ data: rows, error: null }) }) }))
+    Object.assign(supabase, { rpc, from })
+    return { rpc, from }
+  }
+
+  it('없는 도시면 서버에 등록하고 목록을 다시 받는다', async () => {
+    useStore.setState({ cities: [] })
+    const { rpc } = mock(null)
+    await useStore.getState().registerCity(NEW)
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('register_city', expect.objectContaining({ p_name: NEW.name, p_lat: 37.75, p_country_code: 'KR' }))
+    expect(useStore.getState().cities).toMatchObject([{ name: NEW.name, discovererId: 'me' }])
+  })
+
+  it('이미 있는 도시면 묻지 않고, 이름만 같은 다른 나라 도시는 있는 것으로 보지 않는다', async () => {
+    const { rpc } = mock(null)
+    useStore.setState({ cities: [NEW] })
+    await useStore.getState().registerCity(NEW)
+    expect(rpc).not.toHaveBeenCalled()
+    useStore.setState({ cities: [{ ...NEW, countryCode: 'US' }] })
+    await useStore.getState().registerCity(NEW)
+    expect(rpc).toHaveBeenCalledOnce()
+  })
+
+  it('서버가 거절하면 던져서 글·채팅이 멈춘다', async () => {
+    useStore.setState({ cities: [] })
+    const { from } = mock({ code: 'P0001', message: 'city_limit' })
+    await expect(useStore.getState().registerCity(NEW)).rejects.toMatchObject({ message: 'city_limit' })
+    expect(from).not.toHaveBeenCalled()
   })
 })
 

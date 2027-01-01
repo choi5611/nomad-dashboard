@@ -20,7 +20,7 @@ beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
   browser('ko-KR')
-  useStore.setState({ selectedCity: SEOUL, cities: [SEOUL], discoveredCity: null })
+  useStore.setState({ selectedCity: SEOUL, cities: [SEOUL] })
 })
 afterEach(async () => {
   await act(() => useLocale.getState().setLocale('ko'))
@@ -35,7 +35,6 @@ describe('useCityLocalName (연 도시의 제목을 화면 언어로)', () => {
     await select(city())
     expect(title()).toBe('성남시')
     expect(useStore.getState().selectedCity?.name).toBe('Seongnam-si (Gyeonggi-do, South Korea)')
-    expect(useStore.getState().discoveredCity?.names).toEqual({ ko: '성남시' })
     const url = new URL(fetchMock.mock.calls[0][0])
     expect([url.searchParams.get('name'), url.searchParams.get('language')]).toEqual(['Seongnam-si', 'ko'])
     expect(fetchMock).toHaveBeenCalledTimes(1)

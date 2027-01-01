@@ -11,7 +11,8 @@ export default {
   checkIn: '방문 인증',
   checkingIn: '인증 중',
   checkInLocked: '인증 불가',
-  // 핀 건의 (지도에 없는 장소)
+  reportCityName: '도시 이름 신고 (사용자가 등록한 도시)',
+  // 핀 건의 (지도의 작은 지명)
   suggestTitle: '핀 건의하기',
   suggestHint: '아직 지도에 없는 곳이에요. 건의해 주시면 운영자가 확인하고 핀을 만들어요. 핀이 생기면 글을 쓰고 방문 인증도 할 수 있어요.',
   suggestName: '지역',

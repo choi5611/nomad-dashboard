@@ -52,6 +52,7 @@ const system: Dict['system'] = {
     reportAlreadyHandled: 'This report was already handled',
     cityNameTaken: 'Another city already uses this name. Add the country to the unique name',
     cityExists: "There's already a city on the map near here",
+    cityLimit: 'You can open up to 3 new cities a day. You can still use cities already on the map',
     alreadySuggested: "You've already suggested this place. We're reviewing it",
     suggestionLimit: 'You can suggest up to 3 places a day. Please try again tomorrow',
     suggestionHandled: 'This suggestion was already handled',

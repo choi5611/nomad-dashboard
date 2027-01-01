@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
   // 버킷 → 내 폴더의 파일 (저장 공간 한도 계산용)
   listed: {} as Record<string, { id: string; name: string; metadata: { size: number } }[]>,
   listCalls: 0,
-  // 지구본에서 새로 찾은(아직 등록 안 된) 도시와 등록 결과
+  registerCity: vi.fn(async (_city: { name: string }) => {}),
   compress: vi.fn(async (file: File) => new File(['small'], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' })),
   // jsdom은 동영상 길이를 못 읽음 → 길이 검사 결과를 테스트마다 정함 (기본: 1분 안)
   videoLength: vi.fn(async (_file: File): Promise<string | null> => null),
@@ -70,6 +70,7 @@ vi.mock('@/store/useAuth', () => {
 vi.mock('@/store/useStore', () => {
   const state = {
     selectedCity: { name: 'Seoul' },
+    registerCity: h.registerCity,
   }
   return { useStore: (sel: (s: typeof state) => unknown) => sel(state) }
 })
@@ -98,6 +99,40 @@ async function writeAndSubmit(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole('textbox'), '서울 좋아요')
   await user.click(screen.getByRole('button', { name: /게시물 올리기/ }))
 }
+
+describe('WritePostForm 핀이 없는 도시', () => {
+  beforeEach(() => {
+    h.uploads = []
+    h.removed = []
+    h.inserts = []
+    h.insertError = null
+    h.registerCity.mockReset().mockResolvedValue(undefined)
+    vi.mocked(toast.error).mockClear()
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+  })
+  afterEach(() => { h.registerCity.mockReset().mockResolvedValue(undefined) })
+
+  it('되어야 함: 글을 저장하기 전에 도시를 먼저 등록한다', async () => {
+    h.registerCity.mockImplementation(async () => { expect(h.inserts).toEqual([]) })
+    const { user, onPostCreate } = setup()
+    await writeAndSubmit(user)
+    await waitFor(() => expect(onPostCreate).toHaveBeenCalled())
+    expect(h.registerCity).toHaveBeenCalledExactlyOnceWith({ name: 'Seoul' })
+    expect(h.inserts).toEqual([expect.objectContaining({ city_id: 'seoul' })])
+  })
+
+  it('막혀야 함: 등록이 실패하면 글을 저장하지 않고, 올린 파일을 지우고, 이유를 알리고, 창은 열어 둔다', async () => {
+    h.registerCity.mockRejectedValue({ code: 'P0001', message: 'city_limit' })
+    const { input, user, onClose } = setup()
+    await user.upload(input, file('a.jpg', 'image/jpeg'))
+    await writeAndSubmit(user)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('새 도시는 하루에 3곳까지')))
+    expect(h.inserts).toEqual([])
+    expect(h.removed).toEqual([{ bucket: 'post-images', paths: [h.uploads[0].path] }])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
 
 describe('WritePostForm 첨부', () => {
   beforeEach(() => {

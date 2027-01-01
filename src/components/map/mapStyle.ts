@@ -12,7 +12,9 @@ export const OPEN_METEO_ATTRIBUTION = '<a href="https://open-meteo.com/" target=
 export const LABEL_LAYER = /^(place_|water_name)/
 export const PLACE_LAYER = /^place_(city|town|village)/
 export const CLICKABLE_PLACE_LAYER = /^place_(city|town)/
-// 도시 단위까지만 누름 (사용자 12-30 "시 까지만"). 한국의 읍·면은 지도 자료에서 외국 소도시(빠이·우붓)와 같은 town이라 현지 이름의 끝 글자로 뺌
+// 누르면 핀 건의 창이 뜨는 작은 지명까지 (회색 이름, 사용자 01-01). 나라·도·바다 이름은 안 눌림
+export const PRESSABLE_PLACE_LAYER = /^place_(city|town|village|suburb|other)/
+// 커뮤니티가 열리는 것은 도시 단위까지만 (사용자 12-30 "시 까지만"). 한국의 읍·면은 지도 자료에서 외국 소도시(빠이·우붓)와 같은 town이라 현지 이름의 끝 글자로 뺌
 const TOO_SMALL = ['읍', '면']
 export const isClickablePlace = (localName: unknown) => !(typeof localName === 'string' && TOO_SMALL.includes(localName.slice(-1)))
 const tooSmall: ExpressionSpecification = ['in', ['slice', ['coalesce', ['get', 'name'], ''], -1], ['literal', TOO_SMALL]]

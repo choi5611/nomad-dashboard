@@ -58,6 +58,7 @@ const RAISED = new Map<string, ErrorKey>([
   // 핀 건의 (20270101010000_city_suggestions.sql)
   ['city_exists', 'cityExists'],
   ['city_name_taken', 'cityNameTaken'], // 20270101110000_same_name_city.sql
+  ['city_limit', 'cityLimit'], // 20270101190000_register_city.sql
   ['already_suggested', 'alreadySuggested'],
   ['suggestion_limit', 'suggestionLimit'],
   ['already_handled', 'suggestionHandled'],

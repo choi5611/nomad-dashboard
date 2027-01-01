@@ -5,6 +5,7 @@ import type { CityMessage } from '@/types/city-chat'
 import type { Profile } from '@/types/profile'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
+import { useStore } from '@/store/useStore'
 import { useCityChat } from './useCityChat'
 
 type Handler = (payload: unknown) => Promise<void> | void
@@ -106,6 +107,12 @@ const room = () => h.rooms.at(-1)!
 const deliver = (row: Record<string, unknown>, r = room()) => r.handlers.insert({ type: 'broadcast', event: 'insert', payload: row })
 const deliverUpdate = (row: Record<string, unknown>, r = room()) => r.handlers.update({ type: 'broadcast', event: 'update', payload: row })
 const presenceTopics = () => h.topics.filter((t) => t.startsWith('chat:'))
+
+const registerCity = vi.fn(async () => {})
+beforeEach(() => {
+  registerCity.mockReset().mockResolvedValue(undefined)
+  useStore.setState({ registerCity })
+})
 
 describe('useCityChat 낙관적 메시지 key', () => {
   it('실제 id로 바뀌고 히스토리가 다시 불러와져도 처음 key(임시 id)를 유지한다', async () => {
@@ -374,6 +381,29 @@ describe('useCityChat 보내기 실패 문구', () => {
     expect(ok).toBe(false) // 입력칸이 쓰던 글을 되돌리게 (BUG-01)
     expect(toast.error).toHaveBeenCalledWith(expected)
     expect(result.current.messages).toHaveLength(0) // 낙관적 메시지는 빠진다
+  })
+})
+
+describe('useCityChat 핀이 없는 도시', () => {
+  beforeEach(() => {
+    h.history = { pages: [] }
+    vi.mocked(toast.error).mockClear()
+  })
+  const SOKCHO = { name: 'Sokcho (Gangwon-do, South Korea)', lat: 38.2, lng: 128.59, timezone: 'Asia/Seoul', countryCode: 'KR', currencyCode: 'KRW' }
+
+  it('막혀야 함: 첫 채팅 때 등록이 실패하면 메시지를 보내지 않고 이유를 알린다', async () => {
+    const before = useStore.getState().selectedCity
+    useStore.setState({ selectedCity: SOKCHO })
+    registerCity.mockRejectedValue({ code: 'P0001', message: 'city_limit' })
+    vi.mocked(supabase.from).mockClear()
+    const { result } = renderHook(() => useCityChat(SOKCHO.name, me, null))
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.handleSendMessage('hello') })
+    expect(registerCity).toHaveBeenCalledExactlyOnceWith(SOKCHO)
+    expect(ok).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('새 도시는 하루에 3곳까지'))
+    expect(supabase.from).not.toHaveBeenCalledWith('messages')
+    useStore.setState({ selectedCity: before })
   })
 })
 

@@ -24,7 +24,6 @@ export default function CitySearch() {
   const t = useT()
   const setSelectedCity = useStore((state) => state.setSelectedCity)
   const dbCities = useStore((state) => state.cities)
-  const setDiscoveredCity = useStore((state) => state.setDiscoveredCity)
   const selectFoundCity = useStore((state) => state.selectFoundCity)
 
   // Discovery Search State
@@ -116,7 +115,6 @@ export default function CitySearch() {
   const handleSelectCity = (city: City, isNew: boolean = false) => {
     if (isNew) selectFoundCity(city) // 💡 약 15km 안에 등록된 도시가 있으면 그 도시로
     else {
-      setDiscoveredCity(null) // 기존 도시 선택 시 탐사 핀 제거
       setSelectedCity(city)
     }
     setSearchQuery("")

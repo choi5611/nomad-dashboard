@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase"
 import { toast } from "sonner"
 import { userErrorMessage } from "@/utils/errorMessage"
 import { getT } from "@/store/useLocale"
+import { useStore } from "@/store/useStore"
 import type { CityMessage } from "@/types/city-chat"
 import type { RealtimeChannel, User } from "@supabase/supabase-js"
 import type { Profile } from "@/types/profile"
@@ -312,6 +313,9 @@ export function useCityChat(
     pendingSendsRef.current++
 
     try {
+      // 아직 등록되지 않은 도시의 첫 채팅이면 먼저 등록
+      const { selectedCity, registerCity } = useStore.getState()
+      if (selectedCity?.name === cityName) await registerCity(selectedCity!)
       const { data: inserted, error } = await supabase
         .from("messages")
         .insert({

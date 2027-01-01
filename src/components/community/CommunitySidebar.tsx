@@ -9,8 +9,6 @@ import { useInfinitePosts, usePostById } from "@/hooks/useInfinitePosts"
 import { toast } from "sonner"
 import PostCard from "./PostCard"
 import WritePostForm from "./WritePostForm"
-import SuggestCityDialog from "@/components/dashboard/SuggestCityDialog"
-import { useUnpinnedCity } from "@/hooks/useCitySuggestions"
 import UserSearchList from "./UserSearchList"
 import { useUserSearch } from "@/hooks/useUserSearch"
 import { useQueryClient } from "@tanstack/react-query"
@@ -29,7 +27,6 @@ export default function CommunitySidebar() {
   const closeSidebar = useStore((state) => state.closeSidebar)
   const [isWriting, setIsWriting] = useState(false)
   const [isRanking, setIsRanking] = useState(false)
-  const unpinned = useUnpinnedCity() // 핀이 없는 곳에는 글 대신 건의 창
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   // 검색 화면: 검색창에 들어오면 켜지고(글자를 치기 전엔 추천 게시물) X·Esc나 도시·범위·태그를 고르면 꺼짐
@@ -198,7 +195,7 @@ export default function CommunitySidebar() {
         {/* 도시 이름이 잘리지 않게 여백을 줄임. 채팅은 위 막대(컴퓨터)·아래 탭(휴대폰)에 늘 있어 여기엔 없음. 리더보드는 프로필의 랭크 카드로 옮김 */}
         <div className="flex shrink-0 items-center gap-1 md:[&>button]:p-1.5">
           <button 
-            onClick={() => (userId || unpinned ? setIsWriting(true) : useStore.getState().openLoginModal())}
+            onClick={() => (userId ? setIsWriting(true) : useStore.getState().openLoginModal())}
             className="flex items-center gap-1 p-2 hover:bg-white/10 rounded-lg transition-colors text-cyan-400 text-xs font-bold"
           >
             <Plus className="w-5 h-5" aria-hidden="true" />
@@ -329,25 +326,14 @@ export default function CommunitySidebar() {
           ) : query && people?.length ? null : ( // 사람은 찾았으면 '결과 없음'을 보이지 않음
             <div className="flex flex-col items-center justify-center h-40 text-white/50 text-center px-6">
               <p className="text-sm break-keep">
-                {emptyMessage ?? (unpinned && !showAll ? t.dashboard.suggestHint : <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>)}
+                {emptyMessage ?? <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>}
               </p>
-              {/* 휴대폰은 피드가 지도 쪽 건의 버튼을 덮음 */}
-              {!emptyMessage && unpinned && !showAll && (
-                <button
-                  type="button"
-                  onClick={() => setIsWriting(true)}
-                  className="mt-4 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold transition-colors"
-                >
-                  {t.dashboard.suggestTitle}
-                </button>
-              )}
             </div>
           )}
         </div>
       </PullToRefresh>
       <LeaderboardModal isOpen={isRanking} onClose={() => setIsRanking(false)} />
-      {isWriting && unpinned && <SuggestCityDialog city={unpinned} onClose={() => setIsWriting(false)} />}
-      {isWriting && !unpinned && (
+      {isWriting && (
         <WritePostForm
           onClose={() => setIsWriting(false)}
           onPostCreate={() => queryClient.invalidateQueries({ queryKey: ["posts"] })}

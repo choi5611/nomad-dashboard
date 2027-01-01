@@ -30,6 +30,7 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
   
   const user = useAuth((state) => state.user)
   const selectedCity = useStore((state) => state.selectedCity)
+  const registerCity = useStore((state) => state.registerCity)
   const { images, previews, fileInputRef, checkingVideo, handleImageChange, removeImage, uploadImages } = usePostMedia()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,7 +50,10 @@ export default function WritePostForm({ onClose, onPostCreate }: WritePostFormPr
       uploads = uploaded
       const imageUrls = uploads.map(u => supabase.storage.from(u.bucket).getPublicUrl(u.path).data.publicUrl)
 
-      // 2. 게시글 저장 (image_urls 배열 저장)
+      // 2. 아직 등록되지 않은 도시면 먼저 등록 (실패하면 올린 파일을 지우고 글은 창에 그대로)
+      if (selectedCity) await registerCity(selectedCity)
+
+      // 3. 게시글 저장 (image_urls 배열 저장)
       const { error } = await supabase.from("posts").insert({
         author_id: user.id,
         city_id: selectedCity?.name?.toLowerCase() || "unknown",

@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
-  useStore.setState({ cities: [SEOUL, TOKYO, VIENNA], selectedCity: SEOUL, discoveredCity: null })
+  useStore.setState({ cities: [SEOUL, TOKYO, VIENNA], selectedCity: SEOUL })
   vi.mocked(loadPlacesFor).mockImplementation(async () => [])
 })
 afterEach(() => {
@@ -148,7 +148,6 @@ describe('CitySearch 도시 사전 자동완성', () => {
     const url = new URL(fetchMock.mock.calls[0][0])
     expect([url.pathname, url.searchParams.get('id'), url.searchParams.get('language')]).toEqual(['/v1/get', '7302529', 'en'])
     expect(useStore.getState().selectedCity).toMatchObject({ name: 'Canggu (Bali, Indonesia)', countryCode: 'ID', timezone: 'Asia/Makassar', priority: 3 })
-    expect(useStore.getState().discoveredCity?.name).toBe('Canggu (Bali, Indonesia)')
     expect(input()).toHaveValue('')
   })
 
@@ -186,7 +185,6 @@ describe('CitySearch 도시 사전 자동완성', () => {
       fireEvent.click(dictResult)
     })
     expect(useStore.getState().selectedCity).toBe(PARIS_DB)
-    expect(useStore.getState().discoveredCity).toBeNull()
   })
 
   it('되어야 함: 등록 도시와 같은 자리의 사전 후보는 숨겨 목록에 한 번만', async () => {
@@ -322,7 +320,6 @@ describe('CitySearch 도시 사전 자동완성', () => {
     })
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(useStore.getState().selectedCity).toBe(SEOUL)
-    expect(useStore.getState().discoveredCity).toBeNull()
   })
 
   it('막혀야 함: 사전 파일을 못 받아도 검색은 그대로 — 알림 없이 기록만, Enter는 지금처럼 Open-Meteo 검색', async () => {

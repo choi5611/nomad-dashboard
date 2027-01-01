@@ -30,7 +30,7 @@ vi.mock('@/store/useAuth', () => {
   return { useAuth }
 })
 vi.mock('@/store/useStore', () => {
-  const state = { selectedCity: { name: 'Seoul' }, openLoginModal: vi.fn() }
+  const state = { registerCity: async () => {}, selectedCity: { name: 'Seoul' }, openLoginModal: vi.fn() }
   return { useStore: (sel: (s: typeof state) => unknown) => sel(state) }
 })
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))

@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useState } from 'react'
 import { useStore } from '@/store/useStore'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
@@ -166,32 +166,12 @@ describe('ChatSidebar 다시 그리기 (PERF-11)', () => {
   })
 })
 
-describe('ChatSidebar 지도에 핀이 없는 곳', () => {
-  const NARA = { name: 'Nara (Nara, Japan)', lat: 34.7, lng: 135.8, timezone: 'Asia/Tokyo', countryCode: 'JP', currencyCode: 'JPY' }
-  beforeEach(() => {
-    h.cityArgs = []
-    useStore.setState({ selectedCity: NARA, discoveredCity: NARA, cities: [] })
-  })
-  afterEach(() => useStore.setState({ selectedCity: null, discoveredCity: null }))
-
-  it('막혀야 함: 늘 실패하는 입력칸 대신 건의 버튼을 보이고, 채팅에는 붙지 않는다', () => {
-    render(<ChatSidebar />)
-    expect(screen.queryByTestId('city-chat')).toBeNull()
-    expect(h.cityArgs.every((c) => c === undefined)).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: '핀 건의하기' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('Nara (Nara, Japan)')
-  })
-
-  it('되어야 함: 보고 있는 동안 핀이 생기면 바로 채팅', () => {
-    render(<ChatSidebar />)
-    act(() => useStore.setState({ cities: [NARA] }))
-    expect(screen.getByTestId('city-chat')).toBeInTheDocument()
-    expect(h.cityArgs.at(-1)).toBe(NARA.name)
-  })
-
-  it('엣지: 핀이 없는 곳이어도 1:1 대화는 그대로', () => {
-    useStore.setState({ activeChat: dmA })
-    render(<ChatSidebar />)
-    expect(screen.getByLabelText('쓰던 글')).toBeInTheDocument()
-  })
+it('핀이 없는 도시도 채팅이 열린다 (첫 채팅 때 등록, 건의로 보내지 않음)', () => {
+  h.cityArgs = []
+  useStore.setState({ selectedCity: { name: 'Nara (Nara, Japan)', lat: 34.7, lng: 135.8, timezone: 'Asia/Tokyo', countryCode: 'JP', currencyCode: 'JPY' }, cities: [] })
+  render(<ChatSidebar />)
+  expect(screen.getByTestId('city-chat')).toBeInTheDocument()
+  expect(h.cityArgs.at(-1)).toBe('Nara (Nara, Japan)')
+  expect(screen.queryByRole('button', { name: '핀 건의하기' })).toBeNull()
+  useStore.setState({ selectedCity: null })
 })

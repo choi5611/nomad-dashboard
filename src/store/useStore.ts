@@ -18,6 +18,7 @@ export interface City {
   aliases?: string[] // 검색만 되는 다른 표기
   address?: string // 검색으로 찾은 곳만: 찾은 언어로 쓴 '나라 > 도 > 시·군 > 읍·면' (화면 표시에만)
   id?: string // DB에서 받은 도시만 (검색으로 찾고 아직 등록 안 한 도시는 없음)
+  discovererId?: string | null // 사용자가 등록한 도시만 (이름 신고 버튼)
 }
 
 interface AppState {
@@ -69,10 +70,10 @@ interface AppState {
   fetchCities: () => Promise<void>
   // 도시 목록 조회 실패 (핀 없는 지구본 대신 안내·다시 시도)
   citiesError: boolean
-  discoveredCity: City | null
-  setDiscoveredCity: (city: City | null) => void
-  // 검색·지도에서 새로 찾은 장소: 약 15km 안에 등록된 도시가 있으면 그 도시를, 없으면 탐사 도시로 고른다
+  // 검색·지도에서 찾은 장소: 약 15km 안에 등록된 도시가 있으면 그 도시를, 없으면 그 장소를 그대로 고른다
   selectFoundCity: (city: City) => void
+  // 첫 글·채팅·방문 인증 직전에 부름: 아직 없는 도시면 등록(20270101190000_register_city.sql, 하루 3곳). 실패하면 던짐
+  registerCity: (city: City) => Promise<void>
   nameCity: (name: string, names: Record<string, string>) => void // 화면에 보일 언어별 이름을 더함 (저장하지 않음)
   // 참여 중인 채팅방 정보
   joinedRooms: ChatRoom[]
@@ -150,6 +151,10 @@ const INITIAL_CITY: City = {
   countryCode: "KR",
   currencyCode: "KRW"
 }
+
+/** 약 15km 안의 등록된 도시 (서버 private.same_place와 같은 기준) */
+export const registeredNear = (cities: City[], { lat, lng }: City) =>
+  cities.find((c) => Math.abs(c.lat - lat) < 0.15 && Math.abs(c.lng - lng) < 0.15)
 
 export const useStore = create<AppState>((set, get) => ({
   selectedCity: INITIAL_CITY,
@@ -319,6 +324,7 @@ export const useStore = create<AppState>((set, get) => ({
       names: { ...(get().selectedCity?.name === c.display_name ? get().selectedCity?.names : {}), ...textRecord(c.names) },
       aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === 'string') : [],
       id: c.id,
+      discovererId: c.discoverer_id,
     }))
     // 고른 도시가 처음 기본값(INITIAL_CITY)이나 예전 목록의 것이면 받은 것으로 바꿔 여러 언어 이름(names)·최신 값이 따라오게.
     // 내용이 같으면 그대로 둠 (다시 연결할 때 받아도 카메라가 그 도시로 되돌아가지 않게)
@@ -327,16 +333,25 @@ export const useStore = create<AppState>((set, get) => ({
     if (fresh && JSON.stringify(fresh) !== JSON.stringify(selected)) set({ cities: mappedCities, selectedCity: fresh })
     else set({ cities: mappedCities })
   },
-  discoveredCity: null,
-  setDiscoveredCity: (city) => set({ discoveredCity: city }),
   nameCity: (name, names) => {
     const add = <T extends City | null>(c: T): T => (c?.name === name ? { ...c, names: { ...c.names, ...names } } : c)
-    set((s) => ({ cities: s.cities.map(add), selectedCity: add(s.selectedCity), discoveredCity: add(s.discoveredCity) }))
+    set((s) => ({ cities: s.cities.map(add), selectedCity: add(s.selectedCity) }))
   },
   selectFoundCity: (city) => {
-    const existing = get().cities.find((db) => Math.abs(db.lat - city.lat) < 0.15 && Math.abs(db.lng - city.lng) < 0.15)
-    set({ discoveredCity: existing ? null : city })
-    get().setSelectedCity(existing ?? city)
+    get().setSelectedCity(registeredNear(get().cities, city) ?? city)
+  },
+  registerCity: async (city) => {
+    if (get().cities.some((c) => c.name === city.name && c.countryCode === city.countryCode)) return
+    const { error } = await supabase.rpc('register_city', {
+      p_name: city.name,
+      p_lat: city.lat,
+      p_lng: city.lng,
+      p_country_code: city.countryCode,
+      p_timezone: city.timezone,
+      p_currency_code: city.currencyCode,
+    })
+    if (error) throw error
+    await get().fetchCities()
   },
   joinedRooms: [],
   fetchJoinedRooms: async (userId: string) => {

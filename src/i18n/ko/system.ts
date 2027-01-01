@@ -54,6 +54,7 @@ export default {
     reportAlreadyHandled: '이미 처리된 신고예요',
     cityNameTaken: '이 이름을 쓰는 도시가 이미 있어요. 구분할 이름에 나라를 붙여 주세요',
     cityExists: '근처에 이미 지도에 있는 도시가 있어요',
+    cityLimit: '새 도시는 하루에 3곳까지 열 수 있어요. 이미 있는 도시에는 계속 쓸 수 있어요',
     alreadySuggested: '이미 건의한 곳이에요. 운영자가 확인하고 있어요',
     suggestionLimit: '건의는 하루에 3곳까지 할 수 있어요. 내일 다시 건의해 주세요',
     suggestionHandled: '이미 처리된 건의예요',

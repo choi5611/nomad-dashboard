@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { render, screen, act, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, act, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { User } from '@supabase/supabase-js'
@@ -45,6 +45,7 @@ vi.mock('./ExchangeRateWidget', () => ({ default: () => <i data-testid="rate" />
 vi.mock('./ClockWidget', () => ({ default: () => <i data-testid="clock" /> }))
 vi.mock('./OpenReportBadge', () => ({ default: () => <span data-testid="open-report-badge" /> }))
 
+const registerCity = vi.fn(async (_city: City) => {})
 const city = (name: string, countryCode: string): City => ({ name, lat: 0, lng: 0, timezone: 'UTC', countryCode, currencyCode: 'USD' })
 const SEOUL = city('Seoul', 'KR')
 const TOKYO = city('Tokyo', 'JP')
@@ -82,7 +83,8 @@ beforeEach(() => {
   h.toast.info.mockClear()
   h.mobile = true
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  useStore.setState({ selectedCity: SEOUL, cities: [], isChatOpen: false, isSidebarOpen: false })
+  registerCity.mockReset().mockResolvedValue(undefined)
+  useStore.setState({ selectedCity: SEOUL, cities: [], isChatOpen: false, isSidebarOpen: false, registerCity })
   useAuth.setState({ user: null, profile: null, loading: false })
   localStorage.clear()
 })
@@ -173,6 +175,7 @@ describe('DashboardOverlay 방문 인증', () => {
     renderOverlay()
     await answer([])
     fireEvent.click(screen.getByText('방문 인증'))
+    await act(async () => {}) // 도시 등록 확인을 기다림
 
     select(TOKYO)
     await insertDone(0)
@@ -190,6 +193,7 @@ describe('DashboardOverlay 방문 인증', () => {
     renderOverlay()
     await answer(['tokyo'])
     fireEvent.click(screen.getByText('방문 인증'))
+    await act(async () => {}) // 도시 등록 확인을 기다림
     await insertDone(0)
 
     const visits = client.getQueryData<{ city_id: string }[]>(['visits', 'u1'])
@@ -203,10 +207,12 @@ describe('DashboardOverlay 방문 인증', () => {
     await answer([])
     client.setQueryData(['visitedSpots'], new Set<string>())
     fireEvent.click(screen.getByText('방문 인증'))
+    await act(async () => {}) // 도시 등록 확인을 기다림
     await insertDone(0, { code: '23503', message: 'unknown city: seoul' })
     expect(client.getQueryState(['visitedSpots'])?.isInvalidated).toBe(false)
 
     fireEvent.click(screen.getByText('방문 인증'))
+    await act(async () => {}) // 도시 등록 확인을 기다림
     await insertDone(1)
     expect(client.getQueryState(['visitedSpots'])?.isInvalidated).toBe(true)
   })
@@ -216,6 +222,7 @@ describe('DashboardOverlay 방문 인증', () => {
     renderOverlay()
     await answer([])
     fireEvent.click(screen.getByText('방문 인증'))
+    await act(async () => {}) // 도시 등록 확인을 기다림
 
     await insertDone(0, { code: '23505', message: 'duplicate' })
 
@@ -228,6 +235,7 @@ describe('DashboardOverlay 방문 인증', () => {
     renderOverlay()
     await answer([])
     fireEvent.click(screen.getByText('방문 인증'))
+    await act(async () => {}) // 도시 등록 확인을 기다림
 
     await insertDone(0, { code: '23503', message: 'unknown city: seoul' })
 
@@ -358,39 +366,43 @@ describe('DashboardOverlay 도시 제목 언어 (D-56)', () => {
   })
 })
 
-describe('DashboardOverlay 핀 건의 (지도에 없는 장소)', () => {
-  const NARA: City = { ...city('Nara (Nara, Japan)', 'JP'), names: { ko: '나라' } }
-  const suggest = () => screen.queryByRole('button', { name: '핀 건의하기' })
+describe('DashboardOverlay 핀이 없는 도시', () => {
+  const GANGNEUNG: City = { ...city('Gangneung (Gangwon-do, South Korea)', 'KR'), names: { ko: '강릉시' } }
   beforeEach(() => useLocale.setState({ locale: 'ko', explicit: true }))
-  afterEach(() => {
-    useStore.setState({ discoveredCity: null })
-    useLocale.setState({ explicit: false })
+  afterEach(() => useLocale.setState({ explicit: false }))
+
+  it('되어야 함: 건의 대신 방문 인증이 보이고, 누르면 등록한 뒤 인증한다', async () => {
+    signIn('u1')
+    useStore.setState({ selectedCity: GANGNEUNG })
+    renderOverlay()
+    await answer([])
+    expect(screen.queryByRole('button', { name: '핀 건의하기' })).toBeNull()
+    fireEvent.click(screen.getByText('방문 인증'))
+    await waitFor(() => expect(h.inserts).toHaveLength(1))
+    expect(registerCity).toHaveBeenCalledExactlyOnceWith(GANGNEUNG)
   })
 
-  it('되어야 함: 방문 인증 대신 건의 버튼, 누르면 채워진 건의 창', () => {
+  it('막혀야 함: 등록이 실패하면 인증을 보내지 않고 이유를 알린다', async () => {
     signIn('u1')
-    useStore.setState({ selectedCity: NARA, discoveredCity: NARA })
+    useStore.setState({ selectedCity: GANGNEUNG })
+    registerCity.mockRejectedValueOnce({ code: 'P0001', message: 'city_limit' })
     renderOverlay()
-    expect(screen.queryByRole('button', { name: /방문 인증|인증 불가/ })).toBeNull()
-    fireEvent.click(suggest()!)
-    expect(screen.getByRole('dialog', { name: '핀 건의하기' })).toHaveTextContent('나라 · Nara (Nara, Japan)')
+    await answer([])
+    fireEvent.click(screen.getByText('방문 인증'))
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(expect.stringContaining('새 도시는 하루에 3곳까지')))
+    expect(h.inserts).toHaveLength(0)
   })
 
-  it('엣지: 보고 있는 동안 핀이 생기면 건의 버튼이 사라진다', () => {
+  it('이름 신고: 남이 등록한 도시만 (내가 등록한 도시·운영자가 만든 작은 도시에는 없음)', () => {
     signIn('u1')
-    useStore.setState({ selectedCity: NARA, discoveredCity: NARA, cities: [] })
+    const report = () => screen.queryByRole('button', { name: /도시 이름 신고/ })
+    useStore.setState({ selectedCity: { ...GANGNEUNG, id: 'c1', priority: 3, discovererId: 'u2' } })
     renderOverlay()
-    expect(suggest()).not.toBeNull()
-    act(() => useStore.setState({ cities: [NARA] }))
-    expect(suggest()).toBeNull()
-    act(() => useStore.setState({ cities: [] }))
-  })
-
-  it('막혀야 함: 핀이 있는 도시를 고르면 건의 버튼 없음 (전에 찾아 둔 장소가 남아 있어도)', () => {
-    signIn('u1')
-    useStore.setState({ selectedCity: city('Seoul', 'KR'), discoveredCity: NARA })
-    renderOverlay()
-    expect(suggest()).toBeNull()
+    expect(report()).not.toBeNull()
+    select({ ...GANGNEUNG, id: 'c1', priority: 3, discovererId: 'u1' })
+    expect(report()).toBeNull()
+    select({ ...GANGNEUNG, id: 'c1', priority: 3, discovererId: null })
+    expect(report()).toBeNull()
   })
 })
 

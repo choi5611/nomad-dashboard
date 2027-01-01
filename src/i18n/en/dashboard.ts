@@ -10,7 +10,8 @@ const dashboard: Dict['dashboard'] = {
   checkIn: 'Check in',
   checkingIn: 'Checking…',
   checkInLocked: 'Locked',
-  // 핀 건의 (지도에 없는 장소)
+  reportCityName: 'Report city name (added by a user)',
+  // 핀 건의 (지도의 작은 지명)
   suggestTitle: 'Suggest a pin',
   suggestHint: "This place isn't on the map yet. Suggest it and we'll review it and add a pin. Once it's pinned, you can post and check in here.",
   suggestName: 'Place',

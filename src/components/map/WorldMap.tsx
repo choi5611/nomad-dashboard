@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Map as MapLibreMap, Marker, setWorkerUrl, type FilterSpecification, type MapMouseEvent, type StyleSpecification } from 'maplibre-gl'
+import { Map as MapLibreMap, Marker, setWorkerUrl, type FilterSpecification, type MapGeoJSONFeature, type MapMouseEvent, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { toast } from 'sonner'
 import CityPin from './CityPin'
 import NearbyCities from './NearbyCities'
+import SuggestCityDialog from '@/components/dashboard/SuggestCityDialog'
 import { angularDistance, hiddenByOverlap } from './visibility'
 import { isSoftwareRenderer, isWeakDevice, lightStyle, mapPixelRatio, watchSlowFrames } from './lightMode'
 import {
-  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, PLACE_LAYER, STRAY_CLICK_MS,
+  BASE_STYLE_URL, CLICKABLE_PLACE_LAYER, FALLBACK_STYLE, LABEL_LAYER, OPEN_METEO_ATTRIBUTION, PLACE_LAYER, PRESSABLE_PLACE_LAYER, STRAY_CLICK_MS,
   buildStyle, fitZoom, isClickablePlace, labelField, withoutOurCities,
 } from './mapStyle'
-import { useStore, type City } from '@/store/useStore'
+import { registeredNear, useStore, type City } from '@/store/useStore'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useVisitedSpots } from '@/hooks/useVisitedSpots'
 import { findPlace } from '@/hooks/useGeocoding'
@@ -183,14 +184,20 @@ export default function WorldMap() {
     return () => { map.off('zoom', update) }
   }, [map])
 
+  // 핀이 서는 도시의 이름들. 핀이 안 보이는 작은 도시(priority 3, 방문 기록 없음)는 빼야 지도 이름이라도 남아 누를 수 있음
+  // 글자열로 둬서 내용이 같으면 지명 층을 다시 거르지 않음
+  const pinnedNames = useMemo(
+    () => JSON.stringify(cities.filter((c) => (c.priority || 3) < 3 || visitedSpots.has(c.name) || c.name === selectedName).flatMap((c) => [c.name, ...Object.values(c.names ?? {})])),
+    [cities, visitedSpots, selectedName]
+  )
   // 3. 지도 지명 언어 + 앱 핀이 있는 도시의 지도 쪽 이름 숨기기 (스타일을 읽은 뒤에)
   useEffect(() => {
     if (!map || !styleReady) return
-    const ourNames = cities.flatMap((c) => [c.name, ...Object.values(c.names ?? {})])
+    const ourNames: string[] = JSON.parse(pinnedNames)
     const lang = primaryNameLang()
     for (const id of styleLayers.current.labels) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', labelField(id, lang))
     for (const [id, filter] of styleLayers.current.places) if (map.getLayer(id)) map.setFilter(id, withoutOurCities(filter, ourNames))
-  }, [map, styleReady, cities, nameLocale])
+  }, [map, styleReady, pinnedNames, nameLocale])
 
   // 4. 도시 핀: 보일 도시마다 Marker 하나, 그 안에 React로 CityPin을 그림 (createPortal)
   const markers = useRef(new Map<string, Marker>())
@@ -324,16 +331,20 @@ export default function WorldMap() {
   useEffect(() => { landmarks.current?.setCities(visibleCities) }, [landmarksReady, visibleCities])
   useEffect(() => { landmarks.current?.setSelected(selectedCity?.name ?? null) }, [landmarksReady, selectedCity])
 
-  // 6. 바탕 지도의 도시 이름(점이 붙은 것)을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시는 탐사 도시로)
+  // 6. 바탕 지도의 도시 이름(점이 붙은 것)을 누르면 그 장소를 도시 검색으로 찾아 커뮤니티를 연다 (등록 안 된 도시도)
+  //    회색 작은 이름(읍·면·마을·동네)은 근처에 등록된 도시가 없으면 핀 건의 창
+  const [suggesting, setSuggesting] = useState<City | null>(null)
   useEffect(() => {
     if (!map) return
     // 그래픽 메모리를 잃고 되찾는 사이에는 map.style이 없어 getLayer가 던짐
-    const layers = () => (map.style ? [...styleLayers.current.places.keys()].filter((id) => CLICKABLE_PLACE_LAYER.test(id) && map.getLayer(id)) : [])
-    // 손가락으로도 누르기 쉽게 누른 곳 주변 8px까지
+    const layers = () => (map.style ? styleLayers.current.labels.filter((id) => PRESSABLE_PLACE_LAYER.test(id) && map.getLayer(id)) : [])
+    const isCity = (f: MapGeoJSONFeature) => CLICKABLE_PLACE_LAYER.test(f.layer.id) && isClickablePlace(f.properties.name)
+    // 손가락으로도 누르기 쉽게 누른 곳 주변 8px까지. 도시와 작은 이름이 같이 걸리면 도시
     const placeAt = ({ point: p }: MapMouseEvent) => {
       const ids = layers()
       if (!ids.length) return undefined
-      return map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ids }).find((f) => isClickablePlace(f.properties.name))
+      const features = map.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]], { layers: ids })
+      return features.find(isCity) ?? features[0]
     }
     let latest = 0
     let pressedAt = 0 // 길게 누르기(근처 도시)를 뗄 때 오는 click은 지명 누르기로 치지 않음
@@ -357,8 +368,12 @@ export default function WorldMap() {
       try {
         const city = await findPlace(name, lat, lng)
         if (id !== latest) return // 빨리 두 번 누르면 마지막 것만
-        if (city) useStore.getState().selectFoundCity({ ...city, names: tileNames(props) })
-        else toast(getT().dashboard.placeNotFound(text(props[`name:${primaryNameLang()}`]) ?? name))
+        if (city) {
+          const found = { ...city, names: tileNames(props) }
+          const { cities, selectFoundCity } = useStore.getState()
+          if (isCity(feature) || registeredNear(cities, found)) selectFoundCity(found)
+          else setSuggesting(found)
+        } else toast(getT().dashboard.placeNotFound(text(props[`name:${primaryNameLang()}`]) ?? name))
       } catch (error) {
         console.error('Place lookup failed:', error)
         if (id === latest) toast.error(getT().dashboard.searchFailed)
@@ -473,6 +488,7 @@ export default function WorldMap() {
       })}
     </div>
     {map && <NearbyCities map={map} />}
+    {suggesting && <SuggestCityDialog city={suggesting} onClose={() => setSuggesting(null)} />}
     </div>
   )
 }
