@@ -36,6 +36,7 @@ select tests.expect_error($$insert into public.cities (name, display_name, lat, 
 select pg_temp.reg('B1', 1, 1), pg_temp.reg('B2', 2, 2), pg_temp.reg('B3', 3, 3);
 select tests.expect_error($$select pg_temp.reg('B4', 4, 4)$$, '^city_limit$');
 select pg_temp.reg('B1', 1, 1);
+insert into posts (author_id, city_id, category, content) values (tests.id('bob'), 'b1', 'tip', '글'); -- 빈 도시는 치워지므로 (20270101200000)
 select tests.logout();
 select tests.ok((select count(*) = 3 from public.cities where discoverer_id = tests.id('bob')), '막힌 것은 안 남음');
 update public.cities set created_at = now() - interval '25 hours' where display_name = 'B1';
