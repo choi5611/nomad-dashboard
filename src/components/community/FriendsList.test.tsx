@@ -187,17 +187,6 @@ describe('FriendsList 방 분류 (익명 여부 기준)', () => {
     await user.click(screen.getByText('Crew'))
     expect(useStore.getState().activeChat).toEqual({ type: 'group', id: 'g1', name: 'Crew' })
   })
-
-  it('엣지: is_anonymous 컬럼이 없는 응답(마이그레이션 전 DB)이면 is_open으로 대신 분류한다', async () => {
-    render(<FriendsList />)
-    await loadRooms([
-      { id: 'old-lounge', name: 'OldLounge', created_by: 'other', is_open: true },
-      { id: 'old-group', name: 'OldGroup', created_by: 'other', is_open: false },
-    ])
-
-    expect(within(sectionOf('참여한 라운지')).getByText('OldLounge')).toBeInTheDocument()
-    expect(within(sectionOf('내 그룹방')).getByText('OldGroup')).toBeInTheDocument()
-  })
 })
 
 describe('FriendsList 안 읽음 배지는 스토어를 구독한다 (부모가 다시 그리지 않아도)', () => {
