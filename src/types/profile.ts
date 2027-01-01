@@ -20,12 +20,3 @@ export interface Profile {
   created_at?: string
   updated_at?: string | null
 }
-
-/**
- * 게시물/댓글 작성자 프로필 (간소화 버전)
- */
-export interface AuthorProfile {
-  username: string
-  avatar_url: string | null
-  country_code?: string
-}

@@ -2,7 +2,7 @@ import type { InfiniteData } from "@tanstack/react-query"
 
 // 대화를 켜 둔 동안 실시간으로 쌓이는 메시지는 최근 이만큼만 (PERF-10)
 // shortcut: 넘치면 잘린 지점보다 오래된 기록은 다시 열 때 불러옴, 페이지를 시각 커서로 바꾸면 이어서 불러오기 가능
-export const MAX_REALTIME = 500
+const MAX_REALTIME = 500
 
 // cutMs: 잘렸으면 남은 것 중 가장 오래된 메시지 시각 — 그 전 기록은 숨긴다 (사이가 비어 보이지 않게)
 export interface RealtimeList<T> {

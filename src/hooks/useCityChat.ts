@@ -16,7 +16,7 @@ const PAGE_SIZE = 30
 // 한 채널 정원: 넘으면 다음에 들어오는 사람부터 다음 채널 (todo C29 3단계 — 사람이 적을 때 나누면 방이 비어 보여서 붐빌 때만)
 // 50: 메시지 하나를 받는 사람 수(Broadcast 전달)를 줄이려고 (예전 200)
 // shortcut: 둘이 같은 순간에 들어오면 둘 다 같은 채널을 골라 정원을 조금 넘을 수 있음, 정원이 엄격해야 하면 서버에서 배정
-export const CHANNEL_CAP = 50
+const CHANNEL_CAP = 50
 const MAX_CHANNEL = 50 // DB 검사 messages_channel_range와 같게
 
 // 프레즌스로 채널마다 몇 명인지. 채널을 안 싣는 클라이언트(앱·옛 웹)와 이상한 값은 1번 채널로 (프레즌스는 남이 보낸 값)

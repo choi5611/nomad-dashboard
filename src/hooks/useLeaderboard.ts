@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import type { Profile } from "@/types/profile"
 
-export type LeaderboardEntry = Pick<Profile, "id" | "username" | "avatar_url" | "country_code" | "xp">
+type LeaderboardEntry = Pick<Profile, "id" | "username" | "avatar_url" | "country_code" | "xp">
 
 /** XP 상위 100명. 리더보드를 열었을 때만 받는다 (닫혀 있으면 앱 시작 때 받지 않게, PERF-12) */
 export function useLeaderboard(enabled: boolean) {

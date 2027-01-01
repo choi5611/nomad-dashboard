@@ -1,4 +1,4 @@
-export const createImage = (url: string): Promise<HTMLImageElement> =>
+const createImage = (url: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const image = new Image()
     image.addEventListener('load', () => resolve(image))
@@ -8,7 +8,7 @@ export const createImage = (url: string): Promise<HTMLImageElement> =>
   })
 
 // 아바타는 화면에서 최대 80px(w-20)이라 3배 밀도 화면까지 256px이면 충분하다
-export const AVATAR_MAX_SIZE = 256
+const AVATAR_MAX_SIZE = 256
 
 /** 비율을 유지한 채 긴 변이 max를 넘지 않게 줄인 크기 (작으면 그대로) */
 export function fitWithin(width: number, height: number, max: number) {
