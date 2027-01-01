@@ -24,7 +24,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/components/community/TravelLog', () => ({ default: () => null }))
 vi.mock('@/components/community/MyActivityList', () => ({ default: () => null }))
 vi.mock('@/components/community/BlockedUsersList', () => ({ default: () => null }))
-vi.mock('./SuspensionNotice', () => ({ default: () => null }))
+vi.mock('./SuspensionNotice', async (original) => ({ ...(await original<typeof import('./SuspensionNotice')>()), default: () => null }))
 vi.mock('./ReportQueueModal', () => ({ default: () => <div>신고 처리 창</div> }))
 vi.mock('./CitySuggestionsModal', () => ({ default: () => <div>도시 건의 창</div> }))
 vi.mock('./OpenReportBadge', () => ({ default: ({ of }: { of: string }) => <span data-testid={`badge-${of}`} /> }))
@@ -168,6 +168,7 @@ describe('SettingsSidebar 이용약관·개인정보 처리방침 링크 (D-58)'
     act(() => useAuth.setState({ user: null, profile: null, loading: false }))
     render(<SettingsSidebar />)
     expect(screen.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms.html')
+    expect(screen.getByRole('link', { name: '157350@naver.com' })).toHaveAttribute('href', 'mailto:157350@naver.com') // 로그인 전에도
     expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('target', '_blank')
   })
 

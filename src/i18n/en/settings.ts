@@ -21,6 +21,7 @@ const settings: Dict['settings'] = {
   blockedUsers: 'Blocked users',
   myActivity: 'My activity',
   nicknameNote: 'A new nickname shows up right away on all your posts and comments.',
+  contact: 'Questions or problems:',
 
   nickname: 'Nickname',
   nicknamePlaceholder: 'New nickname (2–15 chars, letters/numbers/_)',

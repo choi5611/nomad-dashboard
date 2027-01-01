@@ -21,6 +21,7 @@ export default {
   blockedUsers: '차단한 사용자',
   myActivity: '내 활동',
   nicknameNote: '닉네임을 바꾸면 내가 쓴 모든 글과 댓글에 바로 반영돼요.',
+  contact: '문의·불편 신고:',
 
   // 닉네임 (ProfileEditForm·useProfileUpdate)
   nickname: '닉네임',

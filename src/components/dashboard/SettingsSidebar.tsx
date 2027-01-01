@@ -20,7 +20,7 @@ import { useExportMyData } from "@/hooks/useExportMyData"
 import ConfirmModal from "@/components/ui/ConfirmModal"
 import { isLocale, LOCALE_NAMES, LOCALES, useLocale, useT } from "@/store/useLocale"
 import PolicyChangeNotice from "@/components/common/PolicyChangeNotice"
-import SuspensionNotice from "./SuspensionNotice"
+import SuspensionNotice, { CONTACT } from "./SuspensionNotice"
 import ReportQueueModal from "./ReportQueueModal"
 import CitySuggestionsModal from "./CitySuggestionsModal"
 import OpenReportBadge from "./OpenReportBadge"
@@ -309,6 +309,10 @@ export default function SettingsSidebar() {
                 <a href={`/terms.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.termsOfService}</a>
                 {" · "}
                 <a href={`/privacy.html${legalHash}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">{t.common.privacyPolicy}</a>
+              </p>
+              {/* 메일 앱이 없어도 옮겨 적을 수 있게 주소를 그대로 보임 */}
+              <p className="mt-2 text-xs text-white/50">
+                {t.settings.contact} <a href={`mailto:${CONTACT}`} className="underline hover:text-white/80">{CONTACT}</a>
               </p>
               <PolicyChangeNotice className="mt-2" />
             </div>
