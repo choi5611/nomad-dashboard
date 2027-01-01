@@ -7,4 +7,5 @@ export const TEXT_LIMITS = {
   comment: 1000,
   roomName: 20, // DB는 50, 목록에서 잘리지 않게 앱에서 짧게
   roomDescription: 300,
+  roomTags: 100, // 쉼표까지 합쳐서 (20270101140000)
 } as const

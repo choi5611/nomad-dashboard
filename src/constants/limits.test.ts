@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { TEXT_LIMITS } from './limits'
+import missing from '../../supabase/migrations/20270101140000_missing_length_limits.sql?raw'
 import migration from '../../supabase/migrations/20261215100100_rate_limit_and_length_limits.sql?raw'
 
 // 앱 한도가 DB check 제약보다 크면 저장할 때 DB 오류가 그대로 뜸 (D-10) — 마이그레이션의 숫자와 맞춰 봄
@@ -17,8 +18,10 @@ describe('TEXT_LIMITS는 DB 한도와 같거나 작다', () => {
     expect(TEXT_LIMITS.chat).toBe(dbLimit('dm_len'))
   })
 
-  it('방 이름은 DB보다 짧게(목록에서 잘리지 않게), 설명은 DB와 같다', () => {
+  it('방 이름은 DB보다 짧게(목록에서 잘리지 않게), 설명·태그는 DB와 같다', () => {
     expect(TEXT_LIMITS.roomName).toBeLessThanOrEqual(dbLimit('rooms_len', 'name'))
+    expect(TEXT_LIMITS.roomTags).toBe(Number(missing.match(/array_to_string\(tags, ',', ''\)\) <= (\d+)/)![1]))
+    expect(TEXT_LIMITS.roomName).toBeLessThanOrEqual(Number(missing.match(/char_length\(custom_name\) <= (\d+)/)![1]))
     expect(TEXT_LIMITS.roomDescription).toBe(Number(migration.match(/char_length\(coalesce\(description, ''\)\) <= (\d+)/)![1]))
   })
 })
