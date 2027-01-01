@@ -46,7 +46,7 @@ export default function PostActions({
   }
 
   return (
-    // 버튼마다 p-2 -m-2: 보이는 자리는 그대로, 누르는 곳만 넓힘
+    // 버튼마다 안쪽 여백만큼 음수 바깥 여백: 보이는 자리는 그대로, 누르는 곳만 넓힘
     <div className="flex items-center gap-4 text-white/50 text-sm">
       <button
         aria-label={t.feed.likes(likeCount)}
@@ -78,7 +78,7 @@ export default function PostActions({
       <button
         onClick={handleShare}
         aria-label={t.feed.shareLink}
-        className="p-2 -m-2 flex items-center gap-1 transition-colors hover:text-green-400 ml-auto"
+        className="px-3.5 py-2.5 -my-2.5 -mr-3.5 flex items-center transition-colors hover:text-green-400 ml-auto"
         title={t.feed.shareLink}
       >
         <Share2 className="w-4 h-4" />
