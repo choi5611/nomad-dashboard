@@ -31,8 +31,8 @@ export default function CitySearch() {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const { searchCity, placeById, loading: geoLoading, results: geoResults, setResults: setGeoResults } = useGeocoding()
-  // 전 세계 검색이 성공했는데 아무것도 없던 검색어 (실패는 따로 안내됨)
-  const [noMatchFor, setNoMatchFor] = useState<string | null>(null)
+  // 전 세계 검색이 성공한 검색어: 더 나온 곳이 없으면 그렇다고 알림 (실패는 따로 안내됨)
+  const [searchedFor, setSearchedFor] = useState<string | null>(null)
   // 도시 사전: 검색창에 처음 들어갈 때 받고, 한글·한자 등으로 찾으면 그 글자의 사전을 더 받음. 못 받으면 null 그대로 — 자동완성만 없고 Enter 검색은 그대로
   const [places, setPlaces] = useState<Place[] | null>(null)
   // ↑↓로 고른 후보 (검색어를 고치거나, 사전이 늦게 와 후보 목록이 바뀌면 풀림: 같은 번호가 다른 곳이 됨)
@@ -81,7 +81,7 @@ export default function CitySearch() {
   const runGeoSearch = async () => {
     setActiveAt(null) // 결과가 오면 목록이 바뀜
     const found = await searchCity(query)
-    setNoMatchFor(found && found.length === 0 ? query : null)
+    setSearchedFor(found ? query : null)
   }
 
   const pickPlace = async (place: Place, label: string) => {
@@ -94,7 +94,7 @@ export default function CitySearch() {
     setIsSearchOpen(false)
     setSearchQuery("")
     setGeoResults([])
-    setNoMatchFor(null)
+    setSearchedFor(null)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -121,7 +121,7 @@ export default function CitySearch() {
     }
     setSearchQuery("")
     setGeoResults([])
-    setNoMatchFor(null)
+    setSearchedFor(null)
     setIsSearchOpen(false)
   }
 
@@ -143,7 +143,7 @@ export default function CitySearch() {
             onFocus={() => setIsSearchOpen(true)}
             onChange={(e) => {
               setSearchQuery(e.target.value)
-              setNoMatchFor(null)
+              setSearchedFor(null)
               setGeoResults([]) // 앞 검색어의 전 세계 검색 결과 (진행 중이면 취소)
               setIsSearchOpen(true) // Esc로 닫은 뒤 다시 입력하면
             }}
@@ -229,9 +229,9 @@ export default function CitySearch() {
                 </button>
               ))}
             </div>
-            {noMatchFor === query && (
+            {searchedFor === query && worldResults.length === 0 && (
               <p className="px-4 py-3 text-xs text-white/60 border-b border-white/5">
-                {t.dashboard.noMatch}
+                {geoShown ? t.dashboard.noMoreMatch : t.dashboard.noMatch}
               </p>
             )}
           </motion.div>

@@ -284,6 +284,19 @@ describe('CitySearch 도시 사전 자동완성', () => {
     expect(await screen.findByText('Canggu')).toBeInTheDocument()
   })
 
+  it('되어야 함: 전 세계 검색이 위에 이미 있는 곳만 찾으면 더 없다고 알림 (눌러도 아무 일이 없어 보이던 것), 검색어를 고치면 사라짐', async () => {
+    fetchMock.mockResolvedValue(geo([CANGGU_OM]))
+    render(<CitySearch />)
+    type('canggu')
+    await screen.findByText('Canggu')
+    await act(async () => {
+      fireEvent.keyDown(input(), { key: 'Enter' })
+    })
+    expect(await screen.findByText(/위에 나온 곳 말고는 더 없어요/)).toBeInTheDocument()
+    type('cang')
+    expect(screen.queryByText(/위에 나온 곳 말고는/)).toBeNull()
+  })
+
   it('막혀야 함: 후보를 바꿔 입력하면 고른 후보가 풀려 Enter가 엉뚱한 도시를 고르지 않음', async () => {
     fetchMock.mockResolvedValue(geo([]))
     render(<CitySearch />)

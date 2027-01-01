@@ -40,6 +40,7 @@ export default {
   discoveryCandidate: '핀 없는 곳',
   searchWorld: '다른 곳 더 찾기',
   noMatch: '찾는 곳이 없어요. 영어나 현지 이름으로 찾아 보세요 (예: Tokyo, 東京)',
+  noMoreMatch: '위에 나온 곳 말고는 더 없어요. 영어나 현지 이름으로도 찾아 보세요.',
   searchFailed: '도시 검색에 실패했어요. 잠시 후 다시 시도해 주세요.',
   // 지도에서 누른 지명을 도시 검색으로 찾지 못함 (바다 이름·작은 마을 등)
   placeNotFound: (name: string) => `'${name}'의 도시 정보를 찾지 못했어요. 검색창에서 찾아 보세요.`,

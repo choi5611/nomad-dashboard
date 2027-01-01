@@ -38,6 +38,7 @@ const dashboard: Dict['dashboard'] = {
   discoveryCandidate: 'No pin yet',
   searchWorld: 'Find more places',
   noMatch: 'Nothing found. Try the English or local name (e.g. Tokyo, 東京)',
+  noMoreMatch: 'No other places found. You can also try the English or local name.',
   searchFailed: "City search failed. Please try again later.",
   placeNotFound: (name: string) => `Couldn't find city details for "${name}". Try the search box.`,
   nearbyTitle: 'Nearby cities',
