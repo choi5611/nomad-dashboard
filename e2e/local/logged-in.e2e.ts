@@ -65,3 +65,23 @@ test('지금 접속한 나라가 아닌 도시는 "인증 불가"를 누르면 �
   await expect(page.getByText('지금 접속한 나라의 도시만 방문 인증할 수 있어요')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('작은 휴대폰에서도 프로필 창의 친구 요청·신고·차단 버튼이 잘리지 않는다', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  // 접속 국가 줄까지 있는 가장 긴 창
+  const { error } = await admin.from('profiles').update({ country_code: 'KR' }).eq('username', USERS.b.username)
+  if (error) throw error
+  await login(page, USERS.a.email)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openFriendsTab(page)
+  await page.getByRole('button', { name: '친구 찾기' }).click()
+  await page.keyboard.type(USERS.b.username)
+  await page.getByRole('button', { name: new RegExp(USERS.b.username) }).click()
+  for (const [width, height] of [[390, 844], [390, 760], [360, 640]]) {
+    await page.setViewportSize({ width, height })
+    for (const name of ['친구 요청 보내기', '신고하기', '차단하기'])
+      await expect(page.getByRole('dialog').getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+  }
+  await page.screenshot({ path: 'test-results/small.png' })
+  expect(errors).toEqual([])
+})

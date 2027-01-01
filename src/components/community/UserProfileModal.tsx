@@ -153,7 +153,8 @@ export default function UserProfileModal({ userId, isOpen, onClose }: UserProfil
         </div>
 
         {/* Content Area (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-6 no-scrollbar min-h-[300px]">
+        {/* 낮은 화면에서는 이 칸이 줄어야 아래 친구·신고·차단 버튼이 창 밖으로 잘리지 않음 */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 no-scrollbar [@media(min-height:900px)]:min-h-[300px]">
             {profileQuery.isError ? (
                 <div className="h-full flex flex-col items-center justify-center gap-3 text-center">
                     <p className="text-sm text-white/60">{t.social.profileLoadFailed}</p>
