@@ -104,6 +104,7 @@ export default {
   reportSuspend: (days: number | null) => (days ? `${days}일 정지` : '영구 정지'),
   reportRemoveNote: '정지하면 이 내용도 지워져요.',
   reportRemoveProfileNote: '고른 것만 지워지고 글은 그대로예요. 닉네임은 기본 이름(nomad_…)으로 바뀌고 본인이 바로 새로 고를 수 있어요.',
+  reportSuspendProfileNote: '프로필은 아래에서 고른 것만 지워지고, 글은 그대로예요.',
   reportRemovePhotoBio: '프로필 사진·소개 지우기',
   reportResetNickname: '닉네임을 기본 이름으로 바꾸기',
   reportConfirmTitle: (action: string) => `${action}할까요?`,

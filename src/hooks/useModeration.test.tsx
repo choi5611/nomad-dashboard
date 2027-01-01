@@ -153,22 +153,22 @@ describe('useModerationActions.handle', () => {
     ])
   })
 
-  it('되어야 함: 사진·소개 + 닉네임(remove_all)도 프로필 사진 폴더를 통째로', async () => {
+  it.each(['remove_all', 'suspend_remove', 'suspend_remove_all'] as const)('되어야 함: 사진·소개를 같이 지우는 %s도 프로필 사진 폴더를 통째로', async (action) => {
     h.files = [{ id: 'f1', name: 'a.webp' }]
     const { result } = renderHook(() => useModerationActions(), { wrapper })
-    await result.current.handle.mutateAsync({ report: report({ target_type: 'user', target_id: 'bad' }), action: 'remove_all' })
+    await result.current.handle.mutateAsync({ report: report({ target_type: 'user', target_id: 'bad' }), action })
     expect(h.calls).toEqual([
-      'rpc admin_handle_report {"p_target_type":"user","p_target_id":"bad","p_action":"remove_all"}',
+      `rpc admin_handle_report {"p_target_type":"user","p_target_id":"bad","p_action":"${action}"}`,
       'list avatars bad',
       'remove avatars bad/a.webp',
     ])
   })
 
-  it('되면 안 됨: 닉네임만(remove_name)이면 프로필 사진을 안 지움 (서버도 사진을 안 비움)', async () => {
+  it.each(['remove_name', 'suspend_remove_name'] as const)('되면 안 됨: 닉네임만(%s)이면 프로필 사진을 안 지움 (서버도 사진을 안 비움)', async (action) => {
     h.files = [{ id: 'f1', name: 'a.webp' }]
     const { result } = renderHook(() => useModerationActions(), { wrapper })
-    await result.current.handle.mutateAsync({ report: report({ target_type: 'user', target_id: 'bad' }), action: 'remove_name' })
-    expect(h.calls).toEqual(['rpc admin_handle_report {"p_target_type":"user","p_target_id":"bad","p_action":"remove_name"}'])
+    await result.current.handle.mutateAsync({ report: report({ target_type: 'user', target_id: 'bad' }), action })
+    expect(h.calls).toEqual([`rpc admin_handle_report {"p_target_type":"user","p_target_id":"bad","p_action":"${action}"}`])
   })
 
   it('되면 안 됨: 사용자 정지는 프로필 사진을 안 지움 (서버도 프로필을 안 비움)', async () => {

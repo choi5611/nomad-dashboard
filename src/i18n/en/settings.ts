@@ -97,6 +97,7 @@ const settings: Dict['settings'] = {
   reportSuspend: (days: number | null) => (days ? `Suspend ${days} days` : 'Suspend forever'),
   reportRemoveNote: 'Suspending also removes this content.',
   reportRemoveProfileNote: "Only what you pick is removed; posts stay. The nickname is reset to a default (nomad_…), and they can pick a new one right away.",
+  reportSuspendProfileNote: 'Only the profile parts you pick below are removed; posts stay.',
   reportRemovePhotoBio: 'Remove profile photo and bio',
   reportResetNickname: 'Reset nickname to a default',
   reportConfirmTitle: (action: string) => `${action}?`,

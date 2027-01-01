@@ -94,7 +94,7 @@ describe('ReportQueueModal', () => {
     expect(h.handle).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'suspend', days: 7 }))
   })
 
-  it('되어야 함: 사용자 신고 지우기는 사진·소개 / 닉네임 중 고른 것만 (안 고르면 못 누름), 사용자 정지는 고르기·"내용도 지워져요" 없음', async () => {
+  it('되어야 함: 사용자 신고 지우기는 사진·소개 / 닉네임 중 고른 것만 (안 고르면 못 누름)', async () => {
     const r = report({ target_type: 'user', target_id: 'u9', snapshot: { username: 'troll', bio: '나쁜 소개' } })
     h.reports = [r]
     render(<ReportQueueModal onClose={() => {}} />)
@@ -132,11 +132,28 @@ describe('ReportQueueModal', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
     expect(h.handle).toHaveBeenCalledTimes(3)
 
-    await userEvent.click(within(card('troll — 나쁜 소개')).getByRole('button', { name: '30일 정지' }))
-    const suspend = screen.getByRole('dialog', { name: '30일 정지할까요?' })
-    expect(suspend).not.toHaveTextContent('정지하면 이 내용도 지워져요.')
-    expect(suspend).not.toHaveTextContent('고른 것만')
-    expect(within(suspend).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('되어야 함: 사용자 정지는 안 골라도 되고, 고르면 사진·소개 / 닉네임도 한 번에', async () => {
+    const r = report({ target_type: 'user', target_id: 'u9', snapshot: { username: 'troll', bio: '나쁜 소개' } })
+    h.reports = [r]
+    render(<ReportQueueModal onClose={() => {}} />)
+    const suspend = async (...names: string[]) => {
+      await userEvent.click(within(card('troll — 나쁜 소개')).getByRole('button', { name: '30일 정지' }))
+      const dialog = screen.getByRole('dialog', { name: '30일 정지할까요?' })
+      expect(dialog).toHaveTextContent('프로필은 아래에서 고른 것만 지워지고, 글은 그대로예요.')
+      expect(dialog).not.toHaveTextContent('정지하면 이 내용도 지워져요.')
+      for (const box of within(dialog).getAllByRole('checkbox')) expect(box).not.toBeChecked() // 지난번 고른 것이 남지 않음
+      for (const name of names) await userEvent.click(within(dialog).getByRole('checkbox', { name }))
+      await userEvent.click(within(dialog).getByRole('button', { name: '30일 정지' }))
+      return (h.handle.mock.lastCall![0] as { action: string; days: number })
+    }
+    const PHOTO = '프로필 사진·소개 지우기'
+    const NAME = '닉네임을 기본 이름으로 바꾸기'
+    expect(await suspend(PHOTO)).toMatchObject({ report: r, action: 'suspend_remove', days: 30 })
+    expect(await suspend(NAME)).toMatchObject({ action: 'suspend_remove_name', days: 30 })
+    expect(await suspend(PHOTO, NAME)).toMatchObject({ action: 'suspend_remove_all', days: 30 })
+    expect(await suspend()).toMatchObject({ action: 'suspend', days: 30 })
   })
 
   it('되면 안 됨: 글 신고 지우기에는 고르기 칸이 없고 그대로 remove', async () => {

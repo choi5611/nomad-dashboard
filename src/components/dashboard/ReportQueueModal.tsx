@@ -31,9 +31,11 @@ export default function ReportQueueModal({ onClose }: { onClose: () => void }) {
   const { data, isLoading, isError, refetch, isFetching } = useReportQueue(true)
   const { handle, lift } = useModerationActions()
   const [pending, setPending] = useState<Pending | null>(null)
-  // 사용자 신고 지우기: 사진·소개 / 닉네임 중 고른 것만 (사진만 문제인 사람의 닉네임, 닉네임만 문제인 사람의 사진을 같이 지우지 않게, 20261230140000)
+  // 사용자 신고 지우기·정지: 사진·소개 / 닉네임 중 고른 것만, 정지는 안 골라도 됨 (사진만 문제인 사람의 닉네임, 닉네임만 문제인 사람의 사진을 같이 지우지 않게, 20261230140000)
   const [parts, setParts] = useState({ profile: false, name: false })
-  const pickParts = pending?.report.target_type === "user" && pending.action === "remove"
+  const pickParts = pending?.report.target_type === "user"
+  const suspending = pending?.action === "suspend"
+  const cleanup = parts.profile && parts.name ? "remove_all" : parts.name ? "remove_name" : parts.profile ? "remove" : null
   const when = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
   const reasonLabel = (r: string) => t.social.reportReasons[r as ReportReason] ?? r
 
@@ -136,7 +138,7 @@ export default function ReportQueueModal({ onClose }: { onClose: () => void }) {
                             <button
                               key={days ?? "forever"}
                               disabled={busy}
-                              onClick={() => setPending({ report: r, action: "suspend", days: days ?? undefined, label: t.settings.reportSuspend(days) })}
+                              onClick={() => { setParts({ profile: false, name: false }); setPending({ report: r, action: "suspend", days: days ?? undefined, label: t.settings.reportSuspend(days) }) }}
                               className={`${button} bg-red-500/20 hover:bg-red-500/30 text-red-200`}
                             >
                               {t.settings.reportSuspend(days)}
@@ -182,14 +184,14 @@ export default function ReportQueueModal({ onClose }: { onClose: () => void }) {
         title={t.settings.reportConfirmTitle(pending?.label ?? "")}
         message={[
           t.settings.reportConfirmMessage,
-          // 정지는 글·댓글 등은 지우지만 프로필은 안 지움 (사용자 신고는 행동 때문인 경우가 많아서, 20261230100000)
-          pending?.report.target_type === "user" ? pickParts && t.settings.reportRemoveProfileNote : pending?.action === "suspend" && t.settings.reportRemoveNote,
+          // 정지는 글·댓글 등은 지우지만 프로필은 고른 것만 지움 (사용자 신고는 행동 때문인 경우가 많아서, 20261230100000)
+          pickParts ? (suspending ? t.settings.reportSuspendProfileNote : t.settings.reportRemoveProfileNote) : suspending && t.settings.reportRemoveNote,
         ].filter(Boolean).join(" ")}
         confirmText={pending?.label}
-        confirmDisabled={pickParts && !parts.profile && !parts.name}
+        confirmDisabled={pickParts && !suspending && !cleanup}
         onConfirm={() =>
           pending
-            ? run(pickParts ? { ...pending, action: parts.profile && parts.name ? "remove_all" : parts.name ? "remove_name" : "remove" } : pending)
+            ? run(pickParts && cleanup ? { ...pending, action: suspending ? `suspend_${cleanup}` : cleanup } : pending)
             : undefined
         }
         onClose={() => setPending(null)}
