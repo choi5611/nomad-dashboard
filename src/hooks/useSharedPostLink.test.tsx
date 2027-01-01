@@ -67,7 +67,7 @@ beforeEach(() => {
   h.postResult = postIn('bangkok')
   h.rpcResult = () => Promise.resolve({ data: 'JP', error: null })
   vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP') // 링크가 없으면 첫 화면은 도쿄
-  useStore.setState({ cities: [], selectedCity: SEOUL, isSidebarOpen: false, navigationTarget: null })
+  useStore.setState({ cities: [], selectedCity: SEOUL, isSidebarOpen: false, zoomToSelected: false, navigationTarget: null })
   useAuth.setState({ user: null, profile: null, loading: false, fetchProfile: vi.fn(async () => {}) })
 })
 afterEach(() => {

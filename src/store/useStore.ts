@@ -329,7 +329,9 @@ export const useStore = create<AppState>((set, get) => ({
     // 고른 도시가 처음 기본값(INITIAL_CITY)이나 예전 목록의 것이면 받은 것으로 바꿔 여러 언어 이름(names)·최신 값이 따라오게.
     // 내용이 같으면 그대로 둠 (다시 연결할 때 받아도 카메라가 그 도시로 되돌아가지 않게)
     const selected = get().selectedCity
-    const fresh = selected && mappedCities.find((c) => c.name === selected.name)
+    // 목록보다 먼저 검색·지도로 고른 도시(id 없음)는 15km 안의 등록 도시로 이어 줌 (느린 망에서 교토를 고르면 핀 없는 'Kyoto (Japan)'으로 남던 것)
+    const fresh = selected && (mappedCities.find((c) => c.name === selected.name && c.countryCode === selected.countryCode)
+      ?? (selected.id ? undefined : registeredNear(mappedCities, selected)))
     if (fresh && JSON.stringify(fresh) !== JSON.stringify(selected)) set({ cities: mappedCities, selectedCity: fresh })
     else set({ cities: mappedCities })
   },

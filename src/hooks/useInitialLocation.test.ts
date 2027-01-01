@@ -62,7 +62,7 @@ beforeEach(() => {
   fetchProfile.mockClear()
   fetchMock.mockClear()
   vi.stubGlobal('fetch', fetchMock)
-  useStore.setState({ cities: [], selectedCity: SEOUL, isAutoRotating: true })
+  useStore.setState({ cities: [], selectedCity: SEOUL, isAutoRotating: true, zoomToSelected: false })
   // 로그인 안 한 것으로 확인된 상태 (onAuthStateChange의 첫 세션이 없음)
   useAuth.setState({ user: null, profile: null, loading: false, fetchProfile })
 })
@@ -322,4 +322,13 @@ describe('첫 진입 자동 위치와 피드 (D-20)', () => {
     act(() => useStore.getState().setSelectedCity(BANGKOK))
     expect(useStore.getState().isSidebarOpen).toBe(true)
   })
+})
+
+it('막혀야 함: 도시 목록이 오기 전에 사용자가 고른 도시를 첫 위치로 덮어쓰지 않는다 (느린 망)', async () => {
+  language('ko-KR')
+  renderHook(() => useInitialLocation(null))
+  act(() => useStore.getState().setSelectedCity(TOKYO))
+  loadCities()
+  await flush()
+  expect(selected()).toBe('Tokyo')
 })

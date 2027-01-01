@@ -54,6 +54,26 @@ describe('selectFoundCity (검색·지도에서 새로 찾은 장소)', () => {
   })
 })
 
+describe('fetchCities: 목록보다 먼저 고른 도시', () => {
+  const row = (name: string, lat: number, lng: number, country: string) => ({ id: name, display_name: name, lat, lng, timezone: 'UTC', country_code: country, currency_code: 'USD', priority: 2 })
+  const load = async (rows: unknown[], selectedCity: City) => {
+    useStore.setState({ cities: [], selectedCity })
+    Object.assign(supabase, { from: () => ({ select: () => ({ order: async () => ({ data: rows, error: null }) }) }) })
+    await useStore.getState().fetchCities()
+    return useStore.getState().selectedCity
+  }
+
+  it('15km 안에 등록된 도시가 있으면 그 도시로 잇는다 (교토가 핀 없는 곳으로 남지 않게)', async () => {
+    const picked: City = { ...city('Kyoto (Japan)'), lat: 35.02107, lng: 135.75385, countryCode: 'JP' }
+    expect(await load([row('Kyoto', 35.0116, 135.7681, 'JP')], picked)).toMatchObject({ id: 'Kyoto', name: 'Kyoto' })
+  })
+
+  it('막혀야 함: 먼 곳과 이름만 같은 다른 나라 도시로는 바뀌지 않는다', async () => {
+    const picked: City = { ...city('San Jose'), lat: 9.93, lng: -84.08, countryCode: 'CR' }
+    expect(await load([row('San Jose', 37.34, -121.89, 'US')], picked)).toBe(picked)
+  })
+})
+
 describe('registerCity (첫 글·채팅 직전 등록)', () => {
   const NEW: City = { ...city('Gangneung (Gangwon-do, South Korea)'), lat: 37.75, lng: 128.9, countryCode: 'KR' }
   const rows = [{ display_name: NEW.name, lat: 37.75, lng: 128.9, timezone: 'UTC', country_code: 'KR', currency_code: 'KRW', priority: 3, discoverer_id: 'me' }]

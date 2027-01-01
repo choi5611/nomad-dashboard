@@ -60,7 +60,8 @@ export function useInitialLocation(user: { id: string } | null, hold = false) {
     if (appliedRef.current || country === null || hold) return
     if (country) {
       if (cities.length === 0) return
-      const matchingCity = cities.find((c) => c.countryCode === country)
+      // 목록이 오기 전에 사용자가 이미 도시를 골랐으면 덮어쓰지 않음
+      const matchingCity = useStore.getState().zoomToSelected ? undefined : cities.find((c) => c.countryCode === country)
       // 휴대폰은 피드가 전체 화면이라 첫 화면은 지구본이 보이게 피드를 열지 않는다 (D-20). 데스크톱은 옆에 붙어 그대로 연다
       const isPhone = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches
       if (matchingCity) setSelectedCity(matchingCity, false, !isPhone)
