@@ -215,14 +215,14 @@ export default function NotificationCenter() {
         >
           <div className="p-4 border-b border-white/10 flex items-center justify-between bg-white/5">
             <DialogTitle className="font-bold text-sm tracking-widest uppercase text-cyan-400">{t.social.notifications}</DialogTitle>
-            <div className="flex gap-2">
+            <div className="-my-2 -mr-2 flex items-center">
               <button 
                 onClick={() => markAsRead()}
-                className="text-[11px] text-white/60 hover:text-white uppercase tracking-tighter"
+                className="p-2 text-[11px] text-white/60 hover:text-white uppercase tracking-tighter"
               >
                 {t.social.markAllRead}
               </button>
-              <button aria-label={t.social.closeNotifications} onClick={close}>
+              <button aria-label={t.social.closeNotifications} onClick={close} className="p-2">
                 <X className="w-4 h-4 text-white/40 hover:text-white" />
               </button>
             </div>

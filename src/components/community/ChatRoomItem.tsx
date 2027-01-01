@@ -79,12 +79,12 @@ export default function ChatRoomItem({
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <p className="text-sm font-bold text-white uppercase tracking-tighter truncate">
+              <p className="text-sm font-bold text-white tracking-tighter truncate">
                 <button
                   type="button"
                   onClick={openRoom}
                   aria-label={unreadCount > 0 ? t.chat.unreadLabel(room.custom_name || room.name, unreadCount) : undefined}
-                  className="block max-w-full truncate text-left uppercase after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500/50"
+                  className="block max-w-full truncate text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500/50"
                 >
                   {room.custom_name || room.name}
                 </button>

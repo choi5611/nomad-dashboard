@@ -160,16 +160,17 @@ export default function DashboardOverlay() {
                     </div>
                 ) : (
                     <button 
-                        onClick={handleCheckIn}
-                        disabled={checkingIn || !canVerifyLocation}
+                        // 막힌 까닭은 눌러야 앎 (disabled면 눌러도 아무 말이 없음)
+                        onClick={canVerifyLocation ? handleCheckIn : () => toast.info(t.system.errors.visitCountryMismatch)}
+                        disabled={checkingIn}
                         className={`flex items-center gap-1 px-2 py-0.5 md:px-2.5 md:py-1 border rounded-full transition-all group shrink-0 ${
                             canVerifyLocation 
                             ? "bg-cyan-500/20 hover:bg-cyan-500/40 border-cyan-500/30" 
-                            : "bg-white/5 border-white/5 opacity-40 cursor-not-allowed"
+                            : "bg-white/5 hover:bg-white/10 border-white/10"
                         }`}
                     >
-                        <MapPin className={`w-3 md:w-3.5 h-3 md:h-3.5 ${canVerifyLocation ? "text-cyan-400 group-hover:animate-bounce" : "text-white/20"}`} />
-                        <span className={`text-[11px] font-bold uppercase tracking-tighter ${canVerifyLocation ? "text-cyan-400" : "text-white/50"}`}>
+                        <MapPin className={`w-3 md:w-3.5 h-3 md:h-3.5 ${canVerifyLocation ? "text-cyan-400 group-hover:animate-bounce" : "text-white/40"}`} />
+                        <span className={`text-[11px] font-bold uppercase tracking-tighter ${canVerifyLocation ? "text-cyan-400" : "text-white/60"}`}>
                             {checkingIn ? t.dashboard.checkingIn : canVerifyLocation ? t.dashboard.checkIn : t.dashboard.checkInLocked}
                         </span>
                     </button>

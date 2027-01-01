@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom"
 import { useShallow } from "zustand/react/shallow"
 import { useAuth } from "@/store/useAuth"
 import { useStore, type ChatPreview } from "@/store/useStore"
@@ -77,6 +78,13 @@ export default function FriendsList() {
   const openDm = (id: string, name: string, avatarUrl: string | null | undefined) => {
     useStore.getState().setActiveChat({ type: 'dm', id, name, avatar_url: avatarUrl || undefined })
     useStore.getState().resetUnread('dm', id)
+  }
+  // 사람 찾기는 피드 검색창이 함. 닫힌 피드는 inert라 먼저 연 화면을 그린 뒤 포커스
+  const findFriends = () => {
+    const { setActiveView, openSidebar } = useStore.getState()
+    const isPhone = window.matchMedia("(max-width: 767px)").matches // 휴대폰은 채팅이 피드를 덮으므로 바꿔 열고, 컴퓨터는 옆에 나란히
+    flushSync(() => (isPhone ? setActiveView('community') : openSidebar()))
+    document.getElementById('feed-search')?.focus({ preventScroll: true })
   }
   const hideChat = async (id: string) => {
     if (!(await useStore.getState().hideChat(id))) toast.error(t.social.hideChatFailed)
@@ -249,6 +257,18 @@ export default function FriendsList() {
                   />
                 ))}
               </>}
+          {!isSelectionMode && !isError && conversations.length === 0 && acceptedFriends.length === 0 && (
+            <div className="py-6 text-center space-y-4">
+              <p className="text-sm text-white/60 break-keep">{t.social.noFriends}</p>
+              <button
+                type="button"
+                onClick={findFriends}
+                className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-bold transition-colors"
+              >
+                {t.social.findFriends}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

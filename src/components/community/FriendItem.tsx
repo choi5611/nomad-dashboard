@@ -76,8 +76,17 @@ export default function FriendItem({
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <p className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors uppercase tracking-tighter truncate">
-              {friend.username}
+            <p className="text-sm font-bold text-white group-hover:text-cyan-400 transition-colors tracking-tighter truncate">
+              {/* 이름 버튼의 ::after가 줄 전체를 덮어 어디를 눌러도 대화가 열림 (ChatRoomItem과 같은 방식, 오른쪽 버튼들은 z-10으로 그 위) */}
+              {onChat && !isSelectionMode ? (
+                <button
+                  type="button"
+                  onClick={onChat}
+                  className="block max-w-full truncate text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500/50"
+                >
+                  {friend.username}
+                </button>
+              ) : friend.username}
             </p>
             {time && <span className="shrink-0 text-[11px] text-white/50">{time}</span>}
           </div>

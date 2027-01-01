@@ -380,7 +380,7 @@ describe('FriendsList 카카오톡식 대화 목록 (D-03)', () => {
   const preview = (msgId: string, min: number, content: string | null, extra: Record<string, unknown> = {}) =>
     ({ msgId, at: ago(min), content, deleted: false, senderId: 'other', ...extra })
   const names = (section: HTMLElement) =>
-    within(section).getAllByText((_t, el) => !!el && el.tagName === 'P' && /uppercase tracking-tighter/.test(el.className)).map((el) => el.textContent)
+    within(section).getAllByText((_t, el) => !!el && el.tagName === 'P' && /tracking-tighter/.test(el.className)).map((el) => el.textContent)
 
   beforeEach(() => {
     h.queries = []
@@ -482,5 +482,40 @@ describe('FriendsList 카카오톡식 대화 목록 (D-03)', () => {
     render(<FriendsList />)
     await user.click(screen.getAllByRole('button', { name: '메시지 보내기' })[0])
     expect(useStore.getState().activeChat).toEqual({ type: 'dm', id: 'ex', name: 'exfriend', avatar_url: 'https://x/a.png' })
+  })
+})
+
+describe('FriendsList 친구가 없을 때', () => {
+  beforeEach(() => {
+    h.acceptedFriends = []
+    h.friendsError = false
+    useAuth.setState({ user: { id: 'me' } as User, profile: null })
+    useStore.setState({ activeChat: null, joinedRooms: [], chatPreviews: { dms: {}, rooms: {} }, isSidebarOpen: false, isChatOpen: true })
+  })
+  afterEach(() => {
+    h.friendsError = false
+    h.acceptedFriends = []
+    vi.unstubAllGlobals()
+  })
+
+  it.each([['컴퓨터는 채팅 옆에', false, true], ['휴대폰은 채팅 대신', true, false]])('친구 찾기를 누르면 %s 피드가 열리고 검색창에 포커스', async (_, matches, chatOpen) => {
+    vi.stubGlobal('matchMedia', () => ({ matches }))
+    const user = userEvent.setup()
+    render(<><input id="feed-search" /><FriendsList /></>)
+    await user.click(screen.getByRole('button', { name: '친구 찾기' }))
+    expect(useStore.getState().isSidebarOpen).toBe(true)
+    expect(useStore.getState().isChatOpen).toBe(chatOpen)
+    expect(document.getElementById('feed-search')).toHaveFocus()
+  })
+
+  it('막혀야 함: 조회 실패나 친구가 있을 때는 "친구가 없어요"를 보이지 않는다', () => {
+    h.friendsError = true
+    const { unmount } = render(<FriendsList />)
+    expect(screen.queryByText(/아직 친구가 없어요/)).toBeNull()
+    unmount()
+    h.friendsError = false
+    h.acceptedFriends = [{ id: 'bob', friendship_id: 'f1', username: 'bob', avatar_url: null, status: 'accepted', isRequester: true }]
+    render(<FriendsList />)
+    expect(screen.queryByText(/아직 친구가 없어요/)).toBeNull()
   })
 })

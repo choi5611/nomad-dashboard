@@ -49,13 +49,13 @@ export default function ChatHeader({ chat, anonNickname, onBack, onLeave, onEdit
             )}
           </div>
           <div>
-            <h3 className={`text-xs font-bold text-white uppercase tracking-tighter ${isThemeAmber ? 'text-amber-400' : ''}`}>
+            <h3 className={`text-xs font-bold text-white tracking-tighter ${isThemeAmber ? 'text-amber-400' : ''}`}>
               {onInfo ? (
                 <button
                   type="button"
                   aria-haspopup="dialog"
                   onClick={onInfo}
-                  className="uppercase after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500/50"
+                  className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500/50"
                 >
                   {title}
                 </button>

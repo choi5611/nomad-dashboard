@@ -14,7 +14,7 @@ type Pending<T> = { userId?: string; cityId?: string; resolve: (r: T) => void }
 const h = vi.hoisted(() => ({
   lists: [] as Pending<{ data: unknown; error: unknown }>[],
   inserts: [] as Pending<{ error: unknown }>[],
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   mobile: true,
 }))
 
@@ -79,6 +79,7 @@ beforeEach(() => {
   h.inserts = []
   h.toast.success.mockClear()
   h.toast.error.mockClear()
+  h.toast.info.mockClear()
   h.mobile = true
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   useStore.setState({ selectedCity: SEOUL, cities: [], isChatOpen: false, isSidebarOpen: false })
@@ -96,6 +97,16 @@ describe('DashboardOverlay 방문 인증', () => {
     select(TOKYO)
     expect(verified()).not.toBeInTheDocument()
     expect(screen.getByText('인증 불가')).toBeInTheDocument()
+  })
+
+  it('다른 나라 도시의 "인증 불가"를 누르면 까닭을 알리고, 인증은 보내지 않는다', async () => {
+    signIn('u1')
+    renderOverlay()
+    await answer([])
+    select(TOKYO)
+    fireEvent.click(screen.getByText('인증 불가'))
+    expect(h.toast.info).toHaveBeenCalledWith('지금 접속한 나라의 도시만 방문 인증할 수 있어요')
+    expect(h.inserts).toHaveLength(0)
   })
 
   it('도시를 바꿔도 방문 기록을 다시 요청하지 않는다 (사용자당 한 번, 메달·여행 기록과 같은 캐시)', async () => {

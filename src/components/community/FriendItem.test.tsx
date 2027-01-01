@@ -41,3 +41,22 @@ describe('FriendItem 그룹 만들기 고르기 (A11Y-02)', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 })
+
+describe('FriendItem 줄을 누르면 대화', () => {
+  it('이름(줄 전체를 덮는 버튼)을 누르면 대화가 열리고, 친구 삭제는 대화를 열지 않는다', async () => {
+    const user = userEvent.setup()
+    const onChat = vi.fn()
+    const onDelete = vi.fn()
+    render(<FriendItem friend={bob} onChat={onChat} onDelete={onDelete} />)
+    await user.click(screen.getByRole('button', { name: 'bob' }))
+    expect(onChat).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: '친구 삭제' }))
+    expect(onDelete).toHaveBeenCalledTimes(1)
+    expect(onChat).toHaveBeenCalledTimes(1)
+  })
+
+  it('엣지: 대화를 열 수 없는 줄(보낸·받은 요청)의 이름은 버튼이 아니다', () => {
+    render(<FriendItem friend={bob} isSent />)
+    expect(screen.queryByRole('button', { name: 'bob' })).toBeNull()
+  })
+})

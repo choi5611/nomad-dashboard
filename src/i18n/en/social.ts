@@ -25,6 +25,8 @@ const social: Dict['social'] = {
   receivedRequests: 'Friend requests',
   directMessages: 'Direct messages',
   sentRequests: 'Sent requests',
+  noFriends: 'No friends yet. Search by nickname and send a friend request.',
+  findFriends: 'Find friends',
   removeFriendConfirm: (name: string) => `Remove ${name} from friends? To be friends again, you'll need to send a new request.`,
   requestSent: 'Friend request sent!',
   requestAccepted: 'Friend request accepted!',

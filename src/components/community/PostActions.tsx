@@ -46,12 +46,13 @@ export default function PostActions({
   }
 
   return (
+    // 버튼마다 p-2 -m-2: 보이는 자리는 그대로, 누르는 곳만 넓힘
     <div className="flex items-center gap-4 text-white/50 text-sm">
       <button
         aria-label={t.feed.likes(likeCount)}
         aria-pressed={isLiked}
         onClick={onToggleLike}
-        className={`flex items-center gap-1 transition-colors ${
+        className={`p-2 -m-2 flex items-center gap-1 transition-colors ${
           isLiked ? "text-pink-500" : "hover:text-pink-400"
         }`}
       >
@@ -67,7 +68,7 @@ export default function PostActions({
       <button
         aria-label={t.feed.comments(commentCount)}
         onClick={onToggleComments}
-        className={`flex items-center gap-1 transition-colors ${
+        className={`p-2 -m-2 flex items-center gap-1 transition-colors ${
           showComments ? "text-cyan-400" : "hover:text-cyan-400"
         }`}
       >
@@ -77,7 +78,7 @@ export default function PostActions({
       <button
         onClick={handleShare}
         aria-label={t.feed.shareLink}
-        className="flex items-center gap-1 transition-colors hover:text-green-400 ml-auto"
+        className="p-2 -m-2 flex items-center gap-1 transition-colors hover:text-green-400 ml-auto"
         title={t.feed.shareLink}
       >
         <Share2 className="w-4 h-4" />

@@ -235,6 +235,7 @@ export default function CommunitySidebar() {
         <div className="relative group flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-cyan-400 transition-colors" />
           <input
+            id="feed-search" // 친구 목록의 "친구 찾기"가 여기로 포커스를 보냄
             type="text"
             value={searchQuery}
             onFocus={() => {

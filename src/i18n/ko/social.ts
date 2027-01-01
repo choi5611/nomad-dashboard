@@ -25,6 +25,8 @@ export default {
   receivedRequests: '받은 친구 요청',
   directMessages: '1:1 메시지',
   sentRequests: '보낸 친구 요청',
+  noFriends: '아직 친구가 없어요. 닉네임으로 찾아 친구 요청을 보내 보세요.',
+  findFriends: '친구 찾기',
   removeFriendConfirm: (name: string) => `${name}님을 친구에서 삭제할까요? 다시 친구가 되려면 요청을 새로 보내야 해요.`,
   requestSent: '친구 요청을 보냈어요!',
   requestAccepted: '친구 요청을 수락했어요!',
