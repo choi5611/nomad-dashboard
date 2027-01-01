@@ -59,12 +59,13 @@ function toCity(r: GeoResult): City | null {
   const countryCode = code.toUpperCase()
 
   // 이름 구성: "장소명 (읍·면, 시·군, 도, 국가)" — 같은 도 안의 같은 이름도 구분되게. 글·채팅방이 이 이름으로 나뉨
-  // 자기 이름이 든 시·군(Yeosu의 Yeosu-si)은 빼고, 저장 한도 60자를 넘으면 작은 단위부터 뺀다
+  // 자기 이름이 든 시·군(Yeosu의 Yeosu-si)은 빼고, 저장 한도 60자를 넘으면 작은 단위부터 뺀다(나라는 남김)
   const small = unique([r.admin4, r.admin3, r.admin2]).filter((h) => !norm(h).includes(norm(name)))
   const large = unique([r.admin1, r.country]).filter((h) => h !== name)
-  const full = (hints: string[]) => (hints.length ? `${name} (${unique(hints).join(", ")})` : name)
-  while (small.length && full([...small, ...large]).length > 60) small.shift()
-  const displayName = full([...small, ...large])
+  const hints = unique([...small, ...large])
+  const full = () => (hints.length ? `${name} (${hints.join(", ")})` : name)
+  while (hints.length > 1 && full().length > 60) hints.shift()
+  const displayName = full()
 
   // 시간대가 없으면 같은 나라의 기존 도시 값을 빌려 쓴다
   const sameCountry = useStore.getState().cities.find(c => c.countryCode === countryCode)

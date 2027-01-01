@@ -223,6 +223,14 @@ describe('useGeocoding', () => {
       expect(out![0]).toMatchObject({ name: 'Yeosu (Gyegok-myeon, Haenam-gun, Jeollanam-do, South Korea)', address: '대한민국 > 전라남도 > 해남군 > 계곡면' })
     })
 
+    it('막혀야 함: 도·나라 이름만으로 60자를 넘으면 도도 뺀다 (넘으면 서버가 핀 건의를 거절하는데 고칠 칸이 없음)', async () => {
+      const { result } = renderHook(() => useGeocoding())
+      const bosnia = place({ id: 5, name: 'Sarajevo', country_code: 'BA', timezone: 'Europe/Sarajevo', country: 'Bosnia and Herzegovina', admin1: 'Federation of Bosnia and Herzegovina' })
+      const out = await search(result, 'Sarajevo', found([bosnia]))
+      expect(names(out!)).toEqual(['Sarajevo (Bosnia and Herzegovina)'])
+      expect(out![0].address).toBe('Bosnia and Herzegovina > Federation of Bosnia and Herzegovina')
+    })
+
     it('엣지: 60자가 넘어 이름이 같아져도 주소가 다르면 둘 다 나온다', async () => {
       const { result } = renderHook(() => useGeocoding())
       const long = 'A'.repeat(40)
