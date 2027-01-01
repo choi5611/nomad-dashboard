@@ -6,7 +6,7 @@ const PAGE_SIZE = 30
 
 export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) {
   // 1. 멤버십 및 방 정보 우선 조회
-  const { data: membershipData, isSuccess: isMembershipLoaded } = useQuery({
+  const membership = useQuery({
     queryKey: ['chatMembership', chat.id, userId],
     queryFn: async () => {
       if (!userId || !chat.id) return null
@@ -23,6 +23,10 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
         // custom_name은 컬럼 권한이 없어 '*'로 읽으면 권한 오류
         supabase.from('room_members').select('created_at').eq('room_id', chat.id).eq('user_id', userId).maybeSingle()
       ])
+
+      // 못 물어본 것을 '멤버 아님'으로 보면 라운지 기록이 잠긴 채 1분 캐시된다 → 실패로 던져 다시 시도
+      const failed = roomResult.error ?? ownerResult.error ?? memberResult.error
+      if (failed) throw failed
 
       const isCreator = ownerResult.data === true
       const isAnonymousRoom = roomResult.data?.is_anonymous
@@ -48,6 +52,8 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
     enabled: !!userId && !!chat.id,
     staleTime: 60 * 1000,
   })
+
+  const { data: membershipData, isSuccess: isMembershipLoaded } = membership
 
   // 2. 메시지 조회 (멤버십 정보가 로드된 후에만 실행)
   const query = useInfiniteQuery({
@@ -110,6 +116,10 @@ export function useInfiniteMessages(chat: ChatInfo, userId: string | undefined) 
 
   return {
     ...query,
-    membershipData
+    membershipData,
+    // 멤버십을 받는 중·못 받은 것도 이 대화를 받는 중·못 받은 것 (빈 대화로 보이지 않게)
+    isLoading: membership.isLoading || query.isLoading,
+    loadError: !query.data && ((membership.isError && !membershipData) || query.isError),
+    reload: () => void (isMembershipLoaded ? query.refetch() : membership.refetch()),
   }
 }

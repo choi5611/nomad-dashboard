@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import type { CityMessage } from '@/types/city-chat'
@@ -17,7 +17,7 @@ const msg = (id: string, author: string, created_at: string): CityMessage => ({
 function renderChat(patch: Partial<Parameters<typeof CityChat>[0]> = {}) {
   const props = {
     cityName: 'Seoul', messages: [] as CityMessage[], onlineCount: 1, channel: 1, channels: [{ n: 1, count: 1, full: false }], onSwitchChannel: vi.fn(), isReconnecting: false, userId: 'me', onSendMessage: vi.fn(async () => true),
-    onProfileClick: vi.fn(), disabled: false, loading: false, hasNextPage: false, isFetchingNextPage: false, onFetchNextPage: vi.fn(),
+    onProfileClick: vi.fn(), disabled: false, loading: false, loadError: false, onReload: vi.fn(), hasNextPage: false, isFetchingNextPage: false, onFetchNextPage: vi.fn(),
     onDeleteMessage: vi.fn(), ...patch,
   }
   const view = render(<CityChat {...props} />)
@@ -25,6 +25,15 @@ function renderChat(patch: Partial<Parameters<typeof CityChat>[0]> = {}) {
 }
 
 describe('CityChat', () => {
+  it('기록을 못 받으면 빈 대화 대신 알리고 다시 시도한다, 받았으면 안 보인다', () => {
+    const { props, unmount } = renderChat({ loadError: true })
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button'))
+    expect(props.onReload).toHaveBeenCalledTimes(1)
+    unmount()
+    renderChat()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   beforeAll(() => {
     Element.prototype.scrollTo = vi.fn() // jsdom에 없음 (새 메시지 따라 내리기)
   })

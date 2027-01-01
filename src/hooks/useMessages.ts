@@ -54,6 +54,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    loadError,
+    reload,
     membershipData
   } = useInfiniteMessages(chat, user?.id)
 
@@ -250,6 +252,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
     ownMessageIds,
     isReconnecting,
     loading: isLoading,
+    loadError,
+    reload,
     fetchNextPage,
     // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)
     hasNextPage: hasNextPage && realtime.cutMs === null,

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { DMMessage } from '@/types/message'
 import MessageList from './MessageList'
@@ -21,7 +21,7 @@ const isOwn = (m: DMMessage) => m.sender_id === 'me'
 
 function renderList(messages: DMMessage[], extra: Partial<Parameters<typeof MessageList>[0]> = {}) {
   const props = {
-    messages, isOwn, loading: false, isReconnecting: false, isThemeAmber: false, scrollRef: { current: null },
+    messages, isOwn, loading: false, loadError: false, onReload: vi.fn(), isReconnecting: false, isThemeAmber: false, scrollRef: { current: null },
     showNewMessageAlert: false, onScroll: vi.fn(), onScrollToBottom: vi.fn(), sentinelRef: vi.fn(), isFetchingNextPage: false,
     onDeleteMessage: vi.fn(), ...extra,
   }
@@ -33,6 +33,19 @@ const live = () => document.querySelector('[aria-live="polite"]')!
 describe('MessageList', () => {
   beforeEach(() => {
     h.renders = {}
+  })
+
+  it('기록을 못 받으면 알리고 다시 시도한다. 그사이 온 메시지는 그대로 보인다', () => {
+    const onReload = vi.fn()
+    renderList([msg('live', 'friend', t(1000))], { loadError: true, onReload })
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button'))
+    expect(onReload).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('live 내용')).toBeInTheDocument()
+  })
+
+  it('막혀야 함: 정말 빈 대화에는 오류를 보이지 않는다', () => {
+    renderList([])
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('날짜가 바뀌는 곳마다 구분선 (BUG-32)', () => {

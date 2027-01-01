@@ -15,6 +15,7 @@ export default {
   channelOption: (n: number, count: number, full: boolean) => `채널 ${n} · ${count}명${full ? ' (가득 참)' : ''}`,
   reconnecting: '연결이 끊겨 다시 연결하는 중… 그동안 온 메시지는 연결되면 보여요',
   loadingMessages: '메시지를 불러오는 중…',
+  messagesLoadFailed: '메시지를 불러오지 못했어요',
   loadingOlder: '이전 메시지를 불러오는 중…',
   newMessage: '새 메시지',
   loginToChat: '로그인하고 대화에 참여하기',

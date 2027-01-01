@@ -100,6 +100,8 @@ export function useCityChat(
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isError,
+    refetch,
   } = useInfiniteQuery({
     queryKey: ["cityMessages", cityId, channel],
     queryFn: ({ pageParam }) => fetchCityMessages(cityId!, channel, pageParam as number),
@@ -355,6 +357,8 @@ export function useCityChat(
     switchChannel,
     isReconnecting: !!cityId && lostCityId === cityId,
     loading: isLoading,
+    loadError: isError && !data,
+    reload: () => void refetch(),
     // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)
     hasNextPage: hasNextPage && realtime.cutMs === null,
     isFetchingNextPage,

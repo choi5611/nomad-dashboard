@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { ChatInfo } from '@/types/message'
 import { useInfiniteMessages } from './useInfiniteMessages'
 
@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   member: null as null | Record<string, unknown>,
   owner: false,
   rpcs: [] as unknown[][],
+  // 실패시킬 조회 (테이블·함수 이름)
+  fail: null as null | string,
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -29,18 +31,20 @@ vi.mock('@/lib/supabase', () => ({
         }
       }
       builder.maybeSingle = async () => {
+        if (h.fail === table) return { data: null, error: { message: 'down' } }
         if (table === 'room_members') return { data: h.member, error: null }
         const cols = String(q.ops[0][1]).split(',').map((c) => c.trim())
         return { data: Object.fromEntries(cols.map((c) => [c, h.room[c]])), error: null }
       }
       builder.range = async (...args: unknown[]) => {
         q.ops.push(['range', ...args])
-        return { data: [], error: null }
+        return h.fail === table ? { data: null, error: { message: 'down' } } : { data: [], error: null }
       }
       return builder
     },
     rpc: async (...args: unknown[]) => {
       h.rpcs.push(args)
+      if (h.fail === args[0]) return { data: null, error: { message: 'down' } }
       return { data: args[0] === 'is_room_owner' ? h.owner : null, error: null }
     },
   },
@@ -49,6 +53,12 @@ vi.mock('@/lib/supabase', () => ({
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 function wrapper({ children }: { children: ReactNode }) {
   return createElement(QueryClientProvider, { client: newClient() }, children)
+}
+
+// 다시 그려도 같은 캐시를 쓰는 wrapper
+function sharedWrapper() {
+  const client = newClient()
+  return ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
 }
 
 const room: ChatInfo = { type: 'group', id: 'r1', name: 'Room' }
@@ -165,5 +175,50 @@ describe('useInfiniteMessages 캐시 키 (C23)', () => {
     expect(h.queries.filter((q) => q.table === 'direct_messages')).toHaveLength(2)
     const owners = client.getQueryCache().findAll({ queryKey: ['messages', 'group', 'r1'] }).map((q) => q.queryKey[3])
     expect([...new Set(owners)].sort()).toEqual(['user-a', 'user-b'])
+  })
+})
+
+describe('useInfiniteMessages 못 받았을 때', () => {
+  beforeEach(() => {
+    h.queries = []
+    h.rpcs = []
+    h.owner = false
+    h.member = { created_at: JOINED }
+    h.room = { is_open: true, is_anonymous: true }
+  })
+  afterEach(() => {
+    h.fail = null
+  })
+  const open: ChatInfo = { ...room, type: 'open' }
+  const gtes = () => h.queries.filter((q) => q.table === 'direct_messages').map(gteOf)
+
+  // 예전엔 '멤버 아님'으로 보고 지금 이후만 조회해, 기록이 있는 라운지가 1분 동안 빈 대화로 보였다
+  it.each(['room_members', 'chat_rooms', 'is_room_owner'])('막혀야 함: %s 조회가 실패하면 기록을 잠그지 않고 실패로 알리고, 다시 시도하면 제 범위로 받는다', async (what) => {
+    h.fail = what
+    const { result } = renderHook(() => useInfiniteMessages(open, 'me'), { wrapper: sharedWrapper() })
+    await waitFor(() => expect(result.current.loadError).toBe(true))
+    expect(result.current.isLoading).toBe(false)
+    expect(gtes()).toEqual([])
+
+    h.fail = null
+    act(() => result.current.reload())
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.loadError).toBe(false)
+    expect(gtes()).toEqual([JOINED_MINUS_1H])
+  })
+
+  it('메시지 조회만 실패해도 알리고, 다시 시도하면 받는다', async () => {
+    h.fail = 'direct_messages'
+    const { result } = renderHook(() => useInfiniteMessages(open, 'me'), { wrapper: sharedWrapper() })
+    await waitFor(() => expect(result.current.loadError).toBe(true))
+    h.fail = null
+    act(() => result.current.reload())
+    await waitFor(() => expect(result.current.loadError).toBe(false))
+  })
+
+  it('엣지: 멤버십을 받는 동안은 빈 대화가 아니라 불러오는 중이다', async () => {
+    const { result } = renderHook(() => useInfiniteMessages(open, 'me'), { wrapper: sharedWrapper() })
+    expect(result.current.isLoading).toBe(true)
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
   })
 })

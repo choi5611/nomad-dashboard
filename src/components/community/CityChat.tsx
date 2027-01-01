@@ -10,6 +10,7 @@ import { dayBreakLabel } from "@/utils/chatDate"
 import CityMessageItem from "./CityMessageItem"
 import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
+import ErrorState from "../common/ErrorState"
 import ChatTextarea from "./ChatTextarea"
 import { tidyMessage } from "@/utils/sanitize"
 import type { CityMessage } from "@/types/city-chat"
@@ -29,6 +30,8 @@ interface CityChatProps {
   onProfileClick: (userId: string) => void
   disabled: boolean
   loading: boolean
+  loadError: boolean // 기록을 못 받음 (빈 대화와 구분)
+  onReload: () => void
   hasNextPage: boolean
   isFetchingNextPage: boolean
   onFetchNextPage: () => void
@@ -49,6 +52,8 @@ export default function CityChat({
   onProfileClick,
   disabled,
   loading,
+  loadError,
+  onReload,
   hasNextPage,
   isFetchingNextPage,
   onFetchNextPage,
@@ -139,6 +144,8 @@ export default function CityChat({
                 </div>
               )}
             </div>
+
+            {loadError && <ErrorState message={t.chat.messagesLoadFailed} onRetry={onReload} />}
 
             {messages.map((msg, i) => {
               const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)

@@ -3,6 +3,7 @@ import { Loader2, ArrowDown } from "lucide-react"
 import MessageItem from "./MessageItem"
 import BlockedFold from "./BlockedFold"
 import DayDivider from "./DayDivider"
+import ErrorState from "../common/ErrorState"
 import { dayBreakLabel } from "@/utils/chatDate"
 import { useT } from "@/store/useLocale"
 import type { Dict } from "@/i18n/types"
@@ -15,6 +16,8 @@ interface MessageListProps {
   messages: DMMessage[]
   isOwn: (m: DMMessage) => boolean // 익명 라운지의 내 메시지는 보낸 사람 칸이 비어 있어 id로 판단
   loading: boolean
+  loadError: boolean // 기록을 못 받음 (빈 대화와 구분)
+  onReload: () => void
   isReconnecting: boolean
   isThemeAmber: boolean
   scrollRef: RefObject<HTMLDivElement | null>
@@ -35,6 +38,8 @@ export default function MessageList({
   messages,
   isOwn,
   loading,
+  loadError,
+  onReload,
   isReconnecting,
   isThemeAmber,
   scrollRef,
@@ -91,6 +96,8 @@ export default function MessageList({
                 </div>
               )}
             </div>
+
+            {loadError && <ErrorState message={t.chat.messagesLoadFailed} onRetry={onReload} />}
 
             {messages.map((msg, i) => {
               const day = dayBreakLabel(msg.created_at, messages[i - 1]?.created_at)

@@ -58,6 +58,8 @@ export default function ChatSidebar() {
     handleSendMessage, 
     handleDeleteMessage,
     loading, 
+    loadError,
+    reload,
     hasNextPage, 
     isFetchingNextPage, 
     fetchNextPage 
@@ -174,6 +176,8 @@ export default function ChatSidebar() {
                 onProfileClick={openProfile}
                 disabled={!user}
                 loading={loading}
+                loadError={loadError}
+                onReload={reload}
                 hasNextPage={hasNextPage}
                 isFetchingNextPage={isFetchingNextPage}
                 onFetchNextPage={fetchNextPage}

@@ -15,6 +15,7 @@ const chat: Dict['chat'] = {
   channelOption: (n, count, full) => `Channel ${n} · ${count}${full ? ' (full)' : ''}`,
   reconnecting: 'Reconnecting… Messages sent meanwhile will show up once connected',
   loadingMessages: 'Loading messages…',
+  messagesLoadFailed: "Couldn't load messages",
   loadingOlder: 'Loading earlier messages…',
   newMessage: 'New message',
   loginToChat: 'Log in to join the chat',
