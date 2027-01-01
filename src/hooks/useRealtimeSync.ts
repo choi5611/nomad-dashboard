@@ -52,9 +52,11 @@ export function useRealtimeSync(user: User | null) {
     // 멤버십 또는 방 정보 변경 시 동기화
     const channel = supabase.channel(uniqueTopic('joined-rooms-sync'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `user_id=eq.${user.id}` }, () => fetchJoinedRooms(user.id))
-      // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다
-      // shortcut: room_members DELETE마다 내 방 목록을 다시 받음, 사용자·방이 많아지면 멤버십 id로 거르기
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'room_members' }, () => fetchJoinedRooms(user.id))
+      // DELETE엔 필터가 안 먹어(old에 PK id만) 위 구독으론 다른 기기에서 나간 게 안 온다 → 모든 사람의 나가기를 받아 내 멤버십 id일 때만 다시 받음
+      // (매번 받으면 한 사람이 라운지를 들락날락할 때마다 접속자 전원이 서버에 요청을 보낸다)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'room_members' }, (payload) => {
+        if (useStore.getState().joinedRooms.some((r) => r.member_id === payload.old.id)) fetchJoinedRooms(user.id)
+      })
       // 방 삭제도 필터가 안 먹어 모든 방 삭제가 온다 → 내 방일 때만 목록을 다시 받음 (방 정보 변경은 아래 방 채널, RT-02)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_rooms' }, (payload) => {
         if (closeDeletedRoom(payload.old.id as string, user.id)) fetchJoinedRooms(user.id)

@@ -67,15 +67,26 @@ beforeEach(() => {
 describe('useRealtimeSync 내 방 목록', () => {
   it('다른 기기에서 방을 나가면(room_members DELETE) 내 방 목록을 다시 받는다', () => {
     const fetchJoinedRooms = vi.fn()
-    useStore.setState({ fetchJoinedRooms })
+    useStore.setState({ fetchJoinedRooms, joinedRooms: [{ id: 'r0', name: 'R0' }, { id: 'r1', name: 'R', member_id: 'my-row' }] })
     renderHook(() => useRealtimeSync(me))
     fetchJoinedRooms.mockClear()
 
     const onDelete = h.bindings.find((b) => b.filter.table === 'room_members' && b.filter.event === 'DELETE')
     // 필터를 걸면 서버가 DELETE를 보내지 않는다 (old에 PK만 있어 거를 수 없음)
     expect(onDelete?.filter.filter).toBeUndefined()
-    onDelete!.cb()
-    expect(fetchJoinedRooms).toHaveBeenCalledWith('me')
+    onDelete!.cb({ old: { id: 'my-row' } })
+    expect(fetchJoinedRooms).toHaveBeenCalledExactlyOnceWith('me')
+  })
+
+  it('막혀야 함: 남이 나간 것은 몇 번이 와도 서버에 묻지 않는다 (한 사람이 들락날락하면 접속자 전원이 요청을 보내던 것)', () => {
+    const fetchJoinedRooms = vi.fn()
+    useStore.setState({ fetchJoinedRooms, joinedRooms: [{ id: 'r0', name: 'R0' }, { id: 'r1', name: 'R', member_id: 'my-row' }] })
+    renderHook(() => useRealtimeSync(me))
+    fetchJoinedRooms.mockClear()
+    const onDelete = h.bindings.find((b) => b.filter.table === 'room_members' && b.filter.event === 'DELETE')!
+    for (let i = 0; i < 20; i++) onDelete.cb({ old: { id: `other-${i}` } })
+    onDelete.cb({ old: { id: 'r1' } }) // 방 id가 아니라 멤버십 id로 본다
+    expect(fetchJoinedRooms).not.toHaveBeenCalled()
   })
 
   it('끊겼다 다시 붙으면 그 사이 바뀐 내 방 목록을 다시 받는다 (처음 붙을 땐 한 번만) (RT-01)', () => {

@@ -355,7 +355,7 @@ export const useStore = create<AppState>((set, get) => ({
     try {
       const { data: memberData, error: memberError } = await supabase
         .from('room_members')
-        .select('room_id')
+        .select('id, room_id')
         .eq('user_id', userId)
 
       if (stale()) return
@@ -367,13 +367,13 @@ export const useStore = create<AppState>((set, get) => ({
         return
       }
 
-      const roomIds = memberData.map(r => r.room_id)
+      const memberIdOf = new Map(memberData.map(r => [r.room_id, r.id]))
 
       const [{ data: rooms, error: roomsError }, { data: owners }, { data: names }] = await Promise.all([
         supabase
           .from('chat_rooms')
           .select('id, name, description, is_open, is_anonymous, tags')
-          .in('id', roomIds)
+          .in('id', [...memberIdOf.keys()])
           .order('created_at', { ascending: false }),
         // 방장은 chat_rooms에서 못 읽는다. 실패해도(마이그레이션 전 등) 방 목록은 채우고 방장만 비움
         supabase.rpc('my_room_owners'),
@@ -390,7 +390,8 @@ export const useStore = create<AppState>((set, get) => ({
         // shortcut: 마이그레이션(20261221233000) 전 DB에는 is_anonymous가 없어 is_open으로 대신함, 운영 적용 후 제거 가능
         is_anonymous: room.is_anonymous ?? room.is_open,
         created_by: ownerOf.get(room.id) ?? null,
-        custom_name: customNames.get(room.id) || null
+        custom_name: customNames.get(room.id) || null,
+        member_id: memberIdOf.get(room.id)
       }))
       set({ joinedRooms: roomsWithCustomName })
       toast.dismiss(JOINED_ROOMS_ERROR_TOAST)

@@ -57,14 +57,14 @@ describe('selectFoundCity (검색·지도에서 새로 찾은 장소)', () => {
 })
 
 describe('fetchJoinedRooms 방장', () => {
-  // room_members → 내 방(room_id만), chat_rooms → 방 정보(created_by는 못 읽음), rpc('my_room_owners') → 방장, rpc('my_room_custom_names') → 내 방 이름
+  // room_members → 내 방(멤버십 id·room_id만), chat_rooms → 방 정보(created_by는 못 읽음), rpc('my_room_owners') → 방장, rpc('my_room_custom_names') → 내 방 이름
   const selects: [string, unknown][] = []
   function mockSupabase(owners: { data: unknown; error: unknown }, names: { data: unknown; error: unknown } = { data: [{ room_id: 'l', custom_name: '내 라운지' }], error: null }) {
     selects.length = 0
     // 받는 사이 계정이 바뀌지 않은 경우 (바뀐 경우는 useStoreFetch.test.ts)
     useAuth.setState({ user: { id: 'me' } as never })
     const data: Record<string, unknown> = {
-      room_members: [{ room_id: 'g' }, { room_id: 'mine' }, { room_id: 'l' }],
+      room_members: [{ id: 'm-g', room_id: 'g' }, { id: 'm-mine', room_id: 'mine' }, { id: 'm-l', room_id: 'l' }],
       chat_rooms: [
         { id: 'g', name: 'G', is_open: false, is_anonymous: false },
         { id: 'mine', name: 'Mine', is_open: true, is_anonymous: true },
@@ -96,6 +96,12 @@ describe('fetchJoinedRooms 방장', () => {
     ])
   })
 
+  it('방마다 내 멤버십 행 id를 같이 둔다 (실시간 DELETE가 내가 나간 것인지 가리는 데 씀, 방 정보의 순서와 상관없이)', async () => {
+    mockSupabase({ data: [], error: null })
+    await useStore.getState().fetchJoinedRooms('me')
+    expect(Object.fromEntries(useStore.getState().joinedRooms.map((r) => [r.id, r.member_id]))).toEqual({ l: 'm-l', g: 'm-g', mine: 'm-mine' })
+  })
+
   it('엣지: 방장 조회가 실패해도(마이그레이션 전 등) 방 목록은 채우고 방장은 비운다', async () => {
     mockSupabase({ data: null, error: { message: 'Could not find the function' } })
     await useStore.getState().fetchJoinedRooms('me')
@@ -109,7 +115,7 @@ describe('fetchJoinedRooms 방장', () => {
   it('나에게만 보이는 이름은 my_room_custom_names에서 받고, room_members에서는 custom_name을 읽지 않는다 (권한 오류로 목록 전체가 비지 않게)', async () => {
     mockSupabase({ data: [], error: null })
     await useStore.getState().fetchJoinedRooms('me')
-    expect(selects.find(([t]) => t === 'room_members')).toEqual(['room_members', 'room_id'])
+    expect(selects.find(([t]) => t === 'room_members')).toEqual(['room_members', 'id, room_id'])
     expect(useStore.getState().joinedRooms.find((r) => r.id === 'l')?.custom_name).toBe('내 라운지')
   })
 

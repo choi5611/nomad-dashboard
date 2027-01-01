@@ -18,4 +18,6 @@ export interface ChatRoom {
   tags?: string[] | null
   member_count?: number
   custom_name?: string | null
+  // 내 멤버십 행(room_members) id: 실시간 DELETE에는 이 id만 실려 와서, 내가 나간 것인지 이걸로 안다 (내 방 목록만 채움)
+  member_id?: string
 }
