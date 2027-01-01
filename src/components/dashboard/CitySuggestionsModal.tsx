@@ -12,7 +12,7 @@ const button = "px-3 py-1.5 rounded-lg text-xs font-bold transition-colors disab
 /** 운영자만: 사용자가 건의한 장소를 보고 핀을 만들거나 거절. 권한은 서버 함수가 다시 확인 */
 export default function CitySuggestionsModal({ onClose }: { onClose: () => void }) {
   const t = useT()
-  const { data, isLoading, isError, isFetching, refetch } = useSuggestionQueue()
+  const { data, isLoading, isFetching, refetch } = useSuggestionQueue()
   return (
     <Dialog
       onClose={onClose}
@@ -33,7 +33,7 @@ export default function CitySuggestionsModal({ onClose }: { onClose: () => void 
           <div className="flex justify-center py-12">
             <Loader2 className="w-6 h-6 animate-spin text-cyan-500" aria-hidden="true" />
           </div>
-        ) : isError || !data ? (
+        ) : !data ? ( // 받아 둔 목록이 있으면 뒤에서 다시 받기가 실패해도 그대로 (고치던 이름이 지워지지 않게)
           <div className="flex flex-col items-center gap-3 py-12 text-center">
             <p className="text-sm text-white/60">{t.settings.cityQueueLoadFailed}</p>
             <button type="button" onClick={() => refetch()} disabled={isFetching} className={`${button} bg-white/10 hover:bg-white/20 text-white`}>

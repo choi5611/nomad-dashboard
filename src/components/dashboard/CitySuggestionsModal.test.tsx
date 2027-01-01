@@ -66,6 +66,16 @@ describe('CitySuggestionsModal (운영자)', () => {
     await waitFor(() => expect(h.lists).toBe(2))
   })
 
+  it('막혀야 함: 뒤에서 다시 받기(5분마다·창으로 돌아올 때)가 실패해도 고치던 이름이 지워지지 않는다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><CitySuggestionsModal onClose={() => {}} /></QueryClientProvider>)
+    await userEvent.type((await card()).getByLabelText('한국어 이름'), '시')
+    h.listError = { message: 'boom' }
+    await act(() => client.refetchQueries())
+    expect(h.lists).toBe(2)
+    expect((await card()).getByLabelText('한국어 이름')).toHaveValue('나라시')
+  })
+
   it('같은 이름의 도시가 이미 있으면 까닭을 알리고, 구분할 이름을 고쳐 보낼 수 있다. 비우면 막힘 (R5)', async () => {
     h.handleError = { code: 'P0001', message: 'city_name_taken' }
     show()
