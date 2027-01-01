@@ -62,7 +62,7 @@ select tests.ok(not has_function_privilege('authenticated', f, 'execute'), 'auth
 select tests.ok((select bool_and(prosecdef and proconfig = array['search_path=""']) from pg_proc
   where proname in ('is_admin', 'is_suspended', 'guard_suspended', 'admin_remove_target', 'my_suspension', 'admin_open_reports',
     'admin_handle_report', 'admin_suspensions', 'admin_lift_suspension')), '함수 모두 security definer · search_path ''''');
-select tests.ok((select count(*) from pg_trigger where tgname = 'trg_guard_suspended') = 10, '정지 트리거 10개');
+select tests.ok((select count(*) from pg_trigger where tgname = 'trg_guard_suspended') = 11, '정지 트리거 11개');
 
 -------------------------------------------------------------------------------
 -- 운영자만: 일반 사용자·user_metadata에 admin을 넣은 사람·비로그인은 막힘

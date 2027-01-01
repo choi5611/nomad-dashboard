@@ -40,6 +40,7 @@ insert into rules values
   ('방 만들기', true, $$insert into public.chat_rooms (name, created_by, is_open, is_anonymous) values ('x', tests.id('{w}'), false, false)$$),
   ('소개 바꾸기', true, $$update public.profiles set bio = 'y' where id = tests.id('{w}')$$),
   ('닉네임 바꾸기', true, $$update public.profiles set username = 'new_{w}' where id = tests.id('{w}')$$),
+  ('도시 등록 (첫 글·채팅 직전)', true, $$select public.register_city('Newtown {w}', case '{w}' when 'bad' then 5 else 6 end, 5, 'KR', 'Asia/Seoul', 'KRW')$$),
   ('도시 건의', true, $$select public.suggest_city('Nowhere {w}', 1, 1, 'KR', 'Asia/Seoul', 'KRW')$$),
   -- 내 기록만 남기거나, 내 것을 지우거나, 나를 지키는 것: 됨
   ('방문 인증', false, $$insert into public.visits (user_id, city_id) values (tests.id('{w}'), 'sus seoul')$$),
@@ -71,7 +72,7 @@ select tests.ok((select xp from public.profiles where id = tests.id('bad')) >= 5
 
 -- 정지 검사가 달린 표: 새 쓰기 표를 만들면 위 표에 한 줄을 더하고 여기도 고침
 select tests.ok((select array_agg(distinct tgrelid::regclass::text order by tgrelid::regclass::text) from pg_trigger where tgname = 'trg_guard_suspended')
-  = array['chat_rooms', 'city_suggestions', 'comments', 'direct_messages', 'friendships', 'likes', 'messages', 'posts', 'profiles', 'room_members'], '정지 검사가 달린 표');
+  = array['chat_rooms', 'cities', 'city_suggestions', 'comments', 'direct_messages', 'friendships', 'likes', 'messages', 'posts', 'profiles', 'room_members'], '정지 검사가 달린 표');
 
 -- 랭킹: 정지 중(bad)·QA 제외, 끝난 정지·풀린 정지는 나옴. 검색 목록에는 정지 중인 사람도 그대로
 update public.profiles set is_test = true, xp = 90000 where id = tests.id('qa');

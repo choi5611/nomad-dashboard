@@ -1115,6 +1115,17 @@ export type Database = {
         Args: { p_new_owner?: string; p_room_id: string }
         Returns: undefined
       }
+      register_city: {
+        Args: {
+          p_country_code: string
+          p_currency_code: string
+          p_lat: number
+          p_lng: number
+          p_name: string
+          p_timezone: string
+        }
+        Returns: undefined
+      }
       suggest_city: {
         Args: {
           p_country_code: string
