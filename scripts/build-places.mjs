@@ -107,6 +107,17 @@ for (const line of readFileSync(koreaPath, 'utf8').split('\n')) {
 }
 places.sort((a, b) => b.pop - a.pop || a.id - b.id)
 
+// GeoNames에 한글 이름이 없는 외국 도시(후쿠시마·후쿠이 등 약 2만 8천 곳)는 Wikidata의 한글 이름으로 (CC0, GeoNames 번호 P1566으로 이음)
+const nameless = places.filter((p) => p.cc !== 'KR' && !p.terms.some((t) => /[가-힣]/.test(t)))
+const byId = new Map(nameless.map((p) => [String(p.id), p]))
+for (let i = 0; i < nameless.length; i += 1500) {
+  const ids = nameless.slice(i, i + 1500).map((p) => `"${p.id}"`).join(' ')
+  const query = `SELECT ?g ?l WHERE { VALUES ?g { ${ids} } ?i wdt:P1566 ?g . ?i rdfs:label ?l . FILTER(LANG(?l)="ko") } ORDER BY ?g ?l`
+  const res = await fetch('https://query.wikidata.org/sparql', { method: 'POST', headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'places-build/1.0' }, body: new URLSearchParams({ query }) })
+  if (!res.ok) throw new Error(`Wikidata ${res.status}`) // 일부만 채운 사전을 쓰지 않게 멈춤
+  for (const { g, l } of (await res.json()).results.bindings) if (/^[가-힣0-9 ·-]+$/.test(l.value)) byId.get(g.value).terms.push(l.value)
+}
+
 // 모양대로 파일에 씀. adminOf: 장소의 행정구역 글자
 function write(file, places, adminOf) {
   const regions = []

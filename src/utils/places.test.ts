@@ -159,6 +159,13 @@ describe('public/places.json (실제 사전)', () => {
     expect(new Set(real.map((p) => p.id)).size).toBe(real.length)
   })
 
+  it('흔한 외국 도시를 한글로 찾으면 모두 나온다 (GeoNames에 한글 이름이 없던 후쿠시마·후쿠이도)', () => {
+    for (const q of '도쿄 오사카 삿포로 후쿠시마 후쿠오카 후쿠이 나고야 나가사키 가나자와 히로시마 센다이 다낭 나트랑 호이안 치앙마이 방콕 푸켓 세부 타이베이 가오슝 하노이 쿠알라룸푸르'.split(' ')) {
+      expect(suggestPlaces(real, q).length, q).toBeGreaterThan(0)
+    }
+    expect(top('후쿠시마')).toBe(2112923)
+  })
+
   it('한글·영어·악센트 없는 검색어로 큰 도시가 맨 위', () => {
     expect(top('서울')).toBe(1835848)
     expect(top('도쿄')).toBe(1850147)
