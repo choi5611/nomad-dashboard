@@ -62,6 +62,7 @@ export default function ChatSidebar() {
     reload,
     hasNextPage, 
     isFetchingNextPage, 
+    loadOlderFailed,
     fetchNextPage 
   } = useCityChat(
     isChatOpen && activeTab === 'city' && !activeChat && !unpinned ? selectedCity?.name : undefined,
@@ -180,6 +181,7 @@ export default function ChatSidebar() {
                 onReload={reload}
                 hasNextPage={hasNextPage}
                 isFetchingNextPage={isFetchingNextPage}
+                loadOlderFailed={loadOlderFailed}
                 onFetchNextPage={fetchNextPage}
                 onDeleteMessage={handleDeleteMessage}
                 blockedIds={blockedIds}

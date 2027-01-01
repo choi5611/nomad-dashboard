@@ -26,6 +26,8 @@ interface MessageListProps {
   onScrollToBottom: () => void
   sentinelRef: (node?: Element | null) => void
   isFetchingNextPage: boolean
+  loadOlderFailed: boolean
+  onLoadOlder: () => void
   onDeleteMessage: (id: string) => void
   blockedIds?: ReadonlySet<string> // 그룹방에서만: 내가 차단한 사람의 메시지는 접는다 (익명 라운지는 숨기지 않음)
   hiddenNicknames?: ReadonlySet<string> // 익명 라운지에서만: 내가 이 방에서 숨긴 닉네임
@@ -48,6 +50,8 @@ export default function MessageList({
   onScrollToBottom,
   sentinelRef,
   isFetchingNextPage,
+  loadOlderFailed,
+  onLoadOlder,
   onDeleteMessage,
   blockedIds,
   hiddenNicknames,
@@ -88,7 +92,16 @@ export default function MessageList({
         ) : (
           <>
             {/* Sentinel for infinite scroll (at the top) */}
-            <div ref={sentinelRef} className="h-4 flex justify-center items-center">
+            <div ref={sentinelRef} className="min-h-4 flex justify-center items-center">
+              {loadOlderFailed && !isFetchingNextPage && (
+                <button
+                  type="button"
+                  onClick={onLoadOlder}
+                  className="min-h-11 px-3 text-xs text-amber-300 hover:text-amber-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  {t.chat.olderFailed}
+                </button>
+              )}
               {isFetchingNextPage && (
                 <div className="flex items-center gap-2 text-white/50 text-xs">
                   <Loader2 className="w-3 h-3 animate-spin" />

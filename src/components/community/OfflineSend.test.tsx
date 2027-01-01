@@ -88,7 +88,7 @@ const cases: Case[] = [
       return {
         el: (
           <CityChat cityName="Seoul" messages={[]} onlineCount={1} channel={1} channels={[{ n: 1, count: 1, full: false }]} onSwitchChannel={vi.fn()} isReconnecting={false} userId="me" onSendMessage={onSendMessage}
-            onProfileClick={vi.fn()} disabled={false} loading={false} loadError={false} onReload={vi.fn()} hasNextPage={false} isFetchingNextPage={false}
+            onProfileClick={vi.fn()} disabled={false} loading={false} loadError={false} onReload={vi.fn()} hasNextPage={false} isFetchingNextPage={false} loadOlderFailed={false}
             onFetchNextPage={vi.fn()} onDeleteMessage={vi.fn()} />
         ),
         sent: () => onSendMessage.mock.calls,

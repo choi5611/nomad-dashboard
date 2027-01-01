@@ -17,7 +17,7 @@ const msg = (id: string, author: string, created_at: string): CityMessage => ({
 function renderChat(patch: Partial<Parameters<typeof CityChat>[0]> = {}) {
   const props = {
     cityName: 'Seoul', messages: [] as CityMessage[], onlineCount: 1, channel: 1, channels: [{ n: 1, count: 1, full: false }], onSwitchChannel: vi.fn(), isReconnecting: false, userId: 'me', onSendMessage: vi.fn(async () => true),
-    onProfileClick: vi.fn(), disabled: false, loading: false, loadError: false, onReload: vi.fn(), hasNextPage: false, isFetchingNextPage: false, onFetchNextPage: vi.fn(),
+    onProfileClick: vi.fn(), disabled: false, loading: false, loadError: false, onReload: vi.fn(), hasNextPage: false, isFetchingNextPage: false, loadOlderFailed: false, onFetchNextPage: vi.fn(),
     onDeleteMessage: vi.fn(), ...patch,
   }
   const view = render(<CityChat {...props} />)
@@ -25,6 +25,15 @@ function renderChat(patch: Partial<Parameters<typeof CityChat>[0]> = {}) {
 }
 
 describe('CityChat', () => {
+  it('옛 메시지를 못 받으면 다시 시도 단추를 보이고, 받는 중에는 감춘다', () => {
+    const { props, unmount } = renderChat({ hasNextPage: true, loadOlderFailed: true })
+    fireEvent.click(screen.getByRole('button', { name: /이전 메시지를 불러오지 못했어요/ }))
+    expect(props.onFetchNextPage).toHaveBeenCalledTimes(1)
+    unmount()
+    renderChat({ hasNextPage: true, loadOlderFailed: true, isFetchingNextPage: true })
+    expect(screen.queryByRole('button', { name: /이전 메시지를 불러오지 못했어요/ })).toBeNull()
+  })
+
   it('기록을 못 받으면 빈 대화 대신 알리고 다시 시도한다, 받았으면 안 보인다', () => {
     const { props, unmount } = renderChat({ loadError: true })
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button'))

@@ -99,6 +99,7 @@ export function useCityChat(
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     isLoading,
     isError,
     refetch,
@@ -362,6 +363,7 @@ export function useCityChat(
     // 실시간이 넘쳐 옛 기록을 숨겼으면 위로 더 불러오지 않는다 (다시 열면 처음부터)
     hasNextPage: hasNextPage && realtime.cutMs === null,
     isFetchingNextPage,
+    loadOlderFailed: isFetchNextPageError,
     fetchNextPage: handleFetchNextPage,
     handleSendMessage,
     handleDeleteMessage: deleteMessage

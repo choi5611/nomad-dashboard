@@ -7,6 +7,7 @@ interface ChatScrollOptions<T> {
   loading: boolean
   hasNextPage: boolean
   isFetchingNextPage: boolean
+  loadOlderFailed: boolean // 옛 메시지를 못 받음: 저절로 다시 받지 않고 사용자가 누를 때만 (서버가 아플 때 요청이 쉬지 않고 이어지지 않게)
   fetchNextPage: () => void
 }
 
@@ -20,6 +21,7 @@ export function useScrollBehavior<T extends { id: string; clientKey?: string }>(
   loading,
   hasNextPage,
   isFetchingNextPage,
+  loadOlderFailed,
   fetchNextPage,
 }: ChatScrollOptions<T>) {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -71,13 +73,16 @@ export function useScrollBehavior<T extends { id: string; clientKey?: string }>(
     sentinelNode.current = node ?? null
   }, [inViewRef])
   const savedRef = useRef<{ anchor: HTMLElement | null; anchorTop: number; height: number; top: number } | null>(null)
-  useEffect(() => {
-    if (loading || !inView || !hasNextPage || isFetchingNextPage) return
+  const loadOlder = useCallback(() => {
     const el = scrollRef.current
     const anchor = (sentinelNode.current?.nextElementSibling as HTMLElement | null) ?? null
     if (el) savedRef.current = { anchor, anchorTop: anchor?.offsetTop ?? 0, height: el.scrollHeight, top: el.scrollTop }
     fetchNextPage()
-  }, [loading, inView, hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [fetchNextPage])
+  useEffect(() => {
+    if (loading || !inView || !hasNextPage || isFetchingNextPage || loadOlderFailed) return
+    loadOlder()
+  }, [loading, inView, hasNextPage, isFetchingNextPage, loadOlderFailed, loadOlder])
 
   // 불러오기가 끝나면 위에 붙은 만큼 내려 보던 메시지가 제자리에 (그리기 전에).
   // 기준점이 밀린 만큼만 — 그사이 아래에 붙은 새 메시지 높이까지 더하면 튄다. 기준점이 없으면 전체 높이 차이
@@ -95,6 +100,7 @@ export function useScrollBehavior<T extends { id: string; clientKey?: string }>(
     sentinelRef,
     handleScroll,
     scrollToBottom,
+    loadOlder,
     showNewMessageAlert: isScrolledUp && !!last && lastKey !== seenKey && !isOwn(last),
   }
 }

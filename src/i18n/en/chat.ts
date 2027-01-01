@@ -17,6 +17,7 @@ const chat: Dict['chat'] = {
   loadingMessages: 'Loading messages…',
   messagesLoadFailed: "Couldn't load messages",
   loadingOlder: 'Loading earlier messages…',
+  olderFailed: "Couldn't load earlier messages · Retry",
   newMessage: 'New message',
   loginToChat: 'Log in to join the chat',
   messageInput: 'Message',

@@ -22,7 +22,7 @@ const isOwn = (m: DMMessage) => m.sender_id === 'me'
 function renderList(messages: DMMessage[], extra: Partial<Parameters<typeof MessageList>[0]> = {}) {
   const props = {
     messages, isOwn, loading: false, loadError: false, onReload: vi.fn(), isReconnecting: false, isThemeAmber: false, scrollRef: { current: null },
-    showNewMessageAlert: false, onScroll: vi.fn(), onScrollToBottom: vi.fn(), sentinelRef: vi.fn(), isFetchingNextPage: false,
+    showNewMessageAlert: false, onScroll: vi.fn(), onScrollToBottom: vi.fn(), sentinelRef: vi.fn(), isFetchingNextPage: false, loadOlderFailed: false, onLoadOlder: vi.fn(),
     onDeleteMessage: vi.fn(), ...extra,
   }
   const view = render(<MessageList {...props} />)
@@ -41,6 +41,13 @@ describe('MessageList', () => {
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button'))
     expect(onReload).toHaveBeenCalledTimes(1)
     expect(screen.getByText('live 내용')).toBeInTheDocument()
+  })
+
+  it('옛 메시지를 못 받으면 다시 시도 단추를 보인다', () => {
+    const onLoadOlder = vi.fn()
+    renderList([msg('a', 'friend', t(-1000))], { loadOlderFailed: true, onLoadOlder })
+    fireEvent.click(screen.getByRole('button', { name: /이전 메시지를 불러오지 못했어요/ }))
+    expect(onLoadOlder).toHaveBeenCalledTimes(1)
   })
 
   it('막혀야 함: 정말 빈 대화에는 오류를 보이지 않는다', () => {

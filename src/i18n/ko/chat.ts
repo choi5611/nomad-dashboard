@@ -17,6 +17,7 @@ export default {
   loadingMessages: '메시지를 불러오는 중…',
   messagesLoadFailed: '메시지를 불러오지 못했어요',
   loadingOlder: '이전 메시지를 불러오는 중…',
+  olderFailed: '이전 메시지를 불러오지 못했어요 · 다시 시도',
   newMessage: '새 메시지',
   loginToChat: '로그인하고 대화에 참여하기',
   messageInput: '메시지',

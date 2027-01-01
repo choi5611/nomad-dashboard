@@ -19,6 +19,7 @@ interface Props {
   loading?: boolean
   hasNextPage?: boolean
   isFetchingNextPage?: boolean
+  loadOlderFailed?: boolean
 }
 
 function setup(initial: Props) {
@@ -32,6 +33,7 @@ function setup(initial: Props) {
         loading: p.loading ?? false,
         hasNextPage: p.hasNextPage ?? false,
         isFetchingNextPage: p.isFetchingNextPage ?? false,
+        loadOlderFailed: p.loadOlderFailed ?? false,
         fetchNextPage,
       })
       ;(r.scrollRef as { current: unknown }).current = box
@@ -170,5 +172,32 @@ describe('useScrollBehavior 옛 메시지 불러오기 (CH-02)', () => {
     h.inView = false
     t.rerender({ messages: [msg('b')], hasNextPage: false, isFetchingNextPage: false })
     expect(t.box.scrollTop).toBe(30)
+  })
+})
+
+describe('useScrollBehavior 옛 메시지를 못 받았을 때', () => {
+  beforeEach(() => {
+    h.inView = true
+  })
+  const page = { messages: [msg('a')], hasNextPage: true }
+
+  it('막혀야 함: 실패하면 위 끝이 계속 보여도 저절로 다시 받지 않는다 (예전엔 쉬지 않고 이어짐)', () => {
+    const t = setup(page)
+    expect(t.fetchNextPage).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < 5; i++) {
+      t.rerender({ ...page, isFetchingNextPage: true, loadOlderFailed: i > 0 })
+      t.rerender({ ...page, loadOlderFailed: true })
+    }
+    expect(t.fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('누르면 다시 받고, 성공하면 다음 쪽부터 다시 저절로 받는다', () => {
+    const t = setup(page)
+    t.rerender({ ...page, loadOlderFailed: true })
+    act(() => t.result.current.loadOlder())
+    expect(t.fetchNextPage).toHaveBeenCalledTimes(2)
+    t.rerender({ ...page, isFetchingNextPage: true, loadOlderFailed: true })
+    t.rerender({ ...page, messages: [msg('z'), msg('a')] })
+    expect(t.fetchNextPage).toHaveBeenCalledTimes(3)
   })
 })

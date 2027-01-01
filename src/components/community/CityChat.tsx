@@ -34,6 +34,7 @@ interface CityChatProps {
   onReload: () => void
   hasNextPage: boolean
   isFetchingNextPage: boolean
+  loadOlderFailed: boolean
   onFetchNextPage: () => void
   onDeleteMessage: (id: string) => void
   blockedIds?: ReadonlySet<string> // 내가 차단한 사람의 메시지는 접는다
@@ -56,6 +57,7 @@ export default function CityChat({
   onReload,
   hasNextPage,
   isFetchingNextPage,
+  loadOlderFailed,
   onFetchNextPage,
   onDeleteMessage,
   blockedIds
@@ -75,12 +77,13 @@ export default function CityChat({
     : ""
 
   // 스크롤·옛 메시지 불러오기 (도시가 바뀌면 ChatSidebar가 key로 새로 그린다)
-  const { scrollRef, sentinelRef, handleScroll, showNewMessageAlert, scrollToBottom } = useScrollBehavior({
+  const { scrollRef, sentinelRef, handleScroll, showNewMessageAlert, scrollToBottom, loadOlder } = useScrollBehavior({
     messages,
     isOwn,
     loading,
     hasNextPage,
     isFetchingNextPage,
+    loadOlderFailed,
     fetchNextPage: onFetchNextPage,
   })
 
@@ -136,7 +139,16 @@ export default function CityChat({
         ) : (
           <>
             {/* Infinite Scroll Sentinel */}
-            <div ref={sentinelRef} className="h-4 flex justify-center items-center">
+            <div ref={sentinelRef} className="min-h-4 flex justify-center items-center">
+              {loadOlderFailed && !isFetchingNextPage && (
+                <button
+                  type="button"
+                  onClick={loadOlder}
+                  className="min-h-11 px-3 text-xs text-amber-300 hover:text-amber-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  {t.chat.olderFailed}
+                </button>
+              )}
               {isFetchingNextPage && (
                 <div className="flex items-center gap-2 text-white/50 text-[11px] font-mono">
                   <Loader2 className="w-3 h-3 animate-spin" />

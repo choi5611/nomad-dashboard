@@ -61,7 +61,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
   // 익명 닉네임 관리
   const anonNickname = useAnonymousNickname(chat.id, chat.type, user?.id)
 
-  const { messages, ownMessageIds, isReconnecting, loading, loadError, reload, fetchNextPage, hasNextPage, isFetchingNextPage, handleSendMessage, handleDeleteMessage, handleLeaveChat } = useMessages(chat, user)
+  const { messages, ownMessageIds, isReconnecting, loading, loadError, reload, fetchNextPage, hasNextPage, isFetchingNextPage, loadOlderFailed, handleSendMessage, handleDeleteMessage, handleLeaveChat } = useMessages(chat, user)
   const isOwnMessage = (m: DMMessage) => (!!user && (m.sender_id || m.user_id) === user.id) || ownMessageIds.has(m.id)
 
   // 스크롤·옛 메시지 불러오기 (대화가 바뀌면 ChatSidebar가 key로 새로 그린다)
@@ -71,6 +71,7 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
     loading,
     hasNextPage,
     isFetchingNextPage,
+    loadOlderFailed,
     fetchNextPage,
   })
 
@@ -164,6 +165,8 @@ export default function DirectMessageView({ chat, onBack }: DirectMessageViewPro
         onScrollToBottom={scrollControl.scrollToBottom}
         sentinelRef={scrollControl.sentinelRef}
         isFetchingNextPage={isFetchingNextPage}
+        loadOlderFailed={loadOlderFailed}
+        onLoadOlder={scrollControl.loadOlder}
         onDeleteMessage={handleDeleteMessage}
         blockedIds={chat.type === 'group' ? blockedIds : undefined}
         hiddenNicknames={chat.type === 'open' ? hiddenNicknames : undefined}
