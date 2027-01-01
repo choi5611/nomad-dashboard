@@ -202,6 +202,7 @@ export default function CreateChatModal({ isOpen, onClose, onSuccess, initialDat
             type="text"
             value={tags}
             onChange={e => setTags(e.target.value)}
+            maxLength={TEXT_LIMITS.roomTags}
             placeholder={t.chat.tagsPlaceholder}
             className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 focus:border-amber-500/50 transition-all text-sm"
           />

@@ -1,6 +1,7 @@
 import { useStore } from "@/store/useStore"
 import { Users, Pencil, Check, Sparkles } from "lucide-react"
 import type { ChatRoom } from "@/types/friend"
+import { TEXT_LIMITS } from "@/constants/limits"
 import { useT } from "@/store/useLocale"
 
 // 개별 채팅방 아이템 컴포넌트
@@ -59,6 +60,7 @@ export default function ChatRoomItem({
               <input
                 type="text"
                 value={editingName}
+                maxLength={TEXT_LIMITS.roomName}
                 onChange={e => setEditingName(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === 'Enter') handleUpdateRoomName(room.id)
