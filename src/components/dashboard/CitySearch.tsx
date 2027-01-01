@@ -35,8 +35,8 @@ export default function CitySearch() {
   const [noMatchFor, setNoMatchFor] = useState<string | null>(null)
   // 도시 사전: 검색창에 처음 들어갈 때 받고, 한글·한자 등으로 찾으면 그 글자의 사전을 더 받음. 못 받으면 null 그대로 — 자동완성만 없고 Enter 검색은 그대로
   const [places, setPlaces] = useState<Place[] | null>(null)
-  // ↑↓로 고른 후보 (검색어를 고치면 풀림)
-  const [activeAt, setActiveAt] = useState<{ query: string; index: number } | null>(null)
+  // ↑↓로 고른 후보 (검색어를 고치거나, 사전이 늦게 와 후보 목록이 바뀌면 풀림: 같은 번호가 다른 곳이 됨)
+  const [activeAt, setActiveAt] = useState<{ query: string; list: unknown; index: number } | null>(null)
   const listId = useId()
 
   const query = searchQuery.trim()
@@ -58,7 +58,7 @@ export default function CitySearch() {
   const worldIndex = dbMatches.length + suggestions.length
   const optionCount = worldIndex + 1 + worldResults.length
   // 목록이 줄어 없는 번호가 되면 풀림 (Enter가 아무것도 안 하지 않게)
-  const active = activeAt?.query === query && activeAt.index < optionCount ? activeAt.index : -1
+  const active = activeAt?.query === query && activeAt.list === typedSuggestions && activeAt.index < optionCount ? activeAt.index : -1
   const optionId = (i: number) => `${listId}-${i}`
   const option = (i: number) => ({ id: optionId(i), role: "option", "aria-selected": active === i, tabIndex: -1 })
 
@@ -109,7 +109,7 @@ export default function CitySearch() {
     e.preventDefault() // 커서가 글 처음·끝으로 가지 않게
     const step = e.key === "ArrowDown" ? 1 : -1
     const next = active < 0 ? (step > 0 ? 0 : optionCount - 1) : (active + step + optionCount) % optionCount
-    setActiveAt({ query, index: next })
+    setActiveAt({ query, list: typedSuggestions, index: next })
     document.getElementById(optionId(next))?.scrollIntoView?.({ block: "nearest" })
   }
 

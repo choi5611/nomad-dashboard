@@ -347,6 +347,20 @@ describe('CitySearch 도시 사전 자동완성', () => {
     expect(await screen.findByText('창구')).toBeInTheDocument()
   })
 
+  it('막혀야 함: 후보를 고른 뒤 글자 사전이 늦게 와 목록이 늘면 고른 것이 풀림 (Enter가 엉뚱한 곳을 고르지 않게)', async () => {
+    let late: (v: typeof DICT) => void = () => {}
+    vi.mocked(loadPlacesFor).mockImplementation((script) => (script ? new Promise((r) => { late = r }) : Promise.resolve([])))
+    render(<CitySearch />)
+    type('창구')
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    expect(options()[0]).toHaveTextContent('다른 곳 더 찾기')
+    expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    await act(async () => late(DICT))
+    await screen.findByText('창구')
+    expect(options()[0]).toHaveTextContent('창구')
+    expect(input()).not.toHaveAttribute('aria-activedescendant')
+  })
+
   it('막혀야 함: 늦게 온 앞 글자의 사전이 지금 글자의 사전을 덮지 않음', async () => {
     let late: (v: typeof DICT) => void = () => {}
     vi.mocked(loadPlacesFor).mockImplementation((script) => (script === 'han' ? new Promise((r) => { late = r }) : Promise.resolve(DICT)))
