@@ -764,6 +764,17 @@ describe('CommunitySidebar 핀이 없는 곳 (건의)', () => {
     expect(screen.queryByRole('dialog', { name: '글쓰기' })).toBeNull()
   })
 
+  it('빈 피드의 안내 아래 버튼으로도 건의 창이 열리고, 핀이 있는 도시의 빈 피드에는 그 버튼이 없다', async () => {
+    renderSidebar()
+    act(() => useStore.setState({ selectedCity: NARA, discoveredCity: NARA }))
+    fireEvent.click(await screen.findByRole('button', { name: '핀 건의하기' }))
+    expect(await screen.findByRole('dialog', { name: '핀 건의하기' })).toBeInTheDocument()
+
+    act(() => useStore.setState({ selectedCity: city('Tokyo'), discoveredCity: null }))
+    expect(await screen.findByText(/아직 게시글이 없어요/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '핀 건의하기' })).toBeNull()
+  })
+
   it('되어야 함: 핀이 있는 도시는 (다른 나라여도) 건의 창이 열리지 않는다', () => {
     renderSidebar()
     act(() => useStore.setState({ selectedCity: { ...city('Tokyo'), countryCode: 'JP' }, discoveredCity: NARA }))

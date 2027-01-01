@@ -331,6 +331,16 @@ export default function CommunitySidebar() {
               <p className="text-sm break-keep">
                 {emptyMessage ?? (unpinned && !showAll ? t.dashboard.suggestHint : <>{t.feed.emptyFeed}<br/>{t.feed.emptyFeedHint}</>)}
               </p>
+              {/* 휴대폰은 피드가 지도 쪽 건의 버튼을 덮음 */}
+              {!emptyMessage && unpinned && !showAll && (
+                <button
+                  type="button"
+                  onClick={() => setIsWriting(true)}
+                  className="mt-4 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold transition-colors"
+                >
+                  {t.dashboard.suggestTitle}
+                </button>
+              )}
             </div>
           )}
         </div>
