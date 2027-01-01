@@ -9,7 +9,8 @@ import { removeMyFiles, useDeleteAccount } from './useDeleteAccount'
 
 type Entry = { id: string | null; name: string }
 const h = vi.hoisted(() => ({
-  files: {} as Record<string, { id: string | null; name: string }[]>, // 버킷 → '<id>/' 아래 항목
+  files: {} as Record<string, { id: string | null; name: string }[]>, // 버킷(또는 '버킷/폴더 경로') → 바로 아래 항목
+  removed: [] as string[],
   listError: null as null | { message: string },
   // 권한이 없을 때처럼 지운 목록을 비워서 돌려줄 버킷
   denyRemove: new Set<string>(),
@@ -25,11 +26,12 @@ vi.mock('@/lib/supabase', () => ({
         list: async (prefix: string, opts: { limit: number; offset: number }) => {
           h.calls.push(`list ${bucket} ${prefix} ${opts.offset}`)
           if (h.listError) return { data: null, error: h.listError }
-          return { data: (h.files[bucket] ?? []).slice(opts.offset, opts.offset + opts.limit), error: null }
+          return { data: (h.files[prefix === 'me' ? bucket : `${bucket}/${prefix}`] ?? []).slice(opts.offset, opts.offset + opts.limit), error: null }
         },
         remove: async (paths: string[]) => {
           h.calls.push(`remove ${bucket} ${paths.length}`)
           if (h.denyRemove.has(bucket)) return { data: [], error: null }
+          h.removed.push(...paths)
           return { data: paths.map((name) => ({ name })), error: null }
         },
       }),
@@ -73,10 +75,15 @@ describe('removeMyFiles', () => {
     ])
   })
 
-  it('엣지: 폴더 항목(id 없음)은 지울 목록에 넣지 않는다', async () => {
-    h.files = { avatars: [{ id: null, name: 'sub' }, { id: 'a', name: 'a.webp' }] }
+  it('엣지: 폴더 안(그 안의 폴더까지)의 파일도 지운다 — 남으면 서버가 files_remain으로 탈퇴를 거절함', async () => {
+    h.removed = []
+    h.files = {
+      avatars: [{ id: null, name: 'sub' }, { id: 'a', name: 'a.webp' }],
+      'avatars/me/sub': [{ id: 'b', name: 'b.webp' }, { id: null, name: 'deep' }],
+      'avatars/me/sub/deep': [{ id: 'c', name: 'c.webp' }],
+    }
     await removeMyFiles('me')
-    expect(h.calls).toContain('remove avatars 1')
+    expect(h.removed).toEqual(['me/a.webp', 'me/sub/b.webp', 'me/sub/deep/c.webp']) // 폴더 자체는 목록에 없음
   })
 
   it('엣지: 파일이 하나도 없으면 remove를 부르지 않는다', async () => {

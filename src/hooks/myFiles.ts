@@ -1,23 +1,29 @@
 import { supabase } from "@/lib/supabase"
 import { getT } from "@/store/useLocale"
 
-// 내 파일은 모두 '<내 id>/파일' 한 단계 (usePostMedia·useAvatarCrop). Storage 정책도 첫 폴더가 내 id여야 지울 수 있음
+// 화면은 '<내 id>/파일' 한 단계로만 올림 (usePostMedia·useAvatarCrop). Storage 정책도 첫 폴더가 내 id여야 지울 수 있음
 export const MY_BUCKETS = ["avatars", "post-images", "post-videos"] as const
 export const PAGE = 100
 
 // shortcut: 웹이 올리기 전에만 검사함 (API를 직접 부르면 넘길 수 있음), 사용량이 늘면 실제 Supabase Storage로 시험한 storage.objects 트리거로 서버에서 막기
 export const STORAGE_LIMIT_MB = 300
 
-/** 한 버킷의 내 파일 전부 (id가 없는 항목은 폴더라 뺌. 올리는 곳이 폴더를 만들지 않아 보통 없음) */
-export async function listMyFiles(bucket: (typeof MY_BUCKETS)[number], userId: string) {
+/** 한 버킷의 내 파일 전부, path는 버킷 안 전체 경로. 폴더(id가 없는 항목) 안까지: API로 직접 올리면 생길 수 있고, 하나라도 남으면 서버가 탈퇴를 거절함 */
+export async function listMyFiles(bucket: (typeof MY_BUCKETS)[number], folder: string) {
   const storage = supabase.storage.from(bucket)
-  const files = []
+  const files: { path: string; metadata: Record<string, unknown> | null }[] = []
+  const folders: string[] = []
   for (let offset = 0; ; offset += PAGE) {
-    const { data, error } = await storage.list(userId, { limit: PAGE, offset })
+    const { data, error } = await storage.list(folder, { limit: PAGE, offset })
     if (error) throw error
-    files.push(...data.filter((f) => f.id))
+    for (const f of data) {
+      const path = `${folder}/${f.name}`
+      if (f.id) files.push({ path, metadata: f.metadata })
+      else folders.push(path)
+    }
     if (data.length < PAGE) break
   }
+  for (const f of folders) files.push(...(await listMyFiles(bucket, f)))
   return files
 }
 

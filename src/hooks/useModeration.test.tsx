@@ -24,7 +24,7 @@ vi.mock('@/lib/supabase', () => ({
       from: (bucket: string) => ({
         list: async (prefix: string) => {
           h.calls.push(`list ${bucket} ${prefix}`)
-          return h.listError ? { data: null, error: h.listError } : { data: h.files, error: null }
+          return h.listError ? { data: null, error: h.listError } : { data: prefix.endsWith('/sub') ? [{ id: 'f3', name: 'in.webp' }] : h.files, error: null }
         },
         remove: async (paths: string[]) => {
           h.calls.push(`remove ${bucket} ${paths.join(',')}`)
@@ -148,7 +148,8 @@ describe('useModerationActions.handle', () => {
     expect(h.calls).toEqual([
       'rpc admin_handle_report {"p_target_type":"user","p_target_id":"bad","p_action":"remove"}',
       'list avatars bad',
-      'remove avatars bad/old.webp,bad/new.webp',
+      'list avatars bad/sub',
+      'remove avatars bad/old.webp,bad/new.webp,bad/sub/in.webp',
     ])
   })
 

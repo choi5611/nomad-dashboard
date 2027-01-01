@@ -40,6 +40,7 @@ export default {
     visitCountryUnknown: '지금 어느 나라에서 접속했는지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
     reportSelf: '자기 자신이나 내 글은 신고할 수 없어요',
     usernameMismatch: '닉네임이 맞지 않아요',
+    filesRemain: '지우지 못한 사진·영상이 남아 있어요. 다시 시도해 주세요.',
     alreadyReported: '이미 신고한 대상이에요',
     cannotReport: '신고할 수 없는 대상이에요',
     forbidden: '이 작업을 할 권한이 없어요',

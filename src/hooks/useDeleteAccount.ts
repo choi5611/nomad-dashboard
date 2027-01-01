@@ -11,7 +11,7 @@ import { listMyFiles, MY_BUCKETS, PAGE } from "./myFiles"
 export async function removeMyFiles(userId: string): Promise<void> {
   for (const bucket of MY_BUCKETS) {
     const storage = supabase.storage.from(bucket)
-    const paths = (await listMyFiles(bucket, userId)).map((f) => `${userId}/${f.name}`)
+    const paths = (await listMyFiles(bucket, userId)).map((f) => f.path)
     for (let i = 0; i < paths.length; i += PAGE) {
       const chunk = paths.slice(i, i + PAGE)
       const { data, error } = await storage.remove(chunk)

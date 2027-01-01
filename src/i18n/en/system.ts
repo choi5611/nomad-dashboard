@@ -38,6 +38,7 @@ const system: Dict['system'] = {
     visitCountryUnknown: "We couldn't tell which country you're connecting from. Please try again in a moment.",
     reportSelf: "You can't report yourself or your own posts",
     usernameMismatch: "The nickname doesn't match",
+    filesRemain: 'Some of your photos or videos are still there. Please try again.',
     alreadyReported: "You've already reported this",
     cannotReport: "This can't be reported",
     forbidden: "You don't have permission to do this",

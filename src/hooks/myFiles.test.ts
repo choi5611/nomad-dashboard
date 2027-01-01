@@ -4,7 +4,7 @@ import { STORAGE_LIMIT_MB, storageFullError, uploadFailure } from './myFiles'
 
 type Entry = { id: string | null; name: string; metadata: { size?: unknown } | null }
 const h = vi.hoisted(() => ({
-  files: {} as Record<string, { id: string | null; name: string; metadata: { size?: unknown } | null }[]>, // 버킷 → '<id>/' 아래 항목
+  files: {} as Record<string, { id: string | null; name: string; metadata: { size?: unknown } | null }[]>, // 버킷(또는 '버킷/폴더 경로') → 바로 아래 항목
   listError: null as null | { message: string },
   suspension: { data: [] as unknown[] | null, error: null as null | { message: string } },
   rpcCalls: 0,
@@ -18,7 +18,7 @@ vi.mock('@/lib/supabase', () => ({
         list: async (prefix: string, opts: { limit: number; offset: number }) => {
           h.calls.push(`list ${bucket} ${prefix} ${opts.offset}`)
           if (h.listError) return { data: null, error: h.listError }
-          return { data: (h.files[bucket] ?? []).slice(opts.offset, opts.offset + opts.limit), error: null }
+          return { data: (h.files[prefix === 'me' ? bucket : `${bucket}/${prefix}`] ?? []).slice(opts.offset, opts.offset + opts.limit), error: null }
         },
       }),
     },
@@ -60,6 +60,12 @@ describe('storageFullError: 사용자별 300MB (세 버킷 합)', () => {
   it('파일이 없어도 새 파일만으로 넘으면 막음', async () => {
     expect(await storageFullError('me', LIMIT)).toBeNull()
     expect(await storageFullError('me', LIMIT + 1)).not.toBeNull()
+  })
+
+  it('엣지: 폴더 안의 파일도 더함 (API로 직접 올리면 생길 수 있음)', async () => {
+    h.files = { avatars: [{ id: null, name: 'sub', metadata: null }], 'avatars/me/sub': sized(1, LIMIT - 10) }
+    expect(await storageFullError('me', 10)).toBeNull()
+    expect(await storageFullError('me', 11)).not.toBeNull()
   })
 
   it('엣지: 폴더 항목(id 없음)·크기를 모르는 항목은 0으로 셈', async () => {

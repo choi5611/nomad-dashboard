@@ -50,6 +50,7 @@ const RAISED = new Map<string, ErrorKey>([
   ['visit_country_mismatch', 'visitCountryMismatch'], // 20261223100000_server_country.sql
   ['report_self', 'reportSelf'], // D-46 신고 마이그레이션
   ['username_mismatch', 'usernameMismatch'], // 20261226100000_delete_account.sql
+  ['files_remain', 'filesRemain'], // 20270101130000_delete_account_files_first.sql
   ['slow_mode', 'slowMode'], // 붐비는 도시 채팅 느린 모드 (20261228230000_city_chat_broadcast.sql)
   ['suspended', 'suspended'], // 이용 정지 중 쓰기 (20261230000000_account_suspension.sql)
   ['no_open_reports', 'reportAlreadyHandled'],

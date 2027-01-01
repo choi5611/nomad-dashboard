@@ -81,7 +81,7 @@ export function useModerationActions() {
       if (report.target_type === "user" && (action === "remove" || action === "remove_all")) {
         const uid = report.target_id
         await listMyFiles("avatars", uid).then(
-          (files) => removeUploads(files.map((f) => ({ bucket: "avatars", path: `${uid}/${f.name}` }))),
+          (files) => removeUploads(files.map((f) => ({ bucket: "avatars", path: f.path }))),
           (e: unknown) => console.error("업로드 파일 정리 실패:", e),
         )
       }
