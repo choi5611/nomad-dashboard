@@ -23,8 +23,8 @@ export default defineConfig({
     coverage: {
       include: ['src/**/*.{ts,tsx}'],
       reporter: ['text-summary', 'html'],
-      // 기준선(2026-12-22 dev 기준 약 78/75/73/78%에서 1%p 여유). 떨어지면 npm run test:coverage(CI)가 실패, 오르면 같이 올린다
-      thresholds: { statements: 77, branches: 74, functions: 72, lines: 77 },
+      // 기준선(2027-01-01 기준 약 92/89/92/93%에서 2~3%p 여유). 떨어지면 npm run test:coverage(CI)가 실패, 오르면 같이 올린다
+      thresholds: { statements: 90, branches: 87, functions: 90, lines: 91 },
     },
   },
 })

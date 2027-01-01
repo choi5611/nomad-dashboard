@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[],
   error: null as null | { message: string },
   reads: 0,
+  writes: [] as unknown[][],
+  writeResult: async (): Promise<{ error: null | { message: string } }> => ({ error: null }),
   subs: [] as { opts: Sub; cb: (p: Payload) => void }[],
   tables: [] as string[],
   rpc: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ data: null, error: null })),
@@ -33,6 +35,15 @@ vi.mock('@/lib/supabase', () => {
     h.reads++
     resolve(h.error ? { data: null, error: h.error } : { data: h.rows, error: null })
   }
+  // 수락·거절·끊기: from().update(값)|delete().eq('id', 관계 id) → writes에 [무엇, 값, 칸, id]
+  const write = (op: string) => (value?: unknown) => ({
+    eq: (col: string, id: string) => {
+      h.writes.push([op, value, col, id])
+      return h.writeResult()
+    },
+  })
+  query.update = write('update')
+  query.delete = write('delete')
   return {
     supabase: {
       from: vi.fn((table: string) => {
@@ -70,6 +81,8 @@ beforeEach(() => {
   h.subs = []
   h.error = null
   h.reads = 0
+  h.writes = []
+  h.writeResult = async () => ({ error: null })
 })
 
 // 첫 친구 목록 조회가 끝날 때까지 기다린다
@@ -298,5 +311,69 @@ describe('useFriends 그룹 만들기', () => {
   it('엣지: 아무도 안 고르면 서버에 요청하지 않는다', async () => {
     await createWith([])
     expect(h.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('useFriends 수락·거절·친구 끊기', () => {
+  const bob = { id: 'u2', username: 'bob', avatar_url: null }
+  const row = (status: string) => ({ id: 'f1', status, user_id: 'u2', friend_id: 'u1', requester: bob, recipient: { id: 'u1', username: 'me', avatar_url: null } })
+  beforeEach(() => {
+    vi.clearAllMocks()
+    h.rows = [row('pending')]
+  })
+
+  it('되어야 함: 수락하면 그 관계만 accepted로 바꾸고 목록을 다시 받아 친구로 옮긴다', async () => {
+    const { result } = await mount()
+    expect(result.current.pendingRequests).toHaveLength(1)
+    h.rows = [row('accepted')]
+    await act(() => result.current.handleAction('f1', 'accepted'))
+    expect(h.writes).toEqual([['update', { status: 'accepted' }, 'id', 'f1']])
+    await waitFor(() => expect(result.current.acceptedFriends.map((f) => f.id)).toEqual(['u2']))
+    expect(result.current.pendingRequests).toHaveLength(0)
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(result.current.processingId).toBeNull()
+  })
+
+  it.each([
+    ['거절', (r: ReturnType<typeof useFriends>) => r.handleAction('f1', 'rejected')],
+    ['친구 끊기', (r: ReturnType<typeof useFriends>) => r.handleDeleteFriend('f1', 'bob')],
+  ])('되어야 함: %s는 그 관계만 지우고 목록을 다시 받는다', async (_name, run) => {
+    const { result } = await mount()
+    h.rows = []
+    await act(() => run(result.current))
+    expect(h.writes).toEqual([['delete', undefined, 'id', 'f1']])
+    await waitFor(() => expect(result.current.friends).toEqual([]))
+    expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['수락', (r: ReturnType<typeof useFriends>) => r.handleAction('f1', 'accepted')],
+    ['거절', (r: ReturnType<typeof useFriends>) => r.handleAction('f1', 'rejected')],
+    ['친구 끊기', (r: ReturnType<typeof useFriends>) => r.handleDeleteFriend('f1', 'bob')],
+  ])('막혀야 함: %s가 서버에서 실패하면 성공이라 하지 않고, 목록은 그대로, 다시 누를 수 있다', async (_name, run) => {
+    const { result } = await mount()
+    h.writeResult = async () => ({ error: { message: 'boom' } })
+    await act(() => run(result.current))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(result.current.pendingRequests).toHaveLength(1)
+    expect(h.reads).toBe(1)
+    await act(() => run(result.current))
+    expect(h.writes).toHaveLength(2)
+  })
+
+  it('엣지: 처리하는 동안 또 누르면(수락 연타, 끊기) 서버에 한 번만 보낸다', async () => {
+    const { result } = await mount()
+    let done!: () => void
+    h.writeResult = () => new Promise((resolve) => { done = () => resolve({ error: null }) })
+    act(() => { void result.current.handleAction('f1', 'accepted') })
+    expect(result.current.processingId).toBe('f1')
+    await act(async () => {
+      await result.current.handleAction('f1', 'accepted')
+      await result.current.handleDeleteFriend('f1', 'bob')
+    })
+    expect(h.writes).toHaveLength(1)
+    await act(async () => done())
+    await waitFor(() => expect(result.current.processingId).toBeNull())
   })
 })
