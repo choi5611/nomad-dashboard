@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { useStore } from '@/store/useStore'
 import { renderCountingUpdates, rotateGlobe } from '@/test/renderCount'
@@ -20,7 +20,8 @@ vi.mock('@/hooks/useCityChat', () => ({
 vi.mock('./UserProfileModal', () => ({ default: () => null }))
 vi.mock('./FriendsList', () => ({ default: () => null }))
 vi.mock('./ChatTabSwitcher', () => ({ default: () => null }))
-vi.mock('./CityChat', () => ({ default: () => null }))
+vi.mock('./CityChat', () => ({ default: () => <i data-testid="city-chat" /> }))
+vi.mock('@/components/dashboard/SuggestCityDialog', () => ({ default: ({ city }: { city: { name: string } }) => <div role="dialog">{city.name}</div> }))
 vi.mock('./OpenChatRoomList', () => ({ default: () => null }))
 // 대화 화면 대역: 마운트될 때마다 대화 id를 기록하고, 쓰던 글을 자기 state로 들고 있다
 vi.mock('./DirectMessageView', () => ({
@@ -162,5 +163,35 @@ describe('ChatSidebar 다시 그리기 (PERF-11)', () => {
     const counted = renderCountingUpdates(<ChatSidebar />)
     act(() => useStore.getState().incrementUnread('room', 'left-room'))
     expect(counted.updates).toBe(0)
+  })
+})
+
+describe('ChatSidebar 지도에 핀이 없는 곳', () => {
+  const NARA = { name: 'Nara (Nara, Japan)', lat: 34.7, lng: 135.8, timezone: 'Asia/Tokyo', countryCode: 'JP', currencyCode: 'JPY' }
+  beforeEach(() => {
+    h.cityArgs = []
+    useStore.setState({ selectedCity: NARA, discoveredCity: NARA, cities: [] })
+  })
+  afterEach(() => useStore.setState({ selectedCity: null, discoveredCity: null }))
+
+  it('막혀야 함: 늘 실패하는 입력칸 대신 건의 버튼을 보이고, 채팅에는 붙지 않는다', () => {
+    render(<ChatSidebar />)
+    expect(screen.queryByTestId('city-chat')).toBeNull()
+    expect(h.cityArgs.every((c) => c === undefined)).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '핀 건의하기' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Nara (Nara, Japan)')
+  })
+
+  it('되어야 함: 보고 있는 동안 핀이 생기면 바로 채팅', () => {
+    render(<ChatSidebar />)
+    act(() => useStore.setState({ cities: [NARA] }))
+    expect(screen.getByTestId('city-chat')).toBeInTheDocument()
+    expect(h.cityArgs.at(-1)).toBe(NARA.name)
+  })
+
+  it('엣지: 핀이 없는 곳이어도 1:1 대화는 그대로', () => {
+    useStore.setState({ activeChat: dmA })
+    render(<ChatSidebar />)
+    expect(screen.getByLabelText('쓰던 글')).toBeInTheDocument()
   })
 })
