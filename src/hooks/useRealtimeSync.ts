@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { supabase } from "@/lib/supabase"
 import { useStore, previewOf } from "@/store/useStore"
 import { useAuth } from "@/store/useAuth"
@@ -33,6 +34,7 @@ function closeDeletedRoom(roomId: string, userId: string) {
 }
 
 export function useRealtimeSync(user: User | null) {
+  const queryClient = useQueryClient()
   // 내가 들어간 방 id (바뀔 때만 방 채널을 다시 만든다)
   const roomIdsKey = useStore((s) => s.joinedRooms.map((r) => r.id).sort().join(','))
 
@@ -117,7 +119,7 @@ export function useRealtimeSync(user: User | null) {
         // 목록 미리보기는 내 메시지(다른 기기)도 (D-03)
         useStore.getState().setChatPreview('room', payload.new.room_id, previewOf(payload.new as DMMessage))
         if (payload.new.sender_id === user.id) return
-        // 세지 않을 메시지인지 (가입한 방이 아니거나 지금 보고 있음) — 서버에 묻기 전에 싼 검사부터
+        // 세지 않을 메시지인지 (가입한 방이 아니거나 지금 보고 있음)
         const skip = () => {
           if (isStale(user.id)) return true
           const { isChatOpen, activeChat, joinedRooms } = useStore.getState()
@@ -125,8 +127,8 @@ export function useRealtimeSync(user: User | null) {
           return !joinedRooms.some((r) => r.id === payload.new.room_id) || (isChatOpen && activeChat?.id === payload.new.room_id)
         }
         if (skip()) return
-        // 익명 라운지는 보낸 사람 칸이 비어 있어, 다른 기기에서 보낸 내 메시지인지 서버에 묻는다 (C10)
-        if (payload.new.is_anonymous && (await isOwnAnonymousMessage(payload.new.id))) return
+        // 익명 라운지는 보낸 사람 칸이 비어 있어, 다른 기기에서 보낸 내 메시지인지 닉네임 번호로 가린다 (C10)
+        if (payload.new.is_anonymous && (await isOwnAnonymousMessage(queryClient, user.id, payload.new))) return
         if (!skip()) incrementUnread('room', payload.new.room_id)
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'direct_messages', filter: `room_id=${inMyRooms}` }, (payload) => {
@@ -138,5 +140,5 @@ export function useRealtimeSync(user: User | null) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [user, roomIdsKey])
+  }, [user, roomIdsKey, queryClient])
 }

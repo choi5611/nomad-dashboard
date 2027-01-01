@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
   // 테스트가 저장 응답 시점을 정할 때 채운다 (없으면 바로 성공)
   insertResult: null as null | Promise<{ data: Record<string, unknown> | null; error: unknown }>,
   inserts: [] as Record<string, unknown>[],
-  // anonymous_message_senders: 내가 보낸 익명 메시지 id (본인 행만 읽힘)
+  // 내가 보낸 익명 메시지 id: 이 메시지에는 내 닉네임 번호(0.0)가, 나머지에는 남의 번호가 실려 온다
   myAnon: new Set<string>(),
   anonError: null as null | { message: string },
   subscribeCbs: [] as ((status: string) => void)[],
@@ -48,14 +48,11 @@ vi.mock('@/lib/supabase', () => {
     supabase: {
       channel: vi.fn(() => channel),
       removeChannel: vi.fn(),
-      rpc: vi.fn(async () => ({ error: h.rpcError })),
-      from: vi.fn((table: string) => ({
+      rpc: vi.fn(async (fn: string) => (fn === 'my_lounge_nickname' ? { data: h.anonError ? null : '0.0', error: h.anonError } : { error: h.rpcError })),
+      from: vi.fn(() => ({
         select: () => ({
-          eq: (_col: string, id: string) => ({
-            maybeSingle: async () =>
-              table === 'anonymous_message_senders'
-                ? { data: h.myAnon.has(id) ? { message_id: id } : null, error: h.anonError }
-                : { data: { username: 'friend', avatar_url: null }, error: null },
+          eq: () => ({
+            maybeSingle: async () => ({ data: { username: 'friend', avatar_url: null }, error: null }),
           }),
         }),
         // 저장: insert(row).select().single() → 실제 id·서버 시각 (익명은 서버가 보낸 사람 칸을 비움)
@@ -81,6 +78,7 @@ vi.mock('@/lib/supabase', () => {
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@tanstack/react-query', () => ({
+  queryOptions: (o: unknown) => o,
   // fetchQuery는 캐시 없이 바로 queryFn (캐시 동작은 messageSenders.test.ts)
   useQueryClient: () =>
     Object.assign(h.client, { invalidateQueries: h.invalidate, setQueriesData: h.setQueriesData, fetchQuery: (o: { queryFn: () => unknown }) => Promise.resolve(o.queryFn()) }),
@@ -497,7 +495,7 @@ describe('useMessages 보내기: 바로 보이고 저장 결과로 바뀜 (PERF-
 
 describe('useMessages 익명 라운지의 내 메시지 (C10)', () => {
   const lounge: ChatInfo = { type: 'open', id: 'lounge-1', name: 'L' }
-  const anon = (id: string, patch: Record<string, unknown> = {}) => ({ id, sender_id: null, room_id: 'lounge-1', is_anonymous: true, nickname: '용감한 노마드', ...patch })
+  const anon = (id: string, patch: Record<string, unknown> = {}) => ({ id, sender_id: null, room_id: 'lounge-1', is_anonymous: true, nickname: '용감한 노마드', nickname_code: h.myAnon.has(id) ? '0.0' : '1.1', ...patch })
 
   beforeEach(() => {
     h.handlers = {}

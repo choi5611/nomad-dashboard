@@ -99,8 +99,8 @@ export function useMessages(chat: ChatInfo, user: User | null) {
       // 익명(라운지) 메시지는 실명 프로필을 붙이지 않는다 — 아바타/국가코드로 익명성이 깨짐
       let mine = senderId === user.id
       if (newMessage.is_anonymous) {
-        // 익명은 보낸 사람 칸이 비어 있어 서버에 묻는다 — 다른 기기에서 보낸 내 메시지도 내 것으로 (C10)
-        mine = await isOwnAnonymousMessage(newMessage.id)
+        // 익명은 보낸 사람 칸이 비어 있어 닉네임 번호로 가린다 — 다른 기기에서 보낸 내 메시지도 내 것으로 (C10)
+        mine = await isOwnAnonymousMessage(queryClient, user.id, newMessage)
       } else if (!newMessage.sender && senderId) {
         // 보낸 사람 프로필은 사람마다 캐시 (메시지마다 조회하지 않음, RT-03)
         const p = await fetchSenderProfile(queryClient, senderId)

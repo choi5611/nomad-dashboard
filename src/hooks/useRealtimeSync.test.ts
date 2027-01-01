@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store/useStore'
@@ -13,7 +14,7 @@ type Binding = { filter: { event: string; table: string; filter?: string }; cb: 
 const h = vi.hoisted(() => ({
   bindings: [] as Binding[],
   subscribeCbs: {} as Record<string, (status: string) => void>,
-  // anonymous_message_senders: 내가 보낸 익명 메시지 id (본인 행만 읽힘)
+  // 내가 보낸 익명 메시지 id: 이 메시지에는 내 닉네임 번호(0.0)가, 나머지에는 남의 번호가 실려 온다
   myAnon: new Set<string>(),
   anonError: null as null | { message: string },
   anonQueries: 0,
@@ -34,11 +35,16 @@ vi.mock('@/lib/supabase', () => {
     }
     return ch
   }
-  const from = () => ({
-    select: () => ({ eq: (_c: string, id: string) => ({ maybeSingle: async () => (h.anonQueries++, { data: h.myAnon.has(id) ? { message_id: id } : null, error: h.anonError }) }) }),
+  const rpc = vi.fn(async (fn: string) => {
+    if (fn !== 'my_lounge_nickname') return { data: null, error: null }
+    h.anonQueries++
+    return { data: h.anonError ? null : '0.0', error: h.anonError }
   })
-  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn((ch: { removed: boolean }) => { ch.removed = true }), from } }
+  return { supabase: { channel: vi.fn(channel), removeChannel: vi.fn((ch: { removed: boolean }) => { ch.removed = true }), rpc } }
 })
+// 늘 같은 캐시를 쓰고, 테스트마다 새로
+const q = vi.hoisted(() => ({ client: null as unknown }))
+vi.mock('@tanstack/react-query', async (original) => ({ ...(await original<typeof import('@tanstack/react-query')>()), useQueryClient: () => q.client }))
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 
 const me = { id: 'me' } as User
@@ -58,6 +64,7 @@ function emit(table: string, event: string, row: Record<string, unknown>) {
 beforeEach(() => {
   h.bindings = []
   h.subscribeCbs = {}
+  q.client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   h.myAnon = new Set()
   h.anonError = null
   vi.clearAllMocks()
@@ -226,8 +233,8 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
   const lounge: ChatRoom = { id: 'lounge', name: 'L', created_by: null, is_open: true, is_anonymous: true }
   const unread = () => useStore.getState().unreadState
   const anonMessage = async (id: string) => {
-    emit('direct_messages', 'INSERT', { id, sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true })
-    await act(async () => {}) // 서버에 묻는 동안
+    emit('direct_messages', 'INSERT', { id, sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true, nickname_code: h.myAnon.has(id) ? '0.0' : '1.1' })
+    await act(async () => { await new Promise((r) => setTimeout(r)) }) // 내 번호를 받는 동안
   }
 
   beforeEach(() => {
@@ -246,6 +253,14 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
     expect(unread().rooms.lounge).toBe(1)
   })
 
+  it('메시지가 여러 개 와도 서버에는 방마다 한 번만 묻는다 (예전엔 메시지마다 멤버 수만큼 요청)', async () => {
+    h.anonQueries = 0
+    h.myAnon = new Set(['phone-1'])
+    for (const id of ['a', 'b', 'phone-1', 'c']) await anonMessage(id)
+    expect(unread().rooms.lounge).toBe(3)
+    expect(h.anonQueries).toBe(1)
+  })
+
   it('막혀야 함: 서버에 못 물으면(오류) 남의 것으로 센다', async () => {
     h.myAnon = new Set(['phone-1'])
     h.anonError = { message: 'boom' }
@@ -262,7 +277,7 @@ describe('useRealtimeSync 익명 라운지의 내 메시지는 안 읽음으로 
   })
 
   it('경쟁: 서버에 묻는 사이 그 라운지를 열면 세지 않는다', async () => {
-    emit('direct_messages', 'INSERT', { id: 'other-1', sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true })
+    emit('direct_messages', 'INSERT', { id: 'other-1', sender_id: null, receiver_id: null, room_id: 'lounge', is_anonymous: true, nickname_code: '1.1' })
     useStore.setState({ isChatOpen: true, activeChat: { type: 'open', id: 'lounge', name: 'L' } })
     await act(async () => {})
     expect(unread().rooms.lounge).toBeUndefined()
