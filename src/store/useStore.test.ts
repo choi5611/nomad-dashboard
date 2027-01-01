@@ -102,6 +102,14 @@ describe('registerCity (첫 글·채팅 직전 등록)', () => {
     expect(rpc).toHaveBeenCalledOnce()
   })
 
+  it('그사이 남이 15km 안을 등록해 거절되면 목록을 다시 받아 그 도시로 이어 준다 (다시 누르면 써지게)', async () => {
+    const picked = { ...NEW, name: 'Gangneung-si (South Korea)', lat: 37.76 }
+    useStore.setState({ cities: [], selectedCity: picked })
+    mock({ code: 'P0001', message: 'city_exists' })
+    await expect(useStore.getState().registerCity(picked)).rejects.toMatchObject({ message: 'city_exists' })
+    expect(useStore.getState().selectedCity?.name).toBe(NEW.name)
+  })
+
   it('서버가 거절하면 던져서 글·채팅이 멈춘다', async () => {
     useStore.setState({ cities: [] })
     const { from } = mock({ code: 'P0001', message: 'city_limit' })

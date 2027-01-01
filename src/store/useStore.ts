@@ -352,8 +352,9 @@ export const useStore = create<AppState>((set, get) => ({
       p_timezone: city.timezone,
       p_currency_code: city.currencyCode,
     })
+    // 그사이 남이 근처를 등록했으면: 목록을 받아 그 도시로 이어 줌 (안 그러면 다시 눌러도 늘 실패)
+    if (!error || error.message === 'city_exists') await get().fetchCities()
     if (error) throw error
-    await get().fetchCities()
   },
   joinedRooms: [],
   fetchJoinedRooms: async (userId: string) => {
