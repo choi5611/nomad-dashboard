@@ -16,6 +16,7 @@ describe('userErrorMessage', () => {
     [pg('P0001', 'rate_limited:new_account_lounges'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 라운지를 하루 1개까지 만들 수 있어요'],
     [pg('P0001', 'rate_limited:new_account_group_rooms'), '새 계정은 가입 후 3일(이메일 가입은 7일) 동안 그룹을 하루 5개까지 만들 수 있어요'],
     [pg('P0001', 'rate_limited:posts'), '글은 1시간에 10개까지 쓸 수 있어요. 잠시 후 다시 써 주세요'],
+    [pg('P0001', 'rate_limited:friendships'), '친구 요청은 1시간에 30개까지 보낼 수 있어요. 잠시 후 다시 보내 주세요'],
     [pg('P0001', 'rate_limited:comments'), '댓글을 너무 빨리 쓰고 있어요. 잠시 후 다시 써 주세요'],
     [pg('P0001', 'rate_limited:edits'), '글이나 댓글 하나는 하루에 10번까지 고칠 수 있어요. 내일 다시 고쳐 주세요'],
     [pg('P0001', 'rate_limited:reports'), '신고는 하루 20번까지 할 수 있어요'],

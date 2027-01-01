@@ -18,6 +18,7 @@ const RATE_LIMITED = new Map<string, ErrorKey>([
   ['new_account_group_rooms', 'newAccountGroups'],
   ['posts', 'postsPerHour'],
   ['comments', 'commentTooFast'],
+  ['friendships', 'friendRequestsPerHour'], // 20270101150000_friend_request_limit.sql
   ['edits', 'editsPerDay'], // 글·댓글 하나에 (20270101080000_edit_limit.sql)
   // 신고 (D-46 신고 마이그레이션)
   ['reports', 'reportsPerDay'],
