@@ -3,7 +3,7 @@ import { render, screen, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import ExchangeRateWidget from './ExchangeRateWidget'
-import { EXCHANGE_RATE_STALE_MS } from '@/hooks/useExchangeRate'
+import { EXCHANGE_RATE_RETRY_MS, EXCHANGE_RATE_STALE_MS } from '@/hooks/useExchangeRate'
 
 // 애니메이션 없이 최종 숫자만 보이게
 vi.mock('@/components/ui/AnimatedNumber', () => ({
@@ -241,5 +241,24 @@ describe('한국어 화면은 원 기준 (U9)', () => {
     expect(await screen.findByText('정보 없음')).toBeInTheDocument()
     rerender(krw('VND'))
     expect(text(container)).toContain('VND 정보 없음')
+  })
+
+  it('되어야 함: 원 환율을 한 번 못 받아도 서비스가 돌아오면 저절로 나온다 (도시마다 계속 정보 없음이던 것), 받은 뒤엔 더 묻지 않음', async () => {
+    vi.useFakeTimers()
+    try {
+      always.KRW = () => Promise.reject(new TypeError('Failed to fetch'))
+      always.JPY = async () => ok({ JPY: 150 })
+      const { container } = render(krw('JPY'), { wrapper })
+      await act(() => vi.advanceTimersByTimeAsync(100))
+      expect(text(container)).toContain('정보 없음')
+      always.KRW = async () => ok({ KRW: 1350 })
+      await act(() => vi.advanceTimersByTimeAsync(EXCHANGE_RATE_RETRY_MS + 100))
+      expect(text(container)).toContain('100 JPY = 900 KRW')
+      await act(() => vi.advanceTimersByTimeAsync(EXCHANGE_RATE_RETRY_MS * 3))
+      expect(callsFor('KRW')).toBe(3)
+      expect(callsFor('JPY')).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

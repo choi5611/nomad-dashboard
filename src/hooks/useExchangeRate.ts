@@ -11,6 +11,7 @@ const SUPPORTED_CURRENCIES = [
 
 // ECB 환율은 영업일 하루 한 번 바뀐다(응답의 date). 도시를 오가도 이 시간 안에는 다시 받지 않는다
 export const EXCHANGE_RATE_STALE_MS = 6 * 60 * 60 * 1000
+export const EXCHANGE_RATE_RETRY_MS = 60 * 1000
 
 /** 1 USD가 몇 targetCurrency인지. USD는 요청 없이 1, 지원하지 않는 통화·실패는 unavailable */
 export function useExchangeRate(targetCurrency: string) {
@@ -31,6 +32,8 @@ export function useExchangeRate(targetCurrency: string) {
     staleTime: EXCHANGE_RATE_STALE_MS,
     gcTime: EXCHANGE_RATE_STALE_MS,
     retry: 1,
+    // 못 받았으면 1분마다 다시: 원 환율은 모든 도시가 같이 써서, 도시를 바꿔도 다시 받을 계기가 없음
+    refetchInterval: (q) => (q.state.status === "error" ? EXCHANGE_RATE_RETRY_MS : false),
   })
 
   if (isBase) return { rate: 1, date: null, loading: false, unavailable: false }
